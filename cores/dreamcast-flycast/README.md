@@ -17,7 +17,8 @@ released build. All of this was on our own system with the open graphics driver 
 
 ## Install in RetroArch (Knulli, muOS, ROCKNIX and others)
 
-1. Download `h700-dreamcast-flycast-1.zip` from the [releases](../../../../releases) and unpack it.
+1. Download [h700-dreamcast-flycast-1.zip](../../downloads/h700-dreamcast-flycast-1.zip) ("Download raw file" on that page) and
+   unpack it.
 2. Copy `flycast_h700_libretro.so` to the folder of your firmware's RetroArch cores, and `flycast_h700_libretro.info` to its
    core info folder. The firmware's own Flycast stays as it is.
    - Knulli: `/usr/lib/libretro/` and `/usr/share/libretro/info/`, then run `knulli-save-overlay`, or a restart undoes it.
@@ -48,8 +49,8 @@ system folder.
 ![Two pictures of the Fight Test](benchmark/fight-test.png)
 
 A self-made Dreamcast program for measuring speed. It loads the console like a 3D stage with 2D fighters, in four parts of ten
-seconds each, and shows the pictures a second of each part in a table. All pictures and sounds are made by the program. It is in
-the releases as a disc for any Dreamcast emulator. Source: [benchmark/](benchmark/), built with `benchmark/build.sh`.
+seconds each, and shows the pictures a second of each part in a table. All pictures and sounds are made by the program. It is
+[here](../../downloads/fight-test-disc.zip) as a disc for any Dreamcast emulator. Source: [benchmark/](benchmark/), built with `benchmark/build.sh`.
 
 On a desktop computer slowed down to about the speed of the handheld, skipping the waiting raised FIGHT from 40 to 58, TEAM from
 29 to 43 and SUPER from 30 to 40 pictures a second.

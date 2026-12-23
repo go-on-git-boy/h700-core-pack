@@ -5,11 +5,11 @@ Each core is the original emulator plus one patch, with a test program that show
 
 | Core | System | State |
 |---|---|---|
-| [Flycast](cores/dreamcast-flycast/README.md) | Dreamcast | Released. Runs well on an RG35XX SP |
+| [Flycast](cores/dreamcast-flycast/README.md) | Dreamcast | [Download](downloads/h700-dreamcast-flycast-1.zip). Runs well on an RG35XX SP |
 
 More cores follow once each of them has been played on a handheld.
 
-**Download:** [Releases](../../releases). **No games and no BIOS files are included**, and you can't get them here.
+**Download:** [Dreamcast core](downloads/h700-dreamcast-flycast-1.zip) (choose "Download raw file" on that page). **No games and no BIOS files are included**, and you can't get them here.
 
 ## Which handhelds
 
