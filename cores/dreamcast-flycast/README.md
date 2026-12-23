@@ -49,7 +49,8 @@ system folder.
 ![Two pictures of the Fight Test](benchmark/fight-test.png)
 
 A self-made Dreamcast program for measuring speed. It loads the console like a 3D stage with 2D fighters, in four parts of ten
-seconds each, and shows the pictures a second of each part in a table. All pictures and sounds are made by the program. It is
+seconds each, and shows the pictures a second of each part in a table. All pictures and sounds are made by the program,
+and the letters are a free font ([license](benchmark/FONT-LICENSE.txt)). It is
 [here](../../downloads/fight-test-disc.zip) as a disc for any Dreamcast emulator. Source: [benchmark/](benchmark/), built with `benchmark/build.sh`.
 
 On a desktop computer slowed down to about the speed of the handheld, skipping the waiting raised FIGHT from 40 to 58, TEAM from

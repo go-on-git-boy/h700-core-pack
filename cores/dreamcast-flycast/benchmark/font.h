@@ -1,3 +1,4 @@
+/* Letters: Adobe Courier Bold, 8 points, from the X Window System. License: FONT-LICENSE.txt */
 static const unsigned char font[64][12]={{0,0,0,0,0,0,0,0,0,0,0,0},
 {0,0,0,12,12,12,12,0,12,0,0,0},
 {0,0,0,20,20,20,0,0,0,0,0,0},
