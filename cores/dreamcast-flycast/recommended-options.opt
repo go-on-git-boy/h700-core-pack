@@ -1,0 +1,7 @@
+reicast_internal_resolution = "640x480"
+reicast_auto_skip_frame = "some"
+reicast_enable_dsp = "disabled"
+reicast_gdrom_fast_loading = "enabled"
+reicast_anisotropic_filtering = "off"
+reicast_upnp = "disabled"
+reicast_auto_sh4clock = "enabled"

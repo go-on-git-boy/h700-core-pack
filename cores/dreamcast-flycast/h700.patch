@@ -1,0 +1,3713 @@
+Changes to Flycast for Allwinner H700 handhelds, December 2026, by go-on-git-boy.
+License: GPL-2.0-or-later, like Flycast. What changed and why: README.md in this folder.
+Applies to https://github.com/flyinghead/flycast at 6c97987589022eb883dcdc02c02ed69f1c44d247
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0115233..0b0354d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1218,7 +1218,7 @@ if("arm64" IN_LIST ARCHITECTURE)
+ 		core/deps/vixl/pool-manager-impl.h
+ 		core/deps/vixl/utils-vixl.cc
+ 		core/deps/vixl/utils-vixl.h)
+-	target_sources(${PROJECT_NAME} PRIVATE core/rec-ARM64/rec_arm64.cpp core/rec-ARM64/arm64_regalloc.h)
++	target_sources(${PROJECT_NAME} PRIVATE core/rec-ARM64/rec_arm64.cpp core/rec-ARM64/arm64_regalloc.h core/rec-ARM64/arm64_sched.h)
+ endif()
+ if("x86" IN_LIST ARCHITECTURE OR "x86_64" IN_LIST ARCHITECTURE)
+ 	add_subdirectory(core/deps/xbyak EXCLUDE_FROM_ALL)
+diff --git a/core/cfg/option.cpp b/core/cfg/option.cpp
+index 575622c..0be7093 100644
+--- a/core/cfg/option.cpp
++++ b/core/cfg/option.cpp
+@@ -111,6 +111,8 @@ Option<int> AnisotropicFiltering("rend.AnisotropicFiltering", 1);
+ Option<int> TextureFiltering("rend.TextureFiltering", 0); // Default
+ Option<bool> ThreadedRendering("rend.ThreadedRendering", true);
+ Option<bool> VblankPacing("");
++Option<bool> AutoSh4Clock("");
++Option<bool> SkipIdle("", true);
+ Option<bool> DupeFrames("rend.DupeFrames", false);
+ Option<int> PerPixelLayers("rend.PerPixelLayers", 32);
+ #ifdef TARGET_UWP
+diff --git a/core/cfg/option.h b/core/cfg/option.h
+index 05f9489..3c98f38 100644
+--- a/core/cfg/option.h
++++ b/core/cfg/option.h
+@@ -472,6 +472,8 @@ extern Option<int> AnisotropicFiltering;
+ extern Option<int> TextureFiltering; // 0: default, 1: force nearest, 2: force linear
+ extern Option<bool> ThreadedRendering;
+ extern Option<bool> VblankPacing;
++extern Option<bool> SkipIdle;		// let the time pass at once while a game only waits
++extern Option<bool> AutoSh4Clock;	// slow the SH4 down when the host can't keep up (needs VblankPacing)
+ extern Option<bool> DupeFrames;
+ extern Option<bool> NativeDepthInterpolation;
+ extern Option<bool> EmulateFramebuffer;
+diff --git a/core/emulator.cpp b/core/emulator.cpp
+index 67344ad..ee8f3d4 100644
+--- a/core/emulator.cpp
++++ b/core/emulator.cpp
+@@ -44,6 +44,9 @@
+ #include "oslib/storage.h"
+ #include "wsi/context.h"
+ #include <chrono>
++#ifdef __linux__
++#include <sched.h>
++#endif
+ #ifndef LIBRETRO
+ #include "ui/gui.h"
+ #endif
+@@ -984,6 +987,19 @@ void Emulator::run()
+ 	}
+ }
+ 
++// All interrupts of small ARM boards end up on the first core. The emulated CPU needs one for itself.
++static void avoidFirstCpu()
++{
++#if defined(__linux__) && HOST_CPU == CPU_ARM64
++	cpu_set_t cpus;
++	if (sched_getaffinity(0, sizeof(cpus), &cpus) == 0 && CPU_COUNT(&cpus) >= 4)
++	{
++		CPU_CLR(0, &cpus);
++		sched_setaffinity(0, sizeof(cpus), &cpus);
++	}
++#endif
++}
++
+ void Emulator::start()
+ {
+ 	if (state == Running)
+@@ -1007,6 +1023,7 @@ void Emulator::start()
+ 		getSh4Executor()->Start();
+ 		threadResult = std::async(std::launch::async, [this] {
+ 				ThreadName _("Flycast-emu");
++				avoidFirstCpu();
+ 				InitAudio();
+ 
+ 				try {
+diff --git a/core/hw/aica/aica_if.cpp b/core/hw/aica/aica_if.cpp
+index 92bfa83..a7cd179 100644
+--- a/core/hw/aica/aica_if.cpp
++++ b/core/hw/aica/aica_if.cpp
+@@ -44,6 +44,10 @@ u32 GetRTC_now()
+ 	// The Dreamcast Epoch time is 1/1/50 00:00 but without support for time zone or DST.
+ 	// We compute the TZ/DST current time offset and add it to the result
+ 	// as if we were in the UTC time zone (as well as the DC Epoch)
++#ifdef FC_TEST
++	if (getenv("FC_HASH"))
++		return (20 * 365 + 5) * 24 * 60 * 60;
++#endif
+ 	time_t rawtime = time(NULL);
+ 	struct tm localtm, gmtm;
+ 	localtm = *localtime(&rawtime);
+diff --git a/core/hw/aica/sgc_if.cpp b/core/hw/aica/sgc_if.cpp
+index f206767..5de36d7 100755
+--- a/core/hw/aica/sgc_if.cpp
++++ b/core/hw/aica/sgc_if.cpp
+@@ -413,9 +413,16 @@ enum PCMSType
+ 
+ */
+ 
++#ifdef FC_TEST
++static const bool testOldSound = getenv("FC_OLDSND") != nullptr;
++u64 testSoundHash = 1469598103934665603ull;
++u32 testSoundCount;
++#endif
++
+ struct ChannelEx
+ {
+ 	static ChannelEx Chans[64];
++	static u64 EnabledChans;
+ 
+ 	ChannelCommonData* ccd;
+ 
+@@ -595,6 +602,7 @@ struct ChannelEx
+ 	void disable()
+ 	{
+ 		enabled = false;
++		EnabledChans &= ~(1ull << (this - Chans));
+ 		SetAegState(EG_Release);
+ 		AEG.SetValue(0x3FF);
+ 		CA = 0;
+@@ -603,6 +611,7 @@ struct ChannelEx
+ 	void enable()
+ 	{
+ 		enabled = true;
++		EnabledChans |= 1ull << (this - Chans);
+ 	}
+ 
+ 	SampleType InterpolateSample()
+@@ -689,10 +698,26 @@ struct ChannelEx
+ 		clip_verify((s64)sample * oRight >= 0);
+ 		clip_verify((s64)sample * oDsp >= 0);
+ 
+-		(this->*StepAEG)();
++		// The usual case of the decay states, without calling anything: the envelope only gets a bit lower
++#ifdef FC_TEST
++		if (testOldSound)
++			(this->*StepAEG)();
++		else
++#endif
++		if (AEG.state == EG_Decay1 && (u32)((s32)(AEG.val + AEG.Decay1Rate) >> EG_STEP_BITS) < AEG.Decay2Value)
++			AEG.val += AEG.Decay1Rate;
++		else if (AEG.state == EG_Decay2 && (s32)(AEG.val + AEG.Decay2Rate) >> EG_STEP_BITS < 0x3FF)
++			AEG.val += AEG.Decay2Rate;
++		else
++			(this->*StepAEG)();
+ 		if (enabled)
+ 		{
+-			(this->*StepFEG)();
++			if (FEG.active
++#ifdef FC_TEST
++					|| testOldSound
++#endif
++				)
++				(this->*StepFEG)();
+ 			(this->*StepStream)();
+ 			lfo.Step();
+ 		}
+@@ -715,8 +740,9 @@ struct ChannelEx
+ 
+ 	static void StepAll(SampleType& mixl, SampleType& mixr)
+ 	{
+-		for (ChannelEx& channel : Chans)
+-			channel.Step(mixl, mixr);
++		// Silent channels add nothing, and usually most of them are
++		for (u64 left = EnabledChans; left != 0; left &= left - 1)
++			Chans[__builtin_ctzll(left)].Step(mixl, mixr);
+ 	}
+ 
+ 	void SetAegState(EGState newstate)
+@@ -1462,6 +1488,7 @@ static void staticinitialise()
+ static OnLoad staticInit(staticinitialise);
+ 
+ ChannelEx ChannelEx::Chans[64];
++u64 ChannelEx::EnabledChans;
+ 
+ #define Chans ChannelEx::Chans
+ 
+@@ -1574,8 +1601,15 @@ void AICA_Sample()
+ 	//Add CDDA / DSP effect(s)
+ 
+ 	//CDDA
+-	VolumePan(EXTS0L, dsp_out_vol[16].EFSDL, dsp_out_vol[16].EFPAN, mixl, mixr);
+-	VolumePan(EXTS0R, dsp_out_vol[17].EFSDL, dsp_out_vol[17].EFPAN, mixl, mixr);
++	if ((EXTS0L | EXTS0R) != 0
++#ifdef FC_TEST
++			|| testOldSound
++#endif
++		)
++	{
++		VolumePan(EXTS0L, dsp_out_vol[16].EFSDL, dsp_out_vol[16].EFPAN, mixl, mixr);
++		VolumePan(EXTS0R, dsp_out_vol[17].EFSDL, dsp_out_vol[17].EFPAN, mixl, mixr);
++	}
+ 
+ 	DSPData->EXTS[0] = EXTS0L;
+ 	DSPData->EXTS[1] = EXTS0R;
+@@ -1630,6 +1664,10 @@ void AICA_Sample()
+ 	mixl = std::clamp(mixl, -32768, 32767);
+ 	mixr = std::clamp(mixr, -32768, 32767);
+ 
++#ifdef FC_TEST
++	testSoundHash = (testSoundHash ^ (u32)(mixr * 65537 + mixl)) * 1099511628211ull;
++	testSoundCount += mixl != 0 || mixr != 0;
++#endif
+ 	WriteSample(mixr, mixl);
+ }
+ 
+@@ -1715,6 +1753,10 @@ void deserialize(Deserializer& deser)
+ 		deser >> channel.lfo.state;
+ 		channel.UpdateLFO(true);
+ 		deser >> channel.enabled;
++		if (channel.enabled)
++			channel.enable();
++		else
++			ChannelEx::EnabledChans &= ~(1ull << (&channel - ChannelEx::Chans));
+ 		channel.quiet = false;
+ 	}
+ 	beep.deserialize(deser);
+diff --git a/core/hw/pvr/Renderer_if.cpp b/core/hw/pvr/Renderer_if.cpp
+index 09e5e24..330320c 100644
+--- a/core/hw/pvr/Renderer_if.cpp
++++ b/core/hw/pvr/Renderer_if.cpp
+@@ -10,8 +10,19 @@
+ #include "hw/sh4/sh4_core.h"
+ #include "hw/sh4/sh4_sched.h"
+ #include "profiler/fc_profiler.h"
++#include "hw/sh4/sh4_idle.h"
++#include "hw/sh4/sh4_sched.h"
+ #include "network/ggpo.h"
+ 
++#ifdef FC_TEST
++namespace aica::sgc { extern u64 testSoundHash; extern u32 testSoundCount; }
++#include "hw/sh4/sh4_mem.h"
++#include "hw/pvr/pvr_mem.h"
++#include "hw/aica/aica_if.h"
++#include "hw/mem/addrspace.h"
++#endif
++#include <atomic>
++#include <chrono>
+ #include <mutex>
+ #include <deque>
+ 
+@@ -35,6 +46,48 @@ u32 fb_watch_addr_end;
+ bool fb_dirty;
+ 
+ static bool pend_rend;
++
++// Frame skipping when the frontend runs one vblank at a time (VblankPacing)
++static std::atomic<bool> frontendLate;
++static double emuWaitMs;	// this vblank
++static double emuWaitAvg;	// over the last ones
++
++// Counts the time the emu thread spends waiting for the renderer
++class EmuWaitTimer
++{
++	using clock = std::chrono::steady_clock;
++	const clock::time_point start = clock::now();
++public:
++	~EmuWaitTimer() {
++		emuWaitMs += std::chrono::duration<double, std::milli>(clock::now() - start).count();
++	}
++};
++
++void rend_set_frontend_late(bool late) {
++	frontendLate = late;
++}
++
++void rend_wait_frame_finished(cResetEvent& event)
++{
++	EmuWaitTimer _;
++	event.Wait();
++}
++
++bool rend_skip_late_frame()
++{
++	static int skipped;
++	// Leaving out a picture doesn't help if the SH4 is what takes too long
++	const bool rendererIsSlow = emuWaitAvg > 1.0;
++	const int maxSkipped = config::AutoSkipFrame == 1 ? 1 : 3;
++	if (config::AutoSkipFrame != 0 && frontendLate && skipped < maxSkipped
++			&& (rendererIsSlow || config::AutoSkipFrame == 2))
++	{
++		skipped++;
++		return true;
++	}
++	skipped = 0;
++	return false;
++}
+ static bool rendererEnabled = true;
+ 
+ static bool presented;
+@@ -616,11 +669,112 @@ int rend_end_render(int tag, int cycles, int jitter, void *arg)
+ 		asic_RaiseInterrupt(holly_RENDER_DONE_vd);
+ 	}
+ 	if (pend_rend && config::ThreadedRendering)
++	{
++		EmuWaitTimer _;
+ 		renderEnd.Wait();
++	}
+ 
+ 	return 0;
+ }
+ 
++// When the host can't keep up, everything gets late, the sound first. Rather let the SH4 do less
++// work per second, just as much as needed: the game then draws fewer pictures, as it does on the
++// real machine when a scene is too much for it, but it runs at the right speed.
++static void adaptSh4Speed()
++{
++	using clock = std::chrono::steady_clock;
++	constexpr double MaxSlowdown = 2.2;
++	static clock::time_point last;
++	static double load, lastCpu, slowdown = 1.0, sum, sumLoad;
++	static u64 lastSkipped, lastNow;
++	static int count;
++
++#ifdef FC_TEST
++	// FC_HASH=N: always the same speed, and checksums of the machine's state every N pictures
++	static const int hashEvery = getenv("FC_HASH") ? atoi(getenv("FC_HASH")) : 0;
++	if (hashEvery > 0)
++	{
++		if (++count % hashEvery == 0)
++		{
++			auto sum = [](const void *p, size_t size) {
++				u64 h = 1469598103934665603ull;
++				for (size_t i = 0; i < size / 8; i++)
++					h = (h ^ ((const u64 *)p)[i]) * 1099511628211ull;
++				return (unsigned long long)h;
++			};
++			Sh4Context c = Sh4cntx;
++			c.jdyn = 0;
++			c.doSqWrite = nullptr;
++			NOTICE_LOG(PVR, "HASH %d pc %08x now %llu ram %016llx vram %016llx aram %016llx regs %016llx snd %016llx %u", count, c.pc,
++					(unsigned long long)sh4_sched_now64(), sum(&mem_b[0], RAM_SIZE), sum(&vram[0], VRAM_SIZE),
++					sum(&aica::aica_ram[0], ARAM_SIZE), sum(&c, sizeof(c)),
++					(unsigned long long)aica::sgc::testSoundHash, aica::sgc::testSoundCount);
++			if (getenv("FC_DUMP") && count == hashEvery)
++			{
++				FILE *f = fopen(getenv("FC_DUMP"), "wb");
++				fwrite(&mem_b[0], 1, RAM_SIZE, f);
++				fwrite(&vram[0], 1, VRAM_SIZE, f);
++				fwrite(&c, 1, sizeof(c), f);
++				fclose(f);
++			}
++		}
++		return;
++	}
++#endif
++	const clock::time_point now = clock::now();
++	const double period = SPG_CONTROL.isPAL() ? 20.0 : 16.68;
++	const double elapsed = std::chrono::duration<double, std::milli>(now - last).count();
++	last = now;
++#ifdef CLOCK_THREAD_CPUTIME_ID
++	timespec ts;
++	clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
++	const double cpu = ts.tv_sec * 1000.0 + ts.tv_nsec / 1000000.0;
++#else
++	const double cpu = lastCpu + elapsed - emuWaitMs;
++#endif
++	if (!config::AutoSh4Clock || settings.input.fastForwardMode)
++		slowdown = 1.0;
++	else if (elapsed < 100)	// else it was paused
++	{
++		// Only this thread's own work counts: when it waits for the renderer, a slower SH4 doesn't help
++		load += (std::min(cpu - lastCpu, elapsed) / period - load) / 8;
++#ifdef FC_TEST
++		static const bool oldWay = getenv("FC_OLDCTL") != nullptr;
++		if (oldWay)
++		{
++		if (load > 0.92 || (frontendLate && load > 0.86))
++			slowdown = std::min(slowdown * 1.03, MaxSlowdown);
++		else if (load < 0.87)
++			slowdown = std::max(slowdown * (load < 0.80 ? 0.99 : 0.999), 1.0);
++		}
++		else
++#endif
++		{
++		// Use nearly all of the host's core, whatever the game does: going up as carefully as down would leave
++		// a quarter of it unused in games that need more for some pictures than for others
++		const double target = frontendLate ? 0.86 : 0.91;
++		slowdown *= 1.0 + std::clamp((load / target - 1.0) * 0.08, -0.02, 0.03);
++		slowdown = std::clamp(slowdown, 1.0, MaxSlowdown);
++		}
++	}
++	lastCpu = cpu;
++	sh4_slice_time = (int)(SH4_TIMESLICE * slowdown);
++
++	sum += slowdown;
++	sumLoad += load;
++	if (++count == 1500)
++	{
++		const u64 skipped = sh4_idle_skipped_cycles(), cycles = sh4_sched_now64();
++		NOTICE_LOG(PVR, "SH4 at %d MHz on average, host CPU load %d%%, waiting %d%% of the time", (int)(200 * count / sum),
++				(int)(sumLoad * 100 / count), (int)((skipped - lastSkipped) * 100 / std::max<u64>(cycles - lastNow, 1)));
++		lastSkipped = skipped;
++		lastNow = cycles;
++		count = 0;
++		sum = 0;
++		sumLoad = 0;
++	}
++}
++
+ void rend_vblank()
+ {
+ 	if (config::EmulateFramebuffer
+@@ -642,8 +796,16 @@ void rend_vblank()
+ 	emu.vblank();
+ 	swapIntervalDetector.vblank();
+ 	if (config::VblankPacing && config::ThreadedRendering)
++	{
+ 		// Only one can be queued, so the emu thread waits here for the frontend
+-		pvrQueue.enqueue(PvrMessageQueue::VBlank);
++		{
++			EmuWaitTimer _;
++			pvrQueue.enqueue(PvrMessageQueue::VBlank);
++		}
++		adaptSh4Speed();
++		emuWaitAvg += (emuWaitMs - emuWaitAvg) / 16;
++		emuWaitMs = 0;
++	}
+ }
+ 
+ void check_framebuffer_write()
+diff --git a/core/hw/pvr/Renderer_if.h b/core/hw/pvr/Renderer_if.h
+index 5fdb5de..5b78dda 100644
+--- a/core/hw/pvr/Renderer_if.h
++++ b/core/hw/pvr/Renderer_if.h
+@@ -20,6 +20,9 @@ void rend_disable_rollback();
+ void rend_start_rollback();
+ void rend_allow_rollback();
+ void rend_enable_renderer(bool enabled);
++void rend_set_frontend_late(bool late);
++bool rend_skip_late_frame();
++void rend_wait_frame_finished(cResetEvent& event);
+ bool rend_is_enabled();
+ void rend_serialize(Serializer& ser);
+ void rend_deserialize(Deserializer& deser);
+diff --git a/core/hw/pvr/ta_ctx.cpp b/core/hw/pvr/ta_ctx.cpp
+index 379dc38..2a38d7a 100644
+--- a/core/hw/pvr/ta_ctx.cpp
++++ b/core/hw/pvr/ta_ctx.cpp
+@@ -56,6 +56,15 @@ bool QueueRender(TA_context* ctx)
+ 		RenderCount++;
+ 		if (RenderCount % (config::SkipFrame + 1) != 0)
+ 			skipFrame = true;
++		else if (config::ThreadedRendering && config::VblankPacing)
++		{
++			// The frontend keeps the time. Other textures may be made from this one, so only
++			// whole pictures are left out.
++			if (!ctx->rend.isRTT && rend_skip_late_frame())
++				skipFrame = true;
++			else if (rqueue != nullptr)
++				rend_wait_frame_finished(frame_finished);
++		}
+ 		else if (config::ThreadedRendering && rqueue != nullptr
+ 				&& (config::AutoSkipFrame == 0 || (config::AutoSkipFrame == 1 && SH4FastEnough)))
+ 			// The previous render hasn't completed yet so we wait.
+diff --git a/core/hw/sh4/CMakeLists.txt b/core/hw/sh4/CMakeLists.txt
+index e112588..01319d2 100644
+--- a/core/hw/sh4/CMakeLists.txt
++++ b/core/hw/sh4/CMakeLists.txt
+@@ -15,6 +15,8 @@ target_sources(${PROJECT_NAME} PRIVATE
+         fsca-table.h
+         interpr/sh4_fpu.cpp
+         interpr/sh4_interpreter.cpp
++        sh4_idle.cpp
++        sh4_idle.h
+         interpr/sh4_opcodes.cpp
+         interpr/sh4_opcodes.h
+         modules/bsc.cpp
+diff --git a/core/hw/sh4/dyna/driver.cpp b/core/hw/sh4/dyna/driver.cpp
+index 2c41f45..467a75c 100644
+--- a/core/hw/sh4/dyna/driver.cpp
++++ b/core/hw/sh4/dyna/driver.cpp
+@@ -18,7 +18,12 @@
+ constexpr u32 CODE_SIZE = 10_MB;
+ constexpr u32 TEMP_CODE_SIZE = 1_MB;
+ constexpr u32 FULL_SIZE = CODE_SIZE + TEMP_CODE_SIZE;
+-DECLARE_CODE_CACHE(SH4_TCB, FULL_SIZE)
++// Room to start at a 2 MB boundary: with large pages the TLB holds all of the generated code
++constexpr u32 HUGE_PAGE = 2_MB;
++DECLARE_CODE_CACHE(SH4_TCB, FULL_SIZE + HUGE_PAGE)
++static u8 *codeArea() {
++	return (u8 *)(((uintptr_t)SH4_TCB + HUGE_PAGE - 1) & ~(uintptr_t)(HUGE_PAGE - 1));
++}
+ 
+ static u8* CodeCache;
+ static u8* TempCodeCache;
+@@ -158,7 +163,8 @@ static DynarecCodeEntryPtr compilePC(u32 blockcheck_failures)
+ {
+ 	const u32 pc = Sh4cntx.pc;
+ 
+-	if (codeBuffer.getFreeSpace() < 32_KB || pc == 0x8c0000e0 || pc == 0xac010000 || pc == 0xac008300)
++	// The space is also used by the recompiler for memory accesses that can't be done directly
++	if (codeBuffer.getFreeSpace() < 256_KB || pc == 0x8c0000e0 || pc == 0xac010000 || pc == 0xac008300)
+ 		Sh4Recompiler::Instance->ResetCache();
+ 
+ 	RuntimeBlockInfo* rbi = sh4Dynarec->allocateBlock();
+@@ -356,7 +362,8 @@ void Sh4Recompiler::Init()
+ #ifdef FEAT_NO_RWX_PAGES
+ 	bool rc = virtmem::prepare_jit_block(SH4_TCB, FULL_SIZE, (void**)&CodeCache, &cc_rx_offset);
+ #else
+-	bool rc = virtmem::prepare_jit_block(SH4_TCB, FULL_SIZE, (void**)&CodeCache);
++	virtmem::use_large_pages(codeArea(), FULL_SIZE);
++	bool rc = virtmem::prepare_jit_block(codeArea(), FULL_SIZE, (void**)&CodeCache);
+ #endif
+ 	verify(rc);
+ 	// Ensure the pointer returned is non-null
+@@ -374,7 +381,7 @@ void Sh4Recompiler::Term()
+ 	if (CodeCache != nullptr)
+ 		virtmem::release_jit_block(CodeCache, (u8 *)CodeCache + cc_rx_offset, FULL_SIZE);
+ #else
+-	if (CodeCache != nullptr && CodeCache != SH4_TCB)
++	if (CodeCache != nullptr && CodeCache != codeArea())
+ 		virtmem::release_jit_block(CodeCache, FULL_SIZE);
+ #endif
+ 	CodeCache = nullptr;
+diff --git a/core/hw/sh4/interpr/sh4_interpreter.cpp b/core/hw/sh4/interpr/sh4_interpreter.cpp
+index b6660e4..8aadb3d 100644
+--- a/core/hw/sh4/interpr/sh4_interpreter.cpp
++++ b/core/hw/sh4/interpr/sh4_interpreter.cpp
+@@ -2,6 +2,8 @@
+ 	Highly inefficient and boring interpreter. Nothing special here
+ */
+ 
++#include "../sh4_idle.h"
++#include "cfg/option.h"
+ #include "types.h"
+ 
+ #include "../sh4_interpreter.h"
+@@ -176,13 +178,43 @@ void Sh4Interpreter::ExecuteDelayslot_RTE()
+ 	}
+ }
+ 
++#ifdef FC_TEST
++// Makes this computer as slow as the handheld: FC_SLOW = extra ns for each time slice that the SH4 really runs
++#include <time.h>
++#include <cstdlib>
++static const bool testNoIdle = getenv("FC_NOIDLE") != nullptr;
++static void testSlowHost()
++{
++	static const long extra = getenv("FC_SLOW") ? atol(getenv("FC_SLOW")) : 0;
++	if (extra == 0)
++		return;
++	timespec a, b;
++	clock_gettime(CLOCK_THREAD_CPUTIME_ID, &a);
++	do
++		clock_gettime(CLOCK_THREAD_CPUTIME_ID, &b);
++	while ((b.tv_sec - a.tv_sec) * 1000000000L + b.tv_nsec - a.tv_nsec < extra);
++}
++#endif
++
++// How much time passes for the rest of the machine while the SH4 does SH4_TIMESLICE cycles of work.
++// More than that makes the SH4 a slower one, see adaptSh4Speed().
++int sh4_slice_time = SH4_TIMESLICE;
++
+ // every SH4_TIMESLICE cycles
+ int UpdateSystem_INTC()
+ {
+-	Sh4cntx.sh4_sched_next -= SH4_TIMESLICE;
++#ifdef FC_TEST
++	testSlowHost();
++#endif
++	const int cycles = sh4_slice_time;
++	Sh4cntx.sh4_sched_next -= cycles;
+ 	if (Sh4cntx.sh4_sched_next < 0)
+-		sh4_sched_tick(SH4_TIMESLICE);
+-	if (Sh4cntx.interrupt_pend)
++		sh4_sched_tick(cycles);
++	if (Sh4cntx.interrupt_pend || (config::SkipIdle
++#ifdef FC_TEST
++			&& !testNoIdle
++#endif
++			&& sh4_idle_skip(cycles)))
+ 		return UpdateINTC();
+ 	else
+ 		return 0;
+diff --git a/core/hw/sh4/sh4_core.h b/core/hw/sh4/sh4_core.h
+index 868616d..e6a8df7 100644
+--- a/core/hw/sh4/sh4_core.h
++++ b/core/hw/sh4/sh4_core.h
+@@ -4,6 +4,7 @@
+ #include <cmath>
+ 
+ int UpdateSystem_INTC();
++extern int sh4_slice_time;
+ bool UpdateSR();
+ void setDefaultRoundingMode();
+ 
+diff --git a/core/hw/sh4/sh4_idle.cpp b/core/hw/sh4/sh4_idle.cpp
+new file mode 100644
+index 0000000..9831710
+--- /dev/null
++++ b/core/hw/sh4/sh4_idle.cpp
+@@ -0,0 +1,588 @@
++/*
++	Skips the time in which a game only waits.
++
++	Most games wait for the next vertical blank or for the end of a picture in a small loop that looks at a variable
++	until an interrupt handler changes it. Running such a loop costs the host as much as real work. At the end of a time
++	slice this follows the code from the current block on, without changing anything. When it comes back to the same
++	place with the same registers, and has written nothing new to memory, then nothing can change until the next
++	scheduled event, so the time up to there can pass at once.
++ */
++#include "sh4_idle.h"
++#include "sh4_core.h"
++#include "sh4_interrupts.h"
++#include "sh4_mem.h"
++#include "sh4_sched.h"
++#include "modules/mmu.h"
++#include "hw/holly/sb.h"
++#include "cfg/option.h"
++
++#include <algorithm>
++#include <cstring>
++#include <vector>
++
++static u64 skippedCycles;
++
++namespace
++{
++
++class LoopFollower
++{
++public:
++	// true if the SH4 is in a loop that waits
++	bool follow(const Sh4Context& ctx)
++	{
++		memcpy(r, ctx.r, sizeof(r));
++		pr = ctx.pr;
++		gbr = ctx.gbr;
++		t = ctx.sr.T;
++		pc = ctx.pc;
++		failed = false;
++		readCount = 0;
++		const u32 start = pc;
++		State before = state();
++		int rounds = 0;
++		for (int i = 0; i < MaxOps && !failed; i++)
++		{
++			step();
++			if (pc == start && !failed)
++			{
++				const State now = state();
++				if (!memcmp(&now, &before, sizeof(State)))
++					return true;
++				// the first round may still have started with leftovers
++				if (++rounds == 2)
++					break;
++				before = now;
++			}
++		}
++		return false;
++	}
++
++#ifdef FC_TEST
++	bool one(const Sh4Context& ctx)
++	{
++		memcpy(r, ctx.r, sizeof(r)); pr = ctx.pr; gbr = ctx.gbr; t = ctx.sr.T; pc = ctx.pc; failed = false; readCount = 0;
++		step();
++		return !failed;
++	}
++	bool same(const Sh4Context& ctx) const {
++		return !memcmp(r, ctx.r, sizeof(r)) && pr == ctx.pr && t == ctx.sr.T && pc == ctx.pc;
++	}
++#endif
++
++	// false as soon as something that the loop looks at has changed
++	bool unchanged() const
++	{
++		for (int i = 0; i < readCount; i++)
++			if (memcmp(reads[i].p, &reads[i].value, reads[i].size))
++				return false;
++		return true;
++	}
++
++private:
++	static constexpr int MaxOps = 80;
++	static constexpr int MaxReads = 24;
++
++	struct State {
++		u32 r[16];
++		u32 pr;
++		u32 t;
++	};
++	struct Read {
++		const void *p;
++		u32 value;
++		u32 size;
++	};
++
++	State state() const
++	{
++		State s;
++		memcpy(s.r, r, sizeof(r));
++		s.pr = pr;
++		s.t = t;
++		return s;
++	}
++
++	void *ram(u32 addr, u32 size)
++	{
++		// area 3, not in P4
++		if ((addr & 0x1c000000) != 0x0c000000 || addr >= 0xe0000000 || (addr & (size - 1)) != 0)
++		{
++			failed = true;
++			return nullptr;
++		}
++		return &mem_b[addr & RAM_MASK];
++	}
++
++	// Remembers what is at p
++	void look(const void *p, u32 size)
++	{
++		if (readCount == MaxReads)
++		{
++			failed = true;
++			return;
++		}
++		Read& read = reads[readCount++];
++		read.p = p;
++		read.value = 0;
++		memcpy(&read.value, p, size);
++		read.size = size;
++	}
++
++	template<typename T>
++	u32 load(u32 addr)
++	{
++		if (sizeof(T) == 4 && (addr & 0x1fffffff) == SB_ISTNRM_addr)
++		{
++			// the pending interrupts: reading them has no effect
++			look(&SB_ISTNRM, 4);
++			look(&SB_ISTEXT, 4);
++			look(&SB_ISTERR, 4);
++			return SB_ISTNRM | (SB_ISTERR ? 0x80000000 : 0) | (SB_ISTEXT ? 0x40000000 : 0);
++		}
++		const void *p = ram(addr, sizeof(T));
++		if (failed)
++			return 0;
++		look(p, sizeof(T));
++		T v;
++		memcpy(&v, p, sizeof(T));
++		return (u32)(s32)v;
++	}
++
++	// Only a write of what is there already can be followed: a return address on the stack
++	template<typename T>
++	void store(u32 addr, u32 value)
++	{
++		const void *p = ram(addr, sizeof(T));
++		const T v = (T)value;
++		if (failed || memcmp(p, &v, sizeof(T)))
++		{
++			failed = true;
++			return;
++		}
++		// it must still be there later
++		load<T>(addr);
++	}
++
++	u16 fetch(u32 addr)
++	{
++		const void *p = ram(addr, 2);
++		u16 op = 0;
++		if (!failed)
++			memcpy(&op, p, 2);
++		return op;
++	}
++
++	void step()
++	{
++		u16 op = fetch(pc);
++		if (failed)
++			return;
++		u32 target = 0;
++		bool slot = false;
++		if (!branch(op, target, slot))
++		{
++			execute(op);
++			pc += 2;
++			return;
++		}
++		if (failed)
++			return;
++		if (slot)
++		{
++			op = fetch(pc + 2);
++			u32 t2;
++			bool s2;
++			// literals are relative to the slot here
++			pc += 2;
++			if (failed || branch(op, t2, s2) || usesPr(op))
++				failed = true;
++			else
++				execute(op);
++		}
++		pc = target;
++	}
++
++	// Right after a call the order would matter
++	static bool usesPr(u16 op)
++	{
++		const u16 o = op & 0xf0ff;
++		return o == 0x4022 || o == 0x4026 || o == 0x402a || o == 0x002a;
++	}
++
++	// true if op is a branch
++	bool branch(u16 op, u32& target, bool& slot)
++	{
++		const u32 n = (op >> 8) & 15;
++		slot = true;
++		switch (op >> 12)
++		{
++		case 0x8:
++			if (n != 9 && n != 11 && n != 13 && n != 15)
++				return false;
++			slot = n >= 13;
++			if ((t != 0) == ((n & 2) == 0))
++				target = pc + 4 + (s32)(s8)op * 2;
++			else
++				target = pc + (slot ? 4 : 2);
++			return true;
++		case 0xb:
++			pr = pc + 4;
++			[[fallthrough]];
++		case 0xa:
++			target = pc + 4 + ((s32)((u32)op << 20) >> 19);
++			return true;
++		case 0x4:
++			if ((op & 0xff) == 0x0b)		// jsr
++				target = r[n], pr = pc + 4;
++			else if ((op & 0xff) == 0x2b)	// jmp
++				target = r[n];
++			else
++				return false;
++			return true;
++		case 0x0:
++			if (op == 0x000b)				// rts
++				target = pr;
++			else if ((op & 0xff) == 0x03)	// bsrf
++				target = pc + 4 + r[n], pr = pc + 4;
++			else if ((op & 0xff) == 0x23)	// braf
++				target = pc + 4 + r[n];
++			else
++				return false;
++			return true;
++		default:
++			return false;
++		}
++	}
++
++	void execute(u16 op)
++	{
++		const u32 n = (op >> 8) & 15;
++		const u32 m = (op >> 4) & 15;
++		const u32 d = op & 15;
++		const u32 imm = op & 0xff;
++		switch (op >> 12)
++		{
++		case 0x0:
++			switch (d)
++			{
++			case 0x4: store<s8>(r[0] + r[n], r[m]); return;
++			case 0x5: store<s16>(r[0] + r[n], r[m]); return;
++			case 0x6: store<s32>(r[0] + r[n], r[m]); return;
++			case 0xc: r[n] = load<s8>(r[0] + r[m]); return;
++			case 0xd: r[n] = load<s16>(r[0] + r[m]); return;
++			case 0xe: r[n] = load<s32>(r[0] + r[m]); return;
++			}
++			if (op == 0x0009)
++				;
++			else if (op == 0x0008)
++				t = 0;
++			else if (op == 0x0018)
++				t = 1;
++			else if (imm == 0x12)
++				r[n] = gbr;
++			else if (imm == 0x29)
++				r[n] = t;
++			else if (imm == 0x2a)
++				r[n] = pr;
++			else
++				failed = true;
++			return;
++		case 0x1:
++			store<s32>(r[n] + d * 4, r[m]);
++			return;
++		case 0x2:
++			switch (d)
++			{
++			case 0x0: store<s8>(r[n], r[m]); return;
++			case 0x1: store<s16>(r[n], r[m]); return;
++			case 0x2: store<s32>(r[n], r[m]); return;
++			case 0x4: store<s8>(r[n] - 1, r[m]); r[n] -= 1; return;
++			case 0x5: store<s16>(r[n] - 2, r[m]); r[n] -= 2; return;
++			case 0x6: store<s32>(r[n] - 4, r[m]); r[n] -= 4; return;
++			case 0x8: t = (r[n] & r[m]) == 0; return;
++			case 0x9: r[n] &= r[m]; return;
++			case 0xa: r[n] ^= r[m]; return;
++			case 0xb: r[n] |= r[m]; return;
++			case 0xd: r[n] = (r[n] >> 16) | (r[m] << 16); return;
++			default: failed = true; return;
++			}
++		case 0x3:
++			switch (d)
++			{
++			case 0x0: t = r[n] == r[m]; return;
++			case 0x2: t = r[n] >= r[m]; return;
++			case 0x3: t = (s32)r[n] >= (s32)r[m]; return;
++			case 0x6: t = r[n] > r[m]; return;
++			case 0x7: t = (s32)r[n] > (s32)r[m]; return;
++			case 0x8: r[n] -= r[m]; return;
++			case 0xc: r[n] += r[m]; return;
++			default: failed = true; return;
++			}
++		case 0x4:
++			switch (imm)
++			{
++			case 0x00:
++			case 0x20: t = r[n] >> 31; r[n] <<= 1; return;
++			case 0x01: t = r[n] & 1; r[n] >>= 1; return;
++			case 0x21: t = r[n] & 1; r[n] = (u32)((s32)r[n] >> 1); return;
++			case 0x04: t = r[n] >> 31; r[n] = (r[n] << 1) | t; return;
++			case 0x05: t = r[n] & 1; r[n] = (r[n] >> 1) | (t << 31); return;
++			case 0x08: r[n] <<= 2; return;
++			case 0x18: r[n] <<= 8; return;
++			case 0x28: r[n] <<= 16; return;
++			case 0x09: r[n] >>= 2; return;
++			case 0x19: r[n] >>= 8; return;
++			case 0x29: r[n] >>= 16; return;
++			case 0x10: r[n]--; t = r[n] == 0; return;
++			case 0x11: t = (s32)r[n] >= 0; return;
++			case 0x15: t = (s32)r[n] > 0; return;
++			case 0x22: store<s32>(r[n] - 4, pr); r[n] -= 4; return;
++			case 0x26: pr = load<s32>(r[n]); r[n] += 4; return;
++			case 0x2a: pr = r[n]; return;
++			default: failed = true; return;
++			}
++		case 0x5:
++			r[n] = load<s32>(r[m] + d * 4);
++			return;
++		case 0x6:
++			{
++				const u32 v = r[m];
++				switch (d)
++				{
++				case 0x0: r[n] = load<s8>(v); return;
++				case 0x1: r[n] = load<s16>(v); return;
++				case 0x2: r[n] = load<s32>(v); return;
++				case 0x3: r[n] = v; return;
++				case 0x4: r[m] += 1; r[n] = load<s8>(v); return;
++				case 0x5: r[m] += 2; r[n] = load<s16>(v); return;
++				case 0x6: r[m] += 4; r[n] = load<s32>(v); return;
++				case 0x7: r[n] = ~v; return;
++				case 0x8: r[n] = (v & 0xffff0000) | ((v & 0xff) << 8) | ((v >> 8) & 0xff); return;
++				case 0x9: r[n] = (v << 16) | (v >> 16); return;
++				case 0xb: r[n] = 0 - v; return;
++				case 0xc: r[n] = v & 0xff; return;
++				case 0xd: r[n] = v & 0xffff; return;
++				case 0xe: r[n] = (u32)(s32)(s8)v; return;
++				case 0xf: r[n] = (u32)(s32)(s16)v; return;
++				default: failed = true; return;
++				}
++			}
++		case 0x7:
++			r[n] += (u32)(s32)(s8)imm;
++			return;
++		case 0x8:
++			switch (n)
++			{
++			case 0x0: store<s8>(r[m] + d, r[0]); return;
++			case 0x1: store<s16>(r[m] + d * 2, r[0]); return;
++			case 0x4: r[0] = load<s8>(r[m] + d); return;
++			case 0x5: r[0] = load<s16>(r[m] + d * 2); return;
++			case 0x8: t = r[0] == (u32)(s32)(s8)imm; return;
++			default: failed = true; return;
++			}
++		case 0x9:
++			r[n] = load<s16>(pc + 4 + imm * 2);
++			return;
++		case 0xd:
++			r[n] = load<s32>((pc & ~3) + 4 + imm * 4);
++			return;
++		case 0xe:
++			r[n] = (u32)(s32)(s8)imm;
++			return;
++		case 0xc:
++			switch (n)
++			{
++			case 0x0: store<s8>(gbr + imm, r[0]); return;
++			case 0x1: store<s16>(gbr + imm * 2, r[0]); return;
++			case 0x2: store<s32>(gbr + imm * 4, r[0]); return;
++			case 0x4: r[0] = load<s8>(gbr + imm); return;
++			case 0x5: r[0] = load<s16>(gbr + imm * 2); return;
++			case 0x6: r[0] = load<s32>(gbr + imm * 4); return;
++			case 0x7: r[0] = (pc & ~3) + 4 + imm * 4; return;
++			case 0x8: t = (r[0] & imm) == 0; return;
++			case 0x9: r[0] &= imm; return;
++			case 0xa: r[0] ^= imm; return;
++			case 0xb: r[0] |= imm; return;
++			default: failed = true; return;
++			}
++		default:
++			failed = true;
++			return;
++		}
++	}
++
++	u32 r[16];
++	u32 pr, gbr, t, pc;
++	bool failed;
++	int readCount;
++	Read reads[MaxReads];
++};
++
++}
++
++#ifdef FC_TEST
++#include "sh4_opcode_list.h"
++#include "sh4_interpreter.h"
++#include <cstdlib>
++#include <random>
++// Compares single instructions with the interpreter: all opcodes, random registers and memory
++void sh4_idle_fuzz()
++{
++	LoopFollower f;
++	std::mt19937 g(1);
++	Sh4Context saved = Sh4cntx;
++	Sh4Executor *e = Get_Sh4Interpreter();
++	e->Init();
++	Sh4cntx = saved;
++	Sh4Interpreter::Instance = (Sh4Interpreter *)e;
++	const u32 base = 0x8c800000;
++	std::vector<u8> ram(&mem_b[0x800000], &mem_b[0x801000]);
++	int followed = 0, bad = 0, kinds = 0;
++	for (u32 op = 0; op < 0x10000; op++)
++	{
++		int ok = 0;
++		if ((op & 0xfdff) == 0x8dff)
++			continue;	// jumps to its own slot
++		for (int k = 0; k < 40; k++)
++		{
++			for (int i = 0; i < 0x1000; i += 4)
++			{
++				u32 v = g();
++				if (k & 1) v &= 0xff00ff;
++				memcpy(&mem_b[0x800000 + i], &v, 4);
++			}
++			Sh4Context& c = Sh4cntx;
++			for (int i = 0; i < 16; i++)
++				c.r[i] = k % 4 == 3 ? g() : k % 4 == 2 ? (g() & 0x7fc) : base + 0x400 + (g() & 0x7fc);
++			if (k % 4 == 2)
++				c.r[(op >> 4) & 15] = base + 0x400, c.r[(op >> 8) & 15] = base + 0x800, c.r[0] = g() & 0x1fc;
++			c.pr = base + (g() & 0xffc); c.gbr = base + 0x200; c.sr.T = g() & 1;
++			const u16 slots[] = { 0x0009, 0x7001, 0x6123, 0x4f26, 0x9104, 0xd204 };
++			const u16 o = op, slot = slots[g() % 6];
++			memcpy(&mem_b[0x800100], &o, 2);
++			memcpy(&mem_b[0x800102], &slot, 2);
++			c.pc = base + 0x100;
++			// so that stores can be followed: write what will be written
++			if (!f.one(c))
++				continue;
++			std::vector<u8> before(&mem_b[0x800000], &mem_b[0x801000]);
++			ok++;
++			c.pc += 2;
++			OpPtr[op](&c, op);
++			if ((op & 0xfd00) == 0x8d00 && (op & 0xff) != 0xff && c.pc == base + 0x102)
++			{
++				// not taken: the interpreter does the slot as the next instruction
++				c.pc += 2;
++				OpPtr[slot](&c, slot);
++			}
++			if (!f.same(c) || memcmp(&before[0], &mem_b[0x800000], 0x1000))
++			{
++				if (bad++ < 20)
++					WARN_LOG(SH4, "FUZZ op %04x slot %04x differs", op, slot);
++			}
++		}
++		followed += ok;
++		kinds += ok > 0;
++	}
++	// the same for stores of what is there: every store twice
++	int stores = 0;
++	for (u32 op = 0; op < 0x10000; op++)
++		for (int k = 0; k < 8; k++)
++		{
++			Sh4Context& c = Sh4cntx;
++			for (int i = 0; i < 16; i++)
++				c.r[i] = base + 0x400 + (g() & 0x7f0);
++			c.r[0] = k & 1 ? base + 0x400 + (g() & 0x7f0) : g() & 0x1f0;
++			c.pr = g(); c.gbr = base + 0x200; c.sr.T = g() & 1;
++			const u16 o = op;
++			memcpy(&mem_b[0x800100], &o, 2);
++			c.pc = base + 0x100;
++			const u32 h = op >> 12, l = op & 15, b = op & 0xff, n = (op >> 8) & 15;
++			if (!(h == 1 || (h == 2 && (l < 3 || (l > 3 && l < 7))) || (h == 0 && l > 3 && l < 7) || (h == 4 && b == 0x22) || (h == 8 && n < 2) || (h == 12 && n < 3)))
++				continue;
++			if (h == 0) c.r[0] = g() & 0x1f0;
++			Sh4Context start = c;
++			c.pc += 2;
++			OpPtr[op](&c, op);
++			Sh4Context end = c;
++			if (memcmp(&mem_b[0x800100], &o, 2))
++				continue;
++			c = start;
++			const bool r1 = f.one(c);
++			if (!r1)
++				continue;
++			if (!f.same(end))
++			{
++				if (bad++ < 20)
++					WARN_LOG(SH4, "FUZZ store %04x: followed %d same %d", op, r1, f.same(end));
++			}
++			else
++				stores++;
++		}
++	Sh4Interpreter::Instance = nullptr;
++	Sh4cntx = saved;
++	memcpy(&mem_b[0x800000], &ram[0], 0x1000);
++	NOTICE_LOG(SH4, "FUZZ %d opcodes, %d comparisons, %d stores, %d differ", kinds, followed, stores, bad);
++}
++#endif
++
++bool sh4_idle_skip(int cycles)
++{
++#ifdef FC_TEST
++	static bool fuzzed = getenv("FC_FUZZ") == nullptr;
++	if (!fuzzed)
++	{
++		fuzzed = true;
++		sh4_idle_fuzz();
++	}
++#endif
++	// Where time slices ended. Looking at code that doesn't wait is wasted time, so that is done less and less often.
++	struct Place {
++		u32 pc;
++		u16 fails;
++		u16 pause;
++	};
++	static Place places[256];
++	static LoopFollower follower;
++
++	Sh4Context& ctx = Sh4cntx;
++	Place& place = places[(ctx.pc >> 1) & 255];
++	if (place.pc != ctx.pc)
++	{
++		place = { ctx.pc, 0, 1 };
++		return false;
++	}
++	if (place.pause > 0)
++	{
++		place.pause--;
++		return false;
++	}
++	if (mmu_enabled() || !follower.follow(ctx))
++	{
++		if (place.fails < 9)
++			place.fails++;
++		place.pause = 1 << place.fails;
++		return false;
++	}
++	place.fails = 0;
++
++	while (ctx.interrupt_pend == 0 && ctx.CpuRunning)
++	{
++		// up to the last slice before the next event
++		const int slices = std::max(ctx.sh4_sched_next, 0) / cycles;
++		ctx.sh4_sched_next -= slices * cycles;
++		skippedCycles += (u64)slices * cycles;
++		ctx.sh4_sched_next -= cycles;
++		skippedCycles += cycles;
++		if (ctx.sh4_sched_next < 0)
++			sh4_sched_tick(cycles);
++		if (!follower.unchanged())
++			break;
++	}
++	return ctx.interrupt_pend != 0;
++}
++
++u64 sh4_idle_skipped_cycles() {
++	return skippedCycles;
++}
+diff --git a/core/hw/sh4/sh4_idle.h b/core/hw/sh4/sh4_idle.h
+new file mode 100644
+index 0000000..871e6bc
+--- /dev/null
++++ b/core/hw/sh4/sh4_idle.h
+@@ -0,0 +1,8 @@
++#pragma once
++#include "types.h"
++
++// To be called at the end of a time slice of so many cycles, with pc at the start of a block.
++// Lets the time pass while the game only waits. Returns true if an interrupt is pending then.
++bool sh4_idle_skip(int cycles);
++// How many cycles have been skipped since the start
++u64 sh4_idle_skipped_cycles();
+diff --git a/core/linux/context.cpp b/core/linux/context.cpp
+index 461ff26..cb8150c 100644
+--- a/core/linux/context.cpp
++++ b/core/linux/context.cpp
+@@ -63,19 +63,24 @@ static void context_segfault(host_context_t* hostctx, void* segfault_ctx)
+ #elif HOST_CPU == CPU_ARM64
+ 	#if defined(__APPLE__)
+ 		bicopy<ToSegfault>(hostctx->pc, MCTX(->__ss.__pc));
+-		bicopy<ToSegfault>(hostctx->x0, MCTX(->__ss.__x[0]));
++		for (int i = 0; i < 29; i++)
++			bicopy<ToSegfault>(hostctx->x[i], MCTX(->__ss.__x[i]));
+ 	#elif defined(__FreeBSD__)
+ 		bicopy<ToSegfault>(hostctx->pc, MCTX(.mc_gpregs.gp_elr));
+-		bicopy<ToSegfault>(hostctx->x0, MCTX(.mc_gpregs.gp_x[0]));
++		for (int i = 0; i < 30; i++)
++			bicopy<ToSegfault>(hostctx->x[i], MCTX(.mc_gpregs.gp_x[i]));
+ 	#elif defined(__NetBSD__)
+ 		bicopy<ToSegfault>(hostctx->pc, MCTX(.__gregs[_REG_ELR]));
+-		bicopy<ToSegfault>(hostctx->x0, MCTX(.__gregs[_REG_X0]));
++		for (int i = 0; i < 31; i++)
++			bicopy<ToSegfault>(hostctx->x[i], MCTX(.__gregs[_REG_X0 + i]));
+ 	#elif defined(__OpenBSD__)
+ 		bicopy<ToSegfault>(hostctx->pc, MCTX(->sc_elr));
+-		bicopy<ToSegfault>(hostctx->x0, MCTX(->sc_x[0]));
++		for (int i = 0; i < 30; i++)
++			bicopy<ToSegfault>(hostctx->x[i], MCTX(->sc_x[i]));
+  	#else
+  		bicopy<ToSegfault>(hostctx->pc, MCTX(.pc));
+- 		bicopy<ToSegfault>(hostctx->x0, MCTX(.regs[0]));
++ 		for (int i = 0; i < 31; i++)
++ 			bicopy<ToSegfault>(hostctx->x[i], MCTX(.regs[i]));
+  	#endif
+ #elif HOST_CPU == CPU_X86
+ 	#if defined(__FreeBSD__)
+diff --git a/core/linux/posix_vmem.cpp b/core/linux/posix_vmem.cpp
+index dfec4c8..9e79b07 100644
+--- a/core/linux/posix_vmem.cpp
++++ b/core/linux/posix_vmem.cpp
+@@ -86,6 +86,15 @@ bool region_set_exec(void *start, size_t len)
+ 	return true;
+ }
+ 
++void use_large_pages(void *start, size_t len)
++{
++#if defined(__linux__) && defined(MADV_HUGEPAGE)
++	void *p = mmap(start, len, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0);
++	verify(p == start);
++	madvise(start, len, MADV_HUGEPAGE);
++#endif
++}
++
+ static void *mem_region_reserve(void *start, size_t len)
+ {
+ 	void *p = mmap(start, len, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
+@@ -125,8 +134,8 @@ static int allocate_shared_filemem(unsigned size)
+ 	fd = ashmem_create_region("RAM", size);
+ #else
+ 	#if !defined(__APPLE__)
+-		fd = shm_open("/dcnzorz_mem", O_CREAT | O_EXCL | O_RDWR, S_IREAD | S_IWRITE);
+-		shm_unlink("/dcnzorz_mem");
++		// Unlike /dev/shm, this can have large pages if transparent_hugepage/shmem_enabled says so
++		fd = memfd_create("dcnzorz_mem", MFD_CLOEXEC);
+ 	#endif
+ 
+ 	// if shmem does not work (or using OSX) fallback to a regular file on disk
+@@ -154,6 +163,7 @@ static int allocate_shared_filemem(unsigned size)
+ // Implement vmem initialization for RAM, ARAM, VRAM and SH4 context, fpcb etc.
+ 
+ int vmem_fd = -1;
++constexpr size_t LARGE_PAGE = 2_MB;
+ static void *reserved_base;
+ static size_t reserved_size;
+ 
+@@ -169,16 +179,16 @@ bool init(void **vmem_base_addr, void **sh4rcb_addr, size_t ramSize)
+ 		return false;
+ 
+ 	// Now try to allocate a contiguous piece of memory.
+-	reserved_size = 512_MB + sizeof(Sh4RCB) + ARAM_SIZE_MAX + 0x10000;
++	reserved_size = 512_MB + sizeof(Sh4RCB) + ARAM_SIZE_MAX + LARGE_PAGE;
+ 	reserved_base = mem_region_reserve(NULL, reserved_size);
+ 	if (!reserved_base) {
+ 		close(vmem_fd);
+ 		return false;
+ 	}
+ 
+-	// Align pointer to 64KB too, some Linaro bug (no idea but let's just be safe I guess).
+-	uintptr_t ptrint = (uintptr_t)reserved_base;
+-	ptrint = (ptrint + 0x10000 - 1) & (~0xffff);
++	// Align the emulated memory so that large pages fit
++	uintptr_t ptrint = (uintptr_t)reserved_base + sizeof(Sh4RCB);
++	ptrint = ((ptrint + LARGE_PAGE - 1) & ~(uintptr_t)(LARGE_PAGE - 1)) - sizeof(Sh4RCB);
+ 	*sh4rcb_addr = (void*)ptrint;
+ 	*vmem_base_addr = (void*)(ptrint + sizeof(Sh4RCB));
+ 	const size_t fpcb_size = sizeof(((Sh4RCB *)NULL)->fpcb);
+@@ -241,6 +251,11 @@ void create_mappings(const Mapping *vmem_maps, unsigned nummaps) {
+ 			void *p = mem_region_map_file((void*)(uintptr_t)vmem_fd, &addrspace::ram_base[offset],
+ 					vmem_maps[i].memsize, vmem_maps[i].memoffset, vmem_maps[i].allow_writes);
+ 			verify(p != nullptr);
++#ifdef MADV_HUGEPAGE
++			// Not for textures: single pages of those are write-protected all the time
++			if (vmem_maps[i].start_address == 0x0C000000)
++				madvise(p, vmem_maps[i].memsize, MADV_HUGEPAGE);
++#endif
+ 		}
+ 	}
+ }
+diff --git a/core/oslib/host_context.h b/core/oslib/host_context.h
+index 535207f..d50ed54 100644
+--- a/core/oslib/host_context.h
++++ b/core/oslib/host_context.h
+@@ -19,6 +19,6 @@ struct host_context_t {
+ #elif HOST_CPU == CPU_ARM
+ 	u32 reg[15];
+ #elif HOST_CPU == CPU_ARM64
+-	u64 x0;
++	u64 x[31];
+ #endif
+ };
+diff --git a/core/oslib/virtmem.h b/core/oslib/virtmem.h
+index a5fc72c..644dfdc 100644
+--- a/core/oslib/virtmem.h
++++ b/core/oslib/virtmem.h
+@@ -16,6 +16,9 @@
+ namespace virtmem
+ {
+ 
++// Replaces a private memory area with an empty one made of large pages, as far as the system has them
++void use_large_pages(void *start, size_t len);
++
+ struct Mapping {
+ 	u64 start_address, end_address;
+ 	u64 memoffset, memsize;
+diff --git a/core/rec-ARM64/arm64_sched.h b/core/rec-ARM64/arm64_sched.h
+new file mode 100644
+index 0000000..10ead97
+--- /dev/null
++++ b/core/rec-ARM64/arm64_sched.h
+@@ -0,0 +1,558 @@
++/*
++	This file is part of Flycast.
++
++    Flycast is free software: you can redistribute it and/or modify
++    it under the terms of the GNU General Public License as published by
++    the Free Software Foundation, either version 2 of the License, or
++    (at your option) any later version.
++
++    Flycast is distributed in the hope that it will be useful,
++    but WITHOUT ANY WARRANTY; without even the implied warranty of
++    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++    GNU General Public License for more details.
++
++    You should have received a copy of the GNU General Public License
++    along with Flycast.  If not, see <https://www.gnu.org/licenses/>.
++ */
++#pragma once
++#include "types.h"
++#include <algorithm>
++#include <array>
++#include <vector>
++
++// Changes the order of the instructions of a compiled block, so that an in-order processor (Cortex-A53, A55...)
++// does something useful while it waits for a load or a floating point operation.
++//
++// Works on the machine code. Only the instructions that the recompiler uses often are known here. Any other
++// one (branch, call, vector operation...) stays where it is and nothing is moved across it.
++//
++// - x28 is the sh4 context. The sh4 registers in it can be accessed in any order, as long as the accesses don't overlap.
++// - x27 is the sh4 address space. These accesses keep their order since they can be to hardware registers.
++//   If the access isn't possible, it's replaced by a branch to a stub that calls a function, see
++//   Arm64Dynarec::rewrite(). So no scratch register can be in use during these, and the calculation of
++//   the host address must stay just before the access.
++class Arm64Scheduler
++{
++public:
++	// Marks an instruction loading a float constant: MARK | index << 5 | register. To be replaced after run().
++	static constexpr u32 FloatConstMark = 0xDE000000;
++
++	// The sh4 registers must be in [regStart, regEnd[ or at regT in the context
++	Arm64Scheduler(u32 regStart, u32 regEnd, u32 regT)
++		: regStart(regStart), regEnd(regEnd), regT(regT) {}
++
++	void run(u32 *code, u32 count)
++	{
++		findBranchTargets(code, count);
++		units.clear();
++		u32 start = 0;
++		u32 i = 0;
++		while (i < count)
++		{
++			Unit unit;
++			if (isTarget[i] && !units.empty())
++			{
++				schedule(code + start);
++				units.clear();
++			}
++			if (!decodeUnit(code, i, count, unit))
++			{
++				schedule(code + start);
++				units.clear();
++				i++;
++				continue;
++			}
++			if (units.empty())
++				start = i;
++			units.push_back(unit);
++			i += unit.size;
++			if (units.size() == MaxUnits)
++			{
++				schedule(code + start);
++				units.clear();
++			}
++		}
++		schedule(code + start);
++		units.clear();
++	}
++
++private:
++	static constexpr u32 MaxUnits = 256;
++	static constexpr u64 Flags = 1ull << 31;	// instead of xzr
++	static constexpr u64 Scratch = 0x4007FFFFull 			// x0-x18, x30
++			| (0xFFFF00FFull << 32);						// v0-v7, v16-v31
++
++	enum Pipe : u8 { Alu, LoadStore, Fp };
++
++	struct Unit
++	{
++		u32 code[3];
++		u8 size = 1;
++		Pipe pipe = Alu;
++		u8 latency = 1;
++		u8 busy = 0;		// the pipe can't be used during these cycles
++		bool guest = false;
++		u8 ctxSize = 0;
++		bool ctxWrite = false;
++		u16 ctxOffset = 0;
++		u64 defs = 0;		// x0-x30, flags, v0-v31
++		u64 uses = 0;
++		u64 accu = 0;		// used later than the other ones
++	};
++
++	struct Edge
++	{
++		u16 to;
++		u8 latency;
++	};
++
++	static u64 X(u32 reg) { return reg == 31 ? 0 : 1ull << reg; }
++	static u64 V(u32 reg) { return 1ull << (32 + reg); }
++
++	void findBranchTargets(const u32 *code, u32 count)
++	{
++		isTarget.assign(count + 1, false);
++		for (u32 i = 0; i < count; i++)
++		{
++			const u32 w = code[i];
++			s32 offset;
++			if ((w & 0x7C000000) == 0x14000000)			// b, bl
++				offset = (s32)(w << 6) >> 6;
++			else if ((w & 0xFF000010) == 0x54000000		// b.cond
++					|| (w & 0x7E000000) == 0x34000000)	// cbz, cbnz
++				offset = (s32)(w << 8) >> 13;
++			else if ((w & 0x7E000000) == 0x36000000)	// tbz, tbnz
++				offset = (s32)(w << 13) >> 18;
++			else
++				continue;
++			const s64 target = (s64)i + offset;
++			if (target >= 0 && target <= (s64)count)
++				isTarget[target] = true;
++		}
++	}
++
++	// Can be 2 or 3 instructions that must stay together
++	bool decodeUnit(const u32 *code, u32 i, u32 count, Unit& unit)
++	{
++		unit.code[0] = code[i];
++		if ((code[i] & 0xFFFFFC00) == 0xD3407000)
++		{
++			// ubfx xT, xN, #0, #29
++			const u32 tmp = code[i] & 31;
++			const u32 vaddr = (code[i] >> 5) & 31;
++			if (i + 1 < count && !isTarget[i + 1] && decodeGuestAccess(code[i + 1], tmp, unit))
++			{
++				unit.code[1] = code[i + 1];
++				unit.size = 2;
++			}
++			else if (i + 2 < count && !isTarget[i + 1] && !isTarget[i + 2]
++					&& code[i + 1] == (0x8B000000 | (tmp << 16) | (27 << 5) | tmp)	// add xT, x27, xT
++					&& decodeGuestPair(code[i + 2], tmp, unit))
++			{
++				unit.code[1] = code[i + 1];
++				unit.code[2] = code[i + 2];
++				unit.size = 3;
++			}
++			else
++				return decode(code[i], unit);
++			unit.uses |= X(vaddr);
++			unit.defs |= Scratch | Flags;
++			return true;
++		}
++		// Known to be ram: no stub in this case
++		if (decodeGuestAccess(code[i], (code[i] >> 16) & 31, unit))
++			return true;
++		return decode(code[i], unit);
++	}
++
++	// ldr/str reg, [x27, xM]
++	static bool decodeGuestAccess(u32 w, u32 indexReg, Unit& unit)
++	{
++		if ((w & 0x3B20FC00) != 0x38206800 || ((w >> 5) & 31) != 27 || ((w >> 16) & 31) != indexReg)
++			return false;
++		const u32 rt = w & 31;
++		const u32 opc = (w >> 22) & 3;
++		const bool fp = (w >> 26) & 1;
++		if (fp && opc >= 2)
++			return false;
++		unit.guest = true;
++		unit.pipe = LoadStore;
++		unit.uses |= X(27) | X(indexReg);
++		const u64 reg = fp ? V(rt) : X(rt);
++		if (opc == 0) {
++			unit.accu |= reg;
++		}
++		else {
++			unit.defs |= reg;
++			unit.latency = fp ? 4 : 3;
++		}
++		return true;
++	}
++
++	// ldp/stp s, s, [xN]
++	static bool decodeGuestPair(u32 w, u32 baseReg, Unit& unit)
++	{
++		const bool load = (w & 0xFFFF8000) == 0x2D400000;
++		if ((!load && (w & 0xFFFF8000) != 0x2D000000) || ((w >> 5) & 31) != baseReg)
++			return false;
++		unit.guest = true;
++		unit.pipe = LoadStore;
++		unit.uses |= X(27);
++		const u64 regs = V(w & 31) | V((w >> 10) & 31);
++		if (load) {
++			unit.defs |= regs;
++			unit.latency = 4;
++		}
++		else {
++			unit.accu |= regs;
++		}
++		return true;
++	}
++
++	bool decode(const u32 w, Unit& unit) const
++	{
++		const u32 rd = w & 31;
++		const u32 rn = (w >> 5) & 31;
++		const u32 rm = (w >> 16) & 31;
++		const u32 ra = (w >> 10) & 31;
++		const u32 opc = (w >> 29) & 3;
++
++		if ((w & 0x1F800000) == 0x11000000)			// add, sub immediate
++		{
++			const bool setFlags = w & (1 << 29);
++			if (rn == 31 || (rd == 31 && !setFlags))
++				return false;	// sp
++			unit.uses = X(rn);
++			unit.defs = X(rd) | (setFlags ? Flags : 0);
++			return true;
++		}
++		if ((w & 0x1F800000) == 0x12000000)			// and, orr, eor, ands immediate
++		{
++			if (rd == 31 && opc != 3)
++				return false;	// sp
++			unit.uses = X(rn);
++			unit.defs = X(rd) | (opc == 3 ? Flags : 0);
++			return true;
++		}
++		if ((w & 0x1F800000) == 0x12800000)			// movn, movz, movk
++		{
++			if (opc == 1)
++				return false;
++			unit.uses = opc == 3 ? X(rd) : 0;
++			unit.defs = X(rd);
++			return true;
++		}
++		if ((w & 0x1F800000) == 0x13000000)			// sbfm, bfm, ubfm
++		{
++			if (opc == 3)
++				return false;
++			unit.uses = X(rn) | (opc == 1 ? X(rd) : 0);
++			unit.defs = X(rd);
++			unit.latency = 2;
++			return true;
++		}
++		if ((w & 0x7FA00000) == 0x13800000)			// extr
++		{
++			unit.uses = X(rn) | X(rm);
++			unit.defs = X(rd);
++			unit.latency = 2;
++			return true;
++		}
++		if ((w & 0x1F000000) == 0x0A000000)			// and, orr, eor, ands... shifted register
++		{
++			unit.uses = X(rn) | X(rm);
++			unit.defs = X(rd) | (opc == 3 ? Flags : 0);
++			unit.latency = (w & 0xFC00) != 0 ? 2 : 1;
++			return true;
++		}
++		if ((w & 0x1F200000) == 0x0B000000)			// add, sub shifted register
++		{
++			unit.uses = X(rn) | X(rm);
++			unit.defs = X(rd) | (w & (1 << 29) ? Flags : 0);
++			unit.latency = (w & 0xFC00) != 0 ? 2 : 1;
++			return true;
++		}
++		if ((w & 0x1FE0FC00) == 0x1A000000)			// adc, sbc
++		{
++			unit.uses = X(rn) | X(rm) | Flags;
++			unit.defs = X(rd) | (w & (1 << 29) ? Flags : 0);
++			return true;
++		}
++		if ((w & 0x3FE00800) == 0x1A800000)			// csel, csinc, csinv, csneg
++		{
++			unit.uses = X(rn) | X(rm) | Flags;
++			unit.defs = X(rd);
++			return true;
++		}
++		if ((w & 0x7FE00000) == 0x1AC00000)			// 2 sources: div, shifts
++		{
++			unit.uses = X(rn) | X(rm);
++			unit.defs = X(rd);
++			unit.latency = (w & 0xF800) == 0x0800 ? 20 : 2;
++			return true;
++		}
++		if ((w & 0x7FFF0000) == 0x5AC00000)			// 1 source: rev, clz, ...
++		{
++			unit.uses = X(rn);
++			unit.defs = X(rd);
++			unit.latency = 2;
++			return true;
++		}
++		if ((w & 0x7F000000) == 0x1B000000)			// madd, msub, smull, umull, ...
++		{
++			unit.uses = X(rn) | X(rm) | X(ra);
++			unit.defs = X(rd);
++			unit.latency = 4;
++			return true;
++		}
++		if ((w & 0x3B000000) == 0x39000000)			// ldr, str [xN, #imm]
++		{
++			if (rn != 28)
++				return false;
++			const bool fp = (w >> 26) & 1;
++			const u32 scale = w >> 30;
++			const u32 mode = (w >> 22) & 3;
++			if ((fp && mode >= 2) || scale < 2 || (!fp && mode >= 2))
++				return false;
++			const u32 offset = ((w >> 10) & 0xFFF) << scale;
++			const u32 size = 1 << scale;
++			if ((offset < regStart || offset + size > regEnd) && (offset != regT || size != 4))
++				return false;
++			unit.pipe = LoadStore;
++			unit.ctxOffset = offset;
++			unit.ctxSize = size;
++			unit.uses = X(28);
++			const u64 reg = fp ? V(rd) : X(rd);
++			if (mode == 0) {
++				unit.ctxWrite = true;
++				unit.accu = reg;
++			}
++			else {
++				unit.defs = reg;
++				unit.latency = fp ? 4 : 3;
++			}
++			return true;
++		}
++		if ((w & 0xFF000000) == FloatConstMark)
++		{
++			unit.pipe = LoadStore;
++			unit.defs = V(rd);
++			unit.latency = 4;
++			return true;
++		}
++		if ((w & 0xFFFFFFE0) == 0x0F000400)			// movi vD.2s, #0
++		{
++			unit.pipe = Fp;
++			unit.defs = V(rd);
++			unit.latency = 2;
++			return true;
++		}
++		// Single precision only from here
++		if ((w & 0xFF000000) == 0x1F000000)			// fmadd, fmsub, fnmadd, fnmsub
++		{
++			if (w & 0x00C00000)
++				return false;
++			unit.pipe = Fp;
++			unit.uses = V(rn) | V(rm);
++			unit.accu = V(ra);
++			unit.defs = V(rd);
++			unit.latency = 8;
++			return true;
++		}
++		if ((w & 0xFFE00000) != 0x1E200000)
++			return false;
++		if ((w & 0xFC00) == 0)						// between float and int
++		{
++			const u32 opcode = (w >> 16) & 7;
++			unit.pipe = Fp;
++			unit.latency = 4;
++			if (opcode == 2 || opcode == 3 || opcode == 7) {
++				unit.uses = X(rn);
++				unit.defs = V(rd);
++			}
++			else {
++				unit.uses = V(rn);
++				unit.defs = X(rd);
++			}
++			return true;
++		}
++		if ((w & 0x7C00) == 0x4000)					// fmov, fabs, fneg, fsqrt, fcvt...
++		{
++			const u32 opcode = (w >> 15) & 0x3F;
++			if (opcode > 3)
++				return false;
++			unit.pipe = Fp;
++			unit.uses = V(rn);
++			unit.defs = V(rd);
++			unit.latency = opcode == 3 ? 13 : 4;
++			unit.busy = opcode == 3 ? 10 : 0;
++			return true;
++		}
++		if ((w & 0xFC07) == 0x2000)					// fcmp
++		{
++			unit.pipe = Fp;
++			unit.uses = V(rn) | (w & 8 ? 0 : V(rm));
++			unit.defs = Flags;
++			unit.latency = 3;
++			return true;
++		}
++		if ((w & 0x1FE0) == 0x1000)					// fmov immediate
++		{
++			unit.pipe = Fp;
++			unit.defs = V(rd);
++			unit.latency = 3;
++			return true;
++		}
++		if ((w & 0x0C00) == 0x0800)					// fmul, fdiv, fadd, fsub...
++		{
++			const bool div = (w & 0xF000) == 0x1000;
++			unit.pipe = Fp;
++			unit.uses = V(rn) | V(rm);
++			unit.defs = V(rd);
++			unit.latency = div ? 13 : 4;
++			unit.busy = div ? 10 : 0;
++			return true;
++		}
++		return false;
++	}
++
++	void addEdge(u32 from, u32 to, u32 latency)
++	{
++		edges[from].push_back({ (u16)to, (u8)latency });
++		waitingFor[to]++;
++	}
++
++	void schedule(u32 *out)
++	{
++		const u32 n = (u32)units.size();
++		if (n < 3)
++			return;
++		if (edges.size() < n)
++			edges.resize(n);
++		waitingFor.assign(n, 0);
++		std::array<int, 64> lastDef;
++		lastDef.fill(-1);
++		for (auto& u : regUses)
++			u.clear();
++		s32 lastGuest = -1;
++
++		for (u32 i = 0; i < n; i++)
++		{
++			edges[i].clear();
++			const Unit& unit = units[i];
++			for (u64 left = unit.uses | unit.accu; left != 0; left &= left - 1)
++			{
++				const u32 reg = __builtin_ctzll(left);
++				if (lastDef[reg] != -1)
++				{
++					const Unit& def = units[lastDef[reg]];
++					u32 latency = def.latency;
++					// The value to add, or to store, is only needed later
++					if (!((unit.uses >> reg) & 1))
++						latency = latency > 4 ? latency - 4 : 1;
++					// The flags and scratch registers of a guest access have no value
++					addEdge(lastDef[reg], i, latency);
++				}
++				regUses[reg].push_back(i);
++			}
++			for (u64 left = unit.defs; left != 0; left &= left - 1)
++			{
++				const u32 reg = __builtin_ctzll(left);
++				for (u16 use : regUses[reg])
++					if (use != i)
++						addEdge(use, i, 0);
++				regUses[reg].clear();
++				if (lastDef[reg] != -1)
++					addEdge(lastDef[reg], i, unit.guest ? 0 : 1);
++				lastDef[reg] = i;
++			}
++			if (unit.guest)
++			{
++				if (lastGuest != -1)
++					addEdge(lastGuest, i, 1);
++				lastGuest = i;
++			}
++			if (unit.ctxSize != 0)
++			{
++				for (s32 j = (s32)i - 1; j >= 0; j--)
++				{
++					const Unit& other = units[j];
++					if (other.ctxSize != 0 && (unit.ctxWrite || other.ctxWrite)
++							&& other.ctxOffset < unit.ctxOffset + unit.ctxSize && unit.ctxOffset < other.ctxOffset + other.ctxSize)
++						addEdge(j, i, 1);
++				}
++			}
++		}
++
++		// Longest way to the end
++		priority.assign(n, 0);
++		for (s32 i = (s32)n - 1; i >= 0; i--)
++		{
++			u32 p = units[i].latency;
++			for (const Edge& e : edges[i])
++				p = std::max<u32>(p, e.latency + priority[e.to]);
++			priority[i] = p;
++		}
++
++		earliest.assign(n, 0);
++		ready.clear();
++		for (u32 i = 0; i < n; i++)
++			if (waitingFor[i] == 0)
++				ready.push_back(i);
++		u32 cycle = 0;
++		u32 slots = 0;				// used in this cycle
++		std::array<u32, 3> pipeFree {};
++		while (!ready.empty())
++		{
++			s32 best = -1;
++			for (u32 k = 0; k < ready.size(); k++)
++			{
++				const u32 i = ready[k];
++				if (earliest[i] > cycle || (units[i].pipe != Alu && pipeFree[units[i].pipe] > cycle))
++					continue;
++				if (best == -1 || priority[i] > priority[ready[best]]
++						|| (priority[i] == priority[ready[best]] && i < ready[best]))
++					best = k;
++			}
++			if (best == -1 || slots >= 2)
++			{
++				cycle++;
++				slots = 0;
++				continue;
++			}
++			const u32 i = ready[best];
++			ready.erase(ready.begin() + best);
++			const Unit& unit = units[i];
++			for (u32 k = 0; k < unit.size; k++)
++				*out++ = unit.code[k];
++			slots++;
++			u32 done = cycle;
++			if (unit.size > 1)
++			{
++				// the host address first
++				done += unit.size;
++				cycle = done;
++				slots = 1;
++			}
++			pipeFree[unit.pipe] = done + 1 + unit.busy;
++			for (const Edge& e : edges[i])
++			{
++				earliest[e.to] = std::max(earliest[e.to], done + e.latency);
++				if (--waitingFor[e.to] == 0)
++					ready.push_back(e.to);
++			}
++		}
++	}
++
++	const u32 regStart;
++	const u32 regEnd;
++	const u32 regT;
++	std::vector<bool> isTarget;
++	std::vector<Unit> units;
++	std::vector<std::vector<Edge>> edges;
++	std::vector<u16> waitingFor;
++	std::vector<u32> priority;
++	std::vector<u32> earliest;
++	std::vector<u16> ready;
++	std::array<std::vector<u16>, 64> regUses;
++};
+diff --git a/core/rec-ARM64/rec_arm64.cpp b/core/rec-ARM64/rec_arm64.cpp
+index 426ddb4..695debb 100644
+--- a/core/rec-ARM64/rec_arm64.cpp
++++ b/core/rec-ARM64/rec_arm64.cpp
+@@ -35,6 +35,7 @@ using namespace vixl::aarch64;
+ 
+ #include "hw/sh4/sh4_mmr.h"
+ #include "hw/sh4/sh4_interrupts.h"
++#include "arm64_sched.h"
+ #include "arm64_unwind.h"
+ #include "hw/sh4/sh4_core.h"
+ #include "hw/sh4/dyna/ngen.h"
+@@ -177,13 +178,56 @@ public:
+ 			((*this).*arm_op2)(regalloc.MapRegister(op->rd), regalloc.MapRegister(op->rs1), op3, LeaveFlags);
+ 	}
+ 
++	void loadFloatConst(const VRegister& reg, u32 value)
++	{
++		if (value == 0)
++			Movi(reg.V2S(), 0);
++		else if (IsImmFP32(reinterpret_cast<f32&>(value)))
++			Fmov(reg, reinterpret_cast<f32&>(value));
++		else
++		{
++			// Goes after the block. Not a vixl literal because these instructions can move, see scheduleCode()
++			u32 index = std::find(floatConsts.begin(), floatConsts.end(), value) - floatConsts.begin();
++			if (index == floatConsts.size())
++				floatConsts.push_back(value);
++			vixl::ExactAssemblyScope scope(this, kInstructionSize);
++			dc32(Arm64Scheduler::FloatConstMark | (index << 5) | reg.GetCode());
++		}
++	}
++
++	// To be called at the end of the code
++	void scheduleCode(ptrdiff_t start, ptrdiff_t end)
++	{
++		u32 *code = GetBuffer()->GetOffsetAddress<u32 *>(start);
++		const u32 count = (end - start) / kInstructionSize;
++		if (!mmu_enabled())
++			Arm64Scheduler(offsetof(Sh4Context, xf), offsetof(Sh4Context, pc), offsetof(Sh4Context, sr.T)).run(code, count);
++
++		if (floatConsts.empty())
++			return;
++		const ptrdiff_t constStart = GetBuffer()->GetCursorOffset();
++		for (u32 value : floatConsts)
++		{
++			vixl::ExactAssemblyScope scope(this, kInstructionSize);
++			dc32(value);
++		}
++		code = GetBuffer()->GetOffsetAddress<u32 *>(start);
++		for (u32 i = 0; i < count; i++)
++			if ((code[i] & 0xFF000000) == Arm64Scheduler::FloatConstMark)
++			{
++				const u32 index = (code[i] >> 5) & 0x7FFFF;
++				const u32 distance = (constStart - start) / kInstructionSize + index - i;
++				code[i] = 0x1C000000 | (distance << 5) | (code[i] & 31);	// ldr s, constant
++			}
++	}
++
+ 	void binaryFop(shil_opcode* op, Arm64Fop_RRR arm_op)
+ 	{
+ 		VRegister reg1;
+ 		VRegister reg2;
+ 		if (op->rs1.is_imm())
+ 		{
+-			Fmov(s0, reinterpret_cast<f32&>(op->rs1._imm));
++			loadFloatConst(s0, op->rs1._imm);
+ 			reg1 = s0;
+ 		}
+ 		else
+@@ -192,7 +236,7 @@ public:
+ 		}
+ 		if (op->rs2.is_imm())
+ 		{
+-			Fmov(s1, reinterpret_cast<f32&>(op->rs2._imm));
++			loadFloatConst(s1, op->rs2._imm);
+ 			reg2 = s1;
+ 		}
+ 		else
+@@ -265,17 +309,16 @@ public:
+ 		regalloc.DoAlloc(block);
+ 
+ 		// scheduler
++		// The end of the time slice is handled after the block, so that the usual path has no taken branch
+ 		Ldr(w1, sh4_context_mem_operand(&sh4ctx.cycle_counter));
+-		Cmp(w1, 0);
++		Label sliceEnd;
+ 		Label cycles_remaining;
+-		B(&cycles_remaining, pl);
+-		Mov(w0, block->vaddr);
+-		GenCall(arm64_intc_sched);
+-		Mov(w1, w0);
++		Tbnz(w1, 31, &sliceEnd);
+ 		Bind(&cycles_remaining);
+ 
+ 		Sub(w1, w1, block->guest_cycles);
+ 		Str(w1, sh4_context_mem_operand(&sh4ctx.cycle_counter));
++		const ptrdiff_t bodyStart = GetBuffer()->GetCursorOffset();
+ 
+ 		for (size_t i = 0; i < block->oplist.size(); i++)
+ 		{
+@@ -310,13 +353,11 @@ public:
+ 			case shop_jcond:
+ 			case shop_jdyn:
+ 				{
+-					const Register rd = regalloc.MapRegister(op.rd);
++					// Only used by the branching at the end of the block, which expects it in w29
+ 					if (op.rs2.is_imm())
+-						Add(rd, regalloc.MapRegister(op.rs1), op.rs2._imm);
++						Add(w29, regalloc.MapRegister(op.rs1), op.rs2._imm);
+ 					else
+-						Mov(rd, regalloc.MapRegister(op.rs1));
+-					// Save it for the branching at the end of the block
+-					Mov(w29, rd);
++						Mov(w29, regalloc.MapRegister(op.rs1));
+ 				}
+ 				break;
+ 
+@@ -328,7 +369,7 @@ public:
+ 				{
+ 					const VRegister rd = regalloc.MapVRegister(op.rd);
+ 					if (op.rs1.is_imm())
+-						Fmov(rd, reinterpret_cast<f32&>(op.rs1._imm));
++						loadFloatConst(rd, op.rs1._imm);
+ 					else if (regalloc.IsAllocf(op.rs1))
+ 						Fmov(rd, regalloc.MapVRegister(op.rs1));
+ 					else
+@@ -834,18 +875,7 @@ public:
+ 					{
+ 						rs2 = regalloc.MapRegister(op.rs2);
+ 					}
+-					if (rd.Is(rs1))
+-					{
+-						verify(!rd.Is(rs2));
+-						Lsr(rd, rs1, 16);
+-						Lsl(w0, rs2, 16);
+-					}
+-					else
+-					{
+-						Lsl(rd, rs2, 16);
+-						Lsr(w0, rs1, 16);
+-					}
+-					Orr(rd, rd, w0);
++					Extr(rd, rs2, rs1, 16);
+ 				}
+ 				break;
+ 
+@@ -984,6 +1014,13 @@ public:
+ 
+ 		RelinkBlock(block);
+ 
++		Bind(&sliceEnd);
++		Mov(w0, block->vaddr);
++		GenCall(arm64_intc_sched);
++		Mov(w1, w0);
++		B(&cycles_remaining);
++		scheduleCode(bodyStart, block->relink_offset);
++
+ 		Finalize();
+ 		jitWriteProtect(codeBuffer, true);
+ 	}
+@@ -1054,11 +1091,11 @@ public:
+ 			case CPT_ptr:
+ 				verify(prm.is_reg());
+ 				// push the ptr itself
+-				Mov(*call_regs64[regused++], reinterpret_cast<uintptr_t>(prm.reg_ptr(sh4ctx)));
++				Add(*call_regs64[regused++], x28, prm.reg_offset());
+ 				break;
+ 
+ 			case CPT_sh4ctx:
+-				Mov(*call_regs64[regused++], reinterpret_cast<uintptr_t>(&sh4ctx));
++				Mov(*call_regs64[regused++], x28);
+ 				break;
+ 
+ 			case CPT_u32rv:
+@@ -1097,8 +1134,6 @@ public:
+ 
+ 	void GenReadMemorySlow(u32 size)
+ 	{
+-		Instruction *start_instruction = GetCursorAddress<Instruction *>();
+-
+ 		switch (size)
+ 		{
+ 		case 1:
+@@ -1121,13 +1156,10 @@ public:
+ 			die("1..8 bytes");
+ 			break;
+ 		}
+-		EnsureCodeSize(start_instruction, read_memory_rewrite_size);
+ 	}
+ 
+ 	void GenWriteMemorySlow(u32 size)
+ 	{
+-		Instruction *start_instruction = GetCursorAddress<Instruction *>();
+-
+ 		switch (size)
+ 		{
+ 		case 1:
+@@ -1152,7 +1184,6 @@ public:
+ 			die("1..8 bytes");
+ 			break;
+ 		}
+-		EnsureCodeSize(start_instruction, write_memory_rewrite_size);
+ 	}
+ 
+ 	void Mov_2ops(const Register& rd, uint64_t imm)
+@@ -1163,6 +1194,32 @@ public:
+ 			Nop();
+ 	}
+ 
++	// Always 4 instructions since it can be written again with another target
++	void genBlockExit(DynaCode *code, DynaCode *linkStub, u32 nextPc)
++	{
++		if (code != nullptr)
++		{
++			GenBranch(code);
++			Nop();
++			Nop();
++			Nop();
++			return;
++		}
++#ifndef NO_BLOCK_LINKING
++		if (!mmu_enabled() && sh4ctx.CpuRunning)
++		{
++			GenCall(linkStub);
++			Nop();
++			Nop();
++			Nop();
++			return;
++		}
++#endif
++		Mov_2ops(w29, nextPc);
++		Str(w29, sh4_context_mem_operand(&sh4ctx.pc));
++		GenBranch(arm64_no_update);
++	}
++
+ 	u32 RelinkBlock(RuntimeBlockInfo *block)
+ 	{
+ 		ptrdiff_t start_offset = GetBuffer()->GetCursorOffset();
+@@ -1209,73 +1266,45 @@ public:
+ 				// if (*jdyn == 0)
+ 				//   next_pc = branch_pc_value;
+ 
+-				if (block->has_jcond)
+-					Ldr(w11, sh4_context_mem_operand(&sh4ctx.jdyn));
+-				else
++				Register cond = w29;	// jdyn is still there, see shop_jcond
++				if (!block->has_jcond)
++				{
+ 					Ldr(w11, sh4_context_mem_operand(&sh4ctx.sr.T));
+-
+-				Cmp(w11, block->BlockType & 1);
+-
+-				Label branch_not_taken;
+-
+-				B(ne, &branch_not_taken);
++					cond = w11;
++				}
++				DynaCode *branchCode = nullptr;
++				DynaCode *nextCode = nullptr;
+ #ifndef NO_BLOCK_LINKING
+ 				if (block->pBranchBlock != NULL)
+-				{
+-					GenBranch((DynaCode *)block->pBranchBlock->code);
+-					Nop();
+-					Nop();
+-					Nop();
+-				}
+-				else
+-				{
+-					if (!mmu_enabled() && sh4ctx.CpuRunning)
+-					{
+-						GenCall(linkBlockBranchStub);
+-						Nop();
+-						Nop();
+-						Nop();
+-					}
+-					else
+-#else
+-				{
++					branchCode = (DynaCode *)block->pBranchBlock->code;
++				if (block->pNextBlock != NULL)
++					nextCode = (DynaCode *)block->pNextBlock->code;
+ #endif
++				Label branch_not_taken;
++				Label nextLabel;
++				Label *notTaken = &branch_not_taken;
++				if (nextCode != nullptr)
++				{
++					// Go directly to the next block if it is near enough
++					ptrdiff_t offset = reinterpret_cast<uintptr_t>(nextCode) - GetBuffer()->GetStartAddress<uintptr_t>();
++					ptrdiff_t distance = offset - GetBuffer()->GetCursorOffset();
++					if (distance > -1000 * 1024 && distance < 1000 * 1024)
+ 					{
+-						Mov_2ops(w29, block->BranchBlock);
+-						Str(w29, sh4_context_mem_operand(&sh4ctx.pc));
+-						GenBranch(arm64_no_update);
++						BindToOffset(&nextLabel, offset);
++						notTaken = &nextLabel;
+ 					}
+ 				}
+-
+-				Bind(&branch_not_taken);
+-
+-#ifndef NO_BLOCK_LINKING
+-				if (block->pNextBlock != NULL)
+ 				{
+-					GenBranch((DynaCode *)block->pNextBlock->code);
+-					Nop();
+-					Nop();
+-					Nop();
+-				}
+-				else
+-				{
+-					if (!mmu_enabled() && sh4ctx.CpuRunning)
+-					{
+-						GenCall(linkBlockNextStub);
+-						Nop();
+-						Nop();
+-						Nop();
+-					}
++					// Exactly one instruction: the macros use more than that for a distant target
++					vixl::ExactAssemblyScope scope(this, kInstructionSize);
++					if (block->BlockType & 1)
++						cbz(cond, notTaken);
+ 					else
+-#else
+-				{
+-#endif
+-					{
+-						Mov_2ops(w29, block->NextBlock);
+-						Str(w29, sh4_context_mem_operand(&sh4ctx.pc));
+-						GenBranch(arm64_no_update);
+-					}
++						cbnz(cond, notTaken);
+ 				}
++				genBlockExit(branchCode, linkBlockBranchStub, block->BranchBlock);
++				Bind(&branch_not_taken);
++				genBlockExit(nextCode, linkBlockNextStub, block->NextBlock);
+ 			}
+ 			break;
+ 
+@@ -1459,6 +1488,8 @@ public:
+ 		{
+ 			// Use x28 as sh4 context pointer
+ 			Mov(x28, x0);
++			// and x27 as the start of the sh4 address space
++			Add(x27, x28, sizeof(Sh4Context));
+ 		}
+ 		Label do_interrupts;
+ 
+@@ -1598,25 +1629,6 @@ public:
+ 		GenCallRuntime(rdv_LinkBlock);	// returns an RX addr
+ 		Br(x0);
+ 
+-		// Store Queue write handlers
+-		Label writeStoreQueue32Label;
+-		Bind(&writeStoreQueue32Label);
+-		Lsr(x7, x0, 26);
+-		Cmp(x7, 0x38);
+-		GenBranchRuntime(addrspace::write32, Condition::ne);
+-		And(x0, x0, 0x3f);
+-		Str(w1, MemOperand(x28, x0));
+-		Ret();
+-
+-		Label writeStoreQueue64Label;
+-		Bind(&writeStoreQueue64Label);
+-		Lsr(x7, x0, 26);
+-		Cmp(x7, 0x38);
+-		GenBranchRuntime(addrspace::write64, Condition::ne);
+-		And(x0, x0, 0x3f);
+-		Str(x1, MemOperand(x28, x0));
+-		Ret();
+-
+ 		FinalizeCode();
+ 		codeBuffer.advance(GetBuffer()->GetSizeInBytes());
+ 
+@@ -1626,8 +1638,6 @@ public:
+ 		arm64_no_update = GetLabelAddress<DynaCode *>(&no_update);
+ 		handleException = (void (*)())CC_RW2RX(GetLabelAddress<uintptr_t>(&handleExceptionLabel));
+ 		blockCheckFail = GetLabelAddress<DynaCode *>(&blockCheckFailLabel);
+-		writeStoreQueue32 = GetLabelAddress<DynaCode *>(&writeStoreQueue32Label);
+-		writeStoreQueue64 = GetLabelAddress<DynaCode *>(&writeStoreQueue64Label);
+ 
+ 		// Flush and invalidate caches
+ 		virtmem::flush_cache(
+@@ -1635,15 +1645,67 @@ public:
+ 			GetBuffer()->GetStartAddress<void*>(), GetBuffer()->GetEndAddress<void*>());
+ 	}
+ 
+-	void GenWriteStoreQueue(u32 size)
++	// Handles an access that can't be done directly, then goes back to the block.
++	// vaddr: register holding the address, rt (and rt2): register(s) to load or store
++	void GenMemoryStub(const Register& vaddr, const CPURegister& rt, const CPURegister& rt2, u32 size,
++			bool isRead, bool storeQueue, DynaCode *returnAddr)
+ 	{
+-		Instruction *start_instruction = GetCursorAddress<Instruction *>();
+-
+-		if (size == 4)
+-			GenCall(writeStoreQueue32);
++		const bool pair = rt2.IsValid();
++		if (isRead)
++		{
++			Mov(w0, vaddr);
++			GenReadMemorySlow(size);
++			if (pair)
++			{
++				Fmov(VRegister(rt), w0);
++				Lsr(x0, x0, 32);
++				Fmov(VRegister(rt2), w0);
++			}
++			else if (rt.IsVRegister())
++				Fmov(VRegister(rt), w0);
++			else if (size == 8)
++				Mov(Register(rt), x0);
++			else
++				Mov(Register(rt), w0);
++			GenBranch(returnAddr);
++			return;
++		}
++		if (storeQueue)
++		{
++			Label notStoreQueue;
++			Lsr(w7, vaddr, 26);
++			Cmp(w7, 0x38);
++			B(&notStoreQueue, ne);
++			And(x7, vaddr.X(), 0x3f);
++			if (pair)
++			{
++				Add(x7, x28, x7);
++				Stp(VRegister(rt), VRegister(rt2), MemOperand(x7));
++			}
++			else
++				Str(rt, MemOperand(x28, x7));
++			GenBranch(returnAddr);
++			Bind(&notStoreQueue);
++		}
++		Mov(w0, vaddr);
++		if (pair)
++		{
++			Fmov(w1, VRegister(rt));
++			Fmov(w15, VRegister(rt2));
++			Bfi(x1, x15, 32, 32);
++		}
++		else if (rt.IsVRegister())
++			Fmov(w1, VRegister(rt));
++		else if (size == 8)
++			Mov(x1, Register(rt));
+ 		else
+-			GenCall(writeStoreQueue64);
+-		EnsureCodeSize(start_instruction, write_memory_rewrite_size);
++			Mov(w1, Register(rt));
++		GenWriteMemorySlow(size);
++		GenBranch(returnAddr);
++	}
++
++	void GenBranchTo(DynaCode *code) {
++		GenBranch(code);
+ 	}
+ 
+ private:
+@@ -1751,11 +1813,12 @@ private:
+ 		if (GenReadMemoryImmediate(op))
+ 			return;
+ 
++		if (optimise && GenReadMemoryFast(op))
++			return;
++
+ 		GenMemAddr(op, &w0);
+ 		genMmuLookup(op, 0);
+-
+-		if (!optimise || !GenReadMemoryFast(op, opid))
+-			GenReadMemorySlow(op.size);
++		GenReadMemorySlow(op.size);
+ 
+ 		if (op.size < 8)
+ 			host_reg_to_shil_param(op.rd, w0);
+@@ -1763,6 +1826,23 @@ private:
+ 			host_reg_to_shil_param(op.rd, x0);
+ 	}
+ 
++	// Operand for a known host address. Uses tmp
++	MemOperand ramMemOperand(void *ptr, const Register& tmp)
++	{
++		if (!mmu_enabled())
++		{
++			// x27 is the start of the address space: this saves a load
++			ptrdiff_t offset = (u8 *)ptr - ((u8 *)&sh4ctx + sizeof(Sh4Context));
++			if (offset >= 0 && offset < (ptrdiff_t)512_MB)
++			{
++				Mov(tmp.W(), (u32)offset);
++				return MemOperand(x27, tmp);
++			}
++		}
++		Ldr(tmp, reinterpret_cast<uintptr_t>(ptr));	// faster than Mov
++		return MemOperand(tmp);
++	}
++
+ 	bool GenReadMemoryImmediate(const shil_opcode& op)
+ 	{
+ 		if (!op.rs1.is_imm())
+@@ -1775,28 +1855,34 @@ private:
+ 
+ 		if (isram)
+ 		{
+-			Ldr(x1, reinterpret_cast<uintptr_t>(ptr));	// faster than Mov
++			const MemOperand mem = ramMemOperand(ptr, x1);
+ 			if (regalloc.IsAllocAny(op.rd))
+ 			{
+ 				switch (op.size)
+ 				{
+ 				case 1:
+-					Ldrsb(regalloc.MapRegister(op.rd), MemOperand(x1));
++					Ldrsb(regalloc.MapRegister(op.rd), mem);
+ 					break;
+ 
+ 				case 2:
+-					Ldrsh(regalloc.MapRegister(op.rd), MemOperand(x1));
++					Ldrsh(regalloc.MapRegister(op.rd), mem);
+ 					break;
+ 
+ 				case 4:
+ 					if (op.rd.is_r32f())
+-						Ldr(regalloc.MapVRegister(op.rd), MemOperand(x1));
++						Ldr(regalloc.MapVRegister(op.rd), mem);
+ 					else
+-						Ldr(regalloc.MapRegister(op.rd), MemOperand(x1));
++						Ldr(regalloc.MapRegister(op.rd), mem);
+ 					break;
+ 
+ 				case 8:
+-					Ldp(regalloc.MapVRegister(op.rd, 0), regalloc.MapVRegister(op.rd, 1), MemOperand(x1));
++					if (mem.GetRegisterOffset().IsValid())
++					{
++						Add(x1, x27, x1);
++						Ldp(regalloc.MapVRegister(op.rd, 0), regalloc.MapVRegister(op.rd, 1), MemOperand(x1));
++					}
++					else
++						Ldp(regalloc.MapVRegister(op.rd, 0), regalloc.MapVRegister(op.rd, 1), mem);
+ 					break;
+ 
+ 				default:
+@@ -1809,19 +1895,19 @@ private:
+ 				switch (op.size)
+ 				{
+ 				case 1:
+-					Ldrsb(w1, MemOperand(x1));
++					Ldrsb(w1, mem);
+ 					break;
+ 
+ 				case 2:
+-					Ldrsh(w1, MemOperand(x1));
++					Ldrsh(w1, mem);
+ 					break;
+ 
+ 				case 4:
+-					Ldr(w1, MemOperand(x1));
++					Ldr(w1, mem);
+ 					break;
+ 
+ 				case 8:
+-					Ldr(x1, MemOperand(x1));
++					Ldr(x1, mem);
+ 					break;
+ 
+ 				default:
+@@ -1892,38 +1978,81 @@ private:
+ 		return true;
+ 	}
+ 
+-	bool GenReadMemoryFast(const shil_opcode& op, size_t opid)
++	// Register holding the sh4 address of a direct memory access
++	const Register& genFastMemVaddr(const shil_opcode& op, u32 write)
++	{
++		if (!mmu_enabled() && op.rs3.is_null() && regalloc.IsAllocg(op.rs1))
++			return regalloc.MapRegister(op.rs1);
++		GenMemAddr(op, &w0);
++		genMmuLookup(op, write);
++		return w0;
++	}
++
++	// Host address of a direct memory access.
++	// If the access isn't possible, rewrite() replaces the ubfx by a branch to GenMemoryStub,
++	// so the access must follow immediately: everything between the two is skipped then.
++	MemOperand genFastMemAddr(const Register& vaddr, const Register& tmp, bool pair)
++	{
++		Ubfx(tmp, vaddr.X(), 0, 29);
++		if (mmu_enabled())
++		{
++			// x27 is used by the address lookup
++			Add(tmp, tmp, sizeof(Sh4Context), LeaveFlags);
++			if (!pair)
++				return MemOperand(x28, tmp);
++			Add(tmp, x28, tmp);
++		}
++		else
++		{
++			if (!pair)
++				return MemOperand(x27, tmp);
++			Add(tmp, x27, tmp);
++		}
++		return MemOperand(tmp);
++	}
++
++	bool GenReadMemoryFast(const shil_opcode& op)
+ 	{
+ 		// Direct memory access. Need to handle SIGSEGV and rewrite block as needed. See rewrite()
+ 		if (!addrspace::virtmemEnabled())
+ 			return false;
+ 
+-		Instruction *start_instruction = GetCursorAddress<Instruction *>();
+-
+-		// WARNING: the rewrite code relies on having 2 ops before the memory access
+-		// Update rewrite (and perhaps read_memory_rewrite_size) if adding or removing code
+-		Ubfx(x1, x0, 0, 29);
+-		Add(x1, x1, sizeof(Sh4Context), LeaveFlags);
+-
++		const bool pair = op.size == 8 && regalloc.IsAllocf(op.rd);
++		MemOperand mem = genFastMemAddr(genFastMemVaddr(op, 0), x1, pair);
++		if (pair)
++		{
++			verify(op.rd.count() == 2);
++			Ldp(regalloc.MapVRegister(op.rd, 0), regalloc.MapVRegister(op.rd, 1), mem);
++			return true;
++		}
++		const bool inReg = op.size < 8 && regalloc.IsAllocg(op.rd);
++		const Register rd = inReg ? regalloc.MapRegister(op.rd) : w0;
+ 		switch (op.size)
+ 		{
+ 		case 1:
+-			Ldrsb(w0, MemOperand(x28, x1));
++			Ldrsb(rd, mem);
+ 			break;
+ 
+ 		case 2:
+-			Ldrsh(w0, MemOperand(x28, x1));
++			Ldrsh(rd, mem);
+ 			break;
+ 
+ 		case 4:
+-			Ldr(w0, MemOperand(x28, x1));
++			if (!inReg && regalloc.IsAllocf(op.rd))
++			{
++				Ldr(regalloc.MapVRegister(op.rd), mem);
++				return true;
++			}
++			Ldr(rd, mem);
+ 			break;
+ 
+ 		case 8:
+-			Ldr(x0, MemOperand(x28, x1));
+-			break;
++			Ldr(x0, mem);
++			host_reg_to_shil_param(op.rd, x0);
++			return true;
+ 		}
+-		EnsureCodeSize(start_instruction, read_memory_rewrite_size);
++		if (!inReg)
++			host_reg_to_shil_param(op.rd, w0);
+ 
+ 		return true;
+ 	}
+@@ -1933,6 +2062,9 @@ private:
+ 		if (GenWriteMemoryImmediate(op))
+ 			return;
+ 
++		if (optimise && GenWriteMemoryFast(op))
++			return;
++
+ 		GenMemAddr(op, &w0);
+ 		genMmuLookup(op, 1);
+ 
+@@ -1940,9 +2072,6 @@ private:
+ 			shil_param_to_host_reg(op.rs2, w1);
+ 		else
+ 			shil_param_to_host_reg(op.rs2, x1);
+-		if (optimise && GenWriteMemoryFast(op, opid))
+-			return;
+-
+ 		GenWriteMemorySlow(op.size);
+ 	}
+ 
+@@ -1982,23 +2111,23 @@ private:
+ 			else
+ 				die("Invalid rs2 param");
+ 
+-			Ldr(x0, reinterpret_cast<uintptr_t>(ptr));
++			const MemOperand mem = ramMemOperand(ptr, x0);
+ 			switch (op.size)
+ 			{
+ 			case 1:
+-				Strb(reg2, MemOperand(x0));
++				Strb(reg2, mem);
+ 				break;
+ 
+ 			case 2:
+-				Strh(reg2, MemOperand(x0));
++				Strh(reg2, mem);
+ 				break;
+ 
+ 			case 4:
+-				Str(reg2, MemOperand(x0));
++				Str(reg2, mem);
+ 				break;
+ 
+ 			case 8:
+-				Str(reg2, MemOperand(x0));
++				Str(reg2, mem);
+ 				break;
+ 
+ 			default:
+@@ -2034,49 +2163,56 @@ private:
+ 		return true;
+ 	}
+ 
+-	bool GenWriteMemoryFast(const shil_opcode& op, size_t opid)
++	bool GenWriteMemoryFast(const shil_opcode& op)
+ 	{
+ 		// Direct memory access. Need to handle SIGSEGV and rewrite block as needed. See rewrite()
+ 		if (!addrspace::virtmemEnabled())
+ 			return false;
+ 
+-		Instruction *start_instruction = GetCursorAddress<Instruction *>();
+-
+-		// WARNING: the rewrite code relies on having 2 ops before the memory access
+-		// Update rewrite (and perhaps write_memory_rewrite_size) if adding or removing code
+-		Ubfx(x7, x0, 0, 29);
+-		Add(x7, x7, sizeof(Sh4Context), LeaveFlags);
++		const Register& vaddr = genFastMemVaddr(op, 1);
++		if (op.size == 8 && regalloc.IsAllocf(op.rs2))
++		{
++			MemOperand mem = genFastMemAddr(vaddr, x7, true);
++			Stp(regalloc.MapVRegister(op.rs2, 0), regalloc.MapVRegister(op.rs2, 1), mem);
++			return true;
++		}
++		if (op.size == 4 && op.rs2.is_reg() && regalloc.IsAllocf(op.rs2))
++		{
++			MemOperand mem = genFastMemAddr(vaddr, x7, false);
++			Str(regalloc.MapVRegister(op.rs2), mem);
++			return true;
++		}
++		Register rs = w1;
++		if (op.size < 8 && op.rs2.is_reg() && regalloc.IsAllocg(op.rs2))
++			rs = regalloc.MapRegister(op.rs2);
++		else if (op.size < 8)
++			shil_param_to_host_reg(op.rs2, w1);
++		else
++			shil_param_to_host_reg(op.rs2, x1);
+ 
++		MemOperand mem = genFastMemAddr(vaddr, x7, false);
+ 		switch(op.size)
+ 		{
+ 		case 1:
+-			Strb(w1, MemOperand(x28, x7));
++			Strb(rs, mem);
+ 			break;
+ 
+ 		case 2:
+-			Strh(w1, MemOperand(x28, x7));
++			Strh(rs, mem);
+ 			break;
+ 
+ 		case 4:
+-			Str(w1, MemOperand(x28, x7));
++			Str(rs, mem);
+ 			break;
+ 
+ 		case 8:
+-			Str(x1, MemOperand(x28, x7));
++			Str(x1, mem);
+ 			break;
+ 		}
+-		EnsureCodeSize(start_instruction, write_memory_rewrite_size);
+ 
+ 		return true;
+ 	}
+ 
+-	void EnsureCodeSize(Instruction *start_instruction, int code_size)
+-	{
+-		while (GetCursorAddress<Instruction *>() - start_instruction < code_size * kInstructionSize)
+-			Nop();
+-		verify (GetCursorAddress<Instruction *>() - start_instruction == code_size * kInstructionSize);
+-	}
+-
+ 	void CheckBlock(bool force_checks, RuntimeBlockInfo* block)
+ 	{
+ 		if (mmu_enabled())
+@@ -2229,8 +2365,7 @@ private:
+ 	std::vector<const VRegister*> call_fregs;
+ 	Arm64RegAlloc regalloc;
+ 	RuntimeBlockInfo* block = NULL;
+-	const int read_memory_rewrite_size = 5;	// ubfx, add, ldr for fast access. calling a handler can use more than 3 depending on offset
+-	const int write_memory_rewrite_size = 5; // ubfx, add, str
++	std::vector<u32> floatConsts;
+ 	Sh4Context& sh4ctx;
+ 	Sh4CodeBuffer& codeBuffer;
+ };
+@@ -2338,37 +2473,28 @@ public:
+ 
+ 	bool rewrite(host_context_t &context, void *faultAddress) override
+ 	{
+-		constexpr u32 STR_LDR_MASK = 0xFFE0EC00;
+-
+-		static const u32 armv8_mem_ops[] = {
+-				0x38E06800,		// Ldrsb
+-				0x78E06800,		// Ldrsh
+-				0xB8606800,		// Ldr w
+-				0xF8606800,		// Ldr x
+-				0x38206800,		// Strb
+-				0x78206800,		// Strh
+-				0xB8206800,		// Str w
+-				0xF8206800,		// Str x
+-		};
+-		static const bool read_ops[] = {
+-				true,
+-				true,
+-				true,
+-				true,
+-				false,
+-				false,
+-				false,
+-				false,
++		struct MemOp
++		{
++			u32 mask;
++			u32 code;
++			u32 size;
++			bool read;
++			bool fp;
++			bool pair;
+ 		};
+-		static const u32 op_sizes[] = {
+-				1,
+-				2,
+-				4,
+-				8,
+-				1,
+-				2,
+-				4,
+-				8,
++		static const MemOp memOps[] = {
++				{ 0xFFE0EC00, 0x38E06800, 1, true, false, false },	// Ldrsb w
++				{ 0xFFE0EC00, 0x78E06800, 2, true, false, false },	// Ldrsh w
++				{ 0xFFE0EC00, 0xB8606800, 4, true, false, false },	// Ldr w
++				{ 0xFFE0EC00, 0xF8606800, 8, true, false, false },	// Ldr x
++				{ 0xFFE0EC00, 0xBC606800, 4, true, true, false },	// Ldr s
++				{ 0xFFFF8000, 0x2D400000, 8, true, true, true },	// Ldp s, s
++				{ 0xFFE0EC00, 0x38206800, 1, false, false, false },	// Strb
++				{ 0xFFE0EC00, 0x78206800, 2, false, false, false },	// Strh
++				{ 0xFFE0EC00, 0xB8206800, 4, false, false, false },	// Str w
++				{ 0xFFE0EC00, 0xF8206800, 8, false, false, false },	// Str x
++				{ 0xFFE0EC00, 0xBC206800, 4, false, true, false },	// Str s
++				{ 0xFFFF8000, 0x2D000000, 8, false, true, true },	// Stp s, s
+ 		};
+ 
+ 		if (codeBuffer == nullptr)
+@@ -2379,33 +2505,48 @@ public:
+ 		if ((u8 *)code_ptr < (u8 *)codeBuffer->getBase()
+ 				|| (u8 *)code_ptr >= (u8 *)codeBuffer->getBase() + codeBuffer->getSize())
+ 			return false;
+-		jitWriteProtect(*codeBuffer, false);
+-		u32 armv8_op = *code_ptr;
+-		bool is_read = false;
+-		u32 size = 0;
+-		bool found = false;
+-		u32 masked = armv8_op & STR_LDR_MASK;
+-		for (u32 i = 0; i < std::size(armv8_mem_ops); i++)
+-		{
+-			if (masked == armv8_mem_ops[i])
++		const u32 armv8_op = *code_ptr;
++		const MemOp *memOp = nullptr;
++		for (const MemOp& mo : memOps)
++			if ((armv8_op & mo.mask) == mo.code)
+ 			{
+-				size = op_sizes[i];
+-				is_read = read_ops[i];
+-				found = true;
++				memOp = &mo;
+ 				break;
+ 			}
+-		}
+-		verify(found);
++		verify(memOp != nullptr);
+ 
+-		// Skip the preceding ops (add, ubfx)
+-		u32 *code_rewrite = code_ptr - 2;
+-		Arm64Assembler *assembler = new Arm64Assembler(*sh4ctx, *codeBuffer, code_rewrite);
+-		if (is_read)
+-			assembler->GenReadMemorySlow(size);
+-		else if (!is_read && size >= 4 && (context.x0 >> 26) == 0x38)
+-			assembler->GenWriteStoreQueue(size);
++		// Find the ubfx x?, xN, #0, #29. xN has the address
++		u32 *code_rewrite = code_ptr - 1;
++		while ((*code_rewrite & 0xFFFFFC00) != 0xD3407000)
++		{
++			code_rewrite--;
++			verify(code_ptr - code_rewrite <= 3);
++		}
++		const u32 vaddrReg = (*code_rewrite >> 5) & 31;
++		const u32 vaddr = (u32)context.x[vaddrReg];
++		CPURegister rt = NoCPUReg;
++		CPURegister rt2 = NoCPUReg;
++		if (memOp->fp)
++			rt = VRegister(armv8_op & 31, 32);
+ 		else
+-			assembler->GenWriteMemorySlow(size);
++			rt = Register(armv8_op & 31, memOp->size == 8 ? 64 : 32);
++		if (memOp->pair)
++			rt2 = VRegister((armv8_op >> 10) & 31, 32);
++		const bool storeQueue = !memOp->read && memOp->size >= 4 && (vaddr >> 26) == 0x38;
++
++		jitWriteProtect(*codeBuffer, false);
++		// compilePC() makes sure that there is space left for these
++		verify(codeBuffer->getFreeSpace() >= 512);
++		DynaCode *stub = (DynaCode *)codeBuffer->get();
++		Arm64Assembler *assembler = new Arm64Assembler(*sh4ctx, *codeBuffer);
++		assembler->GenMemoryStub(Register(vaddrReg, 32), rt, rt2, memOp->size, memOp->read, storeQueue,
++				(DynaCode *)(code_ptr + 1));
++		assembler->Finalize(true);
++		codeBuffer->advance(assembler->GetBuffer()->GetSizeInBytes());
++		delete assembler;
++
++		assembler = new Arm64Assembler(*sh4ctx, *codeBuffer, code_rewrite);
++		assembler->GenBranchTo(stub);
+ 		assembler->Finalize(true);
+ 		delete assembler;
+ 		context.pc = (uintptr_t)CC_RW2RX(code_rewrite);
+@@ -2447,6 +2588,9 @@ void Arm64RegAlloc::Preload(u32 reg, eReg nreg)
+ }
+ void Arm64RegAlloc::Writeback(u32 reg, eReg nreg)
+ {
++	if (reg == reg_pc_dyn)
++		// stays in w29
++		return;
+ 	assembler->Str(Register(nreg, 32), assembler->sh4_context_mem_operand((Sh4RegType)reg));
+ }
+ void Arm64RegAlloc::Preload_FPU(u32 reg, eFReg nreg)
+diff --git a/core/rend/TexCache.cpp b/core/rend/TexCache.cpp
+index 6d45ead..ab72415 100644
+--- a/core/rend/TexCache.cpp
++++ b/core/rend/TexCache.cpp
+@@ -1128,7 +1128,7 @@ static void writeTexture(u32 width, u32 height, const u8 *data, u16 *dst, FB_W_C
+ 	int xmax = std::min<int>(clip.bottomRight().x + 1, width);
+ 	xmax = std::min<int>(xmax, linestride / 2);
+ 	TexPixelWriter pixWriter(dst + clip.origin.y * (width + destPadding / 2) + xmin);
+-	data += clip.origin.y * (width * 2 + srcPadding) + xmin * 2;
++	data += (clip.origin.y * width + xmin) * 4;
+ 	const int deltaPix = xmin + std::min(linestride / 2, width) - xmax;
+ 	destPadding += deltaPix * 2;
+ 	srcPadding += deltaPix * 4;
+diff --git a/core/rend/gles/CMakeLists.txt b/core/rend/gles/CMakeLists.txt
+index 2eb5d7a..2af3acc 100644
+--- a/core/rend/gles/CMakeLists.txt
++++ b/core/rend/gles/CMakeLists.txt
+@@ -4,6 +4,7 @@ target_sources(${PROJECT_NAME} PRIVATE
+         gles.cpp
+         gles.h
+         gltex.cpp
++        rttcopy.cpp
+         quad.cpp
+         postprocess.cpp
+         postprocess.h
+diff --git a/core/rend/gles/gles.cpp b/core/rend/gles/gles.cpp
+index 945ecf7..0de72f3 100644
+--- a/core/rend/gles/gles.cpp
++++ b/core/rend/gles/gles.cpp
+@@ -119,7 +119,11 @@ void main()
+ 	#if DIV_POS_Z != 1
+ 		vtx_uv.xy *= vpos.z;
+ 		vpos.w = 1.0;
+-		vpos.z = 0.0;
++		#if EARLY_DEPTH == 1
++			vpos.z *= depth_scale.z;
++		#else
++			vpos.z = 0.0;
++		#endif
+ 	#endif
+ #endif
+ 	gl_Position = vpos;
+@@ -351,12 +355,14 @@ void main()
+ 
+ 	//color.rgb = vec3(vtx_uv.z * sp_FOG_DENSITY / 128.0);
+ #if TARGET_GL != GLES2
++#if EARLY_DEPTH != 1
+ #if DIV_POS_Z == 1
+ 	highp float w = 100000.0 / vtx_uv.z;
+ #else
+ 	highp float w = 100000.0 * vtx_uv.z;
+ #endif
+ 	gl_FragDepth = log2(1.0 + max(w, -0.999999)) / 34.0;
++#endif
+ 
+ #if DITHERING == 1
+ 	mediump float ditherTable[16] = float[](
+@@ -383,12 +389,14 @@ in highp vec3 vtx_uv;
+ void main()
+ {
+ #if TARGET_GL != GLES2
++#if EARLY_DEPTH != 1
+ #if DIV_POS_Z == 1
+ 	highp float w = 100000.0 / vtx_uv.z;
+ #else
+ 	highp float w = 100000.0 * vtx_uv.z;
+ #endif
+ 	gl_FragDepth = log2(1.0 + max(w, -0.999999)) / 34.0;
++#endif
+ #endif
+ 	gl_FragColor=vec4(0.0, 0.0, 0.0, sp_ShaderColor);
+ }
+@@ -470,6 +478,7 @@ void termGLCommon()
+ 	paletteTextureId = 0;
+ 	// RTT
+ 	gl.rtt.framebuffer.reset();
++	termTextureCopy();
+ 
+ 	gl.ofbo.framebuffer.reset();
+ 	glcache.DeleteTextures(1, &gl.dcfb.tex);
+@@ -620,6 +629,77 @@ void findGLVersion()
+ #endif
+ }
+ 
++#if defined(LIBRETRO) && defined(HAVE_OPENGLES3)
++extern struct retro_hw_render_callback hw_render;
++
++static void (GL_APIENTRY *clipControl)(GLenum origin, GLenum depth);
++static void (GL_APIENTRY *enable)(GLenum cap);
++static void (GL_APIENTRY *disable)(GLenum cap);
++static void (GL_APIENTRY *invalidateFramebuffer)(GLenum target, GLsizei count, const GLenum *attachments);
++
++// The pixel shaders compute the logarithm of 1/W for the depth. A tile based GPU (Mali) can then only find out after
++// running the shader that a pixel is hidden, for every layer of the picture. A 32-bit float depth buffer with a range of
++// 0 to 1 holds 1/W itself with more precision than the logarithm has in 24 bits, and 1/W is linear on the screen, so
++// it can come from the vertices.
++static void findEarlyDepth()
++{
++	gl.earlyDepth = false;
++	invalidateFramebuffer = nullptr;
++	if (!gl.is_gles || gl.gl_major < 3)
++		return;
++	invalidateFramebuffer = (decltype(invalidateFramebuffer))hw_render.get_proc_address("glInvalidateFramebuffer");
++	bool clip = false, clamp = false;
++	// glsm has no working glGetStringi
++	auto getStringi = (const GLubyte *(GL_APIENTRY *)(GLenum name, GLuint index))hw_render.get_proc_address("glGetStringi");
++	GLint n = 0;
++	glGetIntegerv(GL_NUM_EXTENSIONS, &n);
++	for (GLint i = 0; i < n && getStringi != nullptr; i++)
++	{
++		const char *extension = (const char *)getStringi(GL_EXTENSIONS, i);
++		if (extension == nullptr)
++			continue;
++		clip |= !strcmp(extension, "GL_EXT_clip_control");
++		clamp |= !strcmp(extension, "GL_EXT_depth_clamp");
++	}
++	clipControl = (decltype(clipControl))hw_render.get_proc_address("glClipControlEXT");
++	enable = (decltype(enable))hw_render.get_proc_address("glEnable");
++	disable = (decltype(disable))hw_render.get_proc_address("glDisable");
++	gl.earlyDepth = clip && clamp && clipControl != nullptr && enable != nullptr && disable != nullptr;
++	NOTICE_LOG(RENDERER, "Depth is computed for each %s", gl.earlyDepth ? "vertex" : "pixel");
++}
++
++static void setDepthRange(bool zeroToOne)
++{
++	if (!gl.earlyDepth)
++		return;
++	clipControl(0x8CA1, zeroToOne ? 0x935F : 0x935E);	// LOWER_LEFT, ZERO_TO_ONE or NEGATIVE_ONE_TO_ONE
++	if (zeroToOne)
++		enable(0x864F);		// DEPTH_CLAMP, nothing is cut off at the near and far planes
++	else
++		disable(0x864F);
++}
++
++void discardDepth()
++{
++	if (invalidateFramebuffer == nullptr)
++		return;
++	static const GLenum attachments[] = { GL_DEPTH_ATTACHMENT, GL_STENCIL_ATTACHMENT };
++	invalidateFramebuffer(GL_FRAMEBUFFER, 2, attachments);
++}
++#else
++static void findEarlyDepth() {
++	gl.earlyDepth = false;
++}
++static void setDepthRange(bool zeroToOne) {
++}
++void discardDepth() {
++}
++#endif
++
++static bool useEarlyDepth() {
++	return gl.earlyDepth && !config::NativeDepthInterpolation && !settings.platform.isNaomi2();
++}
++
+ struct ShaderUniforms_t ShaderUniforms;
+ 
+ GLuint gl_CompileShader(const char* shader,GLuint type)
+@@ -765,6 +845,7 @@ public:
+ 	VertexSource(bool gouraud, bool divPosZ) : OpenGlSource() {
+ 		addConstant("pp_Gouraud", gouraud);
+ 		addConstant("DIV_POS_Z", divPosZ);
++		addConstant("EARLY_DEPTH", useEarlyDepth());
+ 
+ 		addSource(VertexCompatShader);
+ 		addSource(GouraudSource);
+@@ -791,6 +872,7 @@ public:
+ 		addConstant("pp_TriLinear", s->trilinear);
+ 		addConstant("pp_Palette", s->palette);
+ 		addConstant("DIV_POS_Z", s->divPosZ);
++		addConstant("EARLY_DEPTH", useEarlyDepth());
+ 		addConstant("DITHERING", s->dithering);
+ 
+ 		addSource(PixelCompatShader);
+@@ -880,6 +962,7 @@ static void create_modvol_shader()
+ 	OpenGlSource fragmentShader;
+ 	fragmentShader.addConstant("pp_Gouraud", 0)
+ 			.addConstant("DIV_POS_Z", config::NativeDepthInterpolation)
++			.addConstant("EARLY_DEPTH", useEarlyDepth())
+ 			.addSource(PixelCompatShader)
+ 			.addSource(GouraudSource)
+ 			.addSource(ModifierVolumeShader);
+@@ -893,6 +976,7 @@ static void create_modvol_shader()
+ 	{
+ 		N2VertexSource n2vertexShader(false, true, false);
+ 		fragmentShader.setConstant("DIV_POS_Z", false);
++		fragmentShader.setConstant("EARLY_DEPTH", false);
+ 		gl.n2ModVolShader.program = gl_CompileAndLink(n2vertexShader.generate().c_str(), fragmentShader.generate().c_str());
+ 		gl.n2ModVolShader.ndcMat = glGetUniformLocation(gl.n2ModVolShader.program, "ndcMat");
+ 		gl.n2ModVolShader.sp_ShaderColor = glGetUniformLocation(gl.n2ModVolShader.program, "sp_ShaderColor");
+@@ -909,6 +993,7 @@ static void gl_create_resources()
+ 		return;
+ 
+ 	findGLVersion();
++	findEarlyDepth();
+ 
+ #ifndef LIBRETRO
+ 	if (gl.gl_major >= 3)
+@@ -1101,6 +1186,7 @@ static void upload_vertex_indices()
+ 
+ bool OpenGLRenderer::renderFrame(int width, int height)
+ {
++	finishTextureCopies();
+ 	if (!config::EmulateFramebuffer)
+ 		initVideoRoutingFrameBuffer();
+ 	
+@@ -1121,7 +1207,7 @@ bool OpenGLRenderer::renderFrame(int width, int height)
+ 
+ 	ShaderUniforms.depth_coefs[0] = 2.f / vtx_max_fZ;
+ 	ShaderUniforms.depth_coefs[1] = -1.f;
+-	ShaderUniforms.depth_coefs[2] = 0;
++	ShaderUniforms.depth_coefs[2] = 1.f / vtx_max_fZ;
+ 	ShaderUniforms.depth_coefs[3] = 0;
+ 
+ 	//VERT and RAM fog color constants
+@@ -1273,7 +1359,10 @@ bool OpenGLRenderer::renderFrame(int width, int height)
+ 		glcache.Enable(GL_SCISSOR_TEST);
+ 	}
+ 
++	setDepthRange(true);
+ 	DrawStrips();
++	setDepthRange(false);
++	discardDepth();
+ #ifdef LIBRETRO
+ 	if (!is_rtt && !config::EmulateFramebuffer)
+ 		postProcessor.render(glsm_get_current_framebuffer());
+diff --git a/core/rend/gles/gles.h b/core/rend/gles/gles.h
+index cae5ec4..57aa837 100755
+--- a/core/rend/gles/gles.h
++++ b/core/rend/gles/gles.h
+@@ -312,6 +312,8 @@ struct gl_ctx
+ 	bool prim_restart_supported;
+ 	bool prim_restart_fixed_supported;
+ 	bool bogusBlitFramebuffer;
++	// Depth comes from the vertices instead of being computed for every pixel, see findEarlyDepth()
++	bool earlyDepth;
+ 	rend_context *rendContext = nullptr;
+ 	TransformMatrix matrices;
+ 
+@@ -320,6 +322,9 @@ struct gl_ctx
+ 
+ extern gl_ctx gl;
+ 
++// The depth and stencil of the bound framebuffer won't be needed anymore, so the GPU needn't write them to memory
++void discardDepth();
++
+ inline void GlVertexArray::bindVertexArray(GLuint vao)
+ {
+ #ifndef GLES2
+@@ -381,6 +386,13 @@ void SetMVS_Mode(ModifierVolumeMode mv_mode, ISP_Modvol ispc);
+ 
+ GLuint BindRTT(bool withDepthBuffer = true);
+ void ReadRTTBuffer();
++// Reads a texture as RGBA without glReadPixels. Returns false if that isn't possible.
++bool readTextureWithCompute(GLuint texture, int width, int height, void *dst);
++// Copies part of a texture to the game's memory as 565, at once or one picture later. Returns false if that isn't possible.
++bool copyTexture565(GLuint texture, int x, int y, int width, int height, u8 *dst, u32 lineStride);
++// To be called before anything is rendered
++void finishTextureCopies();
++void termTextureCopy();
+ void glReadFramebuffer(const FramebufferInfo& info);
+ GLuint init_output_framebuffer(int width, int height);
+ void writeFramebufferToVRAM();
+diff --git a/core/rend/gles/gltex.cpp b/core/rend/gles/gltex.cpp
+index 075b8eb..8b50a9a 100644
+--- a/core/rend/gles/gltex.cpp
++++ b/core/rend/gles/gltex.cpp
+@@ -245,14 +245,26 @@ void ReadRTTBuffer()
+ 		glGetIntegerv(GL_IMPLEMENTATION_COLOR_READ_FORMAT, &color_fmt);
+ 		glGetIntegerv(GL_IMPLEMENTATION_COLOR_READ_TYPE, &color_type);
+ 
++		const Rect& clip = gl.rendContext->fbClip;
++		const int x = std::max(clip.origin.x, 0);
++		const int y = std::max(clip.origin.y, 0);
++		const int right = std::min({ (int)w, clip.origin.x + clip.size.x, (int)linestride / 2 });
++		const int bottom = std::min((int)h, clip.origin.y + clip.size.y);
+ 		if (fb_packmode == 1
++				&& tex_addr + (size_t)bottom * linestride <= VRAM_SIZE
++				&& copyTexture565(gl.rtt.framebuffer->getTexture(), x, y, right - x, bottom - y,
++						&vram[tex_addr + y * linestride + x * 2], linestride))
++		{
++			// copied
++		}
++		else if (fb_packmode == 1
+ 				&& linestride == w * 2
+ 				&& color_fmt == GL_RGB
+ 				&& color_type == GL_UNSIGNED_SHORT_5_6_5
+-				&& gl.rendContext->fbClip.origin.x == 0
+-				&& gl.rendContext->fbClip.origin.y == 0
+-				&& gl.rendContext->fbClip.size.x >= (int)w
+-				&& gl.rendContext->fbClip.size.y >= (int)h)
++				&& clip.origin.x == 0
++				&& clip.origin.y == 0
++				&& clip.size.x >= (int)w
++				&& clip.size.y >= (int)h)
+ 		{
+ 			glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, dst);
+ 		}
+@@ -262,7 +274,8 @@ void ReadRTTBuffer()
+ 			tmp_buf.init(w, h);
+ 
+ 			u8 *p = (u8 *)tmp_buf.data();
+-			glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, p);
++			if (!readTextureWithCompute(gl.rtt.framebuffer->getTexture(), w, h, p))
++				glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, p);
+ 
+ 			WriteTextureToVRam(w, h, p, dst, gl.rendContext->fb_W_CTRL, linestride, gl.rendContext->fbClip);
+ 		}
+@@ -406,7 +419,9 @@ void GlFramebuffer::makeFramebuffer(bool withDepth)
+ 		if (gl.is_gles)
+ 		{
+ #if defined(GL_DEPTH24_STENCIL8)
+-	        if (gl.gl_major >= 3)
++	        if (gl.earlyDepth)
++	            glRenderbufferStorage(GL_RENDERBUFFER, 0x8CAD /* DEPTH32F_STENCIL8 */, width, height);
++	        else if (gl.gl_major >= 3)
+ 	            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
+ 	        else
+ #endif
+diff --git a/core/rend/gles/rttcopy.cpp b/core/rend/gles/rttcopy.cpp
+new file mode 100644
+index 0000000..fa94710
+--- /dev/null
++++ b/core/rend/gles/rttcopy.cpp
+@@ -0,0 +1,379 @@
++/*
++	Copies a rendered texture to main memory with a compute shader.
++
++	glReadPixels makes some drivers (Panfrost) read the texture pixel by pixel from uncached memory, which can take
++	tens of milliseconds. Here the GPU writes the pixels to a linear buffer, which is then copied in one go.
++
++	This file is part of Flycast and is distributed under the same terms (GNU General Public License version 2 or later).
++ */
++#include "gles.h"
++
++#if defined(LIBRETRO) && defined(HAVE_OPENGLES3)
++#include <chrono>
++#include <vector>
++
++// The libretro headers stop at OpenGL ES 3.0
++#ifndef GL_COMPUTE_SHADER
++#define GL_COMPUTE_SHADER			0x91B9
++#endif
++#ifndef GL_SHADER_STORAGE_BUFFER
++#define GL_SHADER_STORAGE_BUFFER	0x90D2
++#endif
++#ifndef GL_BUFFER_UPDATE_BARRIER_BIT
++#define GL_BUFFER_UPDATE_BARRIER_BIT	0x00000200
++#endif
++
++extern struct retro_hw_render_callback hw_render;
++
++namespace
++{
++
++constexpr const char *CopyShader = R"(#version 310 es
++precision highp float;
++precision highp int;
++precision highp sampler2D;
++layout(local_size_x = 8, local_size_y = 8) in;
++layout(std430, binding = 0) writeonly buffer Pixels { uint pixels[]; };
++uniform sampler2D tex;
++uniform ivec2 size;
++uniform ivec2 origin;
++
++#ifdef PACK_565
++uint pack565(int x, int y)
++{
++	if (x >= size.x)
++		return 0u;
++	uvec3 c = uvec3(texelFetch(tex, origin + ivec2(x, y), 0).rgb * vec3(31.0, 63.0, 31.0) + 0.5);
++	return (c.r << 11) | (c.g << 5) | c.b;
++}
++#endif
++
++void main()
++{
++	ivec2 pos = ivec2(gl_GlobalInvocationID.xy);
++#ifdef PACK_565
++	int stride = (size.x + 1) / 2;
++	if (pos.x < stride && pos.y < size.y)
++		pixels[pos.y * stride + pos.x] = pack565(pos.x * 2, pos.y) | (pack565(pos.x * 2 + 1, pos.y) << 16);
++#else
++	if (pos.x < size.x && pos.y < size.y)
++		pixels[pos.y * size.x + pos.x] = packUnorm4x8(texelFetch(tex, origin + pos, 0));
++#endif
++}
++)";
++
++struct Buffer
++{
++	GLuint name = 0;
++	GLsizeiptr size = 0;
++};
++
++// A place in the game's memory that rendered textures are copied to
++struct Slot
++{
++	u8 *dst = nullptr;
++	int width = 0;
++	int height = 0;
++	u32 lineStride = 0;
++	u32 lastRender = 0;
++	bool pending = false;
++	Buffer buffer;
++	std::vector<u8> content;	// what the last copy wrote
++
++	size_t line() const { return (size_t)width * 2; }
++};
++
++struct Copier
++{
++	void (GL_APIENTRY *dispatchCompute)(GLuint x, GLuint y, GLuint z) = nullptr;
++	void (GL_APIENTRY *memoryBarrier)(GLbitfield barriers) = nullptr;
++	// The libretro wrapper of this one does nothing on OpenGL ES, and a buffer that stays mapped can't be mapped again
++	GLboolean (GL_APIENTRY *unmapBuffer)(GLenum target) = nullptr;
++	GLuint program[2] {};
++	GLint sizeLoc[2] {};
++	GLint originLoc[2] {};
++	Buffer buffer;
++	Slot slots[8];
++	u32 renders = 0;
++	bool failed = false;
++
++	// logged now and then
++	int copies = 0;
++	int later = 0;
++	int dropped = 0;
++	u64 pixelCount = 0;
++	u64 micros = 0;
++	std::chrono::steady_clock::time_point logTime;
++};
++Copier copier;
++
++bool makeProgram(bool rgb565)
++{
++	if (copier.program[rgb565] != 0)
++		return true;
++	std::string source(CopyShader);
++	if (rgb565)
++		source.insert(source.find('\n') + 1, "#define PACK_565\n");
++	const char *text = source.c_str();
++	GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
++	glShaderSource(shader, 1, &text, nullptr);
++	glCompileShader(shader);
++	GLuint program = glCreateProgram();
++	glAttachShader(program, shader);
++	glLinkProgram(program);
++	glDeleteShader(shader);
++	GLint linked = GL_FALSE;
++	glGetProgramiv(program, GL_LINK_STATUS, &linked);
++	if (!linked)
++	{
++		char log[512] {};
++		glGetProgramInfoLog(program, sizeof(log) - 1, nullptr, log);
++		NOTICE_LOG(RENDERER, "Texture copy shader failed, using glReadPixels: %s", log);
++		glDeleteProgram(program);
++		return false;
++	}
++	copier.program[rgb565] = program;
++	copier.sizeLoc[rgb565] = glGetUniformLocation(program, "size");
++	copier.originLoc[rgb565] = glGetUniformLocation(program, "origin");
++	glcache.UseProgram(program);
++	glUniform1i(glGetUniformLocation(program, "tex"), 0);
++	return true;
++}
++
++bool init(bool rgb565)
++{
++	if (!gl.is_gles || gl.gl_major < 3 || (gl.gl_major == 3 && gl.gl_minor < 1))
++		return false;
++	if (copier.dispatchCompute == nullptr)
++	{
++		copier.dispatchCompute = (decltype(copier.dispatchCompute))hw_render.get_proc_address("glDispatchCompute");
++		copier.memoryBarrier = (decltype(copier.memoryBarrier))hw_render.get_proc_address("glMemoryBarrier");
++		copier.unmapBuffer = (decltype(copier.unmapBuffer))hw_render.get_proc_address("glUnmapBuffer");
++		if (copier.dispatchCompute == nullptr || copier.memoryBarrier == nullptr || copier.unmapBuffer == nullptr)
++		{
++			NOTICE_LOG(RENDERER, "Texture copy: no compute shaders, using glReadPixels");
++			copier.failed = true;
++		}
++	}
++	if (!copier.failed && !makeProgram(rgb565))
++		copier.failed = true;
++	return !copier.failed;
++}
++
++// in 32-bit words
++int bufferStride(int width, bool rgb565) {
++	return rgb565 ? (width + 1) / 2 : width;
++}
++
++// Lets the GPU write part of the texture to the buffer
++void startCopy(Buffer& buffer, GLuint texture, int x, int y, int width, int height, bool rgb565)
++{
++	const int stride = bufferStride(width, rgb565);
++	const GLsizeiptr size = (GLsizeiptr)stride * height * 4;
++	if (buffer.name == 0)
++		glGenBuffers(1, &buffer.name);
++	glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffer.name);
++	if (buffer.size < size)
++	{
++		glBufferData(GL_SHADER_STORAGE_BUFFER, size, nullptr, GL_STREAM_READ);
++		buffer.size = size;
++	}
++	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, buffer.name);
++
++	glcache.UseProgram(copier.program[rgb565]);
++	glUniform2i(copier.sizeLoc[rgb565], width, height);
++	glUniform2i(copier.originLoc[rgb565], x, y);
++	glActiveTexture(GL_TEXTURE0);
++	glcache.BindTexture(GL_TEXTURE_2D, texture);
++	// The default filter needs mipmaps, without them the texture reads as black
++	glcache.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++	glcache.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++	copier.dispatchCompute((stride + 7) / 8, (height + 7) / 8, 1);
++	copier.memoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
++	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, 0);
++	glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
++}
++
++// Waits for the GPU if needed, and copies the lines of the buffer without gaps
++bool finishCopy(Buffer& buffer, int width, int height, bool rgb565, void *dst)
++{
++	const size_t stride = (size_t)bufferStride(width, rgb565) * 4;
++	glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffer.name);
++	const u8 *src = (const u8 *)glMapBufferRange(GL_SHADER_STORAGE_BUFFER, 0, stride * height, GL_MAP_READ_BIT);
++	if (src != nullptr)
++	{
++		const size_t line = (size_t)width * (rgb565 ? 2 : 4);
++		if (line == stride)
++			memcpy(dst, src, stride * height);
++		else
++			for (int y = 0; y < height; y++)
++				memcpy((u8 *)dst + y * line, src + y * stride, line);
++		copier.unmapBuffer(GL_SHADER_STORAGE_BUFFER);
++	}
++	else
++	{
++		NOTICE_LOG(RENDERER, "Texture copy failed (error %x), using glReadPixels", glGetError());
++		copier.failed = true;
++	}
++	glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
++	return src != nullptr;
++}
++
++// Changes only the lines that differ, because every write makes textures in that part of the memory load again
++void writeLines(const Slot& slot, const std::vector<u8>& pixels)
++{
++	const size_t line = slot.line();
++	for (int y = 0; y < slot.height; y++)
++	{
++		const u8 *src = &pixels[y * line];
++		u8 *dst = slot.dst + (size_t)y * slot.lineStride;
++		if (memcmp(dst, src, line) != 0)
++			memcpy(dst, src, line);
++	}
++}
++
++void finishPending(Slot& slot)
++{
++	if (!slot.pending)
++		return;
++	slot.pending = false;
++	const size_t line = slot.line();
++	std::vector<u8> pixels(line * slot.height);
++	if (!finishCopy(slot.buffer, slot.width, slot.height, true, pixels.data()))
++		return;
++	// Has the game put something else there in the meantime?
++	for (int y = 0; y < slot.height; y++)
++		if (memcmp(slot.dst + (size_t)y * slot.lineStride, &slot.content[y * line], line) != 0)
++		{
++			copier.dropped++;
++			slot.dst = nullptr;
++			return;
++		}
++	writeLines(slot, pixels);
++	slot.content = std::move(pixels);
++}
++
++class CopyTimer
++{
++	using clock = std::chrono::steady_clock;
++	const clock::time_point start = clock::now();
++public:
++	void copied(int width, int height, bool rgb565)
++	{
++		const clock::time_point end = clock::now();
++		copier.copies++;
++		copier.pixelCount += (u64)width * height;
++		copier.micros += std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
++		if (end - copier.logTime > std::chrono::seconds(30))
++		{
++			NOTICE_LOG(RENDERER, "%d rendered textures copied to memory (%d one picture later, %d dropped), last %dx%d%s, %.1f ms and %d pixels on average",
++					copier.copies, copier.later, copier.dropped, width, height, rgb565 ? " 565" : "",
++					copier.micros / 1000.0 / copier.copies, (int)(copier.pixelCount / copier.copies));
++			copier.copies = 0;
++			copier.later = 0;
++			copier.dropped = 0;
++			copier.pixelCount = 0;
++			copier.micros = 0;
++			copier.logTime = end;
++		}
++	}
++};
++
++}
++
++bool readTextureWithCompute(GLuint texture, int width, int height, void *dst)
++{
++	if (!init(false))
++		return false;
++	CopyTimer timer;
++	startCopy(copier.buffer, texture, 0, 0, width, height, false);
++	if (!finishCopy(copier.buffer, width, height, false, dst))
++		return false;
++	timer.copied(width, height, false);
++	return true;
++}
++
++bool copyTexture565(GLuint texture, int x, int y, int width, int height, u8 *dst, u32 lineStride)
++{
++	if (width <= 0 || height <= 0)
++		return true;
++	if (!init(true))
++		return false;
++	CopyTimer timer;
++	Slot *slot = nullptr;
++	for (Slot& s : copier.slots)
++		if (s.dst == dst && s.width == width && s.height == height && s.lineStride == lineStride)
++			slot = &s;
++	// A texture that is made again for every picture (a shadow for example) may arrive one picture later.
++	// Otherwise the CPU would have to wait until the GPU has done all its work.
++	const bool repeated = slot != nullptr && copier.renders - slot->lastRender <= 8;
++	if (slot == nullptr)
++	{
++		slot = &copier.slots[0];
++		for (Slot& s : copier.slots)
++			if (s.dst == nullptr || (slot->dst != nullptr && s.lastRender < slot->lastRender))
++				slot = &s;
++	}
++	finishPending(*slot);
++	if (copier.failed)
++		return false;
++	const bool later = repeated && slot->dst != nullptr;
++	slot->dst = dst;
++	slot->width = width;
++	slot->height = height;
++	slot->lineStride = lineStride;
++	slot->lastRender = copier.renders;
++	startCopy(slot->buffer, texture, x, y, width, height, true);
++	if (later)
++	{
++		slot->pending = true;
++		copier.later++;
++	}
++	else
++	{
++		slot->content.resize(slot->line() * height);
++		if (!finishCopy(slot->buffer, width, height, true, slot->content.data()))
++		{
++			slot->dst = nullptr;
++			return false;
++		}
++		writeLines(*slot, slot->content);
++	}
++	timer.copied(width, height, true);
++	return true;
++}
++
++void finishTextureCopies()
++{
++	copier.renders++;
++	for (Slot& slot : copier.slots)
++		if (slot.pending && copier.renders - slot.lastRender >= 2)
++			finishPending(slot);
++}
++
++void termTextureCopy()
++{
++	for (GLuint program : copier.program)
++		glcache.DeleteProgram(program);
++	if (copier.buffer.name != 0)
++		glDeleteBuffers(1, &copier.buffer.name);
++	for (Slot& slot : copier.slots)
++		if (slot.buffer.name != 0)
++			glDeleteBuffers(1, &slot.buffer.name);
++	copier = {};
++}
++
++#else
++
++bool readTextureWithCompute(GLuint texture, int width, int height, void *dst) {
++	return false;
++}
++bool copyTexture565(GLuint texture, int x, int y, int width, int height, u8 *dst, u32 lineStride) {
++	return false;
++}
++void finishTextureCopies() {
++}
++void termTextureCopy() {
++}
++
++#endif
+diff --git a/core/rend/transform_matrix.cpp b/core/rend/transform_matrix.cpp
+index 847cbd3..4472d32 100644
+--- a/core/rend/transform_matrix.cpp
++++ b/core/rend/transform_matrix.cpp
+@@ -64,8 +64,11 @@ void getPvrFramebufferSize(const rend_context& rendCtx, int& width, int& height)
+ 	{
+ 		// Render to texture
+ 		if (config::RenderToTextureBuffer) {
+-			width = rendCtx.tileClip.bottomRight().x + 1;
+-			height = rendCtx.tileClip.bottomRight().y + 1;
++			// Only what is inside of the framebuffer clipping ends up in memory. Games often leave the tile clipping
++			// at the size of the screen for a small texture.
++			const Rect clip = intersect(rendCtx.tileClip, rendCtx.fbClip);
++			width = std::max(clip.bottomRight().x + 1, 1);
++			height = std::max(clip.bottomRight().y + 1, 1);
+ 		}
+ 		else {
+ 			Rect clip = intersect(rendCtx.tileClip, rendCtx.fbClip);
+diff --git a/core/windows/fault_handler.cpp b/core/windows/fault_handler.cpp
+index ceed7f0..3735c3b 100644
+--- a/core/windows/fault_handler.cpp
++++ b/core/windows/fault_handler.cpp
+@@ -59,7 +59,8 @@ static void readContext(const EXCEPTION_POINTERS *ep, host_context_t &context)
+ 	context.reg[14] = ep->ContextRecord->Lr;
+ #elif defined(_M_ARM64)
+ 	context.pc = ep->ContextRecord->Pc;
+-	context.x0 = ep->ContextRecord->X0;
++	for (int i = 0; i < 29; i++)
++		context.x[i] = ep->ContextRecord->X[i];
+ #elif defined(_M_IX86)
+ 	context.pc = ep->ContextRecord->Eip;
+ 	context.esp = ep->ContextRecord->Esp;
+@@ -94,7 +95,8 @@ static void writeContext(EXCEPTION_POINTERS *ep, const host_context_t &context)
+ 	ep->ContextRecord->Lr = context.reg[14];
+ #elif defined(_M_ARM64)
+ 	ep->ContextRecord->Pc = context.pc;
+-	ep->ContextRecord->X0 = context.x0;
++	for (int i = 0; i < 29; i++)
++		ep->ContextRecord->X[i] = context.x[i];
+ #elif defined(_M_IX86)
+ 	ep->ContextRecord->Eip = context.pc;
+ 	ep->ContextRecord->Esp = context.esp;
+diff --git a/shell/libretro/libretro.cpp b/shell/libretro/libretro.cpp
+index 1117ca1..9e27601 100644
+--- a/shell/libretro/libretro.cpp
++++ b/shell/libretro/libretro.cpp
+@@ -463,6 +463,12 @@ void retro_deinit()
+ 	retro_audio_deinit();
+ }
+ 
++// The frontend runs one vblank per screen refresh and tells when it falls behind
++static void RETRO_CALLCONV audio_buffer_status(bool active, unsigned occupancy, bool underrun_likely)
++{
++	rend_set_frontend_late(active && underrun_likely);
++}
++
+ static bool set_variable_visibility(void)
+ {
+ 	struct retro_core_option_display option_display;
+@@ -1261,6 +1267,22 @@ static void update_variables(bool first_startup)
+ 
+ void retro_run()
+ {
++#ifdef FC_TEST
++	// FC_STATE=N: saves the state after N calls, loads it after 2N, 3N...
++	static const int stateEvery = getenv("FC_STATE") ? atoi(getenv("FC_STATE")) : 0;
++	static int runs;
++	static std::vector<u8> state;
++	if (stateEvery > 0 && ++runs % stateEvery == 0)
++	{
++		if (state.empty())
++		{
++			state.resize(retro_serialize_size());
++			NOTICE_LOG(COMMON, "STATE saved %d", retro_serialize(state.data(), state.size()));
++		}
++		else
++			NOTICE_LOG(COMMON, "STATE loaded %d", retro_unserialize(state.data(), state.size()));
++	}
++#endif
+ 	bool updated = false;
+ 	if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated)
+ 		update_variables(false);
+@@ -2435,6 +2457,10 @@ bool retro_load_game(const struct retro_game_info *game)
+ 	// System may have changed - have to update hidden core options
+ 	set_variable_visibility();
+ 
++	// The frontend only takes this once it knows that the core draws by itself
++	retro_audio_buffer_status_callback status { audio_buffer_status };
++	environ_cb(RETRO_ENVIRONMENT_SET_AUDIO_BUFFER_STATUS_CALLBACK, &status);
++
+ 	return true;
+ }
+ 
+diff --git a/shell/libretro/libretro_core_options.h b/shell/libretro/libretro_core_options.h
+index a1806db..79362d6 100644
+--- a/shell/libretro/libretro_core_options.h
++++ b/shell/libretro/libretro_core_options.h
+@@ -172,7 +172,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+ #ifdef LOW_END
+       "disabled",
+ #else
+-      "enabled",
++      "disabled",
+ #endif
+    },
+    {
+@@ -386,7 +386,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+ #if defined(LOW_END)
+       "per-strip (fast, least accurate)",
+ #else
+-      "per-triangle (normal)",
++      "per-strip (fast, least accurate)",
+ #endif
+    },
+ #if defined(HAVE_OIT) || defined(HAVE_VULKAN) || defined(HAVE_D3D11)
+@@ -510,7 +510,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+          { "16",  NULL },
+          { NULL, NULL },
+       },
+-      "4",
++      "off",
+    },
+    {
+       CORE_OPTION_NAME "_texture_filtering",
+@@ -539,7 +539,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+          { "enabled",  NULL },
+          { NULL, NULL },
+       },
+-      "enabled",
++      "disabled",
+    },
+    {
+       CORE_OPTION_NAME "_detect_vsync_swap_interval",
+@@ -645,10 +645,10 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+       "enabled",
+    },
+    {
+-      CORE_OPTION_NAME "_vblank_pacing",
+-      "Vblank Pacing",
++      CORE_OPTION_NAME "_auto_sh4clock",
++      "Keep Full Speed",
+       NULL,
+-      "Each frame the frontend runs emulates exactly one vblank, whether or not the game drew. For frontends that pace the core by its frame rate rather than by blocking on audio; without it, loading screens that draw nothing run several vblanks per frame and their sound arrives in bursts, and with Threaded Rendering a game drawing at 30 fps runs at double speed.",
++      "Slows the emulated CPU down when a scene is too much. The game draws fewer pictures, but speed and sound stay right.",
+       NULL,
+       "performance",
+       {
+@@ -656,7 +656,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+          { "enabled",  NULL },
+          { NULL, NULL },
+       },
+-      "disabled",
++      "enabled",
+    },
+    {
+       CORE_OPTION_NAME "_auto_skip_frame",
+diff --git a/shell/libretro/option.cpp b/shell/libretro/option.cpp
+index ee041d7..7fdee60 100644
+--- a/shell/libretro/option.cpp
++++ b/shell/libretro/option.cpp
+@@ -89,7 +89,10 @@ Option<bool> IntegerScale("");
+ Option<bool> LinearInterpolation("", true);
+ Option<bool> VSync("", true);
+ Option<bool> ThreadedRendering(CORE_OPTION_NAME "_threaded_rendering", true);
+-Option<bool> VblankPacing(CORE_OPTION_NAME "_vblank_pacing");
++// Not an option of its own any more: the frontend this is built for always runs one vblank per call
++Option<bool> VblankPacing(CORE_OPTION_NAME "_frontend_pacing", true);
++Option<bool> AutoSh4Clock(CORE_OPTION_NAME "_auto_sh4clock", true);
++Option<bool> SkipIdle("", true);
+ Option<int> AnisotropicFiltering(CORE_OPTION_NAME "_anisotropic_filtering");
+ Option<int> TextureFiltering(CORE_OPTION_NAME "_texture_filtering");
+ Option<bool> PowerVR2Filter(CORE_OPTION_NAME "_pvr2_filtering");

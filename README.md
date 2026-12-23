@@ -1,2 +1,54 @@
-# h700-core-pack
-Optimized emulator cores for Allwinner H700 handhelds
+# H700 core pack
+
+Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
+Each core is the original emulator plus one patch, with a test program that shows the gain and a script that builds it.
+
+| Core | System | State |
+|---|---|---|
+| [Flycast](cores/dreamcast-flycast/README.md) | Dreamcast | Released. Runs well on an RG35XX SP |
+
+More cores follow once each of them has been played on a handheld.
+
+**Download:** [Releases](../../releases). **No games and no BIOS files are included**, and you can't get them here.
+
+## Which handhelds
+
+These Anbernic handhelds have this chip: RG28XX, RG34XX, RG34XXSP, RG35XX Plus, RG35XX H, RG35XX SP, RG35XX 2024, RG35XX Pro,
+RG40XX H, RG40XX V, RG CubeXX and RG SP. So far, only the **RG35XX SP** has been tested.
+The original RG35XX of 2022 has another chip and can't use these cores.
+
+## Which firmwares
+
+The cores are ordinary 64-bit libretro cores. They need glibc 2.27 or newer and, for 3D systems, OpenGL ES 3 through the
+program that runs them.
+
+| Firmware | Runs the cores with | Tested on a handheld |
+|---|---|---|
+| Our own system: [BaseOS 2](https://github.com/pvaibhav/BaseOS/tree/feature/mainline-kernel) and a changed NextUI (not released) | NextUI's player, changed so that cores can use the graphics chip | Yes |
+| Knulli | RetroArch | Not yet |
+| muOS | RetroArch | Not yet |
+| ROCKNIX | RetroArch | Not yet |
+| NextUI for H700 | Its own player can't run 3D cores. [minarch-gl](https://github.com/zhangmq/minarch-gl) adds that | Not yet |
+
+"Not yet" means that it should work, but nobody has reported it. The released Dreamcast core does start and draw in
+RetroArch 1.22.2 on a simulated 64-bit ARM computer. The speed can differ between firmwares, because most of them use
+another graphics driver than ours. If you try one, please [open an issue](../../issues) with the handheld, the firmware and
+how it runs.
+
+## Build
+
+On Debian or Ubuntu:
+
+```sh
+sudo apt install git cmake ninja-build python3-venv binutils-aarch64-linux-gnu libgles-dev libegl-dev
+./cores/dreamcast-flycast/build.sh     # result in out/
+```
+
+The scripts download the compiler and the exact version of the original source.
+
+## Licenses
+
+Every core keeps the license of the original emulator, and our changes to it are under the same license. The text is in
+each core's folder. The build scripts in `scripts/` may be used under the [MIT license](scripts/LICENSE).
+
+This project isn't connected to Anbernic, Allwinner, Sega, or the makers of the firmwares and emulators named here.
