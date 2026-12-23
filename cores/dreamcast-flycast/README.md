@@ -52,6 +52,7 @@ A self-made Dreamcast program for measuring speed. It loads the console like a 3
 seconds each, and shows the pictures a second of each part in a table. All pictures and sounds are made by the program,
 and the letters are a free font ([license](benchmark/FONT-LICENSE.txt)). It is
 [here](../../downloads/fight-test-disc.zip) as a disc for any Dreamcast emulator. Source: [benchmark/](benchmark/), built with `benchmark/build.sh`.
+The Fight Test is free for any noncommercial use and not for sale: [PolyForm Noncommercial 1.0.0](benchmark/LICENSE).
 
 On a desktop computer slowed down to about the speed of the handheld, skipping the waiting raised FIGHT from 40 to 58, TEAM from
 29 to 43 and SUPER from 30 to 40 pictures a second.
@@ -62,4 +63,4 @@ On a desktop computer slowed down to about the speed of the handheld, skipping t
 the emulator is the same, instruction for instruction. Only the C++ standard library in it was compiled with other settings, so
 the checksums differ.
 
-License: GPL-2.0-or-later ([text](LICENSE)). The libraries in it: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+License of the core and of our changes to it: GPL-2.0-or-later ([text](LICENSE)). The libraries in it: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).

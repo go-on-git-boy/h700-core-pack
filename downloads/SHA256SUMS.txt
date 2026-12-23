@@ -1,2 +1,2 @@
-e7adcf78084747915293f3b3c75a22484aff9a5481baa7db2de62e49b66fa8ef  fight-test-disc.zip
+cf2379620fac0843cadb4d88861745ebc4cb6817d9f2ad563842c25f7f3dd03f  fight-test-disc.zip
 a913afa071f6c528ceb06e3181da167ecc63bc690ee4621d891ab654d487f101  h700-dreamcast-flycast-1.zip

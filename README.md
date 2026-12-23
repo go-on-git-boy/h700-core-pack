@@ -48,7 +48,12 @@ The scripts download the compiler and the exact version of the original source.
 
 ## Licenses
 
+This pack is free. We make no money with it, and nobody should.
+
 Every core keeps the license of the original emulator, and our changes to it are under the same license. The text is in
-each core's folder. The build scripts in `scripts/` may be used under the [MIT license](scripts/LICENSE).
+each core's folder. Flycast's license (GPL) lets anyone pass copies on, even for money, and doesn't allow us to forbid that.
+The build scripts in `scripts/` belong to the source of the cores, so they stay under a license that fits all of them, the
+[MIT license](scripts/LICENSE). Our own test programs, such as the Fight Test, are free for any noncommercial use and not for
+sale: [PolyForm Noncommercial 1.0.0](cores/dreamcast-flycast/benchmark/LICENSE).
 
 This project isn't connected to Anbernic, Allwinner, Sega, or the makers of the firmwares and emulators named here.
