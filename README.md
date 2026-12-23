@@ -56,4 +56,14 @@ The build scripts in `scripts/` belong to the source of the cores, so they stay 
 [MIT license](scripts/LICENSE). Our own test programs, such as the Fight Test, are free for any noncommercial use and not for
 sale: [PolyForm Noncommercial 1.0.0](cores/dreamcast-flycast/benchmark/LICENSE).
 
+### Bundling with consoles and games
+
+We are happy to see our work come along with a console or a game, also with one that is sold, as long as nobody is charged extra
+for our work. What that means for each part:
+
+- **Cores:** each core's own license decides, and we can't change it. The Dreamcast core may be bundled under the GPL, if its
+  license text and its source, with our changes, come along or are offered as the GPL asks. Some emulators, such as Snes9x,
+  forbid commercial use. If a core like that joins this pack, its page will say so.
+- **Our test programs:** allowed by an [extra permission](cores/dreamcast-flycast/benchmark/BUNDLING.md).
+
 This project isn't connected to Anbernic, Allwinner, Sega, or the makers of the firmwares and emulators named here.

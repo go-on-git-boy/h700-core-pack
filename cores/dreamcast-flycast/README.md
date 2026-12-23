@@ -53,6 +53,7 @@ seconds each, and shows the pictures a second of each part in a table. All pictu
 and the letters are a free font ([license](benchmark/FONT-LICENSE.txt)). It is
 [here](../../downloads/fight-test-disc.zip) as a disc for any Dreamcast emulator. Source: [benchmark/](benchmark/), built with `benchmark/build.sh`.
 The Fight Test is free for any noncommercial use and not for sale: [PolyForm Noncommercial 1.0.0](benchmark/LICENSE).
+[Bundling](benchmark/BUNDLING.md) it with consoles and games is allowed.
 
 On a desktop computer slowed down to about the speed of the handheld, skipping the waiting raised FIGHT from 40 to 58, TEAM from
 29 to 43 and SUPER from 30 to 40 pictures a second.
