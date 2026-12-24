@@ -43,7 +43,7 @@ of every scene.
 | Core | Benchmark | Original core | This core | Load of one processor core |
 |---|---|---|---|---|
 | Dreamcast, Flycast (first version) | version 1 | not measured | score **993** of 1000, 59.5 pictures a second | 41 % of one and 38 % of another |
-| Nintendo 64, Mupen64Plus-Next | version 1 | score 639, 18 to 20 pictures a second | score **993**, 29.7 of 30 pictures a second | 52 to 75 % |
+| Nintendo 64, Mupen64Plus-Next | versions 1 and 2 (same scenes) | score 639, 18 to 20 pictures a second | score **993**, 29.7 of 30 pictures a second | 52 to 75 % |
 | NEC PC-FX, Beetle PC-FX | version 2 | not measured | **97 to 99 %** speed | 57 to 95 % |
 | Arduboy, Arduous | version 1 | not measured | **99 %** speed | at most 21 % |
 | Commander X16, x16emu | version 1 | not measured | **97 to 100 %** speed | 49 to 99 % |

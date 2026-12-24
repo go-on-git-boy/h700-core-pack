@@ -9,7 +9,7 @@
 
 ## Results
 
-[N64 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64), version 1, on the handheld:
+[N64 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64) on the handheld, the original with version 1 and this core with version 2. Both versions have the same scenes, so the numbers can be compared:
 
 | Scene | Original core: speed, pictures a second (lowest) | This core |
 |---|---|---|
