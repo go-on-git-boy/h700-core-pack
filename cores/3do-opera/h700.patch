@@ -1,0 +1,3429 @@
+diff --git a/libopera/opera_3do.c b/libopera/opera_3do.c
+index 9d6b3b0..a5d46df 100644
+--- a/libopera/opera_3do.c
++++ b/libopera/opera_3do.c
+@@ -178,15 +178,12 @@ opera_3do_internal_frame(uint32_t  cycles_,
+                          uint32_t *line_,
+                          int       field_)
+ {
+-  uint32_t timer;
+-
+   opera_clock_push_cycles(cycles_);
+ 
+   if(opera_clock_dsp_queued())
+     io_interface(EXT_DSP_TRIGGER,NULL);
+ 
+-  while(opera_clock_timer_queued(&timer))
+-    opera_clio_timer_execute(timer);
++  opera_clio_timers_execute();
+ 
+   if(opera_clock_vdl_queued())
+     {
+@@ -226,9 +223,7 @@ opera_3do_process_frame(void)
+ 
+   while(line < scanlines)
+     {
+-      opera_madam_cel_tick();
+-
+-      cnt += opera_arm_execute();
++      cnt = opera_arm_run(cnt,OPERA_3DO_CLOCK_STEP_FP);
+       if(opera_cdrom_ode_restart_requested())
+         {
+           g_FRAME_CYCLE_REMAINDER = cnt;
+diff --git a/libopera/opera_arm.c b/libopera/opera_arm.c
+index 22ab41a..3ce5f2a 100644
+--- a/libopera/opera_arm.c
++++ b/libopera/opera_arm.c
+@@ -36,6 +36,7 @@
+ #include "opera_arm_core.h"
+ #include "opera_3do.h"
+ #include "opera_clio.h"
++#include "opera_cdrom.h"
+ #include "opera_core.h"
+ #include "opera_diag_port.h"
+ #include "opera_fixedpoint_math.h"
+@@ -147,6 +148,7 @@ static uint32_t   g_CPU_DIRECT_RAM_LIMIT = 0;
+ static uint32_t   g_ROM_OVERLAY_READ_LIMIT = 0;
+ static uint32_t   g_ROM_OVERLAY_CLEAR_LIMIT = 0;
+ static uint32_t   carry_out = 0;
++static bool       g_IO_ACCESS = false; /* the ARM touched more than memory */
+ 
+ static uint32_t readusr(uint32_t const rn);
+ static void     loadusr(uint32_t const rn, uint32_t const val);
+@@ -1652,6 +1654,21 @@ static const int is_logic[] =
+     true,true,true,true
+   };
+ 
++static
++void
++arm_enter_fiq(void)
++{
++  //Set_madam_FSM(FSM_SUSPENDED);
++  CPU.nFIQ = false;
++  CPU.SPSR[arm_mode_table[0x11]] = CPU.CPSR;
++  SETF(1);
++  SETI(1);
++  SETM(0x11);
++  CPU.USER[14] = (CPU.USER[15] + 4);
++  CPU.USER[15] = 0x0000001C;
++}
++
++static
+ int32_t
+ opera_arm_execute(void)
+ {
+@@ -1974,18 +1991,441 @@ opera_arm_execute(void)
+     }
+ 
+   if(!ISF && opera_clio_fiq_needed()/*CPU.nFIQ*/)
++    arm_enter_fiq();
++
++  return -CYCLES;
++}
++
++#define CPSR_N 0x80000000
++#define CPSR_Z 0x40000000
++#define CPSR_C 0x20000000
++#define CPSR_V 0x10000000
++
++#define ARM_NEEDS_EXECUTE (-1)
++
++static
++OPERA_FORCEINLINE
++uint32_t
++arm_flags_zn(uint32_t const val_)
++{
++  return ((val_ & CPSR_N) | ((val_ == 0) ? CPSR_Z : 0));
++}
++
++static
++OPERA_FORCEINLINE
++uint32_t
++arm_flags_add(uint32_t const op1_,
++              uint32_t const op2_,
++              uint32_t const res_,
++              uint32_t const carry_)
++{
++  return (arm_flags_zn(res_) |
++          (carry_ << 29) |
++          ((((op1_ ^ res_) & (op2_ ^ res_)) >> 31) << 28));
++}
++
++static
++OPERA_FORCEINLINE
++uint32_t
++arm_flags_sub(uint32_t const op1_,
++              uint32_t const op2_,
++              uint32_t const res_,
++              uint32_t const carry_)
++{
++  return (arm_flags_zn(res_) |
++          (carry_ << 29) |
++          ((((op1_ ^ op2_) & (op1_ ^ res_)) >> 31) << 28));
++}
++
++/* A register operand shifted by a constant. carry_ is that of the shifter. */
++static
++OPERA_FORCEINLINE
++uint32_t
++arm_shift_const(uint32_t const  cmd_,
++                uint32_t const  val_,
++                uint32_t       *carry_)
++{
++  uint32_t const shift = ((cmd_ >> 7) & 0x1F);
++
++  switch((cmd_ >> 5) & 3)
+     {
+-      //Set_madam_FSM(FSM_SUSPENDED);
+-      CPU.nFIQ = false;
+-      CPU.SPSR[arm_mode_table[0x11]] = CPU.CPSR;
+-      SETF(1);
+-      SETI(1);
+-      SETM(0x11);
+-      CPU.USER[14] = (CPU.USER[15] + 4);
+-      CPU.USER[15] = 0x0000001C;
++    case 0:
++      if(shift == 0)
++        return val_;
++      *carry_ = ((val_ >> (32 - shift)) & 1);
++      return (val_ << shift);
++    case 1:
++      if(shift == 0)
++        {
++          *carry_ = (val_ >> 31);
++          return 0;
++        }
++      *carry_ = ((val_ >> (shift - 1)) & 1);
++      return (val_ >> shift);
++    case 2:
++      if(shift == 0)
++        {
++          *carry_ = (val_ >> 31);
++          return (uint32_t)((int32_t)val_ >> 31);
++        }
++      *carry_ = ((val_ >> (shift - 1)) & 1);
++      return (uint32_t)((int32_t)val_ >> shift);
++    default:
++      if(shift == 0)
++        {
++          uint32_t const carry = *carry_;
++
++          *carry_ = (val_ & 1);
++          return ((val_ >> 1) | (carry << 31));
++        }
++      *carry_ = ((val_ >> (shift - 1)) & 1);
++      return ((val_ >> shift) | (val_ << (32 - shift)));
+     }
++}
+ 
+-  return -CYCLES;
++/*
++  Data processing with a constant shift. USER[15] is two words ahead of the
++  instruction here. The destination is not the PC.
++*/
++static
++OPERA_FORCEINLINE
++void
++arm_fast_alu(uint32_t const cmd_,
++             uint32_t const op2_,
++             uint32_t const shifter_carry_,
++             uint32_t const pc_)
++{
++  uint32_t  res;
++  uint32_t  flags;
++  uint32_t  carry;
++  uint32_t  keep;
++  uint32_t  op1  = CPU.USER[(cmd_ >> 16) & 0xF];
++  uint32_t *rd   = &CPU.USER[(cmd_ >> 12) & 0xF];
++  uint32_t const cpsr  = CPU.CPSR;
++
++  CPU.USER[15] = pc_;
++
++  switch((cmd_ >> 20) & 0x1F)
++    {
++    case 0x00:
++      *rd = (op1 & op2_);
++      return;
++    case 0x02:
++      *rd = (op1 ^ op2_);
++      return;
++    case 0x04:
++      *rd = (op1 - op2_);
++      return;
++    case 0x06:
++      *rd = (op2_ - op1);
++      return;
++    case 0x08:
++      *rd = (op1 + op2_);
++      return;
++    case 0x0A:
++      *rd = (op1 + op2_ + ((cpsr >> 29) & 1));
++      return;
++    case 0x0C:
++      *rd = (op1 - op2_ - (((cpsr >> 29) & 1) ^ 1));
++      return;
++    case 0x0E:
++      *rd = (op2_ - op1 - (((cpsr >> 29) & 1) ^ 1));
++      return;
++    case 0x18:
++      *rd = (op1 | op2_);
++      return;
++    case 0x1A:
++      *rd = op2_;
++      return;
++    case 0x1C:
++      *rd = (op1 & ~op2_);
++      return;
++    case 0x1E:
++      *rd = ~op2_;
++      return;
++
++    case 0x01:
++      *rd = res = (op1 & op2_);
++      break;
++    case 0x03:
++      *rd = res = (op1 ^ op2_);
++      break;
++    case 0x11:
++      res = (op1 & op2_);
++      break;
++    case 0x13:
++      res = (op1 ^ op2_);
++      break;
++    case 0x19:
++      *rd = res = (op1 | op2_);
++      break;
++    case 0x1B:
++      *rd = res = op2_;
++      break;
++    case 0x1D:
++      *rd = res = (op1 & ~op2_);
++      break;
++    case 0x1F:
++      *rd = res = ~op2_;
++      break;
++
++    case 0x05:
++      *rd = res = (op1 - op2_);
++      CPU.CPSR = ((cpsr & 0x0FFFFFFF) | arm_flags_sub(op1,op2_,res,(op1 >= op2_)));
++      return;
++    case 0x15:
++      res = (op1 - op2_);
++      CPU.CPSR = ((cpsr & 0x0FFFFFFF) | arm_flags_sub(op1,op2_,res,(op1 >= op2_)));
++      return;
++    case 0x07:
++      *rd = res = (op2_ - op1);
++      CPU.CPSR = ((cpsr & 0x0FFFFFFF) | arm_flags_sub(op2_,op1,res,(op2_ >= op1)));
++      return;
++    case 0x09:
++      *rd = res = (op1 + op2_);
++      CPU.CPSR = ((cpsr & 0x0FFFFFFF) | arm_flags_add(op1,op2_,res,(res < op1)));
++      return;
++    case 0x17:
++      res = (op1 + op2_);
++      CPU.CPSR = ((cpsr & 0x0FFFFFFF) | arm_flags_add(op1,op2_,res,(res < op1)));
++      return;
++    case 0x0B:
++      carry = ((cpsr >> 29) & 1);
++      *rd = res = (op1 + op2_ + carry);
++      carry = (((uint64_t)op1 + op2_ + carry) >> 32);
++      CPU.CPSR = ((cpsr & 0x0FFFFFFF) | arm_flags_add(op1,op2_,res,carry));
++      return;
++    case 0x0D:
++      carry = ((cpsr >> 29) & 1);
++      *rd = res = (op1 - op2_ - (carry ^ 1));
++      carry = (((uint64_t)op1 + (uint32_t)~op2_ + carry) >> 32);
++      CPU.CPSR = ((cpsr & 0x0FFFFFFF) | arm_flags_sub(op1,op2_,res,carry));
++      return;
++    default: /* 0x0F */
++      carry = ((cpsr >> 29) & 1);
++      *rd = res = (op2_ - op1 - (carry ^ 1));
++      carry = (((uint64_t)op2_ + (uint32_t)~op1 + carry) >> 32);
++      CPU.CPSR = ((cpsr & 0x0FFFFFFF) | arm_flags_sub(op2_,op1,res,carry));
++      return;
++    }
++
++  keep     = (cpsr & 0x1FFFFFFF);
++  flags    = (arm_flags_zn(res) | (shifter_carry_ << 29));
++  CPU.CPSR = (keep | flags);
++}
++
++/* The compares without S are MRS and MSR. */
++static
++OPERA_FORCEINLINE
++bool
++arm_is_plain_alu(uint32_t const cmd_)
++{
++  return (((cmd_ & 0x01900000) != 0x01000000) &&
++          ((cmd_ & 0x0000F000) != 0x0000F000));
++}
++
++/*
++  Loads and stores of one word or byte of memory. USER[15] is two words ahead
++  of the instruction here. Returns the time or ARM_NEEDS_EXECUTE.
++*/
++static
++OPERA_FORCEINLINE
++int32_t
++arm_fast_transfer(uint32_t const cmd_,
++                  uint32_t const offset_,
++                  uint32_t const pc_)
++{
++  uint32_t       val;
++  uint32_t       addr;
++  uint32_t       base;
++  uint32_t const rn        = ((cmd_ >> 16) & 0xF);
++  uint32_t const rd        = ((cmd_ >> 12) & 0xF);
++  bool const     pre       = ((cmd_ & (1 << 24)) != 0);
++  bool const     writeback = (!pre || (cmd_ & (1 << 21)));
++
++  /* Forced user mode, writing back to the PC. */
++  if((!pre && (cmd_ & (1 << 21))) || (writeback && (rn == 15)))
++    return ARM_NEEDS_EXECUTE;
++
++  addr = CPU.USER[rn];
++  base = ((cmd_ & (1 << 23)) ? (addr + offset_) : (addr - offset_));
++  if(pre)
++    addr = base;
++
++  if(cmd_ & (1 << 20))
++    {
++      if((addr >= g_CPU_DIRECT_RAM_LIMIT) || (rd == 15))
++        return ARM_NEEDS_EXECUTE;
++
++      if(cmd_ & (1 << 22))
++        {
++          val = opera_mem_read8(addr);
++        }
++      else
++        {
++          val = opera_mem_read32(addr & ~3);
++          if(addr & 3)
++            val = ROTR(val,((addr & 3) << 3));
++        }
++
++      CPU.USER[15] = pc_;
++      if(writeback)
++        CPU.USER[rn] = base;
++      CPU.USER[rd] = val;
++
++      return (RAM_SCYCLE + NCYCLE + ICYCLE);
++    }
++
++  if((addr >= RAM_SIZE) || (addr < g_ROM_OVERLAY_CLEAR_LIMIT))
++    return ARM_NEEDS_EXECUTE;
++
++  val          = CPU.USER[rd];
++  CPU.USER[15] = pc_;
++  if(cmd_ & (1 << 22))
++    opera_mem_write8(addr,val);
++  else
++    opera_mem_write32(addr & ~3,val);
++  if(writeback)
++    CPU.USER[rn] = base;
++
++  return (2 * NCYCLE);
++}
++
++/*
++  The instructions programs are mostly made of, run from memory. Returns
++  their time, or ARM_NEEDS_EXECUTE with nothing changed.
++*/
++static
++OPERA_FORCEINLINE
++int32_t
++arm_fast_execute(void)
++{
++  int32_t        cycles;
++  uint32_t       cmd;
++  uint32_t       op2;
++  uint32_t       carry;
++  uint32_t const pc = CPU.USER[15];
++
++  if(pc >= g_CPU_DIRECT_RAM_LIMIT)
++    return ARM_NEEDS_EXECUTE;
++
++  cmd = opera_mem_read32(pc & ~3);
++  if(((cmd >> 28) != 0xE) &&
++     !((cond_flags_cross[cmd >> 28] >> (CPU.CPSR >> 28)) & 1))
++    {
++      CPU.USER[15] = (pc + 4);
++      return RAM_SCYCLE;
++    }
++
++  switch((cmd >> 24) & 0xF)
++    {
++    case 0x0:
++    case 0x1:
++      if((cmd & 0x10) || !arm_is_plain_alu(cmd))
++        return ARM_NEEDS_EXECUTE;
++      CPU.USER[15] = (pc + 8);
++      carry = ((CPU.CPSR >> 29) & 1);
++      op2   = arm_shift_const(cmd,CPU.USER[cmd & 0xF],&carry);
++      arm_fast_alu(cmd,op2,carry,(pc + 4));
++      return RAM_SCYCLE;
++
++    case 0x2:
++    case 0x3:
++      if(!arm_is_plain_alu(cmd))
++        return ARM_NEEDS_EXECUTE;
++      CPU.USER[15] = (pc + 8);
++      op2   = (cmd & ARM_DP_IMM_MASK);
++      carry = ((cmd >> ARM_DP_IMM_ROT_AMOUNT_SHIFT) & ARM_DP_IMM_ROT_AMOUNT_MASK);
++      if(carry)
++        {
++          op2   = ROTR(op2,carry);
++          carry = (op2 >> 31);
++        }
++      else
++        {
++          carry = ((CPU.CPSR >> 29) & 1);
++        }
++      arm_fast_alu(cmd,op2,carry,(pc + 4));
++      return RAM_SCYCLE;
++
++    case 0x4:
++    case 0x5:
++      /* See isexeption in opera_arm_execute(). */
++      if(cmd == 0xE5101810)
++        return ARM_NEEDS_EXECUTE;
++      CPU.USER[15] = (pc + 8);
++      cycles = arm_fast_transfer(cmd,(cmd & 0xFFF),(pc + 4));
++      if(cycles < 0)
++        CPU.USER[15] = pc;
++      return cycles;
++
++    case 0x6:
++    case 0x7:
++      if(cmd & 0x10)
++        return ARM_NEEDS_EXECUTE;
++      CPU.USER[15] = (pc + 8);
++      carry  = ((CPU.CPSR >> 29) & 1);
++      op2    = arm_shift_const(cmd,CPU.USER[cmd & 0xF],&carry);
++      cycles = arm_fast_transfer(cmd,op2,(pc + 4));
++      if(cycles < 0)
++        CPU.USER[15] = pc;
++      return cycles;
++
++    case 0xB:
++      CPU.USER[14] = (pc + 4);
++      /* fallthrough */
++    case 0xA:
++      op2 = (pc + 8 + (uint32_t)((int32_t)(cmd << 8) >> 6));
++      CPU.USER[15] = op2;
++      return (RAM_SCYCLE + NCYCLE + arm_seq_cycles(op2 + 4,true));
++
++    default:
++      return ARM_NEEDS_EXECUTE;
++    }
++}
++
++/*
++  Runs instructions until cycles_ reaches limit_, and at least one.
++
++  What happens around the instructions depends on hardware registers: the CEL
++  engine starts or ends, the FIQ line changes, a restart is asked for. Between
++  two steps of the clock only the ARM changes those, so they are looked at
++  again only after it accessed something other than memory.
++*/
++int32_t
++opera_arm_run(int32_t       cycles_,
++              int32_t const limit_)
++{
++  bool    fiq;
++  int32_t cycles;
++
++  opera_madam_cel_tick();
++  fiq = opera_clio_fiq_needed();
++  do
++    {
++      cycles = arm_fast_execute();
++      if(cycles == ARM_NEEDS_EXECUTE)
++        {
++          g_IO_ACCESS = false;
++          cycles_ += opera_arm_execute();
++          if(!g_IO_ACCESS)
++            continue;
++
++          if(opera_cdrom_ode_restart_requested() || (cycles_ >= limit_))
++            return cycles_;
++
++          opera_madam_cel_tick();
++          fiq = opera_clio_fiq_needed();
++          continue;
++        }
++
++      cycles_ += cycles;
++      if(fiq && !ISF)
++        arm_enter_fiq();
++    }
++  while(cycles_ < limit_);
++
++  return cycles_;
+ }
+ 
+ static
+@@ -2015,6 +2455,8 @@ mwritew_internal(uint32_t const addr_,
+       return;
+    }
+ 
++   g_IO_ACCESS = true;
++
+    index = (addr ^ 0x03300000);
+    if(!(index & ~0x7FF))
+    {
+@@ -2075,6 +2517,8 @@ mreadw(uint32_t const addr_)
+   if(addr < g_ROM_OVERLAY_READ_LIMIT)
+     return *(uint32_t*)&ROM[addr & ROM1_SIZE_MASK];
+ 
++  g_IO_ACCESS = true;
++
+   index = (addr ^ 0x03300000);
+   if(!(index & ~0xFFFFF))
+     return opera_madam_peek(index);
+diff --git a/libopera/opera_arm.h b/libopera/opera_arm.h
+index 607b739..5c5da69 100644
+--- a/libopera/opera_arm.h
++++ b/libopera/opera_arm.h
+@@ -41,7 +41,7 @@ EXTERN_C_BEGIN
+ #define OPERA_ARM_CYCLE_SHIFT 12
+ #define OPERA_ARM_CYCLE_ONE   (1 << OPERA_ARM_CYCLE_SHIFT)
+ 
+-int32_t  opera_arm_execute(void);
++int32_t  opera_arm_run(int32_t cycles, int32_t const limit);
+ void     opera_arm_init(void);
+ void     opera_arm_soft_reset(void);
+ void     opera_arm_destroy(void);
+diff --git a/libopera/opera_clio.c b/libopera/opera_clio.c
+index 176594a..f940def 100644
+--- a/libopera/opera_clio.c
++++ b/libopera/opera_clio.c
+@@ -899,8 +899,9 @@ timer_disable(const uint32_t timer_)
+   CLIO.regs[((timer_ < 8) ? 0x200 : 0x208)] &= ~(DECREMENT << timer_control_shift(timer_));
+ }
+ 
++static
+ void
+-opera_clio_timer_execute(uint32_t timer_)
++clio_timer_execute(uint32_t timer_)
+ {
+   uint32_t *reg;
+   uint32_t  count;
+@@ -945,6 +946,29 @@ opera_clio_timer_execute(uint32_t timer_)
+   TIMER_CARRY = underflow;
+ }
+ 
++/* Runs the timers that are due. A slot whose timer is stopped only clears
++   the carry for the next one. */
++void
++opera_clio_timers_execute(void)
++{
++  uint32_t timer;
++  bool     skipped;
++
++  for(;;)
++    {
++      skipped = false;
++      timer = opera_clock_timer_next((CLIO.regs[0x200] |
++                                      ((uint64_t)CLIO.regs[0x208] << 32)),
++                                     &skipped);
++      if(skipped)
++        TIMER_CARRY = 0;
++      if(timer == OPERA_CLOCK_NO_TIMER)
++        return;
++
++      clio_timer_execute(timer);
++    }
++}
++
+ uint32_t
+ opera_clio_timer_get_delay(void)
+ {
+diff --git a/libopera/opera_clio.h b/libopera/opera_clio.h
+index 70471f5..5a05505 100644
+--- a/libopera/opera_clio.h
++++ b/libopera/opera_clio.h
+@@ -73,7 +73,7 @@ int      opera_clio_poke(uint32_t addr_, uint32_t val_);
+ void     opera_clio_vcnt_update(int line_, int half_frame_);
+ 
+ uint32_t opera_clio_timer_get_delay(void);
+-void     opera_clio_timer_execute(uint32_t timer);
++void     opera_clio_timers_execute(void);
+ 
+ uint32_t opera_clio_state_size(void);
+ uint32_t opera_clio_state_size_v1(void);
+diff --git a/libopera/opera_clock.c b/libopera/opera_clock.c
+index 4ae71b8..816458f 100644
+--- a/libopera/opera_clock.c
++++ b/libopera/opera_clock.c
+@@ -319,31 +319,60 @@ opera_clock_dsp_queued(void)
+   return 0;
+ }
+ 
+-int
+-opera_clock_timer_queued(uint32_t *timer_)
++/*
++  Runs the timer slots that are due up to the next one whose bit is set in
++  flags_ (four bits a slot) and returns that, or OPERA_CLOCK_NO_TIMER. Slots
++  passed over are reported in skipped_.
++*/
++uint32_t
++opera_clock_timer_next(uint64_t const  flags_,
++                       bool           *skipped_)
+ {
+-  if(g_CLOCK.timer_acc >= g_CLOCK.cycles_until_timer)
++  int32_t  acc;
++  int32_t  until;
++  uint32_t slot;
++
++  acc   = g_CLOCK.timer_acc;
++  until = g_CLOCK.cycles_until_timer;
++  if(acc < until)
++    return OPERA_CLOCK_NO_TIMER;
++
++  slot = g_CLOCK.timer_slot;
++  do
+     {
+-      g_CLOCK.timer_acc -= g_CLOCK.cycles_until_timer;
+-      *timer_ = g_CLOCK.timer_slot;
++      uint32_t const timer = slot;
+ 
+-      g_CLOCK.timer_slot++;
+-      if(g_CLOCK.timer_slot >= TIMER_SLOT_COUNT)
++      acc -= until;
++      slot++;
++      if(slot >= TIMER_SLOT_COUNT)
+         {
+-          g_CLOCK.timer_slot         = 0;
+-          g_CLOCK.timer_in_gap       = 1;
+-          g_CLOCK.cycles_until_timer = g_CLOCK.cycles_per_timer_gap;
++          slot  = 0;
++          until = g_CLOCK.cycles_per_timer_gap;
+         }
+       else
+         {
+-          g_CLOCK.timer_in_gap       = 0;
+-          g_CLOCK.cycles_until_timer = g_CLOCK.cycles_per_timer_slot;
++          until = g_CLOCK.cycles_per_timer_slot;
+         }
+ 
+-      return 1;
++      if((flags_ >> (timer << 2)) & 1)
++        {
++          g_CLOCK.timer_acc          = acc;
++          g_CLOCK.timer_slot         = slot;
++          g_CLOCK.timer_in_gap       = (slot == 0);
++          g_CLOCK.cycles_until_timer = until;
++          return timer;
++        }
++
++      *skipped_ = true;
+     }
++  while(acc >= until);
+ 
+-  return 0;
++  g_CLOCK.timer_acc          = acc;
++  g_CLOCK.timer_slot         = slot;
++  g_CLOCK.timer_in_gap       = (slot == 0);
++  g_CLOCK.cycles_until_timer = until;
++
++  return OPERA_CLOCK_NO_TIMER;
+ }
+ 
+ void
+diff --git a/libopera/opera_clock.h b/libopera/opera_clock.h
+index 5028b53..170dd20 100644
+--- a/libopera/opera_clock.h
++++ b/libopera/opera_clock.h
+@@ -3,13 +3,17 @@
+ 
+ #include "extern_c.h"
+ 
++#include "boolean.h"
++
+ #include <stdint.h>
+ 
++#define OPERA_CLOCK_NO_TIMER 16
++
+ EXTERN_C_BEGIN
+ 
+ int      opera_clock_vdl_queued(void);
+ int      opera_clock_dsp_queued(void);
+-int      opera_clock_timer_queued(uint32_t *timer);
++uint32_t opera_clock_timer_next(uint64_t const flags, bool *skipped);
+ 
+ void     opera_clock_reset(void);
+ void     opera_clock_push_cycles(const uint32_t clks);
+diff --git a/libopera/opera_dsp.c b/libopera/opera_dsp.c
+index 7972c2e..62e5e4d 100644
+--- a/libopera/opera_dsp.c
++++ b/libopera/opera_dsp.c
+@@ -177,6 +177,12 @@ union REQ_u
+ 
+ typedef union REQ_u REQ_t;
+ 
++#define DSP_REQ_BS    0x01
++#define DSP_REQ_ALU2  0x02
++#define DSP_REQ_ALU1  0x04
++#define DSP_REQ_MULT2 0x08
++#define DSP_REQ_MULT1 0x10
++
+ /* only for ALU command */
+ struct INSTTRAS_s
+ {
+@@ -466,6 +472,8 @@ dsp_write(uint32_t addr_,
+     }
+ }
+ 
++static void dsp_ops_forget(void);
++
+ uint32_t
+ opera_dsp_state_size_v1(void)
+ {
+@@ -562,6 +570,8 @@ uint32_t
+ opera_dsp_state_load_v1(const void     *buf_,
+                         uint32_t const  size_)
+ {
++  dsp_ops_forget();
++
+   return opera_state_load_sized(&DSP,"DSPP",buf_,size_,sizeof(DSP));
+ }
+ 
+@@ -674,6 +684,7 @@ opera_dsp_state_load_chunk(const void     *buf_,
+     return opera_state_reader_used(&reader);
+ 
+   dsp_state_apply_live(&DSP,&live);
++  dsp_ops_forget();
+ 
+   return opera_state_reader_used(&reader);
+ }
+@@ -899,6 +910,7 @@ opera_dsp_init(void)
+   ITAG_t inst;
+ 
+   memset(&DSP,0,sizeof(DSP));
++  dsp_ops_forget();
+ 
+   for(a = 0; a < 16; a++)
+     {
+@@ -1045,6 +1057,904 @@ opera_dsp_soft_reset(void)
+   DSP.flags.GenFIQ = false;
+ }
+ 
++/*
++  Decoded DSP programs.
++
++  A DSP instruction word says where its operands come from through one or more
++  operand words behind it. That never changes while the program stays the same,
++  so it is worked out once per address and kept until the CPU writes there.
++  What an instruction does is still defined by the plain interpreter in
++  opera_dsp_loop(); instructions the decoder does not cover run there.
++*/
++enum dsp_op_kind_e
++  {
++    DSP_OP_UNDECODED = 0,
++    DSP_OP_SLOW,
++    DSP_OP_ALU,
++    DSP_OP_MOVE_REG,
++    DSP_OP_MOVE_REG_DI,
++    DSP_OP_MOVE,
++    DSP_OP_MOVE_DI,
++    DSP_OP_NOP,
++    DSP_OP_BRANCH_ACC,
++    DSP_OP_RBASE,
++    DSP_OP_RMAP,
++    DSP_OP_RTS,
++    DSP_OP_OP_MASK,
++    DSP_OP_SLEEP,
++    DSP_OP_JUMP,
++    DSP_OP_JSR,
++    DSP_OP_BRANCH
++  };
++
++enum dsp_src_kind_e
++  {
++    DSP_SRC_IMMEDIATE,          /* value */
++    DSP_SRC_MEMORY,             /* plain memory at value */
++    DSP_SRC_ADDRESS,            /* anything at value */
++    DSP_SRC_ADDRESS_DI,         /* what [value] points to */
++    DSP_SRC_REGISTER,           /* register value */
++    DSP_SRC_REGISTER_DI,        /* what the register points to */
++    DSP_SRC_REGISTER_DI_WB      /* same, and written back to there */
++  };
++
++enum dsp_alu_src_e
++  {
++    DSP_ALU_SRC_Y,
++    DSP_ALU_SRC_ALU1,
++    DSP_ALU_SRC_ALU2,
++    DSP_ALU_SRC_MULT_Y,
++    DSP_ALU_SRC_MULT,
++    DSP_ALU_SRC_CARRY,
++    DSP_ALU_SRC_NONE
++  };
++
++enum dsp_step_e
++  {
++    DSP_STEP_ADD,               /* add, no shift */
++    DSP_STEP_ADD_CLIP,          /* add, clip on overflow */
++    DSP_STEP_OTHER
++  };
++
++#define DSP_SHAPE(A,B,STEP) (((((A) << 3) | (B)) * 3) + (STEP))
++
++/* The register state an instruction's operands were looked up with. */
++#define DSP_BOUND_VALID     0x80000000
++#define DSP_BOUND()         (DSP_BOUND_VALID | (DSP.REGi << 16) | DSP.RBASEx4)
++
++
++#define DSP_OP_COUNT       1024
++#define DSP_OP_MAX_WORDS   5    /* one instruction, at most 4 operand words */
++#define DSP_OP_MAX_SRCS    6
++
++struct dsp_src_s
++{
++  uint8_t  kind;
++  uint8_t  pc;                  /* words of the instruction read so far */
++  uint16_t value;
++};
++
++typedef struct dsp_src_s dsp_src_t;
++
++struct dsp_op_s
++{
++  uint8_t   kind;
++  uint8_t   words;
++  uint8_t   srcs;
++  uint8_t   req;
++  uint8_t   alu;
++  uint8_t   alu_a;
++  uint8_t   alu_b;
++  uint8_t   shift;
++  int8_t    wb_marked;          /* operand marked for write back, or -1 */
++  int8_t    wb_last;            /* operand used if that is address 0, or -1 */
++  uint16_t  value;
++  uint16_t  wb;
++  uint16_t  shape;              /* DSP_SHAPE(alu_a,alu_b,step) */
++  uint32_t  bound;              /* DSP_BOUND() it may run with, 0 if none */
++  uint16_t       *out;
++  uint16_t const *mult1;
++  uint16_t const *mult2;
++  uint16_t const *alu1;
++  uint16_t const *alu2;
++  dsp_src_t src[DSP_OP_MAX_SRCS];
++};
++
++typedef struct dsp_op_s dsp_op_t;
++
++static dsp_op_t g_DSP_OPS[DSP_OP_COUNT];
++static uint16_t g_DSP_NOWHERE;
++static bool     g_DSP_SHARED = false; /* another thread may write NMem */
++
++static
++void
++dsp_ops_forget(void)
++{
++  uint32_t i;
++
++  for(i = 0; i < DSP_OP_COUNT; i++)
++    {
++      g_DSP_OPS[i].kind  = DSP_OP_UNDECODED;
++      g_DSP_OPS[i].bound = 0;
++    }
++}
++
++static
++void
++dsp_ops_forget_word(uint32_t const addr_)
++{
++  uint32_t i;
++
++  for(i = 0; (i < DSP_OP_MAX_WORDS) && (i <= addr_); i++)
++    {
++      g_DSP_OPS[addr_ - i].kind  = DSP_OP_UNDECODED;
++      g_DSP_OPS[addr_ - i].bound = 0;
++    }
++}
++
++/* Neither registers of the DSP nor FIFOs. 0x200 to 0x2FF mirror 0x100. */
++static
++OPERA_FORCEINLINE
++bool
++dsp_read_is_memory(uint32_t const addr_)
++{
++  return (((addr_ - 0x100) < 0x200) || (addr_ < 0x70));
++}
++
++static
++void
++dsp_decode_address(dsp_src_t   *src_,
++                   ITAG_t const word_)
++{
++  src_->value = word_.nrof.OP_ADDR;
++  if(word_.nrof.DI)
++    src_->kind = DSP_SRC_ADDRESS_DI;
++  else if(dsp_read_is_memory(src_->value))
++    src_->kind = DSP_SRC_MEMORY;
++  else
++    src_->kind = DSP_SRC_ADDRESS;
++}
++
++static
++void
++dsp_decode_immediate(dsp_src_t   *src_,
++                     ITAG_t const word_)
++{
++  src_->kind  = DSP_SRC_IMMEDIATE;
++  src_->value = (word_.iof.IMMEDIATE << (word_.iof.JUSTIFY & 3));
++}
++
++static
++void
++dsp_decode_register(dsp_src_t *src_,
++                    uint32_t   reg_,
++                    bool       di_,
++                    uint8_t    di_kind_)
++{
++  src_->kind  = (di_ ? di_kind_ : DSP_SRC_REGISTER);
++  src_->value = reg_;
++}
++
++/* The one operand of a move: see dsp_operand_load1(). */
++static
++void
++dsp_decode_move(dsp_op_t       *op_,
++                uint32_t const  pc_)
++{
++  ITAG_t word;
++
++  op_->words     = 2;
++  op_->srcs      = 1;
++  op_->src[0].pc = 2;
++
++  word.raw = DSP.NMem[pc_ + 1];
++  switch(word.nrof.TYPE)
++    {
++    default:
++      dsp_decode_register(&op_->src[0],word.r3of.R3,word.r3of.R3_DI,DSP_SRC_REGISTER_DI);
++      break;
++    case 4:
++      dsp_decode_address(&op_->src[0],word);
++      break;
++    case 5:
++      dsp_decode_register(&op_->src[0],word.r2of.R1,word.r2of.R1_DI,DSP_SRC_REGISTER_DI);
++      break;
++    case 6:
++    case 7:
++      dsp_decode_immediate(&op_->src[0],word);
++      break;
++    }
++}
++
++static
++void
++dsp_decode_control(dsp_op_t       *op_,
++                   ITAG_t const    inst_,
++                   uint32_t const  pc_)
++{
++  uint32_t const code = ((inst_.raw >> 7) & 0xFF);
++
++  op_->value = inst_.cif.BCH_ADDR;
++  if(code >= 64)
++    {
++      op_->kind  = DSP_OP_BRANCH;
++      op_->shift = inst_.br.bits;
++    }
++  else if(code >= 48)
++    {
++      op_->kind = (inst_.nrof.DI ? DSP_OP_MOVE_DI : DSP_OP_MOVE);
++      dsp_decode_move(op_,pc_);
++    }
++  else if(code >= 32)
++    {
++      op_->kind  = (inst_.r2of.R1_DI ? DSP_OP_MOVE_REG_DI : DSP_OP_MOVE_REG);
++      op_->value = inst_.r2of.R1;
++      dsp_decode_move(op_,pc_);
++    }
++  else if(code >= 24)
++    op_->kind = DSP_OP_JUMP;
++  else if(code >= 16)
++    op_->kind = DSP_OP_JSR;
++  else if(code >= 8)
++    op_->kind = DSP_OP_JUMP;
++  else
++    {
++      static uint8_t const kinds[8] =
++        {
++          DSP_OP_NOP,
++          DSP_OP_BRANCH_ACC,
++          DSP_OP_RBASE,
++          DSP_OP_RMAP,
++          DSP_OP_RTS,
++          DSP_OP_OP_MASK,
++          DSP_OP_NOP,
++          DSP_OP_SLEEP
++        };
++
++      op_->kind = kinds[code];
++    }
++}
++
++/* The operands of an ALU instruction: see dsp_operand_load(). */
++static
++void
++dsp_decode_alu(dsp_op_t       *op_,
++               ITAG_t const    inst_,
++               uint32_t const  pc_)
++{
++  int      last;
++  int      marked;
++  uint32_t used;
++  uint32_t requests;
++  REQ_t    req;
++  bool     carry;
++
++  req.raw    = DSP.INSTTRAS[inst_.raw].req.raw;
++  op_->kind  = DSP_OP_ALU;
++  op_->req   = req.raw;
++  op_->shift = DSP.INSTTRAS[inst_.raw].BS;
++  op_->alu   = inst_.aif.ALU;
++
++  carry = ((inst_.aif.ALU == 3) || (inst_.aif.ALU == 5));
++  switch(inst_.aif.MUXA)
++    {
++    case 0:
++      op_->alu_a = DSP_ALU_SRC_Y;
++      break;
++    case 1:
++      op_->alu_a = DSP_ALU_SRC_ALU1;
++      break;
++    case 2:
++      op_->alu_a = DSP_ALU_SRC_ALU2;
++      break;
++    case 3:
++      op_->alu_a = (inst_.aif.M2SEL ? DSP_ALU_SRC_MULT :
++                    (carry ? DSP_ALU_SRC_CARRY : DSP_ALU_SRC_MULT_Y));
++      break;
++    }
++
++  switch(inst_.aif.MUXB)
++    {
++    case 0:
++      op_->alu_b = DSP_ALU_SRC_Y;
++      break;
++    case 1:
++      op_->alu_b = DSP_ALU_SRC_ALU1;
++      break;
++    case 2:
++      op_->alu_b = DSP_ALU_SRC_ALU2;
++      break;
++    case 3:
++      op_->alu_b = (inst_.aif.M2SEL ? DSP_ALU_SRC_MULT : DSP_ALU_SRC_MULT_Y);
++      break;
++    }
++
++  if(carry)
++    op_->alu_b = DSP_ALU_SRC_CARRY;
++  else if((op_->alu == 0) || ((op_->alu >= 6) && (op_->alu <= 9)))
++    op_->alu_b = DSP_ALU_SRC_NONE;
++
++  requests = inst_.aif.NUMOPS;
++  if((requests == 0) && req.raw)
++    requests = 4;
++
++  marked = -1;
++  last   = -1;
++  while(op_->srcs < requests)
++    {
++      ITAG_t     word;
++      dsp_src_t *src = &op_->src[op_->srcs];
++
++      word.raw = DSP.NMem[pc_ + op_->words++];
++      src[0].pc = src[1].pc = src[2].pc = op_->words;
++      switch(word.nrof.TYPE)
++        {
++        default:
++          dsp_decode_register(&src[0],word.r3of.R3,word.r3of.R3_DI,DSP_SRC_REGISTER_DI);
++          dsp_decode_register(&src[1],word.r3of.R2,word.r3of.R2_DI,DSP_SRC_REGISTER_DI);
++          dsp_decode_register(&src[2],word.r3of.R1,word.r3of.R1_DI,DSP_SRC_REGISTER_DI);
++          op_->srcs += 3;
++          break;
++        case 4:
++          dsp_decode_address(&src[0],word);
++          if(word.nrof.WB1)
++            marked = op_->srcs;
++          op_->srcs++;
++          break;
++        case 5:
++          if(word.r2of.NUMREGS)
++            {
++              dsp_decode_register(src++,word.r2of.R2,word.r2of.R2_DI,DSP_SRC_REGISTER_DI_WB);
++              if(word.r2of.WB2)
++                marked = op_->srcs;
++              op_->srcs++;
++            }
++          dsp_decode_register(src,word.r2of.R1,word.r2of.R1_DI,DSP_SRC_REGISTER_DI_WB);
++          if(word.r2of.WB1)
++            marked = op_->srcs;
++          op_->srcs++;
++          break;
++        case 6:
++        case 7:
++          dsp_decode_immediate(&src[0],word);
++          op_->srcs++;
++          break;
++        }
++      last = (op_->srcs - 1);
++    }
++
++  used = (req.rq.MULT1 + req.rq.MULT2 + req.rq.ALU1 + req.rq.ALU2 + req.rq.BS);
++  op_->wb_marked = marked;
++  op_->wb_last   = ((used != op_->srcs) ? last : -1);
++  if(used > op_->srcs)
++    op_->kind = DSP_OP_SLOW;
++}
++
++/* Where a memory operand is kept: 0x200 to 0x2FF mirror 0x100. */
++static
++OPERA_FORCEINLINE
++uint32_t
++dsp_memory_index(uint32_t const addr_)
++{
++  return ((addr_ < 0x100) ? addr_ : ((addr_ & 0xFF) | 0x100));
++}
++
++/*
++  Find the operands of an ALU instruction in advance. Registers are resolved
++  with the current register base and map, the instruction runs unbound under
++  any other. A FIFO or a DSP register among the operands rules it out.
++*/
++static
++void
++dsp_bind_alu(dsp_op_t *op_)
++{
++  uint32_t        i;
++  uint32_t        n;
++  uint32_t        wb;
++  uint32_t        addr;
++  bool            alu1;
++  bool            alu2;
++  bool            mult1;
++  bool            mult2;
++  uint16_t        wbs[DSP_OP_MAX_SRCS];
++  uint16_t const *srcs[DSP_OP_MAX_SRCS];
++
++  if(op_->alu_a == DSP_ALU_SRC_CARRY)
++    return;
++
++  for(i = 0; i < op_->srcs; i++)
++    {
++      addr = op_->src[i].value;
++      switch(op_->src[i].kind)
++        {
++        case DSP_SRC_IMMEDIATE:
++          wbs[i]  = addr;
++          srcs[i] = &op_->src[i].value;
++          continue;
++        case DSP_SRC_MEMORY:
++          break;
++        case DSP_SRC_REGISTER:
++          addr = (DSP.REGCONV[DSP.REGi][addr] ^ DSP.RBASEx4);
++          if(!dsp_read_is_memory(addr))
++            return;
++          break;
++        default:
++          return;
++        }
++
++      wbs[i]  = addr;
++      srcs[i] = &DSP.IMem[dsp_memory_index(addr)];
++    }
++
++  /* Everything requested has to be used, so that nothing else keeps it. */
++  mult1 = ((op_->alu_a == DSP_ALU_SRC_MULT)   || (op_->alu_b == DSP_ALU_SRC_MULT) ||
++           (op_->alu_a == DSP_ALU_SRC_MULT_Y) || (op_->alu_b == DSP_ALU_SRC_MULT_Y));
++  mult2 = ((op_->alu_a == DSP_ALU_SRC_MULT)   || (op_->alu_b == DSP_ALU_SRC_MULT));
++  alu1  = ((op_->alu_a == DSP_ALU_SRC_ALU1)   || (op_->alu_b == DSP_ALU_SRC_ALU1));
++  alu2  = ((op_->alu_a == DSP_ALU_SRC_ALU2)   || (op_->alu_b == DSP_ALU_SRC_ALU2));
++  if(op_->req != ((mult1 ? DSP_REQ_MULT1 : 0) | (mult2 ? DSP_REQ_MULT2 : 0) |
++                  (alu1  ? DSP_REQ_ALU1  : 0) | (alu2  ? DSP_REQ_ALU2  : 0)))
++    return;
++
++  n = 0;
++  if(mult1)
++    op_->mult1 = srcs[n++];
++  if(mult2)
++    op_->mult2 = srcs[n++];
++  if(alu1)
++    op_->alu1 = srcs[n++];
++  if(alu2)
++    op_->alu2 = srcs[n++];
++
++  wb = ((op_->wb_marked >= 0) ? wbs[op_->wb_marked] : 0);
++  if((wb == 0) && (op_->wb_last >= 0))
++    wb = wbs[op_->wb_last];
++
++  op_->wb = wb;
++  addr    = (wb & 0x3FF);
++  if(addr < 0x100)
++    op_->out = &g_DSP_NOWHERE;  /* dsp_write() drops these */
++  else if(addr < 0x300)
++    op_->out = &DSP.IMem[dsp_memory_index(addr)];
++  else if(addr < 0x3EB)
++    op_->out = &DSP.IMem[addr];
++  else
++    return;
++
++  op_->shape = DSP_SHAPE(op_->alu_a,
++                         op_->alu_b,
++                         (((op_->alu == 2) && (op_->shift == 0)) ? DSP_STEP_ADD :
++                          (((op_->alu == 2) && (op_->shift == 7)) ? DSP_STEP_ADD_CLIP :
++                           DSP_STEP_OTHER)));
++  op_->bound = DSP_BOUND();
++}
++
++static
++void
++dsp_decode(uint32_t const pc_)
++{
++  ITAG_t    inst;
++  dsp_op_t *op;
++
++  op = &g_DSP_OPS[pc_];
++  memset(op,0,sizeof(*op));
++  op->words = 1;
++  op->kind  = DSP_OP_SLOW;
++  if(pc_ > (DSP_OP_COUNT - DSP_OP_MAX_WORDS))
++    return;
++
++  inst.raw = DSP.NMem[pc_];
++  if(inst.aif.PAD)
++    dsp_decode_control(op,inst,pc_);
++  else
++    dsp_decode_alu(op,inst,pc_);
++
++  if(op->kind == DSP_OP_ALU)
++    dsp_bind_alu(op);
++}
++
++static
++OPERA_FORCEINLINE
++uint16_t
++dsp_read_at(uint32_t const addr_,
++            uint32_t const pc_)
++{
++  if((addr_ - 0x100) < 0x200)
++    return DSP.IMem[(addr_ & 0xFF) | 0x100];
++  if(addr_ < 0x70)
++    return DSP.IMem[addr_];
++
++  DSP.dregs.PC = pc_;
++  return dsp_read(addr_);
++}
++
++static
++OPERA_FORCEINLINE
++void
++dsp_write_at(uint32_t const addr_,
++             uint16_t const val_)
++{
++  if((addr_ - 0x100) < 0x200)
++    DSP.IMem[(addr_ & 0xFF) | 0x100] = val_;
++  else
++    dsp_write(addr_,val_);
++}
++
++/* Returns the operand and in wb_ the address it is written back to. */
++static
++OPERA_FORCEINLINE
++uint16_t
++dsp_src_read(dsp_src_t const *src_,
++             uint16_t const  *regs_,
++             uint32_t const   rbase_,
++             uint32_t         pc_,
++             uint16_t        *wb_)
++{
++  uint32_t addr;
++
++  addr = src_->value;
++  pc_ += src_->pc;
++  switch(src_->kind)
++    {
++    case DSP_SRC_IMMEDIATE:
++      *wb_ = addr;
++      return addr;
++    case DSP_SRC_MEMORY:
++      *wb_ = addr;
++      return DSP.IMem[dsp_memory_index(addr)];
++    case DSP_SRC_ADDRESS:
++      break;
++    case DSP_SRC_ADDRESS_DI:
++      *wb_ = addr;
++      return dsp_read_at(dsp_read_at(addr,pc_),pc_);
++    case DSP_SRC_REGISTER:
++      addr = (regs_[addr] ^ rbase_);
++      break;
++    case DSP_SRC_REGISTER_DI:
++      addr = (regs_[addr] ^ rbase_);
++      *wb_ = addr;
++      return dsp_read_at(dsp_read_at(addr,pc_),pc_);
++    default:
++      addr = dsp_read_at(regs_[addr] ^ rbase_,pc_);
++      break;
++    }
++
++  *wb_ = addr;
++  return dsp_read_at(addr,pc_);
++}
++
++/* The barrel shifter: Y after an ALU instruction's shift. */
++static
++OPERA_FORCEINLINE
++uint32_t
++dsp_shift(uint32_t         y_,
++          int32_t const    shift_,
++          dsp_alu_flags_t *flags_)
++{
++  switch(shift_)
++    {
++    case 1:
++    case 17:
++      return (y_ << 1);
++    case 2:
++    case 18:
++      return (y_ << 2);
++    case 3:
++    case 19:
++      return (y_ << 3);
++    case 4:
++    case 20:
++      return (y_ << 4);
++    case 5:
++    case 21:
++      return (y_ << 5);
++    case 6:
++    case 22:
++      return (y_ << 8);
++    case 9:
++      return (((int32_t)y_ >> 16) & ALUSIZEMASK);
++    case 10:
++      return (((int32_t)y_ >> 8) & ALUSIZEMASK);
++    case 11:
++      return (((int32_t)y_ >> 5) & ALUSIZEMASK);
++    case 12:
++      return (((int32_t)y_ >> 4) & ALUSIZEMASK);
++    case 13:
++      return (((int32_t)y_ >> 3) & ALUSIZEMASK);
++    case 14:
++      return (((int32_t)y_ >> 2) & ALUSIZEMASK);
++    case 15:
++      return (((int32_t)y_ >> 1) & ALUSIZEMASK);
++    case 7:
++    case 23:
++      if(flags_->overflow)
++        return (flags_->negative ? 0x7FFFF000 : 0x80000000);
++      return y_;
++    case 8:
++    case 24:
++      flags_->carry = (y_ >> 31);
++      return (((y_ << 1) & 0xFFFE0000) |
++              ((uint32_t)flags_->carry << 16) |
++              (y_ & 0xF000));
++    case 25:
++      return ((y_ >> 16) & ALUSIZEMASK);
++    case 26:
++      return ((y_ >> 8) & ALUSIZEMASK);
++    case 27:
++      return ((y_ >> 5) & ALUSIZEMASK);
++    case 28:
++      return ((y_ >> 4) & ALUSIZEMASK);
++    case 29:
++      return ((y_ >> 3) & ALUSIZEMASK);
++    case 30:
++      return ((y_ >> 2) & ALUSIZEMASK);
++    case 31:
++      return ((y_ >> 1) & ALUSIZEMASK);
++    default:
++      return y_;
++    }
++}
++
++static
++OPERA_FORCEINLINE
++uint32_t
++dsp_alu_src(uint32_t const src_,
++            uint32_t const y_)
++{
++  switch(src_)
++    {
++    case DSP_ALU_SRC_ALU1:
++      return ((uint32_t)DSP.flags.ALU1 << 16);
++    case DSP_ALU_SRC_ALU2:
++      return ((uint32_t)DSP.flags.ALU2 << 16);
++    case DSP_ALU_SRC_MULT:
++      return (((uint32_t)(int32_t)DSP.flags.MULT1 *
++               (uint32_t)(int32_t)DSP.flags.MULT2 * 2) & ALUSIZEMASK);
++    default:
++      return y_;
++    }
++}
++
++/* Flags, Y and result of the ALU proper, before the barrel shifter. */
++static
++OPERA_FORCEINLINE
++uint32_t
++dsp_alu(uint32_t const   alu_,
++        uint32_t const   a_,
++        uint32_t         b_,
++        dsp_alu_flags_t *flags_)
++{
++  uint32_t y;
++
++  flags_->raw = 0;
++  if(alu_ == 2)
++    {
++      y = (a_ + b_);
++      flags_->carry    = (y < a_);
++      flags_->overflow = (((a_ ^ y) & (b_ ^ y)) >> 31);
++    }
++  else
++    switch(alu_)
++      {
++      default:
++        y = a_;
++        break;
++      case 1:
++        y = (0 - b_);
++        flags_->carry    = (b_ == 0);
++        flags_->overflow = ((b_ & y) >> 31);
++        break;
++      case 6:
++        b_ = 0x1000;
++        /* fallthrough */
++      case 3:
++        y = (a_ + b_);
++        flags_->carry    = (y < a_);
++        flags_->overflow = (((a_ ^ y) & (b_ ^ y)) >> 31);
++        break;
++      case 7:
++        b_ = 0x1000;
++        /* fallthrough */
++      case 4:
++      case 5:
++        y = (a_ - b_);
++        flags_->carry    = (a_ >= b_);
++        flags_->overflow = (((a_ ^ b_) & (a_ ^ y)) >> 31);
++        break;
++      case 9:
++        y = (a_ ^ ALUSIZEMASK);
++        break;
++      case 10:
++        y = (a_ & b_);
++        break;
++      case 11:
++        y = ((a_ & b_) ^ ALUSIZEMASK);
++        break;
++      case 12:
++        y = (a_ | b_);
++        break;
++      case 13:
++        y = ((a_ | b_) ^ ALUSIZEMASK);
++        break;
++      case 14:
++        y = (a_ ^ b_);
++        break;
++      case 15:
++        y = (a_ ^ b_ ^ ALUSIZEMASK);
++        break;
++      }
++
++  flags_->zero     = ((y & 0xFFFF0000) == 0);
++  flags_->negative = (y >> 31);
++
++  return y;
++}
++
++struct dsp_acc_s
++{
++  uint32_t        y;
++  int             exact;
++  dsp_alu_flags_t flags;
++};
++
++typedef struct dsp_acc_s dsp_acc_t;
++
++/*
++  Runs bound ALU instructions from op_ on until something else comes up and
++  returns that. The flags of additions are only worked out when needed.
++*/
++static
++dsp_op_t const*
++dsp_run_bound(dsp_op_t const *op_,
++              uint32_t const  bound_,
++              dsp_acc_t      *acc_)
++{
++  uint32_t         a;
++  uint32_t         b;
++  uint32_t         sum;
++  uint32_t         y;
++  bool             added;
++  int              exact;
++  dsp_alu_flags_t  flags;
++  dsp_op_t const  *last;
++
++  a     = 0;
++  b     = 0;
++  sum   = 0;
++  y     = acc_->y;
++  exact = acc_->exact;
++  flags = acc_->flags;
++  added = false;
++
++#define IN_MULT1  ((uint32_t)(int32_t)(DSP.flags.MULT1 = *op_->mult1))
++#define IN_MULT2  ((uint32_t)(int32_t)(DSP.flags.MULT2 = *op_->mult2))
++#define IN_ALU1   ((uint32_t)(DSP.flags.ALU1 = *op_->alu1) << 16)
++#define IN_ALU2   ((uint32_t)(DSP.flags.ALU2 = *op_->alu2) << 16)
++#define A_Y      y
++#define A_ALU1   IN_ALU1
++#define A_ALU2   IN_ALU2
++#define A_MULT_Y ((IN_MULT1 * (uint32_t)(((int32_t)y >> 15) & ~1)) & ALUSIZEMASK)
++#define A_MULT   ((IN_MULT1 * IN_MULT2 * 2) & ALUSIZEMASK)
++#define B_Y      y
++#define B_ALU1   IN_ALU1
++#define B_ALU2   IN_ALU2
++#define B_MULT_Y (((IN_MULT1 * (uint32_t)((int32_t)y >> 15)) & ~1) & ALUSIZEMASK)
++#define B_MULT   A_MULT
++#define B_NONE   0
++#define B_CARRY  ((uint32_t)(added ? (sum < a_old) : flags.carry) << 16)
++
++#define SHAPE(A,B)                                                      \
++    case DSP_SHAPE(DSP_ALU_SRC_##A,DSP_ALU_SRC_##B,DSP_STEP_ADD):       \
++      a = A_##A;                                                        \
++      b = B_##B;                                                        \
++      goto add;                                                         \
++    case DSP_SHAPE(DSP_ALU_SRC_##A,DSP_ALU_SRC_##B,DSP_STEP_ADD_CLIP):  \
++      a = A_##A;                                                        \
++      b = B_##B;                                                        \
++      goto add_clip;                                                    \
++    case DSP_SHAPE(DSP_ALU_SRC_##A,DSP_ALU_SRC_##B,DSP_STEP_OTHER):     \
++      a = A_##A;                                                        \
++      b = B_##B;                                                        \
++      goto other;
++
++#define SHAPES(A)       \
++    SHAPE(A,Y)          \
++    SHAPE(A,ALU1)       \
++    SHAPE(A,ALU2)       \
++    SHAPE(A,MULT_Y)     \
++    SHAPE(A,MULT)       \
++    SHAPE(A,CARRY)      \
++    SHAPE(A,NONE)
++
++  do
++    {
++      uint32_t const a_old = a;
++
++      last = op_;
++      switch(op_->shape)
++        {
++        default:
++        SHAPES(Y)
++        SHAPES(ALU1)
++        SHAPES(ALU2)
++        SHAPES(MULT_Y)
++        SHAPES(MULT)
++        }
++
++    add_clip:
++      sum   = (a + b);
++      added = true;
++      y     = sum;
++      if((int32_t)((a ^ sum) & (b ^ sum)) < 0)
++        y = (((int32_t)sum < 0) ? 0x7FFFF000 : 0x80000000);
++      *op_->out = (y >> 16);
++      op_ += op_->words;
++      continue;
++
++    add:
++      sum   = (a + b);
++      added = true;
++      y     = sum;
++      *op_->out = (y >> 16);
++      op_ += op_->words;
++      continue;
++
++    other:
++      added = false;
++      y     = dsp_alu(op_->alu,a,b,&flags);
++      exact = ((y & 0x0000F000) == 0);
++      if(op_->shift)
++        y = dsp_shift(y,op_->shift,&flags);
++      *op_->out = (y >> 16);
++      op_ += op_->words;
++    }
++  while(op_->bound == bound_);
++
++#undef SHAPES
++#undef SHAPE
++#undef B_CARRY
++#undef B_NONE
++#undef B_MULT
++#undef B_MULT_Y
++#undef B_ALU2
++#undef B_ALU1
++#undef B_Y
++#undef A_MULT
++#undef A_MULT_Y
++#undef A_ALU2
++#undef A_ALU1
++#undef A_Y
++#undef IN_ALU2
++#undef IN_ALU1
++#undef IN_MULT2
++#undef IN_MULT1
++
++  if(added)
++    {
++      sum   = dsp_alu(2,a,b,&flags);
++      exact = ((sum & 0x0000F000) == 0);
++    }
++
++  DSP.flags.req.raw   = last->req;
++  DSP.flags.BS        = last->shift;
++  DSP.flags.WRITEBACK = last->wb;
++
++  acc_->y     = y;
++  acc_->exact = exact;
++  acc_->flags = flags;
++
++  return op_;
++}
++
++/* With the DSP on its own thread the CPU can change a program while it
++   is being decoded, so nothing decoded is used then. */
++void
++opera_dsp_shared_set(bool const shared_)
++{
++  dsp_ops_forget();
++  g_DSP_SHARED = shared_;
++}
++
+ uint32_t
+ opera_dsp_loop(void)
+ {
+@@ -1068,7 +1978,163 @@ opera_dsp_loop(void)
+       do
+         {
+           ITAG_t inst;
++          uint32_t const  pc = DSP.dregs.PC;
++          dsp_op_t const *op = &g_DSP_OPS[pc & (DSP_OP_COUNT - 1)];
++
++          if((pc >= DSP_OP_COUNT) || g_DSP_SHARED)
++            goto slow;
++
++          if(op->kind == DSP_OP_UNDECODED)
++            dsp_decode(pc);
+ 
++          if((op->bound == DSP_BOUND()) &&
++             ((DSP.flags.nOP_MASK & 0x1F) == 0x1F))
++            {
++              dsp_acc_t acc;
++
++              acc.y        = Y;
++              acc.exact    = fExact;
++              acc.flags    = flags;
++              DSP.dregs.PC = (dsp_run_bound(op,op->bound,&acc) - g_DSP_OPS);
++              Y            = acc.y;
++              fExact       = acc.exact;
++              flags        = acc.flags;
++              continue;
++            }
++
++          switch(op->kind)
++            {
++            default:
++              goto slow;
++            case DSP_OP_NOP:
++              DSP.dregs.PC = (pc + 1);
++              continue;
++            case DSP_OP_BRANCH_ACC:
++              DSP.dregs.PC = ((Y >> 16) & 0x3FF);
++              continue;
++            case DSP_OP_RBASE:
++              DSP.RBASEx4  = ((op->value & 0x3F) << 2);
++              DSP.dregs.PC = (pc + 1);
++              continue;
++            case DSP_OP_RMAP:
++              DSP.REGi     = (op->value & 7);
++              DSP.dregs.PC = (pc + 1);
++              continue;
++            case DSP_OP_RTS:
++              DSP.dregs.PC = RBSR;
++              continue;
++            case DSP_OP_OP_MASK:
++              DSP.flags.nOP_MASK = ~(op->value & 0x1F);
++              DSP.dregs.PC       = (pc + 1);
++              continue;
++            case DSP_OP_SLEEP:
++              DSP.dregs.PC = (pc + 1);
++              work = false;
++              continue;
++            case DSP_OP_JSR:
++              RBSR = (pc + 1);
++              /* fallthrough */
++            case DSP_OP_JUMP:
++              DSP.dregs.PC = op->value;
++              continue;
++            case DSP_OP_BRANCH:
++              DSP.dregs.PC = ((1 & DSP.BRCONDTAB[op->shift][fExact+((flags.raw*0x10080402)>>24)]) ?
++                              op->value : (pc + 1));
++              continue;
++            case DSP_OP_MOVE_REG:
++            case DSP_OP_MOVE_REG_DI:
++            case DSP_OP_MOVE:
++            case DSP_OP_MOVE_DI:
++              {
++                uint16_t        wb;
++                uint16_t        val;
++                uint16_t        addr;
++                uint16_t const *regs = DSP.REGCONV[DSP.REGi];
++
++                val  = dsp_src_read(&op->src[0],regs,DSP.RBASEx4,pc,&wb);
++                addr = op->value;
++                if((op->kind == DSP_OP_MOVE_REG) || (op->kind == DSP_OP_MOVE_REG_DI))
++                  addr = (regs[addr] ^ DSP.RBASEx4);
++                if((op->kind == DSP_OP_MOVE_REG_DI) || (op->kind == DSP_OP_MOVE_DI))
++                  addr = dsp_read_at(addr,(pc + 2));
++                dsp_write_at(addr,val);
++                DSP.dregs.PC = (pc + 2);
++              }
++              continue;
++            case DSP_OP_ALU:
++              break;
++            }
++
++          if((DSP.flags.nOP_MASK & 0x1F) != 0x1F)
++            goto slow;
++
++          {
++            uint32_t        i;
++            uint32_t        wb;
++            uint32_t        req;
++            int32_t         shift;
++            uint16_t        ops[DSP_OP_MAX_SRCS];
++            uint16_t        wbs[DSP_OP_MAX_SRCS];
++            uint16_t const *regs  = DSP.REGCONV[DSP.REGi];
++            uint32_t const  rbase = DSP.RBASEx4;
++
++            for(i = 0; i < op->srcs; i++)
++              ops[i] = dsp_src_read(&op->src[i],regs,rbase,pc,&wbs[i]);
++            DSP.dregs.PC = (pc + op->words);
++
++            i     = 0;
++            req   = op->req;
++            shift = op->shift;
++            if(req & DSP_REQ_MULT1)
++              DSP.flags.MULT1 = ops[i++];
++            if(req & DSP_REQ_MULT2)
++              DSP.flags.MULT2 = ops[i++];
++            if(req & DSP_REQ_ALU1)
++              DSP.flags.ALU1 = ops[i++];
++            if(req & DSP_REQ_ALU2)
++              DSP.flags.ALU2 = ops[i++];
++            if(req & DSP_REQ_BS)
++              shift = ops[i++];
++
++            wb = 0;
++            if(op->wb_marked >= 0)
++              wb = wbs[op->wb_marked];
++            if((wb == 0) && (op->wb_last >= 0))
++              wb = wbs[op->wb_last];
++
++            /* The rest of the state a saved game holds. */
++            DSP.flags.req.raw   = req;
++            DSP.flags.BS        = shift;
++            DSP.flags.WRITEBACK = wb;
++
++            if(op->alu_a == DSP_ALU_SRC_MULT_Y)
++              AOP = (((uint32_t)(int32_t)DSP.flags.MULT1 *
++                      (uint32_t)(((int32_t)Y >> 15) & ~1)) & ALUSIZEMASK);
++            else if(op->alu_a == DSP_ALU_SRC_CARRY)
++              AOP = (flags.carry ? ((uint32_t)DSP.flags.MULT1 << 16) & ALUSIZEMASK : 0);
++            else
++              AOP = dsp_alu_src(op->alu_a,Y);
++
++            if(op->alu_b == DSP_ALU_SRC_MULT_Y)
++              BOP = ((((uint32_t)(int32_t)DSP.flags.MULT1 *
++                       (uint32_t)((int32_t)Y >> 15)) & ~1) & ALUSIZEMASK);
++            else if(op->alu_b == DSP_ALU_SRC_CARRY)
++              BOP = (flags.carry << 16);
++            else if(op->alu_b != DSP_ALU_SRC_NONE)
++              BOP = dsp_alu_src(op->alu_b,Y);
++
++            Y      = dsp_alu(op->alu,AOP,BOP,&flags);
++            fExact = ((Y & 0x0000F000) == 0);
++
++            if(shift)
++              Y = dsp_shift(Y,shift,&flags);
++
++            if(wb)
++              dsp_write_at(wb,(Y >> 16));
++          }
++          continue;
++
++        slow:
+           inst.raw = DSP.NMem[DSP.dregs.PC++];
+           if(inst.aif.PAD)
+             { // Control instruction
+@@ -1455,7 +2521,12 @@ opera_dsp_mem_write(uint16_t addr_,
+                      uint16_t val_)
+ {
+   //mwriteh(addr,val);
+-  DSP.NMem[addr_ & 0x3FF] = val_;
++  addr_ &= 0x3FF;
++  if(DSP.NMem[addr_] == val_)
++    return;
++
++  DSP.NMem[addr_] = val_;
++  dsp_ops_forget_word(addr_);
+ }
+ 
+ void
+diff --git a/libopera/opera_dsp.h b/libopera/opera_dsp.h
+index f518733..5dcdb98 100644
+--- a/libopera/opera_dsp.h
++++ b/libopera/opera_dsp.h
+@@ -33,6 +33,8 @@
+ 
+ #include "extern_c.h"
+ 
++#include "boolean.h"
++
+ #include <stdint.h>
+ 
+ EXTERN_C_BEGIN
+@@ -52,6 +54,7 @@ uint32_t opera_dsp_arm_semaphore_read(void);
+ void     opera_dsp_init(void);
+ void     opera_dsp_reset(void);
+ void     opera_dsp_soft_reset(void);
++void     opera_dsp_shared_set(bool shared);
+ 
+ uint32_t opera_dsp_state_size(void);
+ uint32_t opera_dsp_state_size_v1(void);
+diff --git a/libopera/opera_madam.c b/libopera/opera_madam.c
+index d6b0214..c576ed0 100644
+--- a/libopera/opera_madam.c
++++ b/libopera/opera_madam.c
+@@ -738,12 +738,18 @@ static bool    TestInitVisual(bool const packed);
+ static bool    InitLineMap(void);
+ static void    InitScaleMap(void);
+ static void    InitArbitraryMap(void);
+-static void    TexelDrawLine(uint16_t CURPIX, uint16_t LAMV, int32_t xcur, int32_t ycur, int32_t cnt);
+-static int32_t TexelDrawScale(uint16_t CURPIX, uint16_t LAMV, int32_t xcur, int32_t ycur, int32_t deltax, int32_t deltay);
+-static int32_t TexelDrawArbitrary(uint16_t CURPIX, uint16_t LAMV, int32_t xA, int32_t yA, int32_t xB, int32_t yB, int32_t xC, int32_t yC, int32_t xD, int32_t yD);
++struct cel_texel_s;
++
++static int32_t _rasterize_native(struct cel_texel_s *texel, int32_t xA, int32_t yA, int32_t xB, int32_t yB, int32_t xC, int32_t yC, int32_t xD, int32_t yD);
++
++static void    TexelDrawLine(struct cel_texel_s *texel, int32_t xcur, int32_t ycur, int32_t cnt);
++static int32_t TexelDrawScale(struct cel_texel_s *texel, int32_t xcur, int32_t ycur, int32_t deltax, int32_t deltay);
++static int32_t TexelDrawArbitrary(struct cel_texel_s *texel, int32_t xA, int32_t yA, int32_t xB, int32_t yB, int32_t xC, int32_t yC, int32_t xD, int32_t yD);
+ static void    DrawPackedCel(void);
+ static void    DrawLiteralCel(void);
+ static void    DrawLRCel(void);
++static void    CelTexelsBegin(void);
++static void    InitQuadLines(void);
+ static void    HandleDMA8(void);
+ static void    DMAPBus(void);
+ 
+@@ -1409,6 +1415,8 @@ opera_madam_cel_handle(void)
+       if(flag_is_set(CCBFLAGS,CCB_SKIP))
+         continue;
+ 
++      CelTexelsBegin();
++
+       if(flag_is_set(CCBFLAGS,CCB_PACKED))
+         DrawPackedCel();
+       else if(flag_is_set(PRE1,PRE1_LRFORM) && (BPP[PRE0 & PRE0_BPP_MASK] == 16))
+@@ -1496,6 +1504,8 @@ opera_madam_init()
+ 
+   bitoper.bitset = 1;
+ 
++  InitQuadLines();
++
+   MADAM.FSM = FSM_IDLE;
+ 
+   MADAM.mregs[MADAM_REG_ID] = ((ME_MODE == ME_MODE_HARDWARE) ?
+@@ -1986,20 +1996,197 @@ PPROC(uint32_t pixel_,
+ }
+ 
+ 
++/*
++  Texels of the current CEL that have already been through the pixel decoder
++  and, where the result does not depend on the frame buffer, the pixel
++  processor. PDEC, PPROC and PPROJ_OUTPUT stay the only definition of what a
++  texel looks like: an entry just keeps their answer until the CEL state they
++  depend on changes.
++*/
++struct cel_texel_s
++{
++  uint32_t tag;          /* generation | raw source value */
++  uint32_t frame;        /* frame pixel frame_out was made for */
++  uint16_t frame_out;
++  uint16_t out;          /* valid if solid */
++  uint16_t pixel;
++  uint16_t info;         /* CEL_TEXEL_* and the multipliers from PDEC */
++};
++
++typedef struct cel_texel_s cel_texel_t;
++
++#define CEL_TEXEL_AMV_MASK    0x01FF
++#define CEL_TEXEL_H           0x1000    /* raw V and H bits */
++#define CEL_TEXEL_V           0x2000
++#define CEL_TEXEL_SOLID       0x4000    /* output does not depend on the frame */
++#define CEL_TEXEL_TRANSPARENT 0x8000
++
++struct cel_texel_key_s
++{
++  uint32_t ccbflags;
++  uint32_t pixc;
++  uint32_t pre0;
++  uint32_t pre1;
++  uint32_t cecontrol;
++  uint32_t origin_vh;
++  uint16_t plut[MADAM_PLUT_COUNT];
++};
++
++typedef struct cel_texel_key_s cel_texel_key_t;
++
++#define CEL_TEXEL_COUNT      256
++#define CEL_TEXEL_GENERATION 0x00010000
++#define CEL_TEXEL_INDEX(RAW) \
++  (((RAW) ^ (((RAW) >> 7) & 0x1FE)) & (CEL_TEXEL_COUNT - 1))
++
++#define CEL_TEXEL_CCBFLAGS (CCB_BGND | CCB_PACKED | CCB_PLUTPOS | CCB_USEAV | \
++                            CCB_NOBLK | CCB_PXOR | CCB_POVER_MASK | 0x0F)
++
++static cel_texel_t     g_CEL_TEXELS[CEL_TEXEL_COUNT];
++static cel_texel_key_t g_CEL_TEXEL_KEY;
++static uint32_t        g_CEL_TEXEL_GENERATION = 0;
++
++/* Forget the decoded texels unless this CEL decodes exactly like the last. */
++static
++void
++CelTexelsBegin(void)
++{
++  cel_texel_key_t key;
++
++  key.ccbflags  = (CCBFLAGS & CEL_TEXEL_CCBFLAGS);
++  key.pixc      = PIXC;
++  key.pre0      = (PRE0 & (PRE0_BPP_MASK | PRE0_LINEAR));
++  key.pre1      = (PRE1 & (PRE1_TLLSB_MASK | PRE1_NOSWAP));
++  key.cecontrol = CECONTROL;
++  key.origin_vh = (flag_is_set(CCBFLAGS,CCB_PLUTPOS) ? 0 : CEL_ORIGIN_VH_VALUE);
++  memcpy(key.plut,MADAM.PLUT,sizeof(key.plut));
++
++  if(g_CEL_TEXEL_GENERATION && !memcmp(&key,&g_CEL_TEXEL_KEY,sizeof(key)))
++    return;
++
++  g_CEL_TEXEL_KEY         = key;
++  g_CEL_TEXEL_GENERATION += CEL_TEXEL_GENERATION;
++  if(g_CEL_TEXEL_GENERATION == 0)
++    {
++      memset(g_CEL_TEXELS,0,sizeof(g_CEL_TEXELS));
++      g_CEL_TEXEL_GENERATION = CEL_TEXEL_GENERATION;
++    }
++}
++
++static
++void
++CelTexelDecode(cel_texel_t    *texel_,
++               uint32_t const  raw_)
++{
++  PXC_t    pixc;
++  uint16_t amv;
++  uint32_t pixel;
++
++  texel_->tag   = (g_CEL_TEXEL_GENERATION | raw_);
++  texel_->frame = 0xFFFFFFFF;
++  texel_->pixel = PDEC(raw_,&amv);
++  texel_->info  = ((amv & CEL_TEXEL_AMV_MASK) |
++                   ((pdec.rawVHBits & 0x0001) ? CEL_TEXEL_H : 0) |
++                   ((pdec.rawVHBits & 0x8000) ? CEL_TEXEL_V : 0));
++  if(pproj.Transparent)
++    {
++      texel_->info |= CEL_TEXEL_TRANSPARENT;
++      return;
++    }
++
++  pixel    = ((texel_->pixel | pproj.pmodeORmask) & pproj.pmodeANDmask);
++  pixc.raw = ((pixel & 0x8000) ? (PIXC >> 16) : (PIXC & 0xFFFF));
++  if(!pixc.meaning.s1 && (pixc.meaning.s2 != 2))
++    {
++      texel_->out   = PPROJ_OUTPUT(PPROC(texel_->pixel,0,amv),0);
++      texel_->info |= CEL_TEXEL_SOLID;
++    }
++}
++
++static
++OPERA_FORCEINLINE
++cel_texel_t*
++CelTexel(uint32_t const raw_)
++{
++  cel_texel_t *texel;
++
++  texel = &g_CEL_TEXELS[CEL_TEXEL_INDEX(raw_)];
++  if(texel->tag != (g_CEL_TEXEL_GENERATION | raw_))
++    CelTexelDecode(texel,raw_);
++
++  return texel;
++}
++
++static
++void
++CelTexelBlend(cel_texel_t    *texel_,
++              uint32_t const  frame_)
++{
++  pdec.rawVHBits    = (((texel_->info & CEL_TEXEL_H) ? 0x0001 : 0) |
++                       ((texel_->info & CEL_TEXEL_V) ? 0x8000 : 0));
++  texel_->frame     = frame_;
++  texel_->frame_out = PPROJ_OUTPUT(PPROC(texel_->pixel,
++                                         frame_,
++                                         (texel_->info & CEL_TEXEL_AMV_MASK)),
++                                   frame_);
++}
++
++static
++INLINE
++uint32_t
++CelTexelOutput(cel_texel_t    *texel_,
++               uint32_t const  frame_)
++{
++  if(texel_->info & CEL_TEXEL_SOLID)
++    return texel_->out;
++  if(texel_->frame != frame_)
++    CelTexelBlend(texel_,frame_);
++  return texel_->frame_out;
++}
++
++/*
++  BitReaderBig_Read for up to 16 bits of word aligned CEL data. Nothing is
++  read ahead of the CEL engine: a CEL may draw over its own source.
++*/
++static
++OPERA_FORCEINLINE
++uint32_t
++CelRead(struct BitReaderBig *bit_,
++        uint32_t const       bits_)
++{
++  uint32_t addr;
++  uint32_t shift;
++  uint32_t word;
++  uint32_t end;
++
++  if(!bit_->buf)
++    return 0;
++  if(bit_->buf & 3)
++    return BitReaderBig_Read(bit_,bits_);
++
++  addr  = (bit_->buf + (bit_->point & ~3u));
++  shift = (((bit_->point & 3) << 3) + bit_->bitpoint);
++  word  = (opera_mem_read32(addr) << shift);
++  if((shift + bits_) > 32)
++    word |= (opera_mem_read32(addr + 4) >> (32 - shift));
++
++  end            = (bit_->bitpoint + bits_);
++  bit_->point   += (end >> 3);
++  bit_->bitpoint = (end & 7);
++
++  return (word >> (32 - bits_));
++}
++
+ static
+ INLINE
+ void
+-process_pixel(int32_t x_,
+-              int32_t y_,
+-              uint32_t curpix_,
+-              uint32_t lawv_)
++process_pixel(int32_t      x_,
++              int32_t      y_,
++              cel_texel_t *texel_)
+ {
+-  int32_t p;
+-  int32_t fp;
++  uint32_t p;
+ 
+-  fp = opera_mem_read16(REGCTL2 + XY2OFF(x_,y_,MADAM.rmod));
+-  p  = PPROC(curpix_,fp,lawv_);
+-  p  = PPROJ_OUTPUT(p,fp);
++  p = CelTexelOutput(texel_,opera_mem_read16(REGCTL2 + XY2OFF(x_,y_,MADAM.rmod)));
+   opera_mem_write16(REGCTL3 + XY2OFF(x_,y_,MADAM.wmod),p);
+   g_CEL_PIXELS_DRAWN++;
+ }
+@@ -2010,10 +2197,375 @@ opera_madam_registers(void)
+   return MADAM.mregs;
+ }
+ 
++/*
++  The facing ACW and ACCW select: clockwise when the projected texel keeps
++  the source's clockwise corner order on screen, from the sign of twice its
++  area, (C - A) x (D - B). Zero area counts as counterclockwise, as in
++  QuadCCWTest. The 16.16 differences are halved so the products fit.
++
++  Backface removal tests each source pixel's winding and drops those that
++  face the disabled way ("The Projector", "Backface Removal":
++  https://github.com/trapexit/3do-devkit/blob/master/docs/3dosdk/ppgfldr/ggsfldr/gpgfldr/3gpge.html)
++*/
++static
++OPERA_FORCEINLINE
++uint32_t
++TexelFacing(int32_t const xA_,
++            int32_t const yA_,
++            int32_t const xB_,
++            int32_t const yB_,
++            int32_t const xC_,
++            int32_t const yC_,
++            int32_t const xD_,
++            int32_t const yD_)
++{
++  int64_t const acx = (((int64_t)xC_ - xA_) >> 1);
++  int64_t const acy = (((int64_t)yC_ - yA_) >> 1);
++  int64_t const bdx = (((int64_t)xD_ - xB_) >> 1);
++  int64_t const bdy = (((int64_t)yD_ - yB_) >> 1);
++
++  return (((acx * bdy) - (acy * bdx)) > 0) ? CCB_ACW : CCB_ACCW;
++}
++
++/*
++  Draws the quad A, B, C, D a source pixel projects to. A nonzero result ends
++  the span. Most source pixels of a CEL drawn smaller than it is cover no
++  pixel, so those are sorted out here.
++*/
++static
++OPERA_FORCEINLINE
++int32_t
++DrawArbitrary(cel_texel_t *texel_,
++              int32_t      xA_,
++              int32_t      yA_,
++              int32_t      xB_,
++              int32_t      yB_,
++              int32_t      xC_,
++              int32_t      yC_,
++              int32_t      xD_,
++              int32_t      yD_)
++{
++  g_CEL_TEXELS_WALKED++;
++
++  if(!HIRESMODE)
++    {
++      /* Without height or width at screen resolution nothing is drawn. */
++      if((((xA_ ^ xB_) | (xB_ ^ xC_) | (xC_ ^ xD_)) >> 16) == 0)
++        return 0;
++      if((((yA_ ^ yB_) | (yB_ ^ yC_) | (yC_ ^ yD_)) >> 16) == 0)
++        {
++          /* Leaving the clip area can still end the span. */
++          if((((xA_ | yA_) >= 0) &&
++              ((xA_ >> 16) <= MADAM.clipx) &&
++              ((yA_ >> 16) <= MADAM.clipy)))
++            return 0;
++        }
++    }
++
++  return TexelDrawArbitrary(texel_,xA_,yA_,xB_,yB_,xC_,yC_,xD_,yD_);
++}
++
++#if IS_BIG_ENDIAN
++#define PIX_PTR(ADDR) ((uint16_t*)&DRAM[(ADDR)])
++#else
++#define PIX_PTR(ADDR) ((uint16_t*)&DRAM[(ADDR) ^ 2])
++#endif
++
++/* Horizontally adjacent pixels are one word apart. */
++static
++OPERA_FORCEINLINE
++void
++_draw_span(cel_texel_t *texel_,
++           int32_t      x_,
++           int32_t      end_,
++           int32_t      y_)
++{
++  int32_t   n;
++  uint16_t *dst;
++  uint16_t *src;
++
++  if(x_ < 0)
++    x_ = 0;
++  n = (end_ - x_);
++  if(n <= 0)
++    return;
++
++  g_CEL_PIXELS_DRAWN += n;
++
++  dst = PIX_PTR(REGCTL3 + XY2OFF(x_,y_,MADAM.wmod));
++  if(texel_->info & CEL_TEXEL_SOLID)
++    {
++      uint16_t const out = texel_->out;
++
++      do
++        {
++          *dst = out;
++          dst += 2;
++        }
++      while(--n);
++      return;
++    }
++
++  src = PIX_PTR(REGCTL2 + XY2OFF(x_,y_,MADAM.rmod));
++  do
++    {
++      *dst = CelTexelOutput(texel_,*src);
++      src += 2;
++      dst += 2;
++    }
++  while(--n);
++}
++
++/*
++  Quads that touch a single screen line: which corners bound the span and
++  which way their edges run, by the set of corners that are on that line (bit
++  0 is A) while the others are on the next one. This is what going over the
++  edges as in _rasterize_arbitrary comes down to.
++*/
++struct quad_line_s
++{
++  uint8_t corners;              /* bounding corners, 2 or 4 */
++  uint8_t corner[4];
++  uint8_t down[4];
++};
++
++typedef struct quad_line_s quad_line_t;
++
++static quad_line_t g_QUAD_LINES[16];
++
++static
++void
++InitQuadLines(void)
++{
++  uint32_t i;
++  uint32_t set;
++
++  for(set = 0; set < 16; set++)
++    {
++      quad_line_t *quad = &g_QUAD_LINES[set];
++
++      quad->corners = 0;
++      for(i = 0; i < 4; i++)
++        {
++          uint32_t const j     = ((i + 1) & 3);
++          uint32_t const upper = ((set >> i) & 1);
++
++          if(upper == ((set >> j) & 1))
++            continue;
++
++          quad->corner[quad->corners] = (upper ? i : j);
++          quad->down[quad->corners]   = upper;
++          quad->corners++;
++        }
++    }
++}
++
++/* Where the next source pixel of a row goes: A and D of its quad. */
++struct cel_cursor_s
++{
++  int32_t xcur;
++  int32_t ycur;
++  int32_t xdown;
++  int32_t ydown;
++};
++
++typedef struct cel_cursor_s cel_cursor_t;
++
++/* If leaving the clip area can end a span: see _rasterize_arbitrary. */
+ static
+ INLINE
++bool
++SpanCanEnd(void)
++{
++  return (((HDX1616 < 0) && (HDDX1616 < 0)) ||
++          ((HDX1616 > 0) && (HDDX1616 > 0)) ||
++          ((HDY1616 < 0) && (HDDY1616 < 0)) ||
++          ((HDY1616 > 0) && (HDDY1616 > 0)));
++}
++
++/* Draws a quad on a single screen line. False if there are more lines. */
++static
++OPERA_FORCEINLINE
++bool
++DrawQuadLine(cel_texel_t    *texel_,
++             uint32_t const *draws_,
++             int32_t const   clipx_,
++             int32_t const   clipy_,
++             int32_t const   xA_,
++             int32_t const   yA_,
++             int32_t const   xB_,
++             int32_t const   yB_,
++             int32_t const   xC_,
++             int32_t const   yC_,
++             int32_t const   xD_,
++             int32_t const   yD_)
++{
++  int32_t            x0;
++  int32_t            x1;
++  int32_t            miny;
++  uint32_t           down;
++  int32_t            x[4];
++  quad_line_t const *quad;
++  int32_t const      yA = (yA_ >> 16);
++  int32_t const      yB = (yB_ >> 16);
++  int32_t const      yC = (yC_ >> 16);
++  int32_t const      yD = (yD_ >> 16);
++
++  miny = ((yA < yB) ? yA : yB);
++  if(miny > yC)
++    miny = yC;
++  if(miny > yD)
++    miny = yD;
++
++  /* Any corner more than one line below leaves a higher bit. */
++  if(((yA - miny) | (yB - miny) | (yC - miny) | (yD - miny)) > 1)
++    return false;
++  if((uint32_t)miny > (uint32_t)clipy_)
++    return true;
++
++  quad = &g_QUAD_LINES[((yA == miny) << 0) | ((yB == miny) << 1) |
++                       ((yC == miny) << 2) | ((yD == miny) << 3)];
++  x[0] = (xA_ >> 16);
++  x[1] = (xB_ >> 16);
++  x[2] = (xC_ >> 16);
++  x[3] = (xD_ >> 16);
++
++  if((quad->corners > 2) && draws_[quad->down[2]])
++    {
++      x1 = x[quad->corner[3]];
++      _draw_span(texel_,x[quad->corner[2]],(((x1 > clipx_) ? clipx_ : x1) + 1),miny);
++    }
++
++  x0   = x[quad->corner[0]];
++  x1   = x[quad->corner[1]];
++  down = quad->down[0];
++  if(x0 > x1)
++    {
++      int32_t const tmp = x0;
++
++      x0   = x1;
++      x1   = tmp;
++      down = quad->down[1];
++    }
++
++  if(draws_[down])
++    _draw_span(texel_,x0,(((x1 > clipx_) ? clipx_ : x1) + 1),miny);
++
++  return true;
++}
++
++/*
++  Draws count_ source pixels in a row that each have a value of their own.
++  Returns how many were left when leaving the clip area ended the span. As
++  that pixel does not move the cursor on, neither does this.
++*/
++static
+ uint32_t
+-PackedSkipPixels(const uint32_t  type_,
++DrawArbitraryRow(struct BitReaderBig *bit_,
++                 uint32_t const       bpp_,
++                 uint32_t             count_,
++                 cel_cursor_t        *cursor_,
++                 int32_t const        hdx_,
++                 int32_t const        hdy_)
++{
++  uint32_t const buf     = bit_->buf;
++  uint32_t const gen     = g_CEL_TEXEL_GENERATION;
++  int32_t const  hdx1616 = HDX1616;
++  int32_t const  hdy1616 = HDY1616;
++  int32_t        xA      = cursor_->xcur;
++  int32_t        yA      = cursor_->ycur;
++  int32_t        xD      = cursor_->xdown;
++  int32_t        yD      = cursor_->ydown;
++  int32_t const  clipx   = MADAM.clipx;
++  int32_t const  clipy   = MADAM.clipy;
++  uint32_t const facing  = (CCBFLAGS & (CCB_ACW | CCB_ACCW));
++  bool const     simple  = (!HIRESMODE && flag_is_clr(CCBFLAGS,CCB_MARIA));
++  bool const     can_end = SpanCanEnd();
++  uint32_t       draws[2];
++  uint32_t       walked  = 0;
++  uint32_t const step    = (buf ? bpp_ : 0);
++  uint32_t       pos     = ((bit_->point << 3) + bit_->bitpoint);
++
++  draws[0] = (facing & CCB_ACW);
++  draws[1] = (facing & CCB_ACCW);
++
++  while(count_)
++    {
++      uint32_t     raw;
++      uint32_t     addr;
++      uint32_t     shift;
++      cel_texel_t *texel;
++      int32_t const xB = (xA + hdx_);
++      int32_t const yB = (yA + hdy_);
++      int32_t const xC = (xD + hdx1616);
++      int32_t const yC = (yD + hdy1616);
++
++      /* See CelRead(). */
++      addr  = (buf + ((pos >> 5) << 2));
++      shift = (pos & 31);
++      raw   = (opera_mem_read32(addr) << shift);
++      if((shift + bpp_) > 32)
++        raw |= (opera_mem_read32(addr + 4) >> (32 - shift));
++      raw >>= (32 - bpp_);
++      if(!buf)
++        raw = 0;
++      pos  += step;
++
++      count_--;
++      texel = &g_CEL_TEXELS[CEL_TEXEL_INDEX(raw)];
++      if(texel->tag != (gen | raw))
++        CelTexelDecode(texel,raw);
++
++      if(!(texel->info & CEL_TEXEL_TRANSPARENT))
++        {
++          /* Only a pixel with all corners outside can end the span. */
++          if(simple &&
++             (!can_end ||
++              (((uint32_t)(xA >> 16) <= (uint32_t)clipx) &&
++               ((uint32_t)(yA >> 16) <= (uint32_t)clipy))))
++            {
++              walked++;
++              if(((((xA ^ xB) | (xB ^ xC) | (xC ^ xD)) >> 16) == 0) ||
++                 ((((yA ^ yB) | (yB ^ yC) | (yC ^ yD)) >> 16) == 0))
++                goto next;
++
++              if((facing != (CCB_ACW | CCB_ACCW)) &&
++                 !(facing & TexelFacing(xA,yA,xB,yB,xC,yC,xD,yD)))
++                goto next;
++
++              if(!DrawQuadLine(texel,draws,clipx,clipy,xA,yA,xB,yB,xC,yC,xD,yD))
++                _rasterize_native(texel,xA,yA,xB,yB,xC,yC,xD,yD);
++              goto next;
++            }
++
++          if(DrawArbitrary(texel,xA,yA,xB,yB,xC,yC,xD,yD))
++            break;
++        }
++
++    next:
++      xA = xB;
++      yA = yB;
++      xD = xC;
++      yD = yC;
++    }
++
++  g_CEL_TEXELS_WALKED += walked;
++
++  cursor_->xcur  = xA;
++  cursor_->ycur  = yA;
++  cursor_->xdown = xD;
++  cursor_->ydown = yD;
++  bit_->point    = (pos >> 3);
++  bit_->bitpoint = (pos & 7);
++
++  return count_;
++}
++
++static
++INLINE
++uint32_t
++PackedSkipPixels(struct BitReaderBig *bit_,
++                 const uint32_t  type_,
+                  const uint32_t  pixel_count_,
+                  uint32_t       *skip_pixels_,
+                  const uint32_t  bpp_)
+@@ -2028,11 +2580,11 @@ PackedSkipPixels(const uint32_t  type_,
+   switch(type_)
+     {
+     case PACK_LITERAL:
+-      BitReaderBig_Skip(&bitoper,bpp_ * skipped);
++      BitReaderBig_Skip(bit_,bpp_ * skipped);
+       break;
+     case PACK_PACKED:
+       if(skipped == pixel_count_)
+-        BitReaderBig_Skip(&bitoper,bpp_);
++        BitReaderBig_Skip(bit_,bpp_);
+       break;
+     default:
+       break;
+@@ -2049,8 +2601,8 @@ DrawPackedCel(void)
+ {
+   int row;
+   bool eor;
+-  uint16_t CURPIX;
+-  uint16_t LAMV;
++  cel_texel_t *texel;
++  struct BitReaderBig bits;
+   int32_t lastaddr;
+   int32_t xcur;
+   int32_t ycur;
+@@ -2104,8 +2656,8 @@ DrawPackedCel(void)
+             int scipw;
+             uint32_t src_skip;
+ 
+-            BitReaderBig_AttachBuffer(&bitoper,pdata);
+-            offset = BitReaderBig_Read(&bitoper,(offsetl << 3));
++            BitReaderBig_AttachBuffer(&bits,pdata);
++            offset = CelRead(&bits,(offsetl << 3));
+ 
+             lastaddr  = (pdata + ((offset + 2) << 2));
+             eor       = false;
+@@ -2128,15 +2680,15 @@ DrawPackedCel(void)
+             /* while not end of row */
+             while(!eor)
+               {
+-                type = BitReaderBig_Read(&bitoper,2);
+-                if((int32_t)(bitoper.point + pdata) >= (lastaddr))
++                type = CelRead(&bits,2);
++                if((int32_t)(bits.point + pdata) >= (lastaddr))
+                   type = PACK_EOL;
+ 
+-                pixel_count = BitReaderBig_Read(&bitoper,6) + 1;
++                pixel_count = CelRead(&bits,6) + 1;
+ 
+                 if(src_skip)
+                   {
+-                    pixel_count = PackedSkipPixels(type,pixel_count,&src_skip,bpp);
++                    pixel_count = PackedSkipPixels(&bits,type,pixel_count,&src_skip,bpp);
+                     if(!pixel_count)
+                       continue;
+                   }
+@@ -2153,9 +2705,9 @@ DrawPackedCel(void)
+                         if(HDY1616)
+                           ycur += (HDY1616 * pixel_count);
+                         if(type == PACK_LITERAL)
+-                          BitReaderBig_Skip(&bitoper,bpp*pixel_count);
++                          BitReaderBig_Skip(&bits,bpp*pixel_count);
+                         else if(type == PACK_PACKED)
+-                          BitReaderBig_Skip(&bitoper,bpp);
++                          BitReaderBig_Skip(&bits,bpp);
+                         continue;
+                       }
+                     else
+@@ -2166,7 +2718,7 @@ DrawPackedCel(void)
+                           ycur += (HDY1616 * scipw);
+                         pixel_count -= scipw;
+                         if(type == PACK_LITERAL)
+-                          BitReaderBig_Skip(&bitoper,bpp*scipw);
++                          BitReaderBig_Skip(&bits,bpp*scipw);
+                         scipw = 0;
+                       }
+                   }
+@@ -2195,9 +2747,9 @@ DrawPackedCel(void)
+                       int pix;
+                       for(pix = 0; pix < pixel_count; pix++)
+                         {
+-                          CURPIX = PDEC(BitReaderBig_Read(&bitoper,bpp),&LAMV);
+-                          if(!pproj.Transparent)
+-                            process_pixel(xcur >> 16,ycur >> 16,CURPIX,LAMV);
++                          texel = CelTexel(CelRead(&bits,bpp));
++                          if(!(texel->info & CEL_TEXEL_TRANSPARENT))
++                            process_pixel(xcur >> 16,ycur >> 16,texel);
+ 
+                           xcur += HDX1616;
+                           ycur += HDY1616;
+@@ -2211,10 +2763,10 @@ DrawPackedCel(void)
+                       ycur += (HDY1616 * pixel_count);
+                     break;
+                   case PACK_PACKED:
+-                    CURPIX = PDEC(BitReaderBig_Read(&bitoper,bpp),&LAMV);
++                    texel = CelTexel(CelRead(&bits,bpp));
+ 
+-                    if(!pproj.Transparent)
+-                      TexelDrawLine(CURPIX,LAMV,xcur,ycur,pixel_count);
++                    if(!(texel->info & CEL_TEXEL_TRANSPARENT))
++                      TexelDrawLine(texel,xcur,ycur,pixel_count);
+ 
+                     if(HDX1616)
+                       xcur += (HDX1616 * pixel_count);
+@@ -2238,8 +2790,8 @@ DrawPackedCel(void)
+ 
+         for(row = 0; row < SPRHI; row++)
+           {
+-            BitReaderBig_AttachBuffer(&bitoper,pdata);
+-            offset = BitReaderBig_Read(&bitoper,(offsetl << 3));
++            BitReaderBig_AttachBuffer(&bits,pdata);
++            offset = CelRead(&bits,(offsetl << 3));
+ 
+             lastaddr = (pdata + ((offset + 2) << 2));
+ 
+@@ -2256,15 +2808,15 @@ DrawPackedCel(void)
+               {
+                 int32_t pixel_count;
+ 
+-                type = BitReaderBig_Read(&bitoper,2);
+-                if((bitoper.point + pdata) >= lastaddr)
++                type = CelRead(&bits,2);
++                if((bits.point + pdata) >= lastaddr)
+                   type = PACK_EOL;
+ 
+-                pixel_count = (BitReaderBig_Read(&bitoper,6) + 1);
++                pixel_count = (CelRead(&bits,6) + 1);
+ 
+                 if(src_skip)
+                   {
+-                    pixel_count = (int32_t)PackedSkipPixels(type,(uint32_t)pixel_count,&src_skip,bpp);
++                    pixel_count = (int32_t)PackedSkipPixels(&bits,type,(uint32_t)pixel_count,&src_skip,bpp);
+                     if(!pixel_count)
+                       continue;
+                   }
+@@ -2278,12 +2830,11 @@ DrawPackedCel(void)
+                     while(pixel_count)
+                       {
+                         pixel_count--;
+-                        CURPIX = PDEC(BitReaderBig_Read(&bitoper,bpp),&LAMV);
++                        texel = CelTexel(CelRead(&bits,bpp));
+ 
+-                        if(!pproj.Transparent)
++                        if(!(texel->info & CEL_TEXEL_TRANSPARENT))
+                           {
+-                            if(TexelDrawScale(CURPIX,
+-                                              LAMV,
++                            if(TexelDrawScale(texel,
+                                               xcur >> 16,
+                                               ycur >> 16,
+                                               ((xcur + (HDX1616 + VDX1616)) >> 16),
+@@ -2301,15 +2852,14 @@ DrawPackedCel(void)
+                     pixel_count  = 0;
+                     break;
+                   case PACK_PACKED:
+-                    CURPIX = PDEC(BitReaderBig_Read(&bitoper,bpp),&LAMV);
+-                    if(!pproj.Transparent)
++                    texel = CelTexel(CelRead(&bits,bpp));
++                    if(!(texel->info & CEL_TEXEL_TRANSPARENT))
+                       {
+                         if(flag_is_set(CCBFLAGS,CCB_MARIA))
+                           {
+                             while(pixel_count)
+                               {
+-                                if(TexelDrawScale(CURPIX,
+-                                                  LAMV,
++                                if(TexelDrawScale(texel,
+                                                   xcur >> 16,
+                                                   ycur >> 16,
+                                                   ((xcur + HDX1616 + VDX1616) >> 16),
+@@ -2324,8 +2874,7 @@ DrawPackedCel(void)
+                           }
+                         else
+                           {
+-                            if(TexelDrawScale(CURPIX,
+-                                              LAMV,
++                            if(TexelDrawScale(texel,
+                                               xcur >> 16,
+                                               ycur >> 16,
+                                               ((xcur + (HDX1616 * pixel_count) + VDX1616) >> 16),
+@@ -2356,8 +2905,8 @@ DrawPackedCel(void)
+         uint32_t src_skip;
+         for(row = 0; row < SPRHI; row++)
+           {
+-            BitReaderBig_AttachBuffer(&bitoper,pdata);
+-            offset = BitReaderBig_Read(&bitoper,(offsetl << 3));
++            BitReaderBig_AttachBuffer(&bits,pdata);
++            offset = CelRead(&bits,(offsetl << 3));
+ 
+             lastaddr = (pdata + ((offset + 2) << 2));
+ 
+@@ -2380,15 +2929,15 @@ DrawPackedCel(void)
+             /* while not end of row */
+             while(!eor)
+               {
+-                type = BitReaderBig_Read(&bitoper,2);
+-                if((bitoper.point + pdata) >= lastaddr)
++                type = CelRead(&bits,2);
++                if((bits.point + pdata) >= lastaddr)
+                   type = PACK_EOL;
+ 
+-                pixel_count = (BitReaderBig_Read(&bitoper,6) + 1);
++                pixel_count = (CelRead(&bits,6) + 1);
+ 
+                 if(src_skip)
+                   {
+-                    pixel_count = PackedSkipPixels(type,pixel_count,&src_skip,bpp);
++                    pixel_count = PackedSkipPixels(&bits,type,pixel_count,&src_skip,bpp);
+                     if(!pixel_count)
+                       continue;
+                   }
+@@ -2399,31 +2948,19 @@ DrawPackedCel(void)
+                     eor = true;
+                     break;
+                   case PACK_LITERAL:
+-                    while(pixel_count)
+-                      {
+-                        CURPIX = PDEC(BitReaderBig_Read(&bitoper,bpp),&LAMV);
+-                        pixel_count--;
+-
+-                        if(!pproj.Transparent)
+-                          {
+-                            if(TexelDrawArbitrary(CURPIX,
+-                                                  LAMV,
+-                                                  xcur,
+-                                                  ycur,
+-                                                  xcur + hdx,
+-                                                  ycur + hdy,
+-                                                  xdown + HDX1616,
+-                                                  ydown + HDY1616,
+-                                                  xdown,
+-                                                  ydown))
+-                              break;
+-                          }
+-
+-                        xcur  += hdx;
+-                        ycur  += hdy;
+-                        xdown += HDX1616;
+-                        ydown += HDY1616;
+-                      }
++                    {
++                      cel_cursor_t cursor;
++
++                      cursor.xcur  = xcur;
++                      cursor.ycur  = ycur;
++                      cursor.xdown = xdown;
++                      cursor.ydown = ydown;
++                      pixel_count  = DrawArbitraryRow(&bits,bpp,pixel_count,&cursor,hdx,hdy);
++                      xcur  = cursor.xcur;
++                      ycur  = cursor.ycur;
++                      xdown = cursor.xdown;
++                      ydown = cursor.ydown;
++                    }
+                     break;
+                   case PACK_TRANSPARENT:
+                     xcur  += (hdx * pixel_count);
+@@ -2433,15 +2970,14 @@ DrawPackedCel(void)
+                     pixel_count = 0;
+                     break;
+                   case PACK_PACKED:
+-                    CURPIX = PDEC(BitReaderBig_Read(&bitoper,bpp),&LAMV);
++                    texel = CelTexel(CelRead(&bits,bpp));
+ 
+-                    if(!pproj.Transparent)
++                    if(!(texel->info & CEL_TEXEL_TRANSPARENT))
+                       {
+                         while(pixel_count)
+                           {
+                             pixel_count--;
+-                            if(TexelDrawArbitrary(CURPIX,
+-                                                  LAMV,
++                            if(DrawArbitrary(texel,
+                                                   xcur,
+                                                   ycur,
+                                                   xcur + hdx,
+@@ -2499,8 +3035,8 @@ DrawLiteralCel(void)
+   int32_t origin_y;
+   int32_t origin_vdx;
+   int32_t origin_vdy;
+-  uint16_t CURPIX;
+-  uint16_t LAMV;
++  cel_texel_t *texel;
++  struct BitReaderBig bits;
+   bool     lrform;
+   uint32_t bpp;
+   uint32_t offset;
+@@ -2572,27 +3108,27 @@ DrawLiteralCel(void)
+           {
+             uint32_t j;
+ 
+-            BitReaderBig_AttachBuffer(&bitoper,
++            BitReaderBig_AttachBuffer(&bits,
+                                       source_base + (lrform ?
+                                                      XY2OFF(0,i,row_bytes) :
+                                                      (row_bytes * i)));
+             xcur = (xvert + TEXTURE_WI_START * HDX1616);
+             ycur = (yvert + TEXTURE_WI_START * HDY1616);
+-            BitReaderBig_Skip(&bitoper,(bpp * skipx));
++            BitReaderBig_Skip(&bits,(bpp * skipx));
+             if(TEXTURE_WI_START)
+-              BitReaderBig_Skip(&bitoper,(bpp * TEXTURE_WI_START));
++              BitReaderBig_Skip(&bits,(bpp * TEXTURE_WI_START));
+ 
+             xvert += VDX1616;
+             yvert += VDY1616;
+ 
+             for(j = TEXTURE_WI_START; j < SPRWI; j++)
+               {
+-                CURPIX = PDEC(lrform ?
+-                              BitReaderBig_ReadLRForm(&bitoper,bpp) :
+-                              BitReaderBig_Read(&bitoper,bpp),&LAMV);
++                texel = CelTexel(lrform ?
++                              BitReaderBig_ReadLRForm(&bits,bpp) :
++                              CelRead(&bits,bpp));
+ 
+-                if(!pproj.Transparent)
+-                  process_pixel(xcur >> 16,ycur >> 16,CURPIX,LAMV);
++                if(!(texel->info & CEL_TEXEL_TRANSPARENT))
++                  process_pixel(xcur >> 16,ycur >> 16,texel);
+ 
+                 xcur += HDX1616;
+                 ycur += HDY1616;
+@@ -2607,7 +3143,7 @@ DrawLiteralCel(void)
+ 
+         for(i = 0; i < SPRHI; i++)
+           {
+-            BitReaderBig_AttachBuffer(&bitoper,
++            BitReaderBig_AttachBuffer(&bits,
+                                       source_base + (lrform ?
+                                                      XY2OFF(0,i,row_bytes) :
+                                                      (row_bytes * i)));
+@@ -2615,18 +3151,17 @@ DrawLiteralCel(void)
+             ycur   = yvert;
+             xvert += VDX1616;
+             yvert += VDY1616;
+-            BitReaderBig_Skip(&bitoper,(bpp * skipx));
++            BitReaderBig_Skip(&bits,(bpp * skipx));
+ 
+             for(j = 0; j < SPRWI; j++)
+               {
+-                CURPIX = PDEC(lrform ?
+-                              BitReaderBig_ReadLRForm(&bitoper,bpp) :
+-                              BitReaderBig_Read(&bitoper,bpp),&LAMV);
++                texel = CelTexel(lrform ?
++                              BitReaderBig_ReadLRForm(&bits,bpp) :
++                              CelRead(&bits,bpp));
+ 
+-                if(!pproj.Transparent)
++                if(!(texel->info & CEL_TEXEL_TRANSPARENT))
+                   {
+-                    if(TexelDrawScale(CURPIX,
+-                                      LAMV,
++                    if(TexelDrawScale(texel,
+                                       xcur >> 16,
+                                       ycur >> 16,
+                                       ((xcur + HDX1616 + VDX1616) >> 16),
+@@ -2648,7 +3183,7 @@ DrawLiteralCel(void)
+ 
+         for(i = 0; i < SPRHI; i++)
+           {
+-            BitReaderBig_AttachBuffer(&bitoper,
++            BitReaderBig_AttachBuffer(&bits,
+                                       source_base + (lrform ?
+                                                      XY2OFF(0,i,row_bytes) :
+                                                      (row_bytes * i)));
+@@ -2663,21 +3198,32 @@ DrawLiteralCel(void)
+             HDX1616 += HDDX1616;
+             HDY1616 += HDDY1616;
+ 
+-            BitReaderBig_Skip(&bitoper,(bpp * skipx));
++            BitReaderBig_Skip(&bits,(bpp * skipx));
+ 
+             xdown = xvert;
+             ydown = yvert;
+ 
++            if(!lrform)
++              {
++                cel_cursor_t cursor;
++
++                cursor.xcur  = xcur;
++                cursor.ycur  = ycur;
++                cursor.xdown = xdown;
++                cursor.ydown = ydown;
++                DrawArbitraryRow(&bits,bpp,SPRWI,&cursor,hdx,hdy);
++                continue;
++              }
++
+             for(j = 0; j < SPRWI; j++)
+               {
+-                CURPIX = PDEC(lrform ?
+-                              BitReaderBig_ReadLRForm(&bitoper,bpp) :
+-                              BitReaderBig_Read(&bitoper,bpp),&LAMV);
++                texel = CelTexel(lrform ?
++                              BitReaderBig_ReadLRForm(&bits,bpp) :
++                              CelRead(&bits,bpp));
+ 
+-                if(!pproj.Transparent)
++                if(!(texel->info & CEL_TEXEL_TRANSPARENT))
+                   {
+-                    if(TexelDrawArbitrary(CURPIX,
+-                                          LAMV,
++                    if(DrawArbitrary(texel,
+                                           xcur,
+                                           ycur,
+                                           xcur + hdx,
+@@ -2720,8 +3266,7 @@ DrawLRCel(void)
+   int32_t origin_y;
+   int32_t origin_vdx;
+   int32_t origin_vdy;
+-  uint16_t CURPIX;
+-  uint16_t LAMV;
++  cel_texel_t *texel;
+   uint32_t bpp;
+   uint32_t offset;
+   uint32_t offsetl;
+@@ -2772,19 +3317,11 @@ DrawLRCel(void)
+ 
+           for(j = TEXTURE_WI_START; j < SPRWI; j++)
+             {
+-              CURPIX = PDEC(opera_mem_read16((PDATA + XY2OFF(j,i,offset << 2))),&LAMV);
++              texel = CelTexel(opera_mem_read16((PDATA + XY2OFF(j,i,offset << 2))));
+ 
+-              if(!pproj.Transparent)
++              if(!(texel->info & CEL_TEXEL_TRANSPARENT))
+                 {
+-                  uint32_t pixel;
+-                  uint32_t framePixel;
+-
+-                  framePixel = opera_mem_read16((REGCTL2+XY2OFF(xcur >> 16,ycur>>16,MADAM.rmod)));
+-
+-                  pixel = PPROC(CURPIX,framePixel,LAMV);
+-                  pixel = PPROJ_OUTPUT(pixel,framePixel);
+-                  opera_mem_write16((REGCTL3+XY2OFF(xcur >> 16,ycur >> 16,MADAM.wmod)),pixel);
+-                  g_CEL_PIXELS_DRAWN++;
++                  process_pixel(xcur >> 16,ycur >> 16,texel);
+                 }
+ 
+               xcur += HDX1616;
+@@ -2803,12 +3340,11 @@ DrawLRCel(void)
+ 
+             for(j = 0; j < SPRWI; j++)
+               {
+-                CURPIX = PDEC(opera_mem_read16((PDATA+XY2OFF(j,i,offset<<2))),&LAMV);
++                texel = CelTexel(opera_mem_read16((PDATA+XY2OFF(j,i,offset<<2))));
+ 
+-                if(!pproj.Transparent)
++                if(!(texel->info & CEL_TEXEL_TRANSPARENT))
+                   {
+-                    if(TexelDrawScale(CURPIX,
+-                                      LAMV,
++                    if(TexelDrawScale(texel,
+                                       xcur >> 16,
+                                       ycur >> 16,
+                                       ((xcur+HDX1616+VDX1616)>>16),
+@@ -2839,12 +3375,11 @@ DrawLRCel(void)
+ 
+           for(j = 0; j < SPRWI; j++)
+             {
+-              CURPIX = PDEC(opera_mem_read16((PDATA+XY2OFF(j,i,offset<<2))),&LAMV);
++              texel = CelTexel(opera_mem_read16((PDATA+XY2OFF(j,i,offset<<2))));
+ 
+-              if(!pproj.Transparent)
++              if(!(texel->info & CEL_TEXEL_TRANSPARENT))
+                 {
+-                  if(TexelDrawArbitrary(CURPIX,
+-                                        LAMV,
++                  if(DrawArbitrary(texel,
+                                         xcur,
+                                         ycur,
+                                         xcur + hdx,
+@@ -3252,8 +3787,7 @@ InitArbitraryMap(void)
+ 
+ static
+ void
+-TexelDrawLine(uint16_t CURPIX_,
+-              uint16_t LAMV_,
++TexelDrawLine(cel_texel_t *texel_,
+               int32_t  xcur_,
+               int32_t  ycur_,
+               int32_t  cnt_)
+@@ -3275,8 +3809,7 @@ TexelDrawLine(uint16_t CURPIX_,
+       if(next != curr)
+         {
+           curr  = next;
+-          pixel = PPROC(CURPIX_,next,LAMV_);
+-          pixel = PPROJ_OUTPUT(pixel,next);
++          pixel = CelTexelOutput(texel_,next);
+         }
+ 
+       opera_mem_write16(REGCTL3 + XY2OFF(xcur_,ycur_,MADAM.wmod),pixel);
+@@ -3328,8 +3861,7 @@ writePIX(int32_t  x_,
+ 
+ static
+ int32_t
+-TexelDrawScale(uint16_t CURPIX_,
+-               uint16_t LAMV_,
++TexelDrawScale(cel_texel_t *texel_,
+                int32_t  xcur_,
+                int32_t  ycur_,
+                int32_t  deltax_,
+@@ -3357,7 +3889,7 @@ TexelDrawScale(uint16_t CURPIX_,
+           if(clipping(x,y))
+             continue;
+ 
+-          process_pixel(x,y,CURPIX_,LAMV_);
++          process_pixel(x,y,texel_);
+           if(flag_is_set(CCBFLAGS,CCB_MARIA))
+             return 0;
+         }
+@@ -3368,8 +3900,7 @@ TexelDrawScale(uint16_t CURPIX_,
+ 
+ static
+ int32_t
+-_rasterize_arbitrary(uint16_t curpix_,
+-                     uint16_t lamv_,
++_rasterize_arbitrary(cel_texel_t *texel_,
+                      int32_t  xA_,
+                      int32_t  yA_,
+                      int32_t  xB_,
+@@ -3549,8 +4080,7 @@ _rasterize_arbitrary(uint16_t curpix_,
+                       if(next != curr)
+                         {
+                           curr  = next;
+-                          pixel = PPROC(curpix_,next,lamv_);
+-                          pixel = PPROJ_OUTPUT(pixel,next);
++                          pixel = CelTexelOutput(texel_,next);
+                         }
+                       writePIX(x,y,pixel);
+                       if(flag_is_set(CCBFLAGS,CCB_MARIA))
+@@ -3587,8 +4117,7 @@ _rasterize_arbitrary(uint16_t curpix_,
+                   if(next != curr)
+                     {
+                       curr  = next;
+-                      pixel = PPROC(curpix_,next,lamv_);
+-                      pixel = PPROJ_OUTPUT(pixel,next);
++                      pixel = CelTexelOutput(texel_,next);
+                     }
+                   writePIX(x,y,pixel);
+                   if(flag_is_set(CCBFLAGS,CCB_MARIA))
+@@ -3601,40 +4130,185 @@ _rasterize_arbitrary(uint16_t curpix_,
+   return 0;
+ }
+ 
+-/*
+-  The facing ACW and ACCW select: clockwise when the projected texel keeps
+-  the source's clockwise corner order on screen, from the sign of twice its
+-  area, (C - A) x (D - B). Zero area counts as counterclockwise, as in
+-  QuadCCWTest. The 16.16 differences are halved so the products fit.
+-
+-  Backface removal tests each source pixel's winding and drops those that
+-  face the disabled way ("The Projector", "Backface Removal":
+-  https://github.com/trapexit/3do-devkit/blob/master/docs/3dosdk/ppgfldr/ggsfldr/gpgfldr/3gpge.html)
+-*/
++/* X of the edge from its upper to its lower end on line y_. */
+ static
+ INLINE
+-uint32_t
+-TexelFacing(int32_t const xA_,
+-            int32_t const yA_,
+-            int32_t const xB_,
+-            int32_t const yB_,
+-            int32_t const xC_,
+-            int32_t const yC_,
+-            int32_t const xD_,
+-            int32_t const yD_)
++int32_t
++_edge_x(int32_t const xU_,
++        int32_t const yU_,
++        int32_t const xL_,
++        int32_t const yL_,
++        int32_t const y_)
+ {
+-  int64_t const acx = (((int64_t)xC_ - xA_) >> 1);
+-  int64_t const acy = (((int64_t)yC_ - yA_) >> 1);
+-  int64_t const bdx = (((int64_t)xD_ - xB_) >> 1);
+-  int64_t const bdy = (((int64_t)yD_ - yB_) >> 1);
++  if(y_ == yU_)
++    return xU_;
+ 
+-  return (((acx * bdy) - (acy * bdx)) > 0) ? CCB_ACW : CCB_ACCW;
++  return (int32_t)((((xL_ - xU_) * (y_ - yU_)) / (yL_ - yU_)) + xU_);
++}
++
++/* _rasterize_arbitrary for native resolution without CCB_MARIA. */
++static
++int32_t
++_rasterize_native(cel_texel_t *texel_,
++                  int32_t      xA_,
++                  int32_t      yA_,
++                  int32_t      xB_,
++                  int32_t      yB_,
++                  int32_t      xC_,
++                  int32_t      yC_,
++                  int32_t      xD_,
++                  int32_t      yD_)
++{
++  int32_t  y;
++  int32_t  miny;
++  int32_t  maxy;
++  int32_t  maxx;
++  int32_t  maxyt;
++  uint32_t draws[2];
++
++  xA_ >>= 16;
++  xB_ >>= 16;
++  xC_ >>= 16;
++  xD_ >>= 16;
++  yA_ >>= 16;
++  yB_ >>= 16;
++  yC_ >>= 16;
++  yD_ >>= 16;
++
++  if((xA_ == xB_) && (xB_ == xC_) && (xC_ == xD_))
++    return 0;
++
++  maxx  = (MADAM.clipx + 1);
++  maxyt = (MADAM.clipy + 1);
++
++  /* All corners left of or above the clip area share a set sign bit. */
++  if(((xA_ & xB_ & xC_ & xD_) < 0) && (HDX1616 < 0) && (HDDX1616 < 0))
++    return -1;
++  if((xA_ >= maxx) && (xB_ >= maxx) && (xC_ >= maxx) && (xD_ >= maxx) &&
++     (HDX1616 > 0) && (HDDX1616 > 0))
++    return -1;
++  if(((yA_ & yB_ & yC_ & yD_) < 0) && (HDY1616 < 0) && (HDDY1616 < 0))
++    return -1;
++  if((yA_ >= maxyt) && (yB_ >= maxyt) && (yC_ >= maxyt) && (yD_ >= maxyt) &&
++     (HDY1616 > 0) && (HDDY1616 > 0))
++    return -1;
++
++  miny = maxy = yA_;
++  if(miny > yB_)
++    miny = yB_;
++  if(maxy < yB_)
++    maxy = yB_;
++  if(miny > yC_)
++    miny = yC_;
++  if(maxy < yC_)
++    maxy = yC_;
++  if(miny > yD_)
++    miny = yD_;
++  if(maxy < yD_)
++    maxy = yD_;
++
++  y = miny;
++  if(y < 0)
++    y = 0;
++  if(maxy < maxyt)
++    maxyt = maxy;
++  if(y >= maxyt)
++    return 0;
++
++  /* Which edge direction on the left side of a span lets it be drawn. */
++  draws[0] = (CCBFLAGS & CCB_ACW);
++  draws[1] = (CCBFLAGS & CCB_ACCW);
++
++  do
++    {
++      int32_t  cnt_cross;
++      int32_t  end;
++      int32_t  start;
++      uint32_t updown;
++      int32_t  xpoints[4];
++      uint32_t updowns[4];
++
++      cnt_cross = 0;
++      if((y < yB_) && (y >= yA_))
++        {
++          xpoints[cnt_cross]   = _edge_x(xA_,yA_,xB_,yB_,y);
++          updowns[cnt_cross++] = 1;
++        }
++      else if((y >= yB_) && (y < yA_))
++        {
++          xpoints[cnt_cross]   = _edge_x(xB_,yB_,xA_,yA_,y);
++          updowns[cnt_cross++] = 0;
++        }
++
++      if((y < yC_) && (y >= yB_))
++        {
++          xpoints[cnt_cross]   = _edge_x(xB_,yB_,xC_,yC_,y);
++          updowns[cnt_cross++] = 1;
++        }
++      else if((y >= yC_) && (y < yB_))
++        {
++          xpoints[cnt_cross]   = _edge_x(xC_,yC_,xB_,yB_,y);
++          updowns[cnt_cross++] = 0;
++        }
++
++      if((y < yD_) && (y >= yC_))
++        {
++          xpoints[cnt_cross]   = _edge_x(xC_,yC_,xD_,yD_,y);
++          updowns[cnt_cross++] = 1;
++        }
++      else if((y >= yD_) && (y < yC_))
++        {
++          xpoints[cnt_cross]   = _edge_x(xD_,yD_,xC_,yC_,y);
++          updowns[cnt_cross++] = 0;
++        }
++
++      if(cnt_cross & 1)
++        {
++          if((y < yA_) && (y >= yD_))
++            {
++              xpoints[cnt_cross] = _edge_x(xD_,yD_,xA_,yA_,y);
++              updowns[cnt_cross] = 1;
++            }
++          else
++            {
++              xpoints[cnt_cross] = _edge_x(xA_,yA_,xD_,yD_,y);
++              updowns[cnt_cross] = 0;
++            }
++        }
++
++      if(cnt_cross == 0)
++        continue;
++
++      if((cnt_cross > 2) && draws[updowns[2]])
++        {
++          end = (xpoints[3] + 1);
++          _draw_span(texel_,xpoints[2],((end > maxx) ? maxx : end),y);
++        }
++
++      start  = xpoints[0];
++      end    = xpoints[1];
++      updown = updowns[0];
++      if(start > end)
++        {
++          start  = xpoints[1];
++          end    = xpoints[0];
++          updown = updowns[1];
++        }
++
++      if(draws[updown])
++        {
++          end++;
++          _draw_span(texel_,start,((end > maxx) ? maxx : end),y);
++        }
++    }
++  while(++y < maxyt);
++
++  return 0;
+ }
+ 
+ static
+ int32_t
+-TexelDrawArbitrary(uint16_t curpix_,
+-                   uint16_t lamv_,
++TexelDrawArbitrary(cel_texel_t *texel_,
+                    int32_t  xA_,
+                    int32_t  yA_,
+                    int32_t  xB_,
+@@ -3646,7 +4320,6 @@ TexelDrawArbitrary(uint16_t curpix_,
+ {
+   int32_t result;
+ 
+-  g_CEL_TEXELS_WALKED++;
+   /*
+     ACW and ACCW are tested for each source pixel: one whose projection
+     faces the disabled way is walked but draws nothing. Deciding it once
+@@ -3655,10 +4328,12 @@ TexelDrawArbitrary(uint16_t curpix_,
+   if(((CCBFLAGS & (CCB_ACW | CCB_ACCW)) != (CCB_ACW | CCB_ACCW)) &&
+      !(CCBFLAGS & TexelFacing(xA_,yA_,xB_,yB_,xC_,yC_,xD_,yD_)))
+     return 0;
++  if(!HIRESMODE && flag_is_clr(CCBFLAGS,CCB_MARIA))
++    return _rasterize_native(texel_,xA_,yA_,xB_,yB_,xC_,yC_,xD_,yD_);
++
+   // Share scan conversion so rounding, clipping and MARIA match native drawing.
+   // The timing-only pass counts spans without touching framebuffer pixels.
+-  result = _rasterize_arbitrary(curpix_,
+-                               lamv_,
++  result = _rasterize_arbitrary(texel_,
+                                xA_,
+                                yA_,
+                                xB_,
+@@ -3670,8 +4345,7 @@ TexelDrawArbitrary(uint16_t curpix_,
+                                false,
+                                !HIRESMODE);
+   if(HIRESMODE)
+-    _rasterize_arbitrary(curpix_,
+-                         lamv_,
++    _rasterize_arbitrary(texel_,
+                          xA_,
+                          yA_,
+                          xB_,
+diff --git a/libopera/opera_vdlp.c b/libopera/opera_vdlp.c
+index e059d41..021d85a 100644
+--- a/libopera/opera_vdlp.c
++++ b/libopera/opera_vdlp.c
+@@ -18,6 +18,13 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
++#if defined(__aarch64__) && defined(__ARM_NEON) && !IS_BIG_ENDIAN
++#define VDLP_NEON 1
++#include <arm_neon.h>
++#else
++#define VDLP_NEON 0
++#endif
++
+ /*
+   VDLP options TODO
+   - interpolation
+@@ -479,6 +486,58 @@ vdlp_render_pixel_RGB565_bypass_clut(const uint16_t p_)
+   return user_clut_to_RGB565(p_);
+ }
+ 
++/*
++  The start of a line of RGB565 with vector instructions; returns how many
++  pixels that was. At least the last one is left over, as this reads pairs of
++  pixels and the right one of the last pair need not be VRAM.
++*/
++#if VDLP_NEON
++static
++int
++vdlp_render_vectors_RGB565(uint16_t       *dst_,
++                           uint32_t const *src_,
++                           int const       width_,
++                           bool const      bypass_)
++{
++  int              x;
++  uint8x16x2_t     r;
++  uint8x16x2_t     g;
++  uint8x16x2_t     b;
++  uint8x8_t const  mask5 = vdup_n_u8(0x1F);
++  uint16x8_t const bg    = vdupq_n_u16(background_to_RGB565());
++
++  /* 32 entries, shifted to where RGB565 has them. */
++  r.val[0] = vandq_u8(vld1q_u8(&g_VDLP.clut_r[0]),vdupq_n_u8(0xF8));
++  r.val[1] = vandq_u8(vld1q_u8(&g_VDLP.clut_r[16]),vdupq_n_u8(0xF8));
++  g.val[0] = vshrq_n_u8(vld1q_u8(&g_VDLP.clut_g[0]),2);
++  g.val[1] = vshrq_n_u8(vld1q_u8(&g_VDLP.clut_g[16]),2);
++  b.val[0] = vshrq_n_u8(vld1q_u8(&g_VDLP.clut_b[0]),3);
++  b.val[1] = vshrq_n_u8(vld1q_u8(&g_VDLP.clut_b[16]),3);
++
++  for(x = 0; (x + 8) < width_; x += 8)
++    {
++      uint16x8_t       out;
++      uint16x8_t const p = vld2q_u16((uint16_t const*)&src_[x]).val[0];
++
++      out = vorrq_u16(vorrq_u16(vshll_n_u8(vqtbl2_u8(r,vand_u8(vshrn_n_u16(vshrq_n_u16(p,2),8),mask5)),8),
++                                vshll_n_u8(vqtbl2_u8(g,vand_u8(vshrn_n_u16(p,5),mask5)),5)),
++                      vmovl_u8(vqtbl2_u8(b,vand_u8(vmovn_u16(p),mask5))));
++      if(bypass_)
++        {
++          uint16x8_t const fixed = vorrq_u16(vshlq_n_u16(vandq_u16(p,vdupq_n_u16(0x7FE0)),1),
++                                             vandq_u16(p,vdupq_n_u16(0x001F)));
++
++          out = vbslq_u16(vtstq_u16(p,vdupq_n_u16(0x8000)),fixed,out);
++        }
++      vst1q_u16(&dst_[x],vbslq_u16(vceqzq_u16(p),bg,out));
++    }
++
++  return x;
++}
++#else
++#define vdlp_render_vectors_RGB565(DST,SRC,WIDTH,BYPASS) 0
++#endif
++
+ static
+ void
+ vdlp_render_line_RGB565(void)
+@@ -500,12 +559,12 @@ vdlp_render_line_RGB565(void)
+   src = (uint32_t*)&VRAM[(g_VDLP.curr_bmp ^ 2) & VRAM_SIZE_MASK];
+   if(!g_VDLP.disp_ctrl.dcw.clut_bypass)
+     {
+-      for(x = 0; x < width; x++)
++      for(x = vdlp_render_vectors_RGB565(dst,src,width,false); x < width; x++)
+         dst[x] = vdlp_render_pixel_RGB565(*(uint16_t*)&src[x]);
+     }
+   else
+     {
+-      for(x = 0; x < width; x++)
++      for(x = vdlp_render_vectors_RGB565(dst,src,width,true); x < width; x++)
+         dst[x] = vdlp_render_pixel_RGB565_bypass_clut(*(uint16_t*)&src[x]);
+     }
+ 
+diff --git a/libopera/opera_xbus.c b/libopera/opera_xbus.c
+index 6009c6b..d04f1d1 100644
+--- a/libopera/opera_xbus.c
++++ b/libopera/opera_xbus.c
+@@ -67,6 +67,7 @@ typedef struct xbus_datum_s xbus_datum_t;
+ 
+ static xbus_datum_t      XBUS;
+ static opera_xbus_device xdev[16];
++static unsigned          g_XDEV_END = 0; /* no device from here on */
+ static int               g_XBUS_LEGACY_NO_DEVICE_ABORT = 0;
+ 
+ static
+@@ -224,7 +225,7 @@ opera_xbus_tick(void)
+   int fiq;
+ 
+   fiq = 0;
+-  for(i = 0; i < 16; i++)
++  for(i = 0; i < g_XDEV_END; i++)
+     {
+       if(xdev[i] && xdev[i](XBP_FIQ,NULL))
+         fiq = 1;
+@@ -396,6 +397,8 @@ opera_xbus_attach(opera_xbus_device dev_)
+     return -1;
+ 
+   xdev[i] = dev_;
++  if(g_XDEV_END <= (unsigned)i)
++    g_XDEV_END = (i + 1);
+   xdev[i](XBP_INIT,NULL);
+ 
+   return i;
+diff --git a/opera_lr_dsp_threaded.ic b/opera_lr_dsp_threaded.ic
+index 75b82d1..9907dba 100644
+--- a/opera_lr_dsp_threaded.ic
++++ b/opera_lr_dsp_threaded.ic
+@@ -192,9 +192,11 @@ dsp_thread_start(void)
+   retro_atomic_size_init(&g_DSP_TICKS,0);
+   retro_atomic_int_init(&g_DSP_RUNNING,1);
+ 
++  opera_dsp_shared_set(true);
+   g_DSP_THREAD = sthread_create(dsp_thread_loop,NULL);
+   if(!g_DSP_THREAD)
+     {
++      opera_dsp_shared_set(false);
+       retro_eventcount_free(&g_DSP_EC);
+       retro_spsc_free(&g_DSP_RING);
+       return false;
+@@ -232,6 +234,7 @@ opera_lr_dsp_destroy(void)
+   retro_eventcount_notify(&g_DSP_EC);
+   sthread_join(g_DSP_THREAD);
+   g_DSP_THREAD = NULL;
++  opera_dsp_shared_set(false);
+ 
+   /* Carry samples not yet uploaded over to the unthreaded buffer,
+    * leaving it room for the next frame. */

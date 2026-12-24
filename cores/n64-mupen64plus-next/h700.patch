@@ -1,0 +1,1892 @@
+diff --git a/GLideN64/src/BufferCopy/ColorBufferToRDRAM.cpp b/GLideN64/src/BufferCopy/ColorBufferToRDRAM.cpp
+index 66c8f62..d33d30c 100644
+--- a/GLideN64/src/BufferCopy/ColorBufferToRDRAM.cpp
++++ b/GLideN64/src/BufferCopy/ColorBufferToRDRAM.cpp
+@@ -5,6 +5,7 @@
+ #include "WriteToRDRAM.h"
+ 
+ #include <FrameBuffer.h>
++#include <DepthBufferRender/DepthBufferRender.h>
+ #include <FrameBufferInfo.h>
+ #include <Config.h>
+ #include <N64.h>
+@@ -18,6 +19,10 @@
+ #include <DisplayWindow.h>
+ #include "BlueNoiseTexture.h"
+ 
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
++
+ using namespace graphics;
+ 
+ ColorBufferToRDRAM::ColorBufferToRDRAM()
+@@ -126,7 +131,8 @@ u8 ColorBufferToRDRAM::_RGBAtoR8(u8 _c, u32 x, u32 y) {
+ 	return _c;
+ }
+ 
+-u16 ColorBufferToRDRAM::_RGBAtoRGBA16(u32 _c, u32 x, u32 y) {
++void ColorBufferToRDRAM::_getThreshold(u32 x, u32 y, s8& _r, s8& _g, s8& _b)
++{
+ 	// Precalculated 4x4 bayer matrix values for 5Bit
+ 	static const s32 thresholdMapBayer[4][4] = {
+ 		{ -4, 2, -3, 4 },
+@@ -143,31 +149,39 @@ u16 ColorBufferToRDRAM::_RGBAtoRGBA16(u32 _c, u32 x, u32 y) {
+ 		{ 3, -1, -4, 1 }
+ 	};
+ 
++	switch (config.generalEmulation.rdramImageDitheringMode) {
++	case Config::BufferDitheringMode::bdmBayer:
++		_r = _g = _b = static_cast<s8>(thresholdMapBayer[x & 3][y & 3]);
++		break;
++	case Config::BufferDitheringMode::bdmMagicSquare:
++		_r = _g = _b = static_cast<s8>(thresholdMapMagicSquare[x & 3][y & 3]);
++		break;
++	case Config::BufferDitheringMode::bdmBlueNoise:
++	{
++		const BlueNoiseItem& threshold = blueNoiseTex[m_blueNoiseIdx & 7][x & 63][y & 63];
++		_r = threshold.r;
++		_g = threshold.g;
++		_b = threshold.b;
++	}
++	break;
++	default:
++		_r = _g = _b = 0;
++		break;
++	}
++}
++
++u16 ColorBufferToRDRAM::_RGBAtoRGBA16(u32 _c, u32 x, u32 y) {
+ 	union RGBA c;
+ 	c.raw = _c;
+ 
+ 	if (config.generalEmulation.enableDitheringPattern == 0 || config.frameBufferEmulation.nativeResFactor != 1) {
+ 		// Apply color dithering
+-		switch (config.generalEmulation.rdramImageDitheringMode) {
+-		case Config::BufferDitheringMode::bdmBayer:
+-		case Config::BufferDitheringMode::bdmMagicSquare:
+-		{
+-			s32 threshold = config.generalEmulation.rdramImageDitheringMode == Config::BufferDitheringMode::bdmBayer ?
+-				thresholdMapBayer[x & 3][y & 3] :
+-				thresholdMapMagicSquare[x & 3][y & 3];
+-			c.r = (u8)std::max(std::min((s32)c.r + threshold, 255), 0);
+-			c.g = (u8)std::max(std::min((s32)c.g + threshold, 255), 0);
+-			c.b = (u8)std::max(std::min((s32)c.b + threshold, 255), 0);
+-		}
+-		break;
+-		case Config::BufferDitheringMode::bdmBlueNoise:
+-		{
+-			const BlueNoiseItem& threshold = blueNoiseTex[m_blueNoiseIdx & 7][x & 63][y & 63];
+-			c.r = (u8)std::max(std::min((s32)c.r + threshold.r, 255), 0);
+-			c.g = (u8)std::max(std::min((s32)c.g + threshold.g, 255), 0);
+-			c.b = (u8)std::max(std::min((s32)c.b + threshold.b, 255), 0);
+-		}
+-		break;
++		if (config.generalEmulation.rdramImageDitheringMode != Config::BufferDitheringMode::bdmDisable) {
++			s8 r, g, b;
++			_getThreshold(x, y, r, g, b);
++			c.r = (u8)std::max(std::min((s32)c.r + r, 255), 0);
++			c.g = (u8)std::max(std::min((s32)c.g + g, 255), 0);
++			c.b = (u8)std::max(std::min((s32)c.b + b, 255), 0);
+ 		}
+ 	}
+ 
+@@ -178,6 +192,62 @@ u16 ColorBufferToRDRAM::_RGBAtoRGBA16(u32 _c, u32 x, u32 y) {
+ 	return ((c.r >> 3) << 11) | ((c.g >> 3) << 6) | ((c.b >> 3) << 1) | (c.a == 0 ? 0 : 1);
+ }
+ 
++// The same result as writeToRdram with _RGBAtoRGBA16 for a whole buffer,
++// but the settings are looked at once and not for every pixel.
++void ColorBufferToRDRAM::_writeRGBA16(const u32* _src, u16* _dst, u32 _width, u32 _height, u32 _numPixels)
++{
++#if defined(__aarch64__)
++	const bool dither = (config.generalEmulation.enableDitheringPattern == 0 || config.frameBufferEmulation.nativeResFactor != 1) &&
++		config.generalEmulation.rdramImageDitheringMode != Config::BufferDitheringMode::bdmDisable;
++	const bool subscreenHack = (config.generalEmulation.hacks & hack_paper_mario_subscreen) != 0;
++
++	// How much each color changes along one row, from the function for single pixels.
++	s8 thresholds[3][64];
++	const uint8x16_t top = vdupq_n_u8(0xfb), one = vdupq_n_u8(1);
++
++	for (u32 y = 0; y < _height && _numPixels != 0; ++y) {
++		const u32 count = std::min(_width, _numPixels);
++		const u32* src = _src + y * _width;
++		u16* dst = _dst + y * _width;
++		_numPixels -= count;
++
++		if (dither) {
++			for (u32 x = 0; x < 64; ++x)
++				_getThreshold(x, y, thresholds[0][x], thresholds[1][x], thresholds[2][x]);
++		}
++
++		u32 x = 0;
++		for (; x + 16 <= count; x += 16) {
++			uint8x16x4_t c = vld4q_u8(reinterpret_cast<const u8*>(src + x));
++			if (dither) {
++				for (u32 i = 0; i < 3; ++i)
++					c.val[i] = vsqaddq_u8(c.val[i], vld1q_s8(thresholds[i] + (x & 63)));
++			}
++			if (subscreenHack) {
++				// c.b > 0 && c.b <= 0xFB
++				const uint8x16_t in = vandq_u8(vtstq_u8(c.val[2], c.val[2]), vcleq_u8(c.val[2], top));
++				c.val[2] = vaddq_u8(c.val[2], vandq_u8(in, vdupq_n_u8(4)));
++			}
++			const uint8x16_t a = vandq_u8(vtstq_u8(c.val[3], c.val[3]), one);
++			uint16x8_t lo = vshll_n_u8(vget_low_u8(c.val[0]), 8);
++			uint16x8_t hi = vshll_high_n_u8(c.val[0], 8);
++			lo = vsriq_n_u16(lo, vshll_n_u8(vget_low_u8(c.val[1]), 8), 5);
++			hi = vsriq_n_u16(hi, vshll_high_n_u8(c.val[1], 8), 5);
++			lo = vsriq_n_u16(lo, vshll_n_u8(vget_low_u8(c.val[2]), 8), 10);
++			hi = vsriq_n_u16(hi, vshll_high_n_u8(c.val[2], 8), 10);
++			lo = vsriq_n_u16(lo, vshlq_n_u16(vmovl_u8(vget_low_u8(a)), 15), 15);
++			hi = vsriq_n_u16(hi, vshlq_n_u16(vmovl_high_u8(a), 15), 15);
++			vst1q_u16(dst + x, vrev32q_u16(lo));
++			vst1q_u16(dst + x + 8, vrev32q_u16(hi));
++		}
++		for (; x < count; ++x)
++			dst[x ^ 1] = _RGBAtoRGBA16(src[x], x, y);
++	}
++#else
++	writeToRdram<u32, u16>(const_cast<u32*>(_src), _dst, &ColorBufferToRDRAM::_RGBAtoRGBA16, dummyTester<u32>, 1, _width, _height, _numPixels, 0, 0, G_IM_SIZ_16b);
++#endif
++}
++
+ u32 ColorBufferToRDRAM::_RGBAtoRGBA32(u32 _c, u32 x, u32 y) {
+ 	RGBA c;
+ 	c.raw = _c;
+@@ -206,6 +276,8 @@ void ColorBufferToRDRAM::_copy(u32 _startAddress, u32 _endAddress, bool _sync)
+ 	if (pPixels == nullptr)
+ 		return;
+ 
++	RasterizeWait();
++
+ 	if (m_pCurFrameBuffer->m_size == G_IM_SIZ_32b) {
+ 		u32 *ptr_src = (u32*)pPixels;
+ 		u32 *ptr_dst = (u32*)(RDRAM + _startAddress);
+@@ -217,7 +289,9 @@ void ColorBufferToRDRAM::_copy(u32 _startAddress, u32 _endAddress, bool _sync)
+ 		if (gDP.m_subscreen) {
+ 			copyWhiteToRDRAM(m_pCurFrameBuffer);
+ 			gDP.m_subscreen = false;
+-		} else
++		} else if (_startAddress == m_pCurFrameBuffer->m_startAddress && (width & 1) == 0)
++			_writeRGBA16(ptr_src, ptr_dst, width, height, numPixels);
++		else
+ 			writeToRdram<u32, u16>(ptr_src, ptr_dst, &ColorBufferToRDRAM::_RGBAtoRGBA16, dummyTester<u32>, 1, width, height, numPixels, _startAddress, m_pCurFrameBuffer->m_startAddress, m_pCurFrameBuffer->m_size);
+ 	} else if (m_pCurFrameBuffer->m_size == G_IM_SIZ_8b) {
+ 		u8 *ptr_src = (u8*)pPixels;
+diff --git a/GLideN64/src/BufferCopy/ColorBufferToRDRAM.h b/GLideN64/src/BufferCopy/ColorBufferToRDRAM.h
+index dd48096..e3ccc22 100644
+--- a/GLideN64/src/BufferCopy/ColorBufferToRDRAM.h
++++ b/GLideN64/src/BufferCopy/ColorBufferToRDRAM.h
+@@ -42,6 +42,8 @@ private:
+ 
+ 	// Convert pixel from video memory to N64 buffer format.
+ 	static u8 _RGBAtoR8(u8 _c, u32 x, u32 y);
++	static void _getThreshold(u32 x, u32 y, s8& _r, s8& _g, s8& _b);
++	static void _writeRGBA16(const u32* _src, u16* _dst, u32 _width, u32 _height, u32 _numPixels);
+ 	static u16 _RGBAtoRGBA16(u32 _c, u32 x, u32 y);
+ 	static u32 _RGBAtoRGBA32(u32 _c, u32 x, u32 y);
+ 
+diff --git a/GLideN64/src/BufferCopy/RDRAMtoColorBuffer.cpp b/GLideN64/src/BufferCopy/RDRAMtoColorBuffer.cpp
+index bb4fe0e..f429baf 100644
+--- a/GLideN64/src/BufferCopy/RDRAMtoColorBuffer.cpp
++++ b/GLideN64/src/BufferCopy/RDRAMtoColorBuffer.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include <FrameBufferInfo.h>
+ #include <FrameBuffer.h>
++#include <DepthBufferRender/DepthBufferRender.h>
+ #include <Combiner.h>
+ #include <Textures.h>
+ #include <Config.h>
+@@ -99,6 +100,7 @@ bool _copyBufferFromRdram(u32 _address, u32* _dst, u32(*converter)(TSrc _c, bool
+ {
+ 	if ((_address & 1) != 0)
+ 		return false;
++	RasterizeWait();
+ 	TSrc * src = reinterpret_cast<TSrc*>(RDRAM + _address);
+ 	const u32 bound = (RDRAMSize + 1 - _address) >> (sizeof(TSrc) / 2);
+ 	TSrc col;
+@@ -126,6 +128,7 @@ template <typename TSrc>
+ bool _copyPixelsFromRdram(u32 _address, const std::vector<u32> & _vecAddress, u32* _dst, u32(*converter)(TSrc _c, bool _bCFB), u32 _xor, u32 _width, u32 _height, bool _fullAlpha)
+ {
+ 	memset(_dst, 0, _width*_height*sizeof(u32));
++	RasterizeWait();
+ 	TSrc * src = reinterpret_cast<TSrc*>(RDRAM + _address);
+ 	const u32 szPixel = sizeof(TSrc);
+ 	const size_t numPixels = _vecAddress.size();
+@@ -235,6 +238,7 @@ void RDRAMtoColorBuffer::_copyFromRDRAM(u32 _height, bool _fullAlpha)
+ 			u32 totalBytes = (width * height) << m_pCurBuffer->m_size >> 1;
+ 			if (address + totalBytes > RDRAMSize + 1)
+ 				totalBytes = RDRAMSize + 1 - address;
++			RasterizeWait();
+ 			memset(RDRAM + address, 0, totalBytes);
+ 		}
+ 	}
+diff --git a/GLideN64/src/DepthBufferRender/DepthBufferRender.cpp b/GLideN64/src/DepthBufferRender/DepthBufferRender.cpp
+index 801193a..465b6c0 100644
+--- a/GLideN64/src/DepthBufferRender/DepthBufferRender.cpp
++++ b/GLideN64/src/DepthBufferRender/DepthBufferRender.cpp
+@@ -15,11 +15,31 @@
+ //****************************************************************
+ 
+ #include <algorithm>
++#include <atomic>
++#include <condition_variable>
++#include <cstring>
++#include <mutex>
++#include <thread>
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
+ #include "N64.h"
+ #include "gDP.h"
+ #include "FrameBuffer.h"
+ #include "DepthBuffer.h"
+ #include "DepthBufferRender.h"
++#include "ClipPolygon.h"
++
++// What a triangle needs to know about the screen at the time it was drawn.
++struct RasterState
++{
++	u16 * dst;
++	const u16 * zLUT;
++	s32 width;
++	s32 ulx, uly, lrx, lry;
++};
++
++static RasterState rs;
+ 
+ static vertexi * max_vtx;                   // Max y vertex (ending vertex)
+ static vertexi * start_vtx, *end_vtx;      // First and last vertex in array
+@@ -152,7 +172,64 @@ void LeftSection(void)
+ }
+ 
+ 
+-void Rasterize(vertexi * vtx, int vertices, int dzdx)
++// N64 depth format: the number of leading ones (at most 7) and the 11 bits after them.
++static inline
++void drawSpan(u16 * destptr, int shift, int width, int z, int dzdx)
++{
++	const u16 * const zLUT = rs.zLUT;
++	auto pixel = [&]() {
++		int trueZ = z / 8192;
++		if (trueZ < 0)
++			trueZ = 0;
++		const u16 encodedZ = zLUT[trueZ];
++		const int idx = shift ^ 1;
++		if (encodedZ < destptr[idx])
++			destptr[idx] = encodedZ;
++		z = isumm(z, dzdx);
++		++shift;
++		--width;
++	};
++#if defined(__aarch64__)
++	if (width >= 9) {
++		if (shift & 1)
++			pixel();
++		const u32 uz = static_cast<u32>(z), ud = static_cast<u32>(dzdx);
++		const u32 first[4] = { uz, uz + ud, uz + ud * 2, uz + ud * 3 };
++		int32x4_t z0 = vreinterpretq_s32_u32(vld1q_u32(first));
++		int32x4_t z1 = vreinterpretq_s32_u32(vaddq_u32(vreinterpretq_u32_s32(z0), vdupq_n_u32(ud * 4)));
++		const int32x4_t step = vreinterpretq_s32_u32(vdupq_n_u32(ud * 8));
++		const int32x4_t zero = vdupq_n_s32(0);
++		const int32x4_t six = vdupq_n_s32(6);
++		const uint32x4_t seven = vdupq_n_u32(7);
++		const uint32x4_t mask = vdupq_n_u32(0x7ff);
++		auto encode = [&](int32x4_t v) -> uint16x4_t {
++			const int32x4_t i = vshrq_n_s32(vmaxq_s32(v, zero), 13);
++			const uint32x4_t ones = vclzq_u32(vmvnq_u32(vshlq_n_u32(vreinterpretq_u32_s32(i), 14)));
++			const uint32x4_t e = vminq_u32(ones, seven);
++			const int32x4_t sh = vminq_s32(vsubq_s32(vreinterpretq_s32_u32(e), six), zero);
++			const uint32x4_t m = vandq_u32(vshlq_u32(vreinterpretq_u32_s32(i), sh), mask);
++			return vshl_n_u16(vmovn_u32(vsliq_n_u32(m, e, 11)), 2);
++		};
++		u16 * dst = destptr + shift;
++		int blocks = width >> 3;
++		shift += blocks * 8;
++		width -= blocks * 8;
++		z = static_cast<int>(static_cast<u32>(z) + ud * 8u * static_cast<u32>(blocks));
++		do {
++			const uint16x8_t enc = vcombine_u16(encode(z0), encode(z1));
++			vst1q_u16(dst, vminq_u16(vld1q_u16(dst), vrev32q_u16(enc)));
++			dst += 8;
++			z0 = vaddq_s32(z0, step);
++			z1 = vaddq_s32(z1, step);
++		} while (--blocks != 0);
++	}
++#endif
++	while (width > 0)
++		pixel();
++}
++
++static
++void rasterizeNow(vertexi * vtx, int vertices, int dzdx)
+ {
+ 	start_vtx = vtx;        // First vertex in array
+ 
+@@ -201,23 +278,22 @@ void Rasterize(vertexi * vtx, int vertices, int dzdx)
+ 		LeftSection();
+ 	} while (left_height <= 0);
+ 
+-	u16 * destptr = (u16*)(RDRAM + gDP.depthImageAddress);
++	u16 * destptr = rs.dst;
+ 	int y1 = iceil(min_y);
+-	if (y1 >= (int)gDP.scissor.lry)
++	if (y1 >= rs.lry)
+ 		return;
+ 
+-	const u16 * const zLUT = depthBufferList().getZLUT();
+-	const s32 depthBufferWidth = static_cast<s32>(depthBufferList().getCurrent()->m_width);
++	const s32 depthBufferWidth = rs.width;
+ 
+ 	for (;;) {
+ 		int x1 = iceil(left_x);
+-		if (x1 < (int)gDP.scissor.ulx)
+-			x1 = (int)gDP.scissor.ulx;
++		if (x1 < rs.ulx)
++			x1 = rs.ulx;
+ 		int width = iceil(right_x) - x1;
+-		if (x1 + width >= (int)gDP.scissor.lrx)
+-			width = (int)(gDP.scissor.lrx - x1 - 1);
++		if (x1 + width >= rs.lrx)
++			width = rs.lrx - x1 - 1;
+ 
+-		if (width > 0 && y1 >= (int)gDP.scissor.uly) {
++		if (width > 0 && y1 >= rs.uly) {
+ 
+ 			// Prestep initial z
+ 
+@@ -225,22 +301,12 @@ void Rasterize(vertexi * vtx, int vertices, int dzdx)
+ 			int z = isumm(left_z, imul16(prestep, dzdx));
+ 
+ 			int shift = x1 + y1*depthBufferWidth;
+-			//draw to depth buffer
+-			for (int x = 0; x < width; x++)	{
+-				int trueZ = z / 8192;
+-				if (trueZ < 0)
+-					trueZ = 0;
+-				u16 encodedZ = zLUT[trueZ];
+-				int idx = (shift + x) ^ 1;
+-				if (encodedZ < destptr[idx])
+-					destptr[idx] = encodedZ;
+-				z = isumm(z, dzdx);
+-			}
++			drawSpan(destptr, shift, width, z, dzdx);
+ 		}
+ 
+ 		//destptr += rdp.zi_width;
+ 		y1++;
+-		if (y1 >= (int)gDP.scissor.lry)
++		if (y1 >= rs.lry)
+ 			return;
+ 
+ 		// Scan the right side
+@@ -268,3 +334,288 @@ void Rasterize(vertexi * vtx, int vertices, int dzdx)
+ 		}
+ 	}
+ }
++
++//****************************************************************
++// Worker thread
++//****************************************************************
++
++inline
++int floatToFixed16(double _v)
++{
++	return static_cast<int>(_v * 65536.0);
++}
++
++static
++int calcDzDx(const vertexclip* _v)
++{
++	double X0 = _v[0].x;
++	double Y0 = _v[0].y;
++	double X1 = _v[1].x;
++	double Y1 = _v[1].y;
++	double X2 = _v[2].x;
++	double Y2 = _v[2].y;
++	double diffy_02 = Y0 - Y2;
++	double diffy_12 = Y1 - Y2;
++	double diffx_02 = X0 - X2;
++	double diffx_12 = X1 - X2;
++
++	double denom = (diffx_02 * diffy_12 - diffx_12 * diffy_02);
++	if(denom*denom > 0.0) {
++		double diffz_02 = _v[0].z - _v[2].z;
++		double diffz_12 = _v[1].z - _v[2].z;
++		double fdzdx = (diffz_02 * diffy_12 - diffz_12 * diffy_02) / denom;
++		return floatToFixed16(fdzdx);
++	}
++	return 0;
++}
++
++static
++void rasterizeTriangleNow(const vertexclip * vtx, bool clockwise)
++{
++	const int dzdx = calcDzDx(vtx);
++	vertexi vdraw[3];
++	for (u32 k = 0; k < 3; ++k) {
++		const u32 idx = clockwise ? k : 3 - k - 1;
++		vdraw[k].x = floatToFixed16(vtx[idx].x);
++		vdraw[k].y = floatToFixed16(vtx[idx].y);
++		vdraw[k].z = floatToFixed16(vtx[idx].z);
++	}
++	rasterizeNow(vdraw, 3, dzdx);
++}
++
++class RasterWorker
++{
++public:
++	~RasterWorker()
++	{
++		if (!m_thread.joinable())
++			return;
++		wait();
++		{
++			std::lock_guard<std::mutex> lock(m_mutex);
++			m_quit = true;
++		}
++		m_wake.notify_one();
++		m_thread.join();
++	}
++
++	// All of the functions below are for the emulator's thread.
++	template <typename Fill>
++	void push(Fill _fill)
++	{
++		if (m_failed) {
++			Item item;
++			_fill(item);
++			rs = m_state;
++			run(item);
++			return;
++		}
++		const u32 head = m_head.load(std::memory_order_relaxed);
++		while (head - m_tail.load(std::memory_order_acquire) >= Size) {
++			wake();
++			std::this_thread::yield();
++		}
++		_fill(m_items[head % Size]);
++		m_head.store(head + 1, std::memory_order_release);
++		// Waking the worker costs more than a few triangles, so let some gather.
++		if (head + 1 - m_woken >= Gather)
++			wake();
++	}
++
++	void setState()
++	{
++		RasterState now;
++		memset(&now, 0, sizeof(now)); // compared as a whole below
++		now.dst = (u16*)(RDRAM + gDP.depthImageAddress);
++		now.zLUT = depthBufferList().getZLUT();
++		now.width = static_cast<s32>(depthBufferList().getCurrent()->m_width);
++		now.ulx = (int)gDP.scissor.ulx;
++		now.uly = (int)gDP.scissor.uly;
++		now.lrx = (int)gDP.scissor.lrx;
++		now.lry = (int)gDP.scissor.lry;
++		if (m_hasState && memcmp(&now, &m_state, sizeof(now)) == 0)
++			return;
++		if (!m_hasState && !m_thread.joinable() && !m_failed)
++			start();
++		m_state = now;
++		m_hasState = true;
++		push([&](Item & _item) { _item.kind = Item::State; _item.state = now; });
++		addRange();
++	}
++
++	void addRange()
++	{
++		const u32 begin = gDP.depthImageAddress;
++		const u32 end = begin + static_cast<u32>(std::max(m_state.lry, 0) + 1) * static_cast<u32>(m_state.width) * 2 + 1024 * 2;
++		if (!m_pending) {
++			m_begin = begin;
++			m_end = end;
++			m_pending = true;
++		} else {
++			m_begin = std::min(m_begin, begin);
++			m_end = std::max(m_end, end);
++		}
++	}
++
++	void queue()
++	{
++		setState();
++		if (!m_pending)
++			addRange();
++	}
++
++	void wait()
++	{
++		if (!m_pending)
++			return;
++		m_pending = false;
++		if (m_failed)
++			return;
++		const u32 head = m_head.load(std::memory_order_relaxed);
++		if (m_tail.load(std::memory_order_acquire) == head)
++			return;
++		wake();
++		std::unique_lock<std::mutex> lock(m_mutex);
++		m_waiting = true;
++		m_done.wait(lock, [&] { return m_tail.load(std::memory_order_acquire) == head; });
++		m_waiting = false;
++	}
++
++	void wait(u32 _address, u32 _bytes)
++	{
++		if (m_pending && _address < m_end && _address + _bytes > m_begin)
++			wait();
++	}
++
++	struct Item
++	{
++		enum { State, Triangle, Polygon } kind;
++		int count;
++		int dzdx;
++		union {
++			RasterState state;
++			struct { float x, y, z; } tri[3];
++			vertexi vtx[12];
++		};
++	};
++
++private:
++	enum : u32 { Size = 1024, Gather = 24 };
++
++	void start()
++	{
++		try {
++			m_thread = std::thread(&RasterWorker::loop, this);
++		} catch (...) {
++			m_failed = true;
++		}
++	}
++
++	void wake()
++	{
++		m_woken = m_head.load(std::memory_order_relaxed);
++		std::atomic_thread_fence(std::memory_order_seq_cst);
++		if (!m_asleep.load(std::memory_order_relaxed))
++			return;
++		{ std::lock_guard<std::mutex> lock(m_mutex); }
++		m_wake.notify_one();
++	}
++
++	static void run(Item & _item)
++	{
++		switch (_item.kind) {
++		case Item::State:
++			rs = _item.state;
++			break;
++		case Item::Triangle: {
++			vertexclip v[3];
++			for (u32 i = 0; i < 3; ++i) {
++				v[i].x = _item.tri[i].x;
++				v[i].y = _item.tri[i].y;
++				v[i].z = _item.tri[i].z;
++			}
++			rasterizeTriangleNow(v, _item.count != 0);
++			break;
++		}
++		case Item::Polygon:
++			rasterizeNow(_item.vtx, _item.count, _item.dzdx);
++			break;
++		}
++	}
++
++	void loop()
++	{
++		u32 tail = 0;
++		for (;;) {
++			const u32 head = m_head.load(std::memory_order_acquire);
++			if (tail != head) {
++				do {
++					run(m_items[tail % Size]);
++					++tail;
++					m_tail.store(tail, std::memory_order_release);
++				} while (tail != head);
++				continue;
++			}
++			std::unique_lock<std::mutex> lock(m_mutex);
++			if (m_waiting)
++				m_done.notify_one();
++			m_asleep.store(true, std::memory_order_relaxed);
++			std::atomic_thread_fence(std::memory_order_seq_cst);
++			m_wake.wait(lock, [&] { return m_quit || m_head.load(std::memory_order_acquire) != tail; });
++			m_asleep.store(false, std::memory_order_relaxed);
++			if (m_quit)
++				return;
++		}
++	}
++
++	// Emulator's side
++	RasterState m_state;
++	u32 m_begin = 0, m_end = 0, m_woken = 0;
++	bool m_hasState = false, m_pending = false, m_failed = false;
++
++	std::thread m_thread;
++	std::mutex m_mutex;
++	std::condition_variable m_wake, m_done;
++	bool m_waiting = false, m_quit = false;
++	std::atomic<bool> m_asleep{ false };
++	alignas(64) std::atomic<u32> m_head{ 0 };
++	alignas(64) std::atomic<u32> m_tail{ 0 };
++	alignas(64) Item m_items[Size];
++};
++
++static RasterWorker worker;
++
++void Rasterize(vertexi * vtx, int vertices, int dzdx)
++{
++	worker.queue();
++	worker.push([&](RasterWorker::Item & _item) {
++		_item.kind = RasterWorker::Item::Polygon;
++		_item.count = vertices;
++		_item.dzdx = dzdx;
++		memcpy(_item.vtx, vtx, sizeof(vertexi) * vertices);
++	});
++}
++
++void RasterizeTriangle(const vertexclip * vtx, bool clockwise)
++{
++	worker.queue();
++	worker.push([&](RasterWorker::Item & _item) {
++		_item.kind = RasterWorker::Item::Triangle;
++		_item.count = clockwise ? 1 : 0;
++		for (u32 i = 0; i < 3; ++i) {
++			_item.tri[i].x = vtx[i].x;
++			_item.tri[i].y = vtx[i].y;
++			_item.tri[i].z = vtx[i].z;
++		}
++	});
++}
++
++void RasterizeWait()
++{
++	worker.wait();
++}
++
++void RasterizeWait(u32 address, u32 bytes)
++{
++	worker.wait(address, bytes);
++}
+diff --git a/GLideN64/src/DepthBufferRender/DepthBufferRender.h b/GLideN64/src/DepthBufferRender/DepthBufferRender.h
+index c84cf56..2b51aa7 100644
+--- a/GLideN64/src/DepthBufferRender/DepthBufferRender.h
++++ b/GLideN64/src/DepthBufferRender/DepthBufferRender.h
+@@ -8,12 +8,24 @@
+ #ifndef DEPTH_BUFFER_RENDER_H
+ #define DEPTH_BUFFER_RENDER_H
+ 
++#include "Types.h"
++
+ struct vertexi
+ {
+ 	int x, y;      // Screen position in 16:16 bit fixed point
+ 	int z;         // z value in 16:16 bit fixed point
+ };
+ 
++struct vertexclip;
++
++// The depth values are written into the emulated memory by a worker thread.
++// Everything that reads or writes that memory has to wait for it first.
+ void Rasterize(vertexi * vtx, int vertices, int dzdx);
++// One triangle, not clipped. The conversion to fixed point is done by the worker.
++void RasterizeTriangle(const vertexclip * vtx, bool clockwise);
++// Wait until everything queued so far is in memory.
++void RasterizeWait();
++// The same, but only if the queued triangles can touch this part of the memory.
++void RasterizeWait(u32 address, u32 bytes);
+ 
+ #endif //DEPTH_BUFFER_RENDER_H
+diff --git a/GLideN64/src/DisplayWindow.cpp b/GLideN64/src/DisplayWindow.cpp
+index c817af3..44d248b 100644
+--- a/GLideN64/src/DisplayWindow.cpp
++++ b/GLideN64/src/DisplayWindow.cpp
+@@ -56,11 +56,12 @@ void DisplayWindow::reinitGfxContext()
+ 	m_drawer._initData();
+ }
+ 
+-void DisplayWindow::swapBuffers()
++void DisplayWindow::swapBuffers(bool _samePicture)
+ {
+ 	m_drawer.drawOSD();
+ 	m_drawer.clearStatistics();
+-	_swapBuffers();
++	if (!_samePicture)
++		_swapBuffers();
+ 	if (!RSP.LLE) {
+ 		if ((config.generalEmulation.hacks & hack_doNotResetOtherModeL) == 0)
+ 			gDP.otherMode.l = 0;
+diff --git a/GLideN64/src/DisplayWindow.h b/GLideN64/src/DisplayWindow.h
+index fe42b7f..90546e0 100644
+--- a/GLideN64/src/DisplayWindow.h
++++ b/GLideN64/src/DisplayWindow.h
+@@ -12,7 +12,7 @@ public:
+ 	void restart();
+ 	void destroyGfxContext();
+ 	void reinitGfxContext();
+-	void swapBuffers();
++	void swapBuffers(bool _samePicture = false);
+ 	void saveScreenshot();
+ 	void saveBufferContent(FrameBuffer * _pBuffer);
+ 	void saveBufferContent(graphics::ObjectHandle _fbo, CachedTexture *_pTexture);
+diff --git a/GLideN64/src/FrameBuffer.cpp b/GLideN64/src/FrameBuffer.cpp
+index 68cf2bf..0581bd5 100644
+--- a/GLideN64/src/FrameBuffer.cpp
++++ b/GLideN64/src/FrameBuffer.cpp
+@@ -3,6 +3,7 @@
+ #include <algorithm>
+ #include <vector>
+ #include "FrameBuffer.h"
++#include "DepthBufferRender/DepthBufferRender.h"
+ #include "DepthBuffer.h"
+ #include "N64.h"
+ #include "RSP.h"
+@@ -214,6 +215,7 @@ void FrameBuffer::setBufferClearParams(u32 _fillcolor, s32 _ulx, s32 _uly, s32 _
+ 
+ void FrameBuffer::copyRdram()
+ {
++	RasterizeWait();
+ 	const u32 stride = m_width << m_size >> 1;
+ 	const u32 height = _cutHeight(m_startAddress, m_height, stride);
+ 	if (height == 0)
+@@ -259,6 +261,7 @@ bool FrameBuffer::isValid(bool _forceCheck) const
+ 		m_validityChecked = dwnd().getBuffersSwapCount();
+ 	}
+ 
++	RasterizeWait();
+ 	const u32 * const pData = reinterpret_cast<const u32*>(RDRAM);
+ 
+ 	if (m_cleared) {
+@@ -645,6 +648,8 @@ void FrameBufferList::init()
+ 	 m_prevColorImageHeight = 0;
+ 	 m_overscan.init();
+ 	 m_rdpUpdate.init();
++	 memset(&m_shown, 0, sizeof(m_shown));
++	 m_shownRepeats = 0;
+ }
+ 
+ void FrameBufferList::destroy() {
+@@ -1462,6 +1467,64 @@ void FrameBufferList::OverscanBuffer::draw(u32 _fullHeight, bool _PAL)
+ 	drawer.copyTexturedRect(blitParams);
+ }
+ 
++bool FrameBufferList::_isShownAlready(const RdpUpdateResult & _rdp, const FrameBuffer * _pBuffer,
++	const FrameBuffer * _pNextBuffer, s32 _srcY, s32 _dstY)
++{
++	// Shown again from time to time in any case, the frontend may have lost its picture.
++	static const u32 maxRepeats = 8;
++
++	if (config.frameBufferEmulation.copyDepthToMainDepthBuffer != 0 ||
++		config.frameBufferEmulation.forceDepthBufferClear != 0)
++		return false;
++
++	ShownPicture now;
++	memset(&now, 0, sizeof(now)); // compared as a whole, with the gaps
++	now.rdp.vi_vres = _rdp.vi_vres;
++	now.rdp.vi_hres = _rdp.vi_hres;
++	now.rdp.vi_v_start = _rdp.vi_v_start;
++	now.rdp.vi_h_start = _rdp.vi_h_start;
++	now.rdp.vi_x_start = _rdp.vi_x_start;
++	now.rdp.vi_y_start = _rdp.vi_y_start;
++	now.rdp.vi_x_add = _rdp.vi_x_add;
++	now.rdp.vi_y_add = _rdp.vi_y_add;
++	now.rdp.vi_width = _rdp.vi_width;
++	now.rdp.vi_origin = _rdp.vi_origin;
++	now.rdp.vi_minhpass = _rdp.vi_minhpass;
++	now.rdp.vi_maxhpass = _rdp.vi_maxhpass;
++	// vi_lowerfield changes with every refresh. It only moves these two, and most often neither.
++	now.srcY = _srcY;
++	now.dstY = _dstY;
++	now.rdp.vi_fsaa = _rdp.vi_fsaa;
++	now.rdp.vi_divot = _rdp.vi_divot;
++	now.rdp.vi_ispal = _rdp.vi_ispal;
++	now.status = *REG.VI_STATUS;
++	now.xScale = *REG.VI_X_SCALE;
++	now.hStart = *REG.VI_H_START;
++	const FrameBuffer * buffers[2] = { _pBuffer, _pNextBuffer };
++	for (u32 i = 0; i < 2; ++i) {
++		if (buffers[i] == nullptr)
++			continue;
++		if (buffers[i]->m_pTexture->frameBufferTexture == CachedTexture::fbMultiSample)
++			return false;
++		now.buffers[i] = buffers[i];
++		now.framebuffers[i] = u32(buffers[i]->m_FBO);
++		now.textures[i] = u32(buffers[i]->m_pTexture->name);
++		now.sizes[i][0] = buffers[i]->m_startAddress;
++		now.sizes[i][1] = buffers[i]->m_width;
++		now.sizes[i][2] = buffers[i]->m_height;
++		now.sizes[i][3] = buffers[i]->m_size;
++		now.writes[i] = gfxContext.getColorWrites(buffers[i]->m_FBO);
++	}
++	now.screenWidth = dwnd().getScreenWidth();
++	now.screenHeight = dwnd().getScreenHeight();
++
++	if (memcmp(&now, &m_shown, sizeof(now)) == 0 && ++m_shownRepeats < maxRepeats)
++		return true;
++	memcpy(&m_shown, &now, sizeof(now));
++	m_shownRepeats = 0;
++	return false;
++}
++
+ void FrameBufferList::renderBuffer()
+ {
+ 	if (g_debugger.isDebugMode()) {
+@@ -1476,6 +1539,7 @@ void FrameBufferList::renderBuffer()
+ 
+ 	RdpUpdateResult rdpRes;
+ 	if (!m_rdpUpdate.update(rdpRes)) {
++		memset(&m_shown, 0, sizeof(m_shown));
+ 		gfxContext.bindFramebuffer(bufferTarget::DRAW_FRAMEBUFFER, ObjectHandle::defaultFramebuffer);
+ 		gfxContext.clearColorBuffer(0.0f, 0.0f, 0.0f, 0.0f);
+ 		dwnd().swapBuffers();
+@@ -1547,6 +1611,16 @@ void FrameBufferList::renderBuffer()
+ 		dstY1 = dstY0 + static_cast<s32>(rdpRes.vi_vres);
+ 		srcY1 = srcY0 + srcHeight;
+ 	}
++	if (_isShownAlready(rdpRes, pBuffer, pNextBuffer, srcY0, dstY0)) {
++		if (pNextBuffer != nullptr)
++			pNextBuffer->m_isMainBuffer = true;
++		drawer.dropRenderState();
++		gSP.changed |= CHANGED_GEOMETRYMODE | CHANGED_VIEWPORT;
++		gDP.changed |= CHANGED_RENDERMODE | CHANGED_TILE | CHANGED_COMBINE | CHANGED_SCISSOR;
++		wnd.swapBuffers(true);
++		return;
++	}
++
+ 	PostProcessor & postProcessor = PostProcessor::get();
+ 	FrameBuffer * pFilteredBuffer = pBuffer;
+ 	for (const auto & f : postProcessor.getPostprocessingList())
+@@ -1707,6 +1781,7 @@ void FrameBufferList::fillRDRAM(s32 ulx, s32 uly, s32 lrx, s32 lry)
+ 	u32 ci_width_in_dwords = gDP.colorImage.width >> (3 - gDP.colorImage.size);
+ 	ulx >>= (3 - gDP.colorImage.size);
+ 	lrx >>= (3 - gDP.colorImage.size);
++	RasterizeWait();
+ 	u32 * dst = reinterpret_cast<u32*>(RDRAM + gDP.colorImage.address);
+ 	dst += static_cast<u32>(uly) * ci_width_in_dwords;
+ 	if (!isMemoryWritable(dst, lowerBound - gDP.colorImage.address))
+diff --git a/GLideN64/src/FrameBuffer.h b/GLideN64/src/FrameBuffer.h
+index 6e06dae..55110e4 100644
+--- a/GLideN64/src/FrameBuffer.h
++++ b/GLideN64/src/FrameBuffer.h
+@@ -226,6 +226,21 @@ private:
+ 		bool oldlowerfield = false;
+ 		s32 emucontrolsvicurrent = -1;
+ 	} m_rdpUpdate;
++
++	// What the picture on the screen was made of. While none of it changes, drawing it again
++	// gives the same picture, and the frontend is told that there is no new one.
++	struct ShownPicture
++	{
++		RdpUpdateResult rdp;
++		s32 srcY, dstY;
++		u32 status, xScale, hStart;
++		const FrameBuffer * buffers[2];
++		u32 framebuffers[2], textures[2], writes[2], sizes[2][4];
++		u32 screenWidth, screenHeight;
++	} m_shown;
++	u32 m_shownRepeats = 0;
++	bool _isShownAlready(const RdpUpdateResult & _rdp, const FrameBuffer * _pBuffer, const FrameBuffer * _pNextBuffer,
++		s32 _srcY, s32 _dstY);
+ };
+ 
+ inline
+diff --git a/GLideN64/src/Graphics/Context.cpp b/GLideN64/src/Graphics/Context.cpp
+index 9d268e9..59a8f7a 100644
+--- a/GLideN64/src/Graphics/Context.cpp
++++ b/GLideN64/src/Graphics/Context.cpp
+@@ -112,8 +112,23 @@ void Context::setBlendColor(f32 _red, f32 _green, f32 _blue, f32 _alpha)
+ 	m_impl->setBlendColor(_red, _green, _blue, _alpha);
+ }
+ 
++void Context::_colorWritten(ObjectHandle _framebuffer)
++{
++	const u32 name = u32(_framebuffer);
++	if (name >= m_colorWrites.size())
++		m_colorWrites.resize(name + 32, 0U);
++	++m_colorWrites[name];
++}
++
++u32 Context::getColorWrites(ObjectHandle _framebuffer) const
++{
++	const u32 name = u32(_framebuffer);
++	return name < m_colorWrites.size() ? m_colorWrites[name] : 0U;
++}
++
+ void Context::clearColorBuffer(f32 _red, f32 _green, f32 _blue, f32 _alpha)
+ {
++	_colorWritten(m_drawFramebuffer);
+ 	m_impl->clearColorBuffer(_red, _green, _blue, _alpha);
+ }
+ 
+@@ -206,11 +221,14 @@ ObjectHandle Context::createFramebuffer()
+ 
+ void Context::deleteFramebuffer(ObjectHandle _name)
+ {
++	_colorWritten(_name);
+ 	m_impl->deleteFramebuffer(_name);
+ }
+ 
+ void Context::bindFramebuffer(BufferTargetParam _target, ObjectHandle _name)
+ {
++	if (_target != bufferTarget::READ_FRAMEBUFFER)
++		m_drawFramebuffer = _name;
+ 	m_impl->bindFramebuffer(_target, _name);
+ }
+ 
+@@ -226,11 +244,13 @@ void Context::initRenderbuffer(const InitRenderbufferParams & _params)
+ 
+ void Context::addFrameBufferRenderTarget(const FrameBufferRenderTarget & _params)
+ {
++	_colorWritten(_params.bufferHandle);
+ 	m_impl->addFrameBufferRenderTarget(_params);
+ }
+ 
+ bool Context::blitFramebuffers(const BlitFramebuffersParams & _params)
+ {
++	_colorWritten(_params.drawBuffer);
+ 	return m_impl->blitFramebuffers(_params);
+ }
+ 
+@@ -334,16 +354,19 @@ void Context::resetShaderProgram()
+ 
+ void Context::drawTriangles(const DrawTriangleParameters & _params)
+ {
++	_colorWritten(m_drawFramebuffer);
+ 	m_impl->drawTriangles(_params);
+ }
+ 
+ void Context::drawRects(const DrawRectParameters & _params)
+ {
++	_colorWritten(m_drawFramebuffer);
+ 	m_impl->drawRects(_params);
+ }
+ 
+ void Context::drawLine(f32 _width, SPVertex * _vertices)
+ {
++	_colorWritten(m_drawFramebuffer);
+ 	m_impl->drawLine(_width, _vertices);
+ }
+ 
+diff --git a/GLideN64/src/Graphics/Context.h b/GLideN64/src/Graphics/Context.h
+index 2041bac..a576914 100644
+--- a/GLideN64/src/Graphics/Context.h
++++ b/GLideN64/src/Graphics/Context.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <memory>
++#include <vector>
+ #include <Combiner.h>
+ #include "ObjectHandle.h"
+ #include "Parameter.h"
+@@ -298,6 +299,9 @@ namespace graphics {
+ 
+ 		bool isFramebufferError() const;
+ 
++		// Goes up whenever something is drawn into the colors of this framebuffer.
++		u32 getColorWrites(ObjectHandle _framebuffer) const;
++
+ 		static bool Multisampling;
+ 		static bool BlitFramebuffer;
+ 		static bool WeakBlitFramebuffer;
+@@ -313,6 +317,9 @@ namespace graphics {
+ 		static bool DualSourceBlending;
+ 
+ 	private:
++		void _colorWritten(ObjectHandle _framebuffer);
++		std::vector<u32> m_colorWrites;
++		ObjectHandle m_drawFramebuffer;
+ 		std::unique_ptr<ContextImpl> m_impl;
+ 		std::unique_ptr<FramebufferTextureFormats> m_fbTexFormats;
+ 	};
+diff --git a/GLideN64/src/GraphicsDrawer.cpp b/GLideN64/src/GraphicsDrawer.cpp
+index a2fb0af..09ec6e6 100644
+--- a/GLideN64/src/GraphicsDrawer.cpp
++++ b/GLideN64/src/GraphicsDrawer.cpp
+@@ -15,6 +15,7 @@
+ #include "PaletteTexture.h"
+ #include "TextDrawer.h"
+ #include "FrameBuffer.h"
++#include "DepthBufferRender/DepthBufferRender.h"
+ #include "DepthBuffer.h"
+ #include "FrameBufferInfo.h"
+ #include "Config.h"
+@@ -1228,6 +1229,7 @@ bool texturedRectDepthBufferCopy(const GraphicsDrawer::TexturedRectParams & _par
+ 		const u32 width = static_cast<u32>(_params.lrx - _params.ulx);
+ 		const u32 ulx = static_cast<u32>(_params.ulx);
+ 		u16 * pSrc = reinterpret_cast<u16*>(TMEM) + _params.s/32;
++		RasterizeWait();
+ 		u16 *pDst = reinterpret_cast<u16*>(RDRAM + gDP.colorImage.address);
+ 		for (u32 x = 0; x < width; ++x)
+ 			pDst[(ulx + x) ^ 1] = swapword(pSrc[x]);
+@@ -1261,6 +1263,7 @@ bool texturedRectBGCopy(const GraphicsDrawer::TexturedRectParams & _params)
+ 	const u32 uly = static_cast<u32>(_params.uly);
+ 	const u32 lry = static_cast<u32>(flry);
+ 
++	RasterizeWait();
+ 	u8 * texaddr = RDRAM + gDP.loadInfo[gSP.textureTile[0]->tmem].texAddress + tex_width*_params.t/32 + _params.s/32;
+ 	u8 * fbaddr = RDRAM + gDP.colorImage.address + static_cast<u32>(_params.ulx);
+ 	//	LOG(LOG_VERBOSE, "memrect (%d, %d, %d, %d), ci_width: %d texaddr: 0x%08lx fbaddr: 0x%08lx\n", (u32)_params.ulx, uly, (u32)_params.lrx, lry, gDP.colorImage.width, gSP.textureTile[0]->imageAddress + tex_width*(u32)_params.ult + (u32)_params.uls, gDP.colorImage.address + (u32)_params.ulx);
+@@ -1283,6 +1286,7 @@ bool texturedRectPaletteMod(const GraphicsDrawer::TexturedRectParams & _params)
+ 		// All that stuff is hardly possible to reproduce with GL, so I just use dirty hacks to emualte it.
+ 
+ 		if (gDP.colorImage.address == 0x400 && gDP.colorImage.width == 64) {
++			RasterizeWait();
+ 			memcpy(RDRAM + 0x400, RDRAM + 0x14d500, 4096);
+ 			return true;
+ 		}
+@@ -1309,6 +1313,7 @@ bool texturedRectPaletteMod(const GraphicsDrawer::TexturedRectParams & _params)
+ 	u8 prmb = static_cast<u8>(gDP.primColor.b * 31.0f);
+ 	u16 prim16 = static_cast<u16>((prmr << 11) | (prmg << 6) | (prmb << 1) | 1);
+ 	u16 * src = reinterpret_cast<u16*>(&TMEM[256]);
++	RasterizeWait();
+ 	u16 * dst = reinterpret_cast<u16*>(RDRAM + gDP.colorImage.address);
+ 	for (u32 i = 0; i < 16; ++i)
+ 		dst[i ^ 1] = (src[i << 2] & 0x100) ? prim16 : env16;
+diff --git a/GLideN64/src/RDP.cpp b/GLideN64/src/RDP.cpp
+index 4a1bebf..21e56dd 100644
+--- a/GLideN64/src/RDP.cpp
++++ b/GLideN64/src/RDP.cpp
+@@ -2,6 +2,7 @@
+ #include <memory.h>
+ #include <cstring>
+ #include "N64.h"
++#include "DepthBufferRender/DepthBufferRender.h"
+ #include "RSP.h"
+ #include "RDP.h"
+ #include "GBI.h"
+@@ -620,6 +621,8 @@ void RDP_ProcessRDPList()
+ 		RDP.cmd_cur = 0;
+ 	}
+ 
++	RasterizeWait();
++
+ 	gDP.changed |= CHANGED_COLORBUFFER;
+ 	gDP.changed &= ~CHANGED_CPU_FB_WRITE;
+ 
+diff --git a/GLideN64/src/RSP.cpp b/GLideN64/src/RSP.cpp
+index a6b6078..1ba60fb 100644
+--- a/GLideN64/src/RSP.cpp
++++ b/GLideN64/src/RSP.cpp
+@@ -2,6 +2,7 @@
+ #include <cstring>
+ #include "DebugDump.h"
+ #include "RSP.h"
++#include "DepthBufferRender/DepthBufferRender.h"
+ #include "RDP.h"
+ #include "N64.h"
+ #include "uCodes/F3D.h"
+@@ -183,6 +184,8 @@ void RSP_ProcessDList()
+ 		break;
+ 	}
+ 
++	RasterizeWait(); // the game may look at the depth values from here on
++
+ 	if (RSP.infloop && REG.SP_STATUS) {
+ 		*REG.SP_STATUS &= ~(SP_STATUS_TASKDONE | SP_STATUS_HALT | SP_STATUS_BROKE);
+ 		return;
+diff --git a/GLideN64/src/SoftwareRender.cpp b/GLideN64/src/SoftwareRender.cpp
+index ae6ada6..719bf52 100644
+--- a/GLideN64/src/SoftwareRender.cpp
++++ b/GLideN64/src/SoftwareRender.cpp
+@@ -1,6 +1,10 @@
+ #include <assert.h>
++#include <string.h>
+ #include <algorithm>
+ #include <vector>
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
+ #include "DepthBufferRender/ClipPolygon.h"
+ #include "DepthBufferRender/DepthBufferRender.h"
+ #include "gSP.h"
+@@ -9,6 +13,66 @@
+ #include "DepthBuffer.h"
+ #include "Config.h"
+ 
++#if defined(__aarch64__)
++// Positions on the screen of the vertices of one draw. Most vertices belong to
++// several triangles, so each is calculated when it is first needed and kept.
++class ScreenPositions
++{
++public:
++	void begin()
++	{
++		memset(m_known, 0, sizeof(m_known));
++		m_ySign = GBI.isNegativeY() ? -1.0f : 1.0f;
++		const f32 scale[4] = { gSP.viewport.vscale[0], m_ySign * gSP.viewport.vscale[1], gSP.viewport.vscale[2], 0.0f };
++		const f32 trans[4] = { gSP.viewport.vtrans[0], gSP.viewport.vtrans[1], gSP.viewport.vtrans[2], 0.0f };
++		m_scale = vld1q_f32(scale);
++		m_trans = vld1q_f32(trans);
++	}
++
++	const vertexclip & get(const SPVertex & _v, u32 _idx)
++	{
++		if (_idx >= Size) {
++			calc(_v, m_other[_idx % 3]);
++			return m_other[_idx % 3];
++		}
++		if (m_known[_idx] == 0) {
++			m_known[_idx] = 1;
++			calc(_v, m_pos[_idx]);
++		}
++		return m_pos[_idx];
++	}
++
++	f32 ySign() const { return m_ySign; }
++
++private:
++	void calc(const SPVertex & _v, vertexclip & _res) const
++	{
++		const float32x4_t src = vld1q_f32(&_v.x);
++		float32x4_t pos = vmulq_f32(m_scale, src);
++		// Written out, because -ffast-math would turn it into a less exact multiplication by 1/w.
++		__asm__("fdiv %0.4s, %0.4s, %1.4s" : "+w"(pos) : "w"(vdupq_laneq_f32(src, 3)));
++		pos = vaddq_f32(pos, m_trans);
++		vst1q_f32(&_res.x, vsetq_lane_f32(vgetq_lane_f32(pos, 2) * 32767.0f, pos, 2));
++		if ((_v.modify & MODIFY_XY) != 0) {
++			_res.x = _v.x;
++			_res.y = _v.y;
++		}
++		if ((_v.modify & MODIFY_Z) != 0)
++			_res.z = _v.z * 32767.0f;
++	}
++
++	enum { Size = 256 };
++	float32x4_t m_scale, m_trans;
++	f32 m_ySign;
++	u8 m_known[Size];
++	vertexclip m_pos[Size];
++	vertexclip m_other[3];
++};
++#endif
++
++static
++bool isCulled(const vertexclip * _vclip, f32 ySign, bool & _clockwise);
++
+ static
+ bool calcScreenCoordinates(const SPVertex** _vsrc, vertexclip * _vclip, u32 _numVertex, bool & _clockwise)
+ {
+@@ -31,6 +95,12 @@ bool calcScreenCoordinates(const SPVertex** _vsrc, vertexclip * _vclip, u32 _num
+ 		}
+ 	}
+ 
++	return !isCulled(_vclip, ySign, _clockwise);
++}
++
++static
++bool isCulled(const vertexclip * _vclip, f32 ySign, bool & _clockwise)
++{
+ 	// Check culling
+ 	const float x1 = _vclip[0].x - _vclip[1].x;
+ 	const float y1 = _vclip[0].y - _vclip[1].y;
+@@ -42,16 +112,16 @@ bool calcScreenCoordinates(const SPVertex** _vsrc, vertexclip * _vclip, u32 _num
+ 	const u32 cullMode = (gSP.geometryMode & G_CULL_BOTH);
+ 	if (cullMode == G_CULL_BOTH && GBI.isCullBoth()) {
+ 		// Cull front and back
+-		return false;
++		return true;
+ 	} else if (cullMode == G_CULL_FRONT) {
+ 		if (_clockwise) //clockwise, negative
+-			return false;
++			return true;
+ 	} else if (cullMode == G_CULL_BACK) {
+ 		if (!_clockwise) //counter-clockwise, positive
+-			return false;
++			return true;
+ 	}
+ 
+-	return true;
++	return false;
+ }
+ 
+ inline
+@@ -362,7 +432,10 @@ f32 renderAndDrawTriangles(const SPVertex *_pVertices,
+ 		return 0.0f;
+ 
+ 	f32 maxY = 0.0f;
+-	std::vector<SPVertex> vResult;
++	// Kept between calls, so that the memory is not allocated for every draw.
++	static std::vector<SPVertex> vResult;
++	static std::vector<vertexclip> vclip;
++	vResult.clear();
+ 	vResult.reserve(_numElements * 3);
+ 
+ 	//Current depth buffer can be null if we are loading from a save state
+@@ -372,18 +445,16 @@ f32 renderAndDrawTriangles(const SPVertex *_pVertices,
+ 
+ 	auto rasterise = [&maxY](const vertexclip* pVtxClip, bool clockwise)
+ 	{
+-		int dzdx = calcDzDx(pVtxClip);
+-		vertexi vdraw[3];
+-		for (u32 k = 0; k < 3; ++k) {
+-			const u32 idx = clockwise ? k : 3 - k - 1;
+-			maxY = std::max(maxY, pVtxClip[idx].y);
+-			vdraw[k].x = floatToFixed16(pVtxClip[idx].x);
+-			vdraw[k].y = floatToFixed16(pVtxClip[idx].y);
+-			vdraw[k].z = floatToFixed16(pVtxClip[idx].z);
+-		}
+-		Rasterize(vdraw, 3, dzdx);
++		for (u32 k = 0; k < 3; ++k)
++			maxY = std::max(maxY, pVtxClip[k].y);
++		RasterizeTriangle(pVtxClip, clockwise);
+ 	};
+ 
++#if defined(__aarch64__)
++	static ScreenPositions positions;
++	positions.begin();
++#endif
++
+ 	for (u32 i = 0; i < _numElements; i += 3) {
+ 		u32 orbits = 0;
+ 		u32 modify = 0;
+@@ -398,7 +469,13 @@ f32 renderAndDrawTriangles(const SPVertex *_pVertices,
+ 			// No clipping is necessary.
+ 			vertexclip vclip[3];
+ 			bool clockwise = true;
++#if defined(__aarch64__)
++			for (u32 k = 0; k < 3; ++k)
++				vclip[k] = positions.get(*vsrc[k], static_cast<u32>(vsrc[k] - _pVertices));
++			if (isCulled(vclip, positions.ySign(), clockwise)) {
++#else
+ 			if (!calcScreenCoordinates(vsrc, vclip, 3, clockwise)) {
++#endif
+ 				// Culled
+ 				_statistics.drawnTris--;
+ 				_statistics.culledTris++;
+@@ -438,7 +515,7 @@ f32 renderAndDrawTriangles(const SPVertex *_pVertices,
+ 				continue;
+ 			}
+ 
+-			std::vector<vertexclip> vclip(numVertex);
++			vclip.resize(numVertex);
+ 			const bool cull = ((orbits & CLIP_W) == 0);
+ 			bool clockwise = true;
+ 			if (!calcScreenCoordinates(vResult.data() + prevNumVtx, vclip.data(), numVertex, cull, clockwise)) {
+diff --git a/GLideN64/src/Textures.cpp b/GLideN64/src/Textures.cpp
+index abfdaa3..f91c851 100644
+--- a/GLideN64/src/Textures.cpp
++++ b/GLideN64/src/Textures.cpp
+@@ -7,6 +7,7 @@
+ #include "Textures.h"
+ #include "GBI.h"
+ #include "RSP.h"
++#include "DepthBufferRender/DepthBufferRender.h"
+ #include "RDP.h"
+ #include "gDP.h"
+ #include "gSP.h"
+@@ -977,6 +978,7 @@ bool TextureCache::_loadHiresBackground(CachedTexture *_pTexture, u64 & _ricecrc
+ 	if (!TFH.isInited())
+ 		return false;
+ 
++	RasterizeWait();
+ 	u8 * addr = (u8*)(RDRAM + gSP.bgImage.address);
+ 	int tile_width = gSP.bgImage.width;
+ 	int tile_height = gSP.bgImage.height;
+@@ -1058,6 +1060,7 @@ void TextureCache::_loadBackground(CachedTexture *pTexture)
+ 	pSwapped = (u8*)malloc(numBytes);
+ 	if (pSwapped == nullptr)
+ 		return;
++	RasterizeWait();
+ 	UnswapCopyWrap(RDRAM, gSP.bgImage.address, pSwapped, 0, RDRAMSize, numBytes);
+ 	pDest = (u32*)malloc(pTexture->textureBytes);
+ 	if (pDest == nullptr) {
+@@ -1167,6 +1170,7 @@ bool TextureCache::_loadHiresTexture(u32 _tile, CachedTexture *_pTexture, u64 &
+ 
+ 	int bpl;
+ 	int width, height;
++	RasterizeWait();
+ 	u8 * addr = (u8*)(RDRAM + info.texAddress);
+ 	if (info.loadType == LOADTYPE_TILE) {
+ 		bpl = info.texWidth << info.size >> 1;
+@@ -1963,6 +1967,7 @@ void TextureCache::_updateBackground()
+ 	u32 numBytes = gSP.bgImage.width * gSP.bgImage.height << gSP.bgImage.size >> 1;
+ 	u64 crc;
+ 
++	RasterizeWait(gSP.bgImage.address, numBytes);
+ 	crc = CRC_Calculate( UINT64_MAX, &RDRAM[gSP.bgImage.address], numBytes );
+ 
+ 	if (gDP.otherMode.textureLUT != G_TT_NONE || gSP.bgImage.format == G_IM_FMT_CI) {
+diff --git a/GLideN64/src/gDP.cpp b/GLideN64/src/gDP.cpp
+index adf9d4a..967ce03 100644
+--- a/GLideN64/src/gDP.cpp
++++ b/GLideN64/src/gDP.cpp
+@@ -3,6 +3,7 @@
+ #include <cmath>
+ #include "GLideN64.h"
+ #include "N64.h"
++#include "DepthBufferRender/DepthBufferRender.h"
+ #include "GBI.h"
+ #include "RSP.h"
+ #include "RDP.h"
+@@ -381,6 +382,7 @@ bool CheckForFrameBufferTexture(u32 _address, u32 _width, u32 _bytes)
+ 	while (bRes) {
+ 		if ((config.generalEmulation.hacks & hack_blurPauseScreen) != 0) {
+ 			if (gDP.colorImage.address == gDP.depthImageAddress && pBuffer->m_copiedToRdram) {
++				RasterizeWait();
+ 				memcpy(RDRAM + gDP.depthImageAddress,
+ 					RDRAM + pBuffer->m_startAddress,
+ 					(pBuffer->m_width*pBuffer->m_height) << pBuffer->m_size >> 1);
+@@ -565,6 +567,8 @@ void gDPLoadTile(u32 tile, u32 uls, u32 ult, u32 lrs, u32 lrt)
+ 		return;
+ 	}
+ 
++	RasterizeWait(address, height * gDP.textureImage.bpl + bpl + bpr);
++
+ 	if (gDP.loadTile->size == G_IM_SIZ_32b)
+ 		gDPLoadTile32b(gDP.loadTile->uls, gDP.loadTile->ult, gDP.loadTile->lrs, gDP.loadTile->lrt);
+ 	else {
+@@ -691,6 +695,9 @@ void gDPLoadBlock(u32 tile, u32 uls, u32 ult, u32 lrs, u32 dxt)
+ 		}
+ 	}
+ 
++	// 32 bit textures skip parts of the source
++	RasterizeWait(address, gDP.loadTile->size == G_IM_SIZ_32b ? RDRAMSize - address : bytes);
++
+ 	if (gDP.loadTile->size == G_IM_SIZ_32b)
+ 		gDPLoadBlock32(gDP.loadTile->uls, gDP.loadTile->lrs, dxt);
+ 	else if (gDP.loadTile->format == G_IM_FMT_YUV)
+@@ -739,6 +746,8 @@ void gDPLoadTLUT( u32 tile, u32 uls, u32 ult, u32 lrs, u32 lrt )
+ 	u16 count = static_cast<u16>((gDP.tiles[tile].lrs - gDP.tiles[tile].uls + 1) * (gDP.tiles[tile].lrt - gDP.tiles[tile].ult + 1));
+ 	u32 address = gDP.textureImage.address + gDP.tiles[tile].ult * gDP.textureImage.bpl + (gDP.tiles[tile].uls << gDP.textureImage.size >> 1);
+ 	u16 pal = static_cast<u16>((gDP.tiles[tile].tmem - 256) >> 4);
++	RasterizeWait(address & ~3u, u32(count) * 2 + 4);
++	RasterizeWait(gDP.textureImage.address, u32(count) * 2);
+ 	u16 * dest = reinterpret_cast<u16*>(TMEM);
+ 	u32 destIdx = gDP.tiles[tile].tmem << 2;
+ 
+diff --git a/GLideN64/src/gSP.cpp b/GLideN64/src/gSP.cpp
+index d6662d9..2046907 100644
+--- a/GLideN64/src/gSP.cpp
++++ b/GLideN64/src/gSP.cpp
+@@ -1,3 +1,6 @@
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
+ #include <math.h>
+ #include <stdio.h>
+ #include <string.h>
+@@ -824,7 +827,20 @@ void gSPClipVertex(u32 v, SPVertex * spVtx)
+ template <u32 VNUM>
+ void gSPTransformVertex(u32 v, SPVertex * spVtx, float mtx[4][4])
+ {
+-#ifndef __NEON_OPT
++#if defined(__aarch64__)
++	const float32x4_t m0 = vld1q_f32(mtx[0]), m1 = vld1q_f32(mtx[1]), m2 = vld1q_f32(mtx[2]), m3 = vld1q_f32(mtx[3]);
++	float32x4_t src[VNUM], dst[VNUM];
++	for (u32 i = 0; i < VNUM; ++i)
++		src[i] = vld1q_f32(&spVtx[v + i].x);
++	for (u32 i = 0; i < VNUM; ++i)
++		dst[i] = vfmaq_laneq_f32(m3, m0, src[i], 0);
++	for (u32 i = 0; i < VNUM; ++i)
++		dst[i] = vfmaq_laneq_f32(dst[i], m1, src[i], 1);
++	for (u32 i = 0; i < VNUM; ++i)
++		dst[i] = vfmaq_laneq_f32(dst[i], m2, src[i], 2);
++	for (u32 i = 0; i < VNUM; ++i)
++		vst1q_f32(&spVtx[v + i].x, dst[i]);
++#elif !defined(__NEON_OPT)
+ 	float x, y, z;
+ 	for (int i = 0; i < VNUM; ++i) {
+ 		SPVertex & vtx = spVtx[v+i];
+diff --git a/GLideN64/src/uCodes/S2DEX.cpp b/GLideN64/src/uCodes/S2DEX.cpp
+index 013f13d..cb7d683 100644
+--- a/GLideN64/src/uCodes/S2DEX.cpp
++++ b/GLideN64/src/uCodes/S2DEX.cpp
+@@ -6,6 +6,7 @@
+ #include "GBI.h"
+ #include "gSP.h"
+ #include "gDP.h"
++#include <DepthBufferRender/DepthBufferRender.h>
+ #include "RSP.h"
+ #include "RDP.h"
+ #include "Config.h"
+@@ -589,6 +590,7 @@ void _drawYUVImageToFrameBuffer(const ObjCoordinates & _objCoords)
+ 		width = ci_width - ulx;
+ 	if (lry > ci_height)
+ 		height = ci_height - uly;
++	RasterizeWait();
+ 	u32 * mb = (u32*)(RDRAM + gDP.textureImage.address); //pointer to the first macro block
+ 	u16 * dst = (u16*)(RDRAM + gDP.colorImage.address);
+ 	dst += ulx + uly * ci_width;
+diff --git a/libretro/libretro.c b/libretro/libretro.c
+index 4a9f129..a01bb13 100644
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -134,6 +134,7 @@ static unsigned audio_buffer_size   = 2048;
+ static unsigned retro_filtering      = 0;
+ static bool     first_context_reset  = false;
+ static bool     initializing         = true;
++static void     *waiting_state       = NULL; // see retro_unserialize
+ static bool     load_game_successful = false;
+ 
+ static bool     context_setup_first_init = false;
+@@ -2033,6 +2034,9 @@ void retro_unload_game(void)
+        CoreDoCommand(M64CMD_ROM_CLOSE, 0, NULL);
+     }
+ 
++    free(waiting_state);
++    waiting_state = NULL;
++
+     cleanup_global_paths();
+     
+     emu_initialized = false;
+@@ -2071,6 +2075,14 @@ void retro_run (void)
+        glsm_ctl(GLSM_CTL_STATE_UNBIND, NULL);
+     }
+     
++    if (waiting_state && !initializing)
++    {
++       void *state = waiting_state;
++       waiting_state = NULL;
++       retro_unserialize(state, retro_serialize_size());
++       free(state);
++    }
++
+     if (libretro_swap_buffer)
+     {
+        if(current_rdp_type == RDP_PLUGIN_GLIDEN64)
+@@ -2171,7 +2183,17 @@ bool retro_serialize(void *data, size_t size)
+ bool retro_unserialize(const void *data, size_t size)
+ {
+    if (initializing)
+-      return false;
++   {
++      // The emulated console exists from the first retro_run on. A frontend that goes on with a
++      // game where it was left loads its state before that, so it has to wait here until then.
++      if (size > retro_serialize_size())
++         return false;
++      if (!waiting_state && !(waiting_state = malloc(retro_serialize_size())))
++         return false;
++      memset(waiting_state, 0, retro_serialize_size());
++      memcpy(waiting_state, data, size);
++      return true;
++   }
+ 
+    retro_savestate_complete = false;
+    retro_savestate_result = 0;
+diff --git a/mupen64plus-rsp-hle/src/alist.c b/mupen64plus-rsp-hle/src/alist.c
+index 84860e7..3ee6caa 100644
+--- a/mupen64plus-rsp-hle/src/alist.c
++++ b/mupen64plus-rsp-hle/src/alist.c
+@@ -22,6 +22,7 @@
+  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+ 
+ #include <assert.h>
++#include <stddef.h>
+ #include <stdbool.h>
+ #include <stdint.h>
+ #include <string.h>
+@@ -33,6 +34,11 @@
+ #include "hle_internal.h"
+ #include "memory.h"
+ 
++#if defined(__aarch64__) && !M64P_BIG_ENDIAN
++#include <arm_neon.h>
++#define ALIST_NEON 1
++#endif
++
+ struct ramp_t
+ {
+     int64_t value;
+@@ -96,6 +102,100 @@ static int16_t ramp_step(struct ramp_t* ramp)
+     return (int16_t)(ramp->value >> 16);
+ }
+ 
++#if ALIST_NEON
++/* The next 8 volumes. The value moves in one direction and stops at the target. */
++static int16x8_t ramp_step8(struct ramp_t* ramp)
++{
++    int16_t vol[8];
++    size_t i;
++    int64_t value        = ramp->value;
++    const int64_t step   = ramp->step;
++    const int64_t target = ramp->target;
++
++    if (step <= 0) {
++        for (i = 0; i < 8; ++i) {
++            value += step;
++            if (value < target) value = target;
++            vol[i ^ S] = (int16_t)(value >> 16);
++        }
++    } else {
++        for (i = 0; i < 8; ++i) {
++            value += step;
++            if (value > target) value = target;
++            vol[i ^ S] = (int16_t)(value >> 16);
++        }
++    }
++
++    ramp->value = value;
++    if (value == target)
++        ramp->step = 0;
++
++    return vld1q_s16(vol);
++}
++
++static void sample_mix8(int16_t* dst, int16x8_t src, int16x8_t gains)
++{
++    /* a gain is never -0x8000 here, so the doubling can't saturate */
++    vst1q_s16(dst, vqaddq_s16(vld1q_s16(dst), vqdmulhq_s16(src, gains)));
++}
++
++/* 8 samples at once, k is a multiple of 8 */
++static void alist_envmix8(struct ramp_t* ramps, bool aux,
++        int16_t* dl, int16_t* dr, int16_t* wl, int16_t* wr, const int16_t* in,
++        int16_t dry, int16_t wet, size_t k)
++{
++    const int16x8_t l_vol = ramp_step8(&ramps[0]);
++    const int16x8_t r_vol = ramp_step8(&ramps[1]);
++    const int16x8_t src   = vld1q_s16(in + k);
++
++    /* rounding high multiply = clamp_s16((vol * gain + 0x4000) >> 15) */
++    sample_mix8(dl + k, src, vqrdmulhq_n_s16(l_vol, dry));
++    sample_mix8(dr + k, src, vqrdmulhq_n_s16(r_vol, dry));
++    if (aux) {
++        sample_mix8(wl + k, src, vqrdmulhq_n_s16(l_vol, wet));
++        sample_mix8(wr + k, src, vqrdmulhq_n_s16(r_vol, wet));
++    }
++}
++
++/* (a * b) >> 16 with a signed and b not */
++static int16x8_t mulhi_su(int16x8_t a, uint16_t b)
++{
++    const int16x8_t vb = vdupq_n_s16((int16_t)b);
++    const int32x4_t lo = vmull_s16(vget_low_s16(a), vget_low_s16(vb));
++    const int32x4_t hi = vmull_high_s16(a, vb);
++    const int16x8_t r  = vuzp2q_s16(vreinterpretq_s16_s32(lo), vreinterpretq_s16_s32(hi));
++    return (b & 0x8000) ? vaddq_s16(r, a) : r;
++}
++
++static void add_sat8(int16_t* dst, int16x8_t v)
++{
++    vst1q_s16(dst, vqaddq_s16(vld1q_s16(dst), v));
++}
++
++/* do n bytes at a and m bytes at b have something in common? */
++static bool overlap(const void* a, size_t n, const void* b, size_t m)
++{
++    const uint8_t* const pa = (const uint8_t*)a;
++    const uint8_t* const pb = (const uint8_t*)b;
++    return pa < pb + m && pb < pa + n;
++}
++
++/* blocks of 8 samples can be used if the areas are the same or far enough apart */
++static bool blocks_ok(const int16_t* a, const int16_t* b)
++{
++    const ptrdiff_t d = a - b;
++    return d == 0 || d >= 8 || d <= -8;
++}
++
++static bool envmix_blocks_ok(const int16_t* dl, const int16_t* dr,
++        const int16_t* wl, const int16_t* wr, const int16_t* in)
++{
++    return blocks_ok(dl, dr) && blocks_ok(dl, wl) && blocks_ok(dl, wr) && blocks_ok(dl, in)
++        && blocks_ok(dr, wl) && blocks_ok(dr, wr) && blocks_ok(dr, in)
++        && blocks_ok(wl, wr) && blocks_ok(wl, in) && blocks_ok(wr, in);
++}
++#endif
++
+ /* global functions */
+ void alist_process(struct hle_t* hle, const acmd_callback_t abi[], unsigned int abi_size)
+ {
+@@ -146,6 +246,11 @@ void alist_set_address(struct hle_t* hle, uint32_t so, uint32_t *segments, size_
+ 
+ void alist_clear(struct hle_t* hle, uint16_t dmem, uint16_t count)
+ {
++    if (((dmem | count) & 3) == 0 && (dmem & 0xfff) + count <= 0x1000) {
++        memset(hle->alist_buffer + (dmem & 0xfff), 0, count);
++        return;
++    }
++
+     while(count != 0) {
+         *alist_u8(hle, dmem++) = 0;
+         --count;
+@@ -172,6 +277,14 @@ void alist_save(struct hle_t* hle, uint16_t dmem, uint32_t address, uint16_t cou
+ 
+ void alist_move(struct hle_t* hle, uint16_t dmemo, uint16_t dmemi, uint16_t count)
+ {
++    const uint16_t o = dmemo & 0xfff, i = dmemi & 0xfff;
++
++    if (((o | i | count) & 3) == 0 && o + count <= 0x1000 && i + count <= 0x1000
++            && (o + count <= i || i + count <= o)) {
++        memcpy(hle->alist_buffer + o, hle->alist_buffer + i, count);
++        return;
++    }
++
+     while (count != 0) {
+         *alist_u8(hle, dmemo++) = *alist_u8(hle, dmemi++);
+         --count;
+@@ -231,6 +344,20 @@ void alist_interleave(struct hle_t* hle, uint16_t dmemo, uint16_t left, uint16_t
+ 
+     count >>= 2;
+ 
++#if ALIST_NEON
++    if (!overlap(dst, count * 8, srcL, count * 4) && !overlap(dst, count * 8, srcR, count * 4)) {
++        for (; count >= 4; count -= 4) {
++            const uint16x8_t l = vrev32q_u16(vld1q_u16(srcL));
++            const uint16x8_t r = vrev32q_u16(vld1q_u16(srcR));
++            vst1q_u16(dst    , vzip1q_u16(r, l));
++            vst1q_u16(dst + 8, vzip2q_u16(r, l));
++            srcL += 8;
++            srcR += 8;
++            dst  += 16;
++        }
++    }
++#endif
++
+     while(count != 0) {
+         uint16_t l1 = *(srcL++);
+         uint16_t l2 = *(srcL++);
+@@ -309,6 +436,10 @@ void alist_envmix_exp(
+     ramps[0].step = ramps[0].target - ramps[0].value;
+     ramps[1].step = ramps[1].target - ramps[1].value;
+ 
++#if ALIST_NEON
++    const bool blocks = envmix_blocks_ok(dl, dr, wl, wr, in);
++#endif
++
+     for (y = 0; y < count; y += 16) {
+ 
+         if (ramps[0].step != 0)
+@@ -323,6 +454,14 @@ void alist_envmix_exp(
+             ramps[1].step = (exp_seq[1] - ramps[1].value) >> 3;
+         }
+ 
++#if ALIST_NEON
++        if (blocks) {
++            alist_envmix8(ramps, aux, dl, dr, wl, wr, in, dry, wet, ptr);
++            ptr += 8;
++            continue;
++        }
++#endif
++
+         for (x = 0; x < 8; ++x) {
+             int16_t  gains[4];
+             int16_t* buffers[4];
+@@ -404,7 +543,14 @@ void alist_envmix_ge(
+     }
+ 
+     count >>= 1;
+-    for (k = 0; k < count; ++k) {
++    k = 0;
++#if ALIST_NEON
++    if (envmix_blocks_ok(dl, dr, wl, wr, in)) {
++        for (; k + 8 <= count; k += 8)
++            alist_envmix8(ramps, aux, dl, dr, wl, wr, in, dry, wet, k);
++    }
++#endif
++    for (; k < count; ++k) {
+         int16_t  gains[4];
+         int16_t* buffers[4];
+         int16_t l_vol = ramp_step(&ramps[0]);
+@@ -479,7 +625,14 @@ void alist_envmix_lin(
+     }
+ 
+     count >>= 1;
+-    for(k = 0; k < count; ++k) {
++    k = 0;
++#if ALIST_NEON
++    if (envmix_blocks_ok(dl, dr, wl, wr, in)) {
++        for (; k + 8 <= count; k += 8)
++            alist_envmix8(ramps, true, dl, dr, wl, wr, in, dry, wet, k);
++    }
++#endif
++    for(; k < count; ++k) {
+         int16_t  gains[4];
+         int16_t* buffers[4];
+         int16_t l_vol = ramp_step(&ramps[0]);
+@@ -534,8 +687,24 @@ void alist_envmix_nead(
+     if (swap_wet_LR)
+         swap(&wl, &wr);
+ 
++#if ALIST_NEON
++    const bool blocks = envmix_blocks_ok(dl, dr, wl, wr, in);
++#endif
++
+     while (count != 0) {
+         size_t i;
++#if ALIST_NEON
++        if (blocks) {
++            const int16x8_t src = vld1q_s16(in);
++            const int16x8_t l   = veorq_s16(mulhi_su(src, env_values[0]), vdupq_n_s16(xors[0]));
++            const int16x8_t r   = veorq_s16(mulhi_su(src, env_values[1]), vdupq_n_s16(xors[1]));
++            add_sat8(dl, l);
++            add_sat8(dr, r);
++            add_sat8(wl, veorq_s16(mulhi_su(l, env_values[2]), vdupq_n_s16(xors[2])));
++            add_sat8(wr, veorq_s16(mulhi_su(r, env_values[2]), vdupq_n_s16(xors[3])));
++        }
++        else
++#endif
+         for(i = 0; i < 8; ++i) {
+             int16_t l  = (((int32_t)in[i^S] * (uint32_t)env_values[0]) >> 16) ^ xors[0];
+             int16_t r  = (((int32_t)in[i^S] * (uint32_t)env_values[1]) >> 16) ^ xors[1];
+@@ -569,6 +738,17 @@ void alist_mix(struct hle_t* hle, uint16_t dmemo, uint16_t dmemi, uint16_t count
+ 
+     count >>= 1;
+ 
++#if ALIST_NEON
++    if (gain != INT16_MIN && blocks_ok(dst, src)) {
++        const int16x8_t g = vdupq_n_s16(gain);
++        for (; count >= 8; count -= 8) {
++            sample_mix8(dst, vld1q_s16(src), g);
++            dst += 8;
++            src += 8;
++        }
++    }
++#endif
++
+     while(count != 0) {
+         sample_mix(dst, *src, gain);
+ 
+@@ -599,6 +779,16 @@ void alist_add(struct hle_t* hle, uint16_t dmemo, uint16_t dmemi, uint16_t count
+ 
+     count >>= 1;
+ 
++#if ALIST_NEON
++    if (blocks_ok(dst, src)) {
++        for (; count >= 8; count -= 8) {
++            add_sat8(dst, vld1q_s16(src));
++            dst += 8;
++            src += 8;
++        }
++    }
++#endif
++
+     while(count != 0) {
+         *dst = clamp_s16(*dst + *src);
+ 
+@@ -663,6 +853,45 @@ void alist_resample(
+     else
+         alist_resample_load(hle, address, ipos, &pitch_accu);
+ 
++#if ALIST_NEON
++    /* 4 results at once from a copy of the input in the natural order */
++    {
++        const uint32_t used = (uint32_t)(((uint64_t)pitch * count + pitch_accu) >> 16) + 4;
++        const int16_t* const buf = (const int16_t*)hle->alist_buffer;
++        int16_t linear[0x1000 / 2 + 16];
++
++        if ((ipos & 1) == 0 && (opos & 1) == 0
++                && ipos + used + 8 <= 0x1000 / 2 && opos + count <= 0x1000 / 2
++                && !overlap(buf + ipos, (used + 1) * 2, buf + opos, count * 2)) {
++            const int16_t* const src = buf + ipos;
++            int16_t* dst = (int16_t*)hle->alist_buffer + opos;
++            uint32_t i, pos = pitch_accu;
++
++            for (i = 0; i < used; i += 8)
++                vst1q_s16(linear + i, vrev32q_s16(vld1q_s16(src + i)));
++
++#define RESAMPLE_ONE(v) \
++            const int32x4_t v = vmull_s16(vld1_s16(linear + (pos >> 16)), \
++                                          vld1_s16(RESAMPLE_LUT + ((pos & 0xfc00) >> 8))); \
++            pos += pitch;
++
++            for (; count >= 4; count -= 4) {
++                RESAMPLE_ONE(a)
++                RESAMPLE_ONE(b)
++                RESAMPLE_ONE(c)
++                RESAMPLE_ONE(d)
++                const int32x4_t sum = vpaddq_s32(vpaddq_s32(a, b), vpaddq_s32(c, d));
++                vst1_s16(dst, vrev32_s16(vqshrn_n_s32(sum, 15)));
++                dst  += 4;
++                opos += 4;
++            }
++#undef RESAMPLE_ONE
++            ipos      += pos >> 16;
++            pitch_accu = pos & 0xffff;
++        }
++    }
++#endif
++
+     while (count != 0) {
+         const int16_t* lut = RESAMPLE_LUT + ((pitch_accu & 0xfc00) >> 8);
+ 
+@@ -713,6 +942,20 @@ static unsigned int adpcm_predict_frame_4bits(struct hle_t* hle,
+     unsigned int i;
+     unsigned int rshift = (scale < 12) ? 12 - scale : 0;
+ 
++#if ALIST_NEON
++    if ((dmemi & 0xfff) + 12 <= 0x1000) {
++        uint8_t bytes[8];
++        for (i = 0; i < 8; ++i)
++            bytes[i] = *alist_u8(hle, dmemi + i);
++        const uint8x8_t   b  = vld1_u8(bytes);
++        const uint8x8x2_t n  = vzip_u8(vand_u8(b, vdup_n_u8(0xf0)), vshl_n_u8(b, 4));
++        const int16x8_t   sh = vdupq_n_s16(-(int)rshift);
++        vst1q_s16(dst    , vshlq_s16(vreinterpretq_s16_u16(vshll_n_u8(n.val[0], 8)), sh));
++        vst1q_s16(dst + 8, vshlq_s16(vreinterpretq_s16_u16(vshll_n_u8(n.val[1], 8)), sh));
++        return 8;
++    }
++#endif
++
+     for(i = 0; i < 8; ++i) {
+         uint8_t byte = *alist_u8(hle, dmemi++);
+ 
+@@ -781,6 +1024,15 @@ void alist_adpcm(
+         adpcm_compute_residuals(last_frame    , frame    , cb_entry, last_frame + 14, 8);
+         adpcm_compute_residuals(last_frame + 8, frame + 8, cb_entry, last_frame + 6 , 8);
+ 
++#if ALIST_NEON
++        if ((dmemo & 3) == 0 && (dmemo & 0xfff) + 32 <= 0x1000) {
++            int16_t* const out = (int16_t*)(hle->alist_buffer + (dmemo & 0xfff));
++            vst1q_s16(out    , vrev32q_s16(vld1q_s16(last_frame    )));
++            vst1q_s16(out + 8, vrev32q_s16(vld1q_s16(last_frame + 8)));
++            dmemo += 32;
++        }
++        else
++#endif
+         for(i = 0; i < 16; ++i, dmemo += 2)
+             *alist_s16(hle, dmemo) = last_frame[i];
+ 
+diff --git a/mupen64plus-rsp-hle/src/audio.c b/mupen64plus-rsp-hle/src/audio.c
+index fac2a10..58836fd 100644
+--- a/mupen64plus-rsp-hle/src/audio.c
++++ b/mupen64plus-rsp-hle/src/audio.c
+@@ -21,6 +21,9 @@
+ 
+ #include <assert.h>
+ #include <stddef.h>
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
+ #include <stdint.h>
+ 
+ #include "arithmetics.h"
+@@ -119,6 +122,34 @@ void adpcm_compute_residuals(int16_t* dst, const int16_t* src,
+ 
+     assert(count <= 8);
+ 
++#if defined(__aarch64__)
++    if (count == 8) {
++        const int16x8_t b1   = vld1q_s16(book1);
++        const int16x8_t b2   = vld1q_s16(book2);
++        const int16x8_t in   = vld1q_s16(src);
++        const int16x8_t zero = vdupq_n_s16(0);
++        int32x4_t lo = vshll_n_s16(vget_low_s16(in), 11);
++        int32x4_t hi = vshll_n_s16(vget_high_s16(in), 11);
++
++        lo = vmlal_n_s16(lo, vget_low_s16(b1), l1);
++        hi = vmlal_high_n_s16(hi, b1, l1);
++        lo = vmlal_n_s16(lo, vget_low_s16(b2), l2);
++        hi = vmlal_high_n_s16(hi, b2, l2);
++
++        /* every sample is added to all that follow it */
++#define FOLLOW_LO(n) { const int16x8_t b = vextq_s16(zero, b2, 7 - n); \
++        lo = vmlal_laneq_s16(lo, vget_low_s16(b), in, n); hi = vmlal_high_laneq_s16(hi, b, in, n); }
++#define FOLLOW_HI(n) { const int16x8_t b = vextq_s16(zero, b2, 7 - n); \
++        hi = vmlal_high_laneq_s16(hi, b, in, n); }
++        FOLLOW_LO(0) FOLLOW_LO(1) FOLLOW_LO(2)
++        FOLLOW_HI(3) FOLLOW_HI(4) FOLLOW_HI(5) FOLLOW_HI(6)
++#undef FOLLOW_LO
++#undef FOLLOW_HI
++        vst1q_s16(dst, vqshrn_high_n_s32(vqshrn_n_s32(lo, 11), hi, 11));
++        return;
++    }
++#endif
++
+     for(i = 0; i < count; ++i) {
+         int32_t accu = (int32_t)src[i] << 11;
+         accu += book1[i]*l1 + book2[i]*l2 + rdot(i, book2, src);

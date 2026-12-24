@@ -1,19 +1,100 @@
 # H700 core pack
 
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
-Each core is the original emulator plus one patch, with a test program that shows the gain and a script that builds it.
+Each core is the original emulator plus one patch, with a script that builds it.
 
-| Core | System | State |
+## Tested
+
+"RG35XX SP" means: played or measured from start to end on that handheld. "PC" means: a whole run on a computer only, never on
+the handheld. Nothing here has been tested on another handheld or another firmware.
+
+### Tested on an RG35XX SP
+
+| System and core | Result there | Get it |
 |---|---|---|
-| [Flycast](cores/dreamcast-flycast/README.md) | Dreamcast | [Download](downloads/h700-dreamcast-flycast-1.zip). Runs well on an RG35XX SP |
+| **Dreamcast**<br>[Flycast](cores/dreamcast-flycast/README.md) | 99 % speed in Tony Hawk 2 and 98 % in Marvel vs. Capcom 2 with a test build. No slowdown seen in them with this version, but a heavier game (Mat Hoffman's Pro BMX) still slows down | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-1.zip) |
+| **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | Score 639 before, 993 after (1000 is full speed). Part of it needs our own player | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-1.zip) |
+| **NEC PC-FX**<br>[Beetle PC-FX](cores/pcfx-beetle/README.md) | 97 to 99 % speed in every scene | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pcfx-beetle-1.zip) |
+| **Arduboy**<br>[Arduous](cores/arduboy-arduous/README.md) | Full speed with at most 21 % of one processor core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-arduboy-arduous-1.zip) |
+| **Commander X16**<br>[x16emu](cores/x16-x16emu/README.md) | 97 to 100 % speed, in the version before this one | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x16-x16emu-1.zip) |
+| **Apple II**<br>[AppleWin](cores/apple2-applewin/README.md) | 99 % speed, in the version before this one | [patch and build script only](cores/apple2-applewin/README.md) |
+| **BBC Micro**<br>[b2](cores/bbc-b2/README.md) | 100 % speed | [patch and build script only](cores/bbc-b2/README.md) |
+| **Atari Jaguar**<br>[Virtual Jaguar](cores/jaguar-virtualjaguar/README.md) | About 91 % speed, **not full speed** | [patch and build script only](cores/jaguar-virtualjaguar/README.md) |
+
+### Tested on a PC only
+
+| System and core | Result | Get it |
+|---|---|---|
+| **Dreamcast**<br>[Flycast, update 7](cores/dreamcast-flycast/update-7/README.md) | Faster in heavy scenes on a slowed down computer. Until it has run on the handheld, the version above is the one we recommend | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-2.zip) |
+| **3DO**<br>[Opera](cores/3do-opera/README.md) | By calculation 62 to 70 % of a processor core in the heavy scenes instead of 150 to 167 %. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-1.zip) |
+| **PlayStation Portable**<br>[PPSSPP](cores/psp-ppsspp/README.md) | By calculation 16 to 20 % less work | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-1.zip) |
+
+## Untested
+
+None at the moment. A finished core that couldn't be run yet would be listed here, and moves up after its first test.
+
+## Benchmark numbers
+
+All from our [Emulator benchmark ROMs](https://github.com/go-on-git-boy/emulator-benchmark-roms). Compare only numbers of the same game and version. Each core's page has the numbers
+of every scene.
+
+**Measured on the RG35XX SP** (processor at 1512 MHz, our own system):
+
+| Core | Benchmark | Original core | This core | Load of one processor core |
+|---|---|---|---|---|
+| Dreamcast, Flycast (first version) | version 1 | not measured | score **993** of 1000, 59.5 pictures a second | 41 % of one and 38 % of another |
+| Nintendo 64, Mupen64Plus-Next | version 1 | score 639, 18 to 20 pictures a second | score **993**, 29.7 of 30 pictures a second | 52 to 75 % |
+| NEC PC-FX, Beetle PC-FX | version 2 | not measured | **97 to 99 %** speed | 57 to 95 % |
+| Arduboy, Arduous | version 1 | not measured | **99 %** speed | at most 21 % |
+| Commander X16, x16emu | version 1 | not measured | **97 to 100 %** speed | 49 to 99 % |
+| Apple II, AppleWin | version 1 | not measured | **99 %** speed | 53 to 55 % |
+| BBC Micro, b2 | version 1 | not measured | **100 %** speed | 51 to 56 % |
+| Atari Jaguar, Virtual Jaguar | version 2 | not measured | **about 91 %** speed | 68 to 99 % |
+| PlayStation Portable, PPSSPP | version 1 | score 995 | not run there yet | |
+
+**Only calculated,** with a model of the handheld's processor. This shows how much less work a core has. The real load was up to about
+three times as high, so these numbers don't tell if a game runs at full speed.
+
+| Core | Benchmark | Original core, share of one processor core | This core |
+|---|---|---|---|
+| 3DO, Opera | version 1 | 71 to 167 % | 30 to 70 % |
+| PlayStation Portable, PPSSPP | version 1 | 100 parts of work | 80 to 84 parts |
+| NEC PC-FX, Beetle PC-FX | version 1 | 87 to 100 % | 63 to 77 % |
+| Arduboy, Arduous | version 1 | 78 to 161 % | 9 to 17 % |
+| Commander X16, x16emu | version 1 | 143 to 266 % | 27 to 65 % |
+| Apple II, AppleWin | version 1 | 44 % | 17 % |
+| BBC Micro, b2 | version 1 | 94 % | 38 to 43 % |
+| Atari Jaguar, Virtual Jaguar | version 1 | 164 to 475 % | 58 to 72 % |
+
+Dreamcast update 7 was measured in another way, see [its page](cores/dreamcast-flycast/update-7/README.md).
+
+## Core information
+
+"Original" is the exact version of the original source that the patch belongs to.
+
+| Core | Original | License | BIOS | Needs OpenGL ES | Download |
+|---|---|---|---|---|---|
+| Dreamcast, Flycast | [6c97987](https://github.com/flyinghead/flycast) | GPL-2.0 | not needed | 3 | 4.4 MB |
+| Nintendo 64, Mupen64Plus-Next | [8623e49](https://github.com/libretro/mupen64plus-libretro-nx) | GPL-2.0-or-later | not needed | 3 | 1.6 MB |
+| NEC PC-FX, Beetle PC-FX | [c1650ba](https://github.com/libretro/beetle-pcfx-libretro) | GPL-2.0-or-later | `pcfx.rom` | no | 0.6 MB |
+| Arduboy, Arduous | [831b83e](https://github.com/libretro/arduous) | GPL-3.0 | not needed | no | 0.2 MB |
+| Commander X16, x16emu | [9b49298](https://github.com/WizzardSK/x16emu-libretro) | BSD-2-Clause | `rom.bin` | no | 0.3 MB |
+| Apple II, AppleWin | [21727fe](https://github.com/audetto/AppleWin) | GPL-2.0-or-later | inside | no | build it yourself |
+| BBC Micro, b2 | [13a9eb9](https://github.com/zoltanvb/b2-libretro) | GPL-3.0 | inside | no | build it yourself |
+| Atari Jaguar, Virtual Jaguar | [972d654](https://github.com/libretro/virtualjaguar-libretro) | GPL-3.0 | inside | no | build it yourself |
+| 3DO, Opera | [ad9d717](https://github.com/libretro/opera-libretro) | FreeDO license, no commercial use | not needed for our benchmark | no | 0.4 MB |
+| PlayStation Portable, PPSSPP | [facf1f4](https://github.com/hrydgard/ppsspp) | GPL-2.0-or-later, with a part under GPL-3.0-or-later (libkirk) | not needed, but PPSSPP's data files | 2 or 3 | 8.2 MB |
+
+---
+
+Most results come from our [Emulator benchmark ROMs](https://github.com/go-on-git-boy/emulator-benchmark-roms), free test games that play
+the same on every run. **No games and no BIOS files are included**, and you can't get them here. Apple II, BBC Micro and Jaguar have no
+finished core here, because it would contain system programs of Apple, Acorn and Atari. Check sums of the downloads:
+[SHA256SUMS.txt](downloads/SHA256SUMS.txt).
 
 [<img src="cores/dreamcast-flycast/benchmark/fight-test.png" width="640" alt="Two pictures of the Fight Test, the test program for the Dreamcast core">](cores/dreamcast-flycast/README.md)
 
 The Fight Test, our own test program for the Dreamcast core. It is not a game.
-
-More cores follow once each of them has been played on a handheld.
-
-**Download:** [Dreamcast core](downloads/h700-dreamcast-flycast-1.zip) (choose "Download raw file" on that page). **No games and no BIOS files are included**, and you can't get them here.
 
 ## Which handhelds
 
@@ -23,8 +104,8 @@ The original RG35XX of 2022 has another chip and can't use these cores.
 
 ## Which firmwares
 
-The cores are ordinary 64-bit libretro cores. They need glibc 2.27 or newer and, for 3D systems, OpenGL ES 3 through the
-program that runs them.
+The cores are ordinary 64-bit libretro cores. They need glibc 2.27 or newer and, for Dreamcast, Nintendo 64 and PSP, OpenGL ES 3 through
+the program that runs them.
 
 | Firmware | Runs the cores with | Tested on a handheld |
 |---|---|---|
@@ -44,8 +125,8 @@ how it runs.
 On Debian or Ubuntu:
 
 ```sh
-sudo apt install git cmake ninja-build python3-venv binutils-aarch64-linux-gnu libgles-dev libegl-dev
-./cores/dreamcast-flycast/build.sh     # result in out/
+sudo apt install git make cmake ninja-build xxd python3-venv binutils-aarch64-linux-gnu libgles-dev libegl-dev
+./cores/dreamcast-flycast/build.sh     # or another core's folder, result in out/
 ```
 
 The scripts download the compiler and the exact version of the original source.
@@ -55,7 +136,8 @@ The scripts download the compiler and the exact version of the original source.
 This pack is free. We make no money with it, and nobody should.
 
 Every core keeps the license of the original emulator, and our changes to it are under the same license. The text is in
-each core's folder. Flycast's license (GPL) lets anyone pass copies on, even for money, and doesn't allow us to forbid that.
+each core's folder. Most of them (GPL and BSD) let anyone pass copies on, even for money, and don't allow us to forbid that. **The
+3DO core is the exception: its license forbids every commercial use.**
 The build scripts in `scripts/` belong to the source of the cores, so they stay under a license that fits all of them, the
 [MIT license](scripts/LICENSE). Our own test programs, such as the Fight Test, are free for any noncommercial use and not for
 sale: [PolyForm Noncommercial 1.0.0](cores/dreamcast-flycast/benchmark/LICENSE).
@@ -65,9 +147,10 @@ sale: [PolyForm Noncommercial 1.0.0](cores/dreamcast-flycast/benchmark/LICENSE).
 We are happy to see our work come along with a console or a game, also with one that is sold, as long as nobody is charged extra
 for our work. What that means for each part:
 
-- **Cores:** each core's own license decides, and we can't change it. The Dreamcast core may be bundled under the GPL, if its
-  license text and its source, with our changes, come along or are offered as the GPL asks. Some emulators, such as Snes9x,
-  forbid commercial use. If a core like that joins this pack, its page will say so.
+- **Cores:** each core's own license decides, and we can't change it. The cores under the GPL may be bundled, if the
+  license text and the source, with our changes, come along or are offered as the GPL asks. The X16 core (BSD) needs only its
+  license text. **The 3DO core may not be bundled with anything that is sold.** For Apple II, BBC Micro and Jaguar, a core that
+  you build contains system programs of others, and we can't allow you to pass those on.
 - **Our test programs:** allowed by an [extra permission](cores/dreamcast-flycast/benchmark/BUNDLING.md).
 
-This project isn't connected to Anbernic, Allwinner, Sega, or the makers of the firmwares and emulators named here.
+This project isn't connected to Anbernic, Allwinner, Sega, Nintendo, Sony, NEC, Apple, Acorn, Atari, or the makers of the firmwares and emulators named here.

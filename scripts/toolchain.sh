@@ -1,6 +1,7 @@
 # Cross compiler for all cores: Zig 0.13.0 (clang 18), aarch64 Linux, glibc 2.27 or newer, Cortex-A53.
-# Sourced by the build scripts. Sets TC (a folder with cc, c++, ar, ranlib and a CMake toolchain file).
+# Sourced by the build scripts. Sets TC (a folder with cc, c++, plain-cc, plain-c++, ar, ranlib, and CMake files for both, toolchain.cmake and plain.cmake).
 set -e
+shopt -s extglob
 WORK=${WORK:-$PWD/build}
 mkdir -p "$WORK"; WORK=$(cd "$WORK" && pwd)
 TC=$WORK/toolchain
@@ -16,6 +17,15 @@ if [ ! -x "$TC/cc" ]; then
 	printf '#!/bin/sh\nexec %s ar "$@"\n' "$ZIG" > "$TC/ar"
 	printf '#!/bin/sh\nexec %s ranlib "$@"\n' "$ZIG" > "$TC/ranlib"
 	chmod +x "$TC/cc" "$TC/c++" "$TC/ar" "$TC/ranlib"
+	# plain-cc and plain-c++ leave out options that a makefile has for other compilers or processors
+	for c in cc c++; do cat > "$TC/plain-$c" <<-T
+	#!/bin/bash
+	a=(); for x in "\$@"; do case "\$x" in
+	-mcpu=*|-mtune=*|-march=*|-mvectorize-with-neon-quad|-ftree-vectorizer-verbose=*|-Wl,-Map*|-Wno-discarded-qualifiers) ;;
+	*) a+=("\$x") ;; esac; done
+	exec "$TC/$c" -w "\${a[@]}"
+	T
+	chmod +x "$TC/plain-$c"; done
 	# The OpenGL ES headers are the same for every processor (Debian/Ubuntu: libgles-dev, libegl-dev)
 	for d in GLES2 GLES3 EGL KHR; do cp -r "/usr/include/$d" "$TC/include/"; done
 	cat > "$TC/toolchain.cmake" <<-T
@@ -31,6 +41,7 @@ if [ ! -x "$TC/cc" ]; then
 	set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 	set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 	T
+	sed "s,$TC/c,$TC/plain-c," "$TC/toolchain.cmake" > "$TC/plain.cmake"
 	"$TC/cc" -O2 -fPIC -c "$HERE/dso.c" -o "$TC/dso.o"
 fi
 
@@ -42,6 +53,14 @@ fetch() {
 	git -C "$1" apply "$4"
 }
 
+# gl_standins: libGLESv2 and libEGL in $WORK/gl, only for linking. On the handheld the firmware's own ones are used.
+gl_standins() {
+	mkdir -p "$WORK/gl"
+	names() { grep -hoE "\\b$1[A-Z][A-Za-z0-9]+\\b" "${@:2}" | sort -u | sed 's/.*/void &(void) {}/'; }
+	names gl "$TC"/include/GLES3/gl3*.h | "$TC/cc" -shared -nostdlib -fPIC -w -x c - -Wl,-soname,libGLESv2.so.2 -o "$WORK/gl/libGLESv2.so"
+	names egl "$TC"/include/EGL/egl.h | "$TC/cc" -shared -nostdlib -fPIC -w -x c - -Wl,-soname,libEGL.so.1 -o "$WORK/gl/libEGL.so"
+}
+
 # finish LIBRARY OUTPUT: strips, and checks what a core needs from the system
 finish() {
 	mkdir -p "$(dirname "$2")"
@@ -49,6 +68,8 @@ finish() {
 	need=$(readelf -d "$2" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p' | tr '\n' ' ')
 	glibc=$(readelf -V "$2" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
 	echo "$2: needs $need, $glibc"
+	# GL_LINKED: a core that takes the system's OpenGL ES itself, all others get it from the program that runs them
+	[ -n "$GL_LINKED" ] && need=${need//lib@(EGL.so.1|GLESv2.so.2)/}
 	case "$need" in *mali*|*EGL*|*GLES*) echo "must not be linked to a graphics driver" >&2; exit 1;; esac
 	[ "$(printf '%s\nGLIBC_2.27\n' "$glibc" | sort -V | tail -1)" = GLIBC_2.27 ] || { echo "needs a too new glibc" >&2; exit 1; }
 	! grep -aqE '/(home|root|tmp/(fc|w))/' "$2" || { echo "has paths of the build computer in it" >&2; exit 1; }

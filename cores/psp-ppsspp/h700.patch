@@ -1,0 +1,355 @@
+diff --git a/Core/HW/SasAudio.cpp b/Core/HW/SasAudio.cpp
+index 0111d667e..2584304ca 100644
+--- a/Core/HW/SasAudio.cpp
++++ b/Core/HW/SasAudio.cpp
+@@ -28,6 +28,10 @@
+ #include "Core/System.h"
+ #include "SasAudio.h"
+ 
++#if PPSSPP_ARCH(ARM_NEON)
++#include <arm_neon.h>
++#endif
++
+ static const u8 f[16][2] = {
+ 	{   0,   0 },
+ 	{  60,   0 },
+@@ -633,7 +637,41 @@ void SasInstance::MixVoice(SasVoice &voice) {
+ 		}
+ 
+ 		const bool needsInterp = voicePitch != PSP_SAS_PITCH_BASE || (sampleFrac & PSP_SAS_PITCH_MASK) != 0;
+-		for (int i = delay; i < grainSize; i++) {
++		int heights[PSP_SAS_MAX_GRAIN];
++		voice.envelope.Fill(heights + delay, grainSize - delay);
++		int i = delay;
++#if PPSSPP_ARCH(ARM_NEON) && PPSSPP_ARCH(ARM64)
++		// The same as below, four samples at a time.
++		const int32_t firstFracs[4] = { 0, voicePitch, voicePitch * 2, voicePitch * 3 };
++		const int32x4_t fracSteps = vld1q_s32(firstFracs);
++		const int32x4_t fracMask = vdupq_n_s32(PSP_SAS_PITCH_MASK);
++		for (; i + 4 <= grainSize; i += 4) {
++			const int32x4_t f = vandq_s32(vaddq_s32(vdupq_n_s32((int32_t)sampleFrac), fracSteps), fracMask);
++			// Each lane gets a sample and the one after it.
++			int32x4_t pairs = vld1q_dup_s32((const int32_t *)(mixTemp_ + (sampleFrac >> PSP_SAS_PITCH_BASE_SHIFT)));
++			sampleFrac += voicePitch;
++			pairs = vld1q_lane_s32((const int32_t *)(mixTemp_ + (sampleFrac >> PSP_SAS_PITCH_BASE_SHIFT)), pairs, 1);
++			sampleFrac += voicePitch;
++			pairs = vld1q_lane_s32((const int32_t *)(mixTemp_ + (sampleFrac >> PSP_SAS_PITCH_BASE_SHIFT)), pairs, 2);
++			sampleFrac += voicePitch;
++			pairs = vld1q_lane_s32((const int32_t *)(mixTemp_ + (sampleFrac >> PSP_SAS_PITCH_BASE_SHIFT)), pairs, 3);
++			sampleFrac += voicePitch;
++			const int32x4_t s0 = vshrq_n_s32(vshlq_n_s32(pairs, 16), 16);
++			const int32x4_t s1 = vshrq_n_s32(pairs, 16);
++			int32x4_t sample = vsubq_s32(s0, vshrq_n_s32(vmulq_s32(vsubq_s32(s0, s1), f), PSP_SAS_PITCH_BASE_SHIFT));
++			sample = vrshrq_n_s32(vmulq_s32(sample, vld1q_s32(heights + i)), 15);
++
++			int32x4x2_t mix = vld2q_s32(mixBuffer + i * 2);
++			mix.val[0] = vsraq_n_s32(mix.val[0], vmulq_n_s32(sample, voice.volumeLeft), 12);
++			mix.val[1] = vsraq_n_s32(mix.val[1], vmulq_n_s32(sample, voice.volumeRight), 12);
++			vst2q_s32(mixBuffer + i * 2, mix);
++			int32x4x2_t send = vld2q_s32(sendBuffer + i * 2);
++			send.val[0] = vsraq_n_s32(send.val[0], vmulq_n_s32(sample, voice.effectLeft), 12);
++			send.val[1] = vsraq_n_s32(send.val[1], vmulq_n_s32(sample, voice.effectRight), 12);
++			vst2q_s32(sendBuffer + i * 2, send);
++		}
++#endif
++		for (; i < grainSize; i++) {
+ 			const int16_t *s = mixTemp_ + (sampleFrac >> PSP_SAS_PITCH_BASE_SHIFT);
+ 
+ 			// Two-tap linear interpolation. The hardware does the same, unlike the PSX there's no bicubic lookup table etc.
+@@ -644,13 +682,7 @@ void SasInstance::MixVoice(SasVoice &voice) {
+ 			}
+ 			sampleFrac += voicePitch;
+ 
+-			// The maximum envelope height (PSP_SAS_ENVELOPE_HEIGHT_MAX) is (1 << 30) - 1.
+-			// Reduce it to 14 bits, by shifting off 15.  Round up by adding (1 << 14) first.
+-			// A fast decay can leave the height below zero for a sample, as the switch to sustain
+-			// doesn't reset it. Don't let that invert the waveform into a full-scale click.
+-			int envelopeValue = std::max(voice.envelope.GetHeight(), 0);
+-			voice.envelope.Step();
+-			envelopeValue = (envelopeValue + (1 << 14)) >> 15;
++			const int envelopeValue = heights[i];
+ 
+ 			// We just scale by the envelope before we scale by volumes.
+ 			// Again, we round up by adding (1 << 14) first (*after* multiplying.)
+@@ -1072,6 +1104,86 @@ inline void ADSREnvelope::Step() {
+ 	}
+ }
+ 
++// The maximum envelope height (PSP_SAS_ENVELOPE_HEIGHT_MAX) is (1 << 30) - 1.
++// Reduce it to 14 bits, by shifting off 15.  Round up by adding (1 << 14) first.
++// A fast decay can leave the height below zero for a sample, as the switch to sustain
++// doesn't reset it. Don't let that invert the waveform into a full-scale click.
++static inline int MixHeight(s64 height) {
++	const int h = (int)(height > (s64)PSP_SAS_ENVELOPE_HEIGHT_MAX ? PSP_SAS_ENVELOPE_HEIGHT_MAX : height);
++	return (std::max(h, 0) + (1 << 14)) >> 15;
++}
++
++// Stays in one state for as long as it lasts. The curve and the state are looked up once, not for every sample.
++template <typename Done, typename Next>
++int ADSREnvelope::Walk(int *heights, int i, int n, int type, int rate, Done done, Next next) {
++	s64 h = height_;
++	auto run = [&](auto step) {
++		while (i < n) {
++			heights[i++] = MixHeight(h);
++			h = step(h);
++			if (done(h)) {
++				height_ = h;
++				next();
++				return;
++			}
++		}
++		height_ = h;
++	};
++	switch (type) {
++	case PSP_SAS_ADSR_CURVE_MODE_LINEAR_INCREASE:
++	case PSP_SAS_ADSR_CURVE_MODE_LINEAR_DECREASE:
++	{
++		const s64 delta = type == PSP_SAS_ADSR_CURVE_MODE_LINEAR_INCREASE ? (s64)rate : -(s64)rate;
++		if (delta == 0 && !done(h)) {
++			// Held.
++			const int value = MixHeight(h);
++			while (i < n)
++				heights[i++] = value;
++		} else {
++			run([delta](s64 v) { return v + delta; });
++		}
++		break;
++	}
++	case PSP_SAS_ADSR_CURVE_MODE_EXPONENT_DECREASE:
++		run([rate](s64 v) {
++			s64 expDelta = v - PSP_SAS_ENVELOPE_HEIGHT_MAX;
++			expDelta += (-expDelta * rate) >> 32;
++			return (s64)(expDelta + PSP_SAS_ENVELOPE_HEIGHT_MAX - (rate + 3UL) / 4UL);
++		});
++		break;
++	default:
++		// The rare ones.
++		heights[i++] = MixHeight(h);
++		Step();
++		break;
++	}
++	return i;
++}
++
++void ADSREnvelope::Fill(int *heights, int n) {
++	int i = 0;
++	while (i < n) {
++		switch (state_) {
++		case STATE_ATTACK:
++			i = Walk(heights, i, n, attackType, attackRate, [](s64 h) { return h >= PSP_SAS_ENVELOPE_HEIGHT_MAX || h < 0; }, [this] { SetState(STATE_DECAY); });
++			break;
++		case STATE_DECAY:
++			i = Walk(heights, i, n, decayType, decayRate, [level = (s64)sustainLevel](s64 h) { return h < level; }, [this] { SetState(STATE_SUSTAIN); });
++			break;
++		case STATE_SUSTAIN:
++			i = Walk(heights, i, n, sustainType, sustainRate, [](s64 h) { return h <= 0; }, [this] { height_ = 0; SetState(STATE_RELEASE); });
++			break;
++		case STATE_RELEASE:
++			i = Walk(heights, i, n, releaseType, releaseRate, [](s64 h) { return h <= 0; }, [this] { height_ = 0; SetState(STATE_OFF); });
++			break;
++		default:
++			heights[i++] = MixHeight(height_);
++			Step();
++			break;
++		}
++	}
++}
++
+ void ADSREnvelope::KeyOn() {
+ 	SetState(STATE_KEYON);
+ }
+diff --git a/Core/HW/SasAudio.h b/Core/HW/SasAudio.h
+index 01a558075..29e22f377 100644
+--- a/Core/HW/SasAudio.h
++++ b/Core/HW/SasAudio.h
+@@ -173,6 +173,8 @@ class ADSREnvelope {
+ 	void End();
+ 
+ 	inline void Step();
++	// The next n heights as MixVoice wants them (15 bits), one step after each.
++	void Fill(int *heights, int n);
+ 
+ 	int GetHeight() const {
+ 		return (int)(height_ > (s64)PSP_SAS_ENVELOPE_HEIGHT_MAX ? PSP_SAS_ENVELOPE_HEIGHT_MAX : height_);
+@@ -198,6 +200,8 @@ class ADSREnvelope {
+ 	SasADSRCurveMode releaseType = PSP_SAS_ADSR_CURVE_MODE_LINEAR_DECREASE;
+ 
+ private:
++	template <typename Done, typename Next>
++	int Walk(int *heights, int i, int n, int type, int rate, Done done, Next next);
+ 	// Actual PSP values.
+ 	enum ADSRState {
+ 		// Okay, this one isn't a real value but it might be.
+diff --git a/Core/MIPS/ARM64/Arm64IRAsm.cpp b/Core/MIPS/ARM64/Arm64IRAsm.cpp
+index 55731c4e9..4d73ca3cb 100644
+--- a/Core/MIPS/ARM64/Arm64IRAsm.cpp
++++ b/Core/MIPS/ARM64/Arm64IRAsm.cpp
+@@ -232,15 +232,17 @@ void Arm64JitBackend::GenerateFixedCode(MIPSState *mipsState) {
+ 				BR(SCRATCH1_64);
+ 			SetJumpTarget(skipJump);
+ 
+-			// No block found, let's jit.  We don't need to save static regs, they're all callee saved.
++			// No block found, let's jit.  Some static regs are not callee saved.
+ 			// A replacement hook's block shadow entry jumps here too (GetBlockShadowHookValue()). JitAt
+ 			// replaces it with the new block's entry, and destroying that block puts the hook value back.
+ 			hooks_.blockShadowHook = GetCodePtr();
++			SaveStaticRegisters();
+ 			RestoreRoundingMode(true);
+ 			WriteDebugProfilerStatus(IRProfilerStatus::COMPILING);
+ 			QuickCallFunctionR(SCRATCH1_64, &MIPSComp::JitAt, CTXREG);
+ 			WriteDebugProfilerStatus(IRProfilerStatus::IN_JIT);
+ 			ApplyRoundingMode(true);
++			LoadStaticRegisters();
+ 
+ 			// Dispatch again, through the coreState check: JitAt stops the core on a bad pc.
+ 			B(dispatcherCheckCoreState_);
+diff --git a/Core/MIPS/ARM64/Arm64IRCompFPU.cpp b/Core/MIPS/ARM64/Arm64IRCompFPU.cpp
+index b71363a07..5edf7ae6c 100644
+--- a/Core/MIPS/ARM64/Arm64IRCompFPU.cpp
++++ b/Core/MIPS/ARM64/Arm64IRCompFPU.cpp
+@@ -530,7 +530,9 @@ void Arm64JitBackend::CompIR_FSpecial(IRInst inst) {
+ 			int offset = offsetof(MIPSState, f) + inst.src1 * 4;
+ 			fp_.LDR(32, INDEX_UNSIGNED, S0, CTXREG, offset);
+ 		}
++		regs_.EmitVolatileStaticRegisters(true);
+ 		QuickCallFunction(SCRATCH2_64, func);
++		regs_.EmitVolatileStaticRegisters(false);
+ 
+ 		regs_.MapFPR(inst.dest, MIPSMap::NOINIT);
+ 		// If it's already F10, we're done - MapReg doesn't actually overwrite the reg in that case.
+@@ -591,7 +593,9 @@ void Arm64JitBackend::CompIR_FSpecial(IRInst inst) {
+ 		} else {
+ 			fp_.LDR(32, INDEX_UNSIGNED, S0, CTXREG, offsetof(MIPSState, f) + inst.src1 * 4);
+ 		}
++		regs_.EmitVolatileStaticRegisters(true);
+ 		QuickCallFunction(SCRATCH2_64, &vfpu_sincos_packed);
++		regs_.EmitVolatileStaticRegisters(false);
+ 		regs_.MapVec2(inst.dest, MIPSMap::NOINIT);
+ 		fp_.FMOV(regs_.FD(inst.dest), D0);
+ 		WriteDebugProfilerStatus(IRProfilerStatus::IN_JIT);
+diff --git a/Core/MIPS/ARM64/Arm64IRCompSystem.cpp b/Core/MIPS/ARM64/Arm64IRCompSystem.cpp
+index af74f3639..1367c04a4 100644
+--- a/Core/MIPS/ARM64/Arm64IRCompSystem.cpp
++++ b/Core/MIPS/ARM64/Arm64IRCompSystem.cpp
+@@ -92,7 +92,9 @@ void Arm64JitBackend::CompIR_Breakpoint(IRInst inst) {
+ 		FlushAll();
+ 		// Note: the constant could be a delay slot.
+ 		MOVI2R(W0, inst.constant);
++		regs_.EmitVolatileStaticRegisters(true);
+ 		QuickCallFunction(SCRATCH2_64, &IRRunBreakpoint);
++		regs_.EmitVolatileStaticRegisters(false);
+ 
+ 		ptrdiff_t distance = dispatcherCheckCoreState_ - GetCodePointer();
+ 		if (distance >= -0x100000 && distance < 0x100000) {
+@@ -128,7 +130,9 @@ void Arm64JitBackend::CompIR_Breakpoint(IRInst inst) {
+ 
+ 				MOVI2R(W0, checkedPC);
+ 				MOVI2R(W1, iaddr);
++				regs_.EmitVolatileStaticRegisters(true);
+ 				QuickCallFunction(SCRATCH2_64, &IRRunMemCheck);
++				regs_.EmitVolatileStaticRegisters(false);
+ 
+ 				ptrdiff_t distance = dispatcherCheckCoreState_ - GetCodePointer();
+ 				if (distance >= -0x100000 && distance < 0x100000) {
+@@ -183,7 +187,9 @@ void Arm64JitBackend::CompIR_Breakpoint(IRInst inst) {
+ 
+ 			MOVI2R(W0, checkedPC);
+ 			MOV(W1, SCRATCH1);
++			regs_.EmitVolatileStaticRegisters(true);
+ 			QuickCallFunction(SCRATCH2_64, &IRRunMemCheck);
++			regs_.EmitVolatileStaticRegisters(false);
+ 
+ 			ptrdiff_t distance = dispatcherCheckCoreState_ - GetCodePointer();
+ 			if (distance >= -0x100000 && distance < 0x100000) {
+@@ -445,7 +451,9 @@ void Arm64JitBackend::CompIR_ValidateAddress(IRInst inst) {
+ 	MOVI2R(W1, alignment);
+ 	MOVI2R(W2, isWrite ? 1 : 0);
+ 	MOVP2R(X3, mips_);
++	regs_.EmitVolatileStaticRegisters(true);
+ 	QuickCallFunction(SCRATCH2, &ReportBadAddress);
++	regs_.EmitVolatileStaticRegisters(false);
+ 	// Nonzero when the core stopped. Otherwise the access was ignored, and goes ahead as with fast
+ 	// memory: returning to the dispatcher here would only run the block again, into the same access.
+ 	FixupBranch ignored = CBZ(W0);
+diff --git a/Core/MIPS/ARM64/Arm64IRRegCache.cpp b/Core/MIPS/ARM64/Arm64IRRegCache.cpp
+index 8c74b8cc6..7e6929b9b 100644
+--- a/Core/MIPS/ARM64/Arm64IRRegCache.cpp
++++ b/Core/MIPS/ARM64/Arm64IRRegCache.cpp
+@@ -59,7 +59,7 @@ const int *Arm64IRRegCache::GetAllocationOrder(MIPSLoc type, MIPSMap flags, int
+ 			W19, W20, W21, W22, W23, W24, W0, W1, W2, W3, W4, W5, W6, W7, W8, W9, W10, W11, W12, W13, W14, W15,
+ 		};
+ 		static const int allocationOrderStaticAlloc[] = {
+-			W0, W1, W2, W3, W4, W5, W6, W7, W8, W9, W10, W11, W12, W13, W14, W15,
++			W0, W1, W2, W3, W4, W5, W6, W7, W14, W15,
+ 		};
+ 
+ 		if (jo_->useStaticAlloc) {
+@@ -101,6 +101,13 @@ const Arm64IRRegCache::StaticAllocation *Arm64IRRegCache::GetStaticAllocations(i
+ 		{ MIPS_REG_A0, W22, MIPSLoc::REG },
+ 		{ MIPS_REG_A1, W23, MIPSLoc::REG },
+ 		{ MIPS_REG_RA, W24, MIPSLoc::REG },
++		// These are not callee-saved, so calls out of blocks have to keep them, see FlushBeforeCall().
++		{ MIPS_REG_A2, W8, MIPSLoc::REG },
++		{ MIPS_REG_A3, W9, MIPSLoc::REG },
++		{ MIPS_REG_T0, W10, MIPSLoc::REG },
++		{ MIPS_REG_T1, W11, MIPSLoc::REG },
++		{ MIPS_REG_T2, W12, MIPSLoc::REG },
++		{ MIPS_REG_T3, W13, MIPSLoc::REG },
+ 	};
+ 
+ 	if (jo_->useStaticAlloc) {
+@@ -147,6 +154,28 @@ void Arm64IRRegCache::EmitSaveStaticRegisters() {
+ 	}
+ }
+ 
++void Arm64IRRegCache::EmitVolatileStaticRegisters(bool save) {
++	int count = 0;
++	const StaticAllocation *allocs = GetStaticAllocations(count);
++	for (int i = 0; i < count; ++i) {
++		if (FromNativeReg(allocs[i].nr) >= W19)
++			continue;
++		_assert_(!allocs[i].pointerified);
++		int offset = GetMipsRegOffset(allocs[i].mr);
++		if (i + 1 < count && allocs[i].mr == allocs[i + 1].mr - 1) {
++			if (save)
++				emit_->STP(INDEX_SIGNED, FromNativeReg(allocs[i].nr), FromNativeReg(allocs[i + 1].nr), CTXREG, offset);
++			else
++				emit_->LDP(INDEX_SIGNED, FromNativeReg(allocs[i].nr), FromNativeReg(allocs[i + 1].nr), CTXREG, offset);
++			++i;
++		} else if (save) {
++			emit_->STR(INDEX_UNSIGNED, FromNativeReg(allocs[i].nr), CTXREG, offset);
++		} else {
++			emit_->LDR(INDEX_UNSIGNED, FromNativeReg(allocs[i].nr), CTXREG, offset);
++		}
++	}
++}
++
+ void Arm64IRRegCache::FlushHostRegs(std::initializer_list<ARM64Reg> regs) {
+ 	for (ARM64Reg r : regs) {
+ 		if (IsVector(r))
+@@ -220,7 +249,11 @@ void Arm64IRRegCache::FlushBeforeCall() {
+ 	
+ 	// Alright, now go through any that didn't get flushed with STP.
+ 	for (int i = 0; i < 19; ++i) {
+-		FlushNativeReg(GPRToNativeReg(ARM64Reg(W0 + i)));
++		const IRNativeReg nreg = GPRToNativeReg(ARM64Reg(W0 + i));
++		// The caller keeps the static ones with EmitVolatileStaticRegisters(), they stay mapped.
++		if (nr[nreg].mipsReg != IRREG_INVALID && mr[nr[nreg].mipsReg].isStatic)
++			continue;
++		FlushNativeReg(nreg);
+ 	}
+ 	FlushNativeReg(GPRToNativeReg(W30));
+ 
+diff --git a/Core/MIPS/ARM64/Arm64IRRegCache.h b/Core/MIPS/ARM64/Arm64IRRegCache.h
+index a2dd8d271..df5762e3e 100644
+--- a/Core/MIPS/ARM64/Arm64IRRegCache.h
++++ b/Core/MIPS/ARM64/Arm64IRRegCache.h
+@@ -87,6 +87,8 @@ class Arm64IRRegCache : public IRNativeRegCacheBase {
+ 	// These are called once on startup to generate functions, that you should then call.
+ 	void EmitLoadStaticRegisters();
+ 	void EmitSaveStaticRegisters();
++	// Around calls that otherwise leave the static registers alone: only those a call may change.
++	void EmitVolatileStaticRegisters(bool save);
+ 
+ protected:
+ 	const StaticAllocation *GetStaticAllocations(int &count) const override;

@@ -1,0 +1,25 @@
+display_name = "Arduboy (Arduous for H700)"
+authors = "James Roeder|go-on-git-boy"
+supported_extensions = "hex"
+corename = "Arduous"
+license = "GPLv3"
+permissions = ""
+display_version = "h700-1"
+categories = "Emulator"
+
+manufacturer = "Arduboy"
+systemname = "Arduboy"
+systemid = "arduboy"
+
+supports_no_game = "false"
+database = "Arduboy Inc - Arduboy"
+savestate = "false"
+cheats = "false"
+core_options = "false"
+disk_control = "false"
+needs_fullpath = "false"
+is_experimental = "false"
+
+firmware_count = 0
+
+description = "Arduous with changes that make it faster on handhelds with the Allwinner H700 chip."

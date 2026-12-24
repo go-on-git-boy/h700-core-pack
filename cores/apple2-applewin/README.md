@@ -1,0 +1,50 @@
+# Apple II: AppleWin for the H700
+
+[AppleWin](https://github.com/audetto/AppleWin) by the AppleWin team and audetto, at commit
+`21727fe017b629d21245af9ac150ab233c97b133`, plus [h700.patch](h700.patch).
+
+**There is no finished core to download.** The original source and every finished core of it contain system programs that belong to Apple. So we publish only our changes. If you build the core, the result contains those programs and may not be passed on.
+
+**Tested on: RG35XX SP**
+
+## Results
+
+[Apple II Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/apple2), version 1, on the handheld: **99 % speed**, with 53 to 55 % of one processor core, and the right check number (`B87920E0`).
+
+| Scene | Pictures a second in the computer's own time |
+|---|---|
+| FLIGHT | 3.4 |
+| RACE | 5.7 |
+| CROWD | 7.5 |
+| BATTLE | 8.2 |
+
+The few pictures are what an Apple II can draw. The original core wasn't measured on the handheld. **By calculation,** it needs 44 % of a processor core, and this one 17 %. The measured load was much higher than that. The benchmark's version 2, which is harder, hasn't been run on the handheld yet.
+
+The handheld ran the version before this one. This one only writes far fewer log lines and no longer crashes when it is closed. It has only run on a computer.
+
+A clean build of what is here ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `46D6DE63`.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+## What was changed
+
+- **Picture:** the calculation of the television colours is faster.
+- **Sound:** a speech chip that isn't used costs nothing any more.
+- **Two faults fixed:** about 120 useless log lines a second, and a crash when the core is closed.
+
+## Install in RetroArch
+
+Build it as below, and copy the result from `out/` to the folder of RetroArch's cores. Make a backup of the core that is there.
+
+No other file is needed.
+
+## Build
+
+`./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/applewin_libretro.so`.
+What it needs is on the [main page](../../README.md#build).
+
+## License
+
+The core and our changes to it: GPL-2.0-or-later ([text](LICENSE)).
+
+This isn't a release by the makers of AppleWin. Please don't report problems with it to them.

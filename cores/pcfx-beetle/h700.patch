@@ -1,0 +1,1039 @@
+diff --git a/libretro.cpp b/libretro.cpp
+index f45fe09..56fc13d 100644
+--- a/libretro.cpp
++++ b/libretro.cpp
+@@ -981,7 +981,7 @@ static void disc_init(void)
+ 
+ static void check_system_specs(void)
+ {
+-   unsigned level = 15;
++   uint64_t level = 15; // some players write 8 bytes here
+    environ_cb(RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL, &level);
+ }
+ 
+@@ -1473,8 +1473,21 @@ void update_geometry(unsigned width, unsigned height)
+    environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &system_av_info);
+ }
+ 
++// Some players carry on after a game that could not be loaded, for example
++// without pcfx.rom.
++static bool nothing_loaded(void)
++{
++   return !fx_vdc_chips[0] || !surf.pixels;
++}
++
+ void retro_run(void)
+ {
++   if (nothing_loaded())
++   {
++      input_poll_cb();
++      return;
++   }
++
+    input_poll_cb();
+ 
+    update_input();
+@@ -1667,6 +1680,9 @@ void retro_set_video_refresh(retro_video_refresh_t cb)
+ 
+ size_t retro_serialize_size(void)
+ {
++   if (nothing_loaded())
++      return 0;
++
+    StateMem st;
+ 
+    st.data           = NULL;
+@@ -1684,6 +1700,9 @@ size_t retro_serialize_size(void)
+ 
+ bool retro_serialize(void *data, size_t size)
+ {
++   if (nothing_loaded())
++      return false;
++
+    StateMem st;
+    bool ret          = false;
+    uint8_t *_dat     = (uint8_t*)malloc(size);
+@@ -1706,6 +1725,9 @@ bool retro_serialize(void *data, size_t size)
+ 
+ bool retro_unserialize(const void *data, size_t size)
+ {
++   if (nothing_loaded())
++      return false;
++
+    StateMem st;
+ 
+    st.data           = (uint8_t*)data;
+diff --git a/mednafen/hw_cpu/v810/v810_cpu.cpp b/mednafen/hw_cpu/v810/v810_cpu.cpp
+index 95fbf27..c9f9f83 100644
+--- a/mednafen/hw_cpu/v810/v810_cpu.cpp
++++ b/mednafen/hw_cpu/v810/v810_cpu.cpp
+@@ -563,10 +563,132 @@ void V810::Run_Accurate(int32 MDFN_FASTCALL (*event_handler)(const v810_timestam
+ #define RB_RDOP(PC_offset, ...) LoadU16_LE((uint16 *)&PC_ptr[PC_offset])
+ #endif
+ 
++//
++// A short loop that reads RAM or ROM and changes nothing but registers waits
++// for an interrupt handler.  When the registers are the same on two arrivals
++// at its beginning, with no event in between, every pass until the next event
++// is the same as the last one, and takes as long.  Such passes are skipped:
++// registers, flags and time are what they would have been.
++//
++// bytes: from the beginning to the branch back.
++//
++bool V810::IdleLoopBody(uint32 pc, const uint8* code, uint32 bytes)
++{
++ uint32 written = 0;
++ uint32 base = 0;
++
++ for(uint32 i = 0; i < bytes; i += 2)
++ {
++  const uint32 op = LoadU16_LE((uint16 *)&code[i]);
++  const uint32 r1 = op & 0x1F, r2 = (op >> 5) & 0x1F;
++
++  switch(op >> 10)
++  {
++   case 0x00: case 0x01: case 0x02:		// MOV ADD SUB
++   case 0x04: case 0x05: case 0x07:		// SHL SHR SAR
++   case 0x0C: case 0x0D: case 0x0E: case 0x0F:	// OR AND XOR NOT
++   case 0x10: case 0x11: case 0x12:		// MOV ADD SETF, immediate
++   case 0x14: case 0x15: case 0x17:		// SHL SHR SAR, immediate
++	written |= 1U << r2;
++	break;
++
++   case 0x03: case 0x13:			// CMP
++	break;
++
++   case 0x28: case 0x29: case 0x2C: case 0x2D: case 0x2E: case 0x2F: // MOVEA ADDI ORI ANDI XORI MOVHI
++	written |= 1U << r2;
++	i += 2;
++	break;
++
++   case 0x30: case 0x31: case 0x33:		// LD
++	{
++	 const uint32 A = P_REG[r1] + sign_16(LoadU16_LE((uint16 *)&code[i + 2]));
++
++	 if(i + 2 >= bytes || (A > 0x001FFFFC && A < 0xF0000000))
++	  return(false);
++
++	 base |= 1U << r1;
++	 written |= 1U << r2;
++	 i += 2;
++	}
++	break;
++
++   default:
++	if((op >> 9) == 0x4D)			// NOP
++	 break;
++	return(false);
++  }
++ }
++
++ return(!(written & base & ~1U));
++}
++
++v810_timestamp_t V810::IdleLoop(v810_timestamp_t timestamp, uint32 pc, const uint8* code, uint32 bytes)
++{
++ uint32 changed = (IdlePC ^ pc) | (IdlePSW ^ S_REG[PSW]);
++
++ for(int i = 1; i < 32; i++)
++  changed |= IdleReg[i] ^ P_REG[i];
++
++ if(!changed && IdleEvent != next_event_ts)
++ {
++  // Still the same after an event.  IdleDelta is known from before.
++  IdleEvent = next_event_ts;
++  IdleTS = timestamp;
++  return(timestamp);
++ }
++
++ if(!changed)
++ {
++  const v810_timestamp_t delta = timestamp - IdleTS;
++
++  // Twice the same, for the RAM page that is open at the beginning.
++  if(delta == IdleDelta && delta > 0 && IdleLoopBody(pc, code, bytes))
++  {
++   if(timestamp < next_event_ts)
++    timestamp += (next_event_ts - timestamp - 1) / delta * delta;
++   IdleTS = timestamp;
++   IdleTries = 0;
++   return(timestamp);
++  }
++
++  if(delta == IdleDelta)
++   IdleTries = 100;
++  IdleDelta = delta;
++ }
++ else
++ {
++  if(IdlePC != pc)
++  {
++   IdleTries = 0;
++   if(!IdleLoopBody(pc, code, bytes))
++    IdleTries = 100;
++  }
++
++  IdlePC = pc;
++  IdleEvent = next_event_ts;
++  IdlePSW = S_REG[PSW];
++  memcpy(IdleReg, P_REG, sizeof(IdleReg));
++  IdleDelta = 0;
++ }
++
++ IdleTS = timestamp;
++ if(++IdleTries > 8)
++ {
++  IdleNot[(pc >> 1) & 63] = pc;
++  IdlePC = 0xFFFFFFFF;
++ }
++
++ return(timestamp);
++}
++
+ void V810::Run_Fast(int32 MDFN_FASTCALL (*event_handler)(const v810_timestamp_t timestamp))
+ {
+  const bool RB_AccurateMode = false;
+ 
++ IdlePC = 0xFFFFFFFF;
++ memset(IdleNot, 0xFF, sizeof(IdleNot));
++
+  #define RB_ADDBT(n,o,p)
+  #define RB_CPUHOOK(n)
+ 
+diff --git a/mednafen/hw_cpu/v810/v810_cpu.h b/mednafen/hw_cpu/v810/v810_cpu.h
+index 5f0fa60..3df3299 100644
+--- a/mednafen/hw_cpu/v810/v810_cpu.h
++++ b/mednafen/hw_cpu/v810/v810_cpu.h
+@@ -251,6 +251,15 @@ class V810
+  bool MemReadBus32[256];      // Corresponding to the upper 8 bits of the memory address map.
+  bool MemWriteBus32[256];
+ 
++ // Loops that only wait for a change in RAM, see IdleLoop().
++ v810_timestamp_t IdleLoop(v810_timestamp_t timestamp, uint32 pc, const uint8* code, uint32 bytes);
++ bool IdleLoopBody(uint32 pc, const uint8* code, uint32 bytes);
++ uint32 IdlePC;
++ uint32 IdleReg[32], IdlePSW;
++ v810_timestamp_t IdleTS, IdleDelta, IdleEvent;
++ int IdleTries;
++ uint32 IdleNot[64];	// loops that turned out to be something else
++
+  int32 lastop;    // Set to -1 on FP/MUL/DIV, 0x100 on LD, 0x200 on ST, 0x400 on in, 0x800 on out, and the actual opcode * 2(or >= 0) on everything else.
+ 
+  #define LASTOP_LD       0x100
+diff --git a/mednafen/hw_cpu/v810/v810_oploop.inc b/mednafen/hw_cpu/v810/v810_oploop.inc
+index 01a170a..c601001 100644
+--- a/mednafen/hw_cpu/v810/v810_oploop.inc
++++ b/mednafen/hw_cpu/v810/v810_oploop.inc
+@@ -136,8 +136,22 @@
+ 	#include "v810_do_am.h"
+ 
+ 	 #define BEGIN_OP(meowtmpop) { op_##meowtmpop: v810_timestamp_t timestamp = timestamp_rl; DO_##meowtmpop ##_AM();
+-	 #define END_OP()		timestamp_rl = timestamp; goto OpFinished; }
+-	 #define END_OP_SKIPLO()       	timestamp_rl = timestamp; goto OpFinishedSkipLO; }
++	 // In fast mode every instruction starts the next one itself, which is
++	 // the same as going around the loop, with a jump less.  The volatile
++	 // reads stop the compiler from keeping the values of these members in a
++	 // register for each instruction: it would copy them two dozen times.
++	 #undef NEXT_OP
++	 #define NEXT_OP()						\
++		if(!RB_AccurateMode && timestamp_rl < *(volatile v810_timestamp_t*)&next_event_ts)	\
++		{							\
++		 P_REG[0] = 0;						\
++		 tmpop = RB_RDOP(0, 0);					\
++		 opcode = (tmpop >> 9) | *(volatile uint32*)&IPendingCache;	\
++		 goto *op_goto_table[opcode];				\
++		}
++
++	 #define END_OP()		timestamp_rl = timestamp; lastop = opcode; NEXT_OP(); goto OpFinishedSkipLO; }
++	 #define END_OP_SKIPLO()       	timestamp_rl = timestamp; NEXT_OP(); goto OpFinishedSkipLO; }
+ 
+ 	BEGIN_OP(MOV);
+ 	    ADDCLOCK(1);
+@@ -425,6 +439,12 @@
+ 		 {					\
+ 		  BRANCH_ALIGN_CHECK(PC);		\
+ 		 }					\
++		 else if((arg1 & 0x1E0) == 0x1E0)	/* up to 32 bytes back */		\
++		 {					\
++		  const uint32 loop_pc = RB_GETPC();	\
++		  if(IdleNot[(loop_pc >> 1) & 63] != loop_pc)				\
++		   timestamp = IdleLoop(timestamp, loop_pc, PC_ptr, 0x200 - (arg1 & 0x1FE));	\
++		 }					\
+ 		 RB_ADDBT(old_PC, RB_GETPC(), 0);			\
+ 		}					\
+ 		else					\
+diff --git a/mednafen/hw_video/huc6270/vdc_video.cpp b/mednafen/hw_video/huc6270/vdc_video.cpp
+index 1c8740d..59394bb 100644
+--- a/mednafen/hw_video/huc6270/vdc_video.cpp
++++ b/mednafen/hw_video/huc6270/vdc_video.cpp
+@@ -1434,7 +1434,8 @@ int32 VDC::Reset(void)
+  memset(SAT, 0, sizeof(SAT));
+  memset(SpriteList, 0, sizeof(SpriteList));
+ 
+- for(uint32 A = 0; A < 65536; A += 16)
++ // each call decodes one row of a character
++ for(uint32 A = 0; A < 65536; A++)
+   FixTileCache(A);
+ 
+  pending_read = false;
+diff --git a/mednafen/pcfx/king.cpp b/mednafen/pcfx/king.cpp
+index 5a1b223..cb818f1 100644
+--- a/mednafen/pcfx/king.cpp
++++ b/mednafen/pcfx/king.cpp
+@@ -1653,6 +1653,11 @@ static INLINE int32 max(int32 a, int32 b)
+  return(b);
+ }
+ 
++#ifndef MSB_FIRST
++#include "king_rotate.inc"
++#endif
++
++
+ static void DrawBG(uint32 *target, int n, bool sub)
+ {
+  // Size out-of-bounds behaves as if the size is at its minimum, with caveats(TO BE INVESTIGATED).
+@@ -1844,6 +1849,40 @@ static void DrawBG(uint32 *target, int n, bool sub)
+           yaccum += c;	\
+          }
+ 
++#ifndef MSB_FIRST
++  if((bgmode & 0x7) <= BGMODE_64K && rotate_mode)
++  {
++         ROTCODE_PRE;
++	 RotateLine r;
++	 const bool has_bat = bgmode & 0x8;
++
++	 r.cg = (const uint8 *)cg_base;
++	 r.bat = bat_base;
++	 r.palette = palette_ptr;
++	 r.cg_offset = cg_offset;
++	 r.bat_offset = bat_offset;
++	 r.layer_or = layer_or;
++	 r.x = xaccum;
++	 r.y = yaccum;
++	 r.dx = a;
++	 r.dy = c;
++	 r.width_shift = bat_width_shift;
++	 r.width_mask = bat_width_mask;
++	 r.height_mask = bat_height_mask;
++	 r.width = bat_width;
++	 r.height = bat_height;
++	 r.y_mask = wmask;
++
++	 switch(bgmode & 0x7)
++	 {
++	  case BGMODE_4: DrawRotate<BGMODE_4>(target, r, has_bat, endless); break;
++	  case BGMODE_16: DrawRotate<BGMODE_16>(target, r, has_bat, endless); break;
++	  case BGMODE_256: DrawRotate<BGMODE_256>(target, r, has_bat, endless); break;
++	  case BGMODE_64K: DrawRotate<BGMODE_64K>(target, r, has_bat, endless); break;
++	 }
++  }
++  else
++#endif
+   if((bgmode & 0x7) == BGMODE_4 && rotate_mode)
+   {
+          ROTCODE_PRE;
+@@ -2344,6 +2383,10 @@ static void MixVDC(void)
+ }
+ 
+ 
++#ifdef __aarch64__
++#include "king_mix_neon.inc"
++#endif
++
+ static void MixLayers(void)
+ {
+    bpp_t *pXBuf = surface->pixels;
+@@ -2416,6 +2459,11 @@ static void MixLayers(void)
+     else			
+      BPC_Cache |= 0x008080;
+ 
++#ifdef __aarch64__
++    const bool mixed = MixLayers_NEON(target, priority_remap, ble_cache, ble_cache_any, BPC_Cache);
++    if(!mixed)
++#endif
++    {
+ #define DOCELLO(pixpoo) \
+ 	if((pixel[pixpoo] >> 28) != LAYER_VDC_SPR || ((vce_rendercache.SPBL >> ((vdc_linebuffer[x] & 0xF0)>> 4)) & 1))	\
+         {	\
+@@ -2564,6 +2612,7 @@ static void MixLayers(void)
+     #define YUV888_TO_xxx YUV888_TO_PF
+     #include "king_mix_body.inc"
+     #undef YUV888_TO_xxx
++    }
+ 
+     DisplayRect->w = fx_vce.dot_clock ? HighDotClockWidth : 256;
+     DisplayRect->x = 0;
+diff --git a/mednafen/pcfx/king_mix_neon.inc b/mednafen/pcfx/king_mix_neon.inc
+new file mode 100644
+index 0000000..79d35c8
+--- /dev/null
++++ b/mednafen/pcfx/king_mix_neon.inc
+@@ -0,0 +1,292 @@
++/*
++ * MixLayers() for AArch64, 16 pixels at a time, the same results bit for bit.
++ * Included by king.cpp.
++ *
++ * Every byte of the 32-bit pixels has a vector of its own: V, U, Y and the
++ * layer (its number is in the upper 4 bits).
++ */
++#include <arm_neon.h>
++
++typedef struct
++{
++ uint8x16_t prio;		/* priority of each layer number, 0 for none */
++ uint8x16_t ble;		/* 1 to 3: cellophane coefficients of each layer number */
++ uint8x16_t spbl;		/* cellophane allowed for each sprite palette */
++ bool any_ble, spr_ble;
++ int mode;			/* 0 no cellophane, 1 normal, 2 front, 3 back */
++ uint8x16_t fore[3], back[3];	/* V, U, Y coefficients for each value of ble */
++ uint32 bpc;			/* hindmost pixel */
++ int16 front[3];		/* V, U, Y that the front cellophane adds */
++ uint8x8_t front_back[3];
++} mix_t;
++
++static INLINE uint8x16_t Mix_ScaleY(const uint8x16_t y, const uint8x16_t c)
++{
++ return vcombine_u8(vshrn_n_u16(vmull_u8(vget_low_u8(y), vget_low_u8(c)), 3), vshrn_n_u16(vmull_high_u8(y, c), 3));
++}
++
++/* (value - 128) * c / 8, rounded towards 0, in 8 bits */
++static INLINE int8x16_t Mix_ScaleUV(const uint8x16_t uv, const uint8x16_t c)
++{
++ const int8x16_t s = vreinterpretq_s8_u8(veorq_u8(uv, vdupq_n_u8(0x80)));
++ const int8x16_t cs = vreinterpretq_s8_u8(c);
++ int16x8_t lo = vmull_s8(vget_low_s8(s), vget_low_s8(cs));
++ int16x8_t hi = vmull_high_s8(s, cs);
++
++ lo = vreinterpretq_s16_u16(vsraq_n_u16(vreinterpretq_u16_s16(lo), vreinterpretq_u16_s16(vshrq_n_s16(lo, 15)), 13));
++ hi = vreinterpretq_s16_u16(vsraq_n_u16(vreinterpretq_u16_s16(hi), vreinterpretq_u16_s16(vshrq_n_s16(hi, 15)), 13));
++
++ return vcombine_s8(vshrn_n_s16(lo, 3), vshrn_n_s16(hi, 3));
++}
++
++static INLINE uint8x16_t Mix_NonZero(const uint8x16x4_t &p)
++{
++ const uint8x16_t t = vorrq_u8(vorrq_u8(p.val[0], p.val[1]), vorrq_u8(p.val[2], p.val[3]));
++ return vtstq_u8(t, t);
++}
++
++/* z = p over z.  need_layer: only mix with a pixel of a real layer. */
++static INLINE void Mix_Over(const mix_t &m, uint8x16x4_t &z, const uint8x16x4_t &p, const uint8x16_t spr_ok, const bool cello, const bool need_layer)
++{
++ const uint8x16_t nz = Mix_NonZero(p);
++ uint8x16x4_t n = p;
++
++ if(cello)
++ {
++  const uint8x16_t id = vshrq_n_u8(p.val[3], 4);
++  const uint8x16_t ble = vqtbl1q_u8(m.ble, id);
++  uint8x16_t mix = vandq_u8(vandq_u8(nz, vtstq_u8(ble, ble)), vorrq_u8(spr_ok, vmvnq_u8(vceqq_u8(id, vdupq_n_u8(LAYER_VDC_SPR)))));
++
++  if(need_layer)
++   mix = vandq_u8(mix, vtstq_u8(z.val[3], vdupq_n_u8(0xF0)));
++
++  if(vmaxvq_u8(mix))
++  {
++   const uint8x16_t y = vqaddq_u8(Mix_ScaleY(z.val[2], vqtbl1q_u8(m.back[2], ble)), Mix_ScaleY(p.val[2], vqtbl1q_u8(m.fore[2], ble)));
++   const int8x16_t u = vqaddq_s8(Mix_ScaleUV(z.val[1], vqtbl1q_u8(m.back[1], ble)), Mix_ScaleUV(p.val[1], vqtbl1q_u8(m.fore[1], ble)));
++   const int8x16_t v = vqaddq_s8(Mix_ScaleUV(z.val[0], vqtbl1q_u8(m.back[0], ble)), Mix_ScaleUV(p.val[0], vqtbl1q_u8(m.fore[0], ble)));
++
++   n.val[2] = vbslq_u8(mix, y, p.val[2]);
++   n.val[1] = vbslq_u8(mix, veorq_u8(vreinterpretq_u8_s8(u), vdupq_n_u8(0x80)), p.val[1]);
++   n.val[0] = vbslq_u8(mix, veorq_u8(vreinterpretq_u8_s8(v), vdupq_n_u8(0x80)), p.val[0]);
++  }
++ }
++
++ for(int i = 0; i < 4; i++)
++  z.val[i] = vbslq_u8(nz, n.val[i], z.val[i]);
++}
++
++/* One of the sums of RebuildUVLUT(): exact for all 65536 values of U and V. */
++template<int shift>
++static INLINE int16x4_t Mix_Matrix(const int32x4_t u, const int32x4_t v, const int32 cu, const int32 cv)
++{
++ int32x4_t t = vmlaq_n_s32(vmulq_n_s32(u, cu), v, cv);
++ t = vreinterpretq_s32_u32(vsraq_n_u32(vreinterpretq_u32_s32(t), vreinterpretq_u32_s32(vshrq_n_s32(t, 31)), 32 - shift));
++ return vmovn_s32(vshrq_n_s32(t, shift));
++}
++
++static INLINE void Mix_Store(bpp_t *target, const uint8x8_t v8, const uint8x8_t u8, const uint8x8_t y8)
++{
++ const int16x8_t u = vreinterpretq_s16_u16(vsubl_u8(u8, vdup_n_u8(128)));
++ const int16x8_t v = vreinterpretq_s16_u16(vsubl_u8(v8, vdup_n_u8(128)));
++ const int16x8_t y = vreinterpretq_s16_u16(vmovl_u8(y8));
++ const int32x4_t u0 = vmovl_s16(vget_low_s16(u)), u1 = vmovl_high_s16(u);
++ const int32x4_t v0 = vmovl_s16(vget_low_s16(v)), v1 = vmovl_high_s16(v);
++ const uint8x8_t r = vqmovun_s16(vaddq_s16(y, vcombine_s16(Mix_Matrix<18>(u0, v0, -13, 298802), Mix_Matrix<18>(u1, v1, -13, 298802))));
++ const uint8x8_t g = vqmovun_s16(vaddq_s16(y, vcombine_s16(Mix_Matrix<20>(u0, v0, -413779, -608699), Mix_Matrix<20>(u1, v1, -413779, -608699))));
++ const uint8x8_t b = vqmovun_s16(vaddq_s16(y, vcombine_s16(Mix_Matrix<21>(u0, v0, 4261412, -1009), Mix_Matrix<21>(u1, v1, 4261412, -1009))));
++
++#ifdef WANT_16BPP
++ uint16x8_t o = vshll_n_u8(r, 8);
++ o = vsriq_n_u16(o, vshll_n_u8(g, 8), 5);
++ o = vsriq_n_u16(o, vshll_n_u8(b, 8), 11);
++ vst1q_u16(target, o);
++#else
++ uint8x8x4_t o;
++ o.val[RED_SHIFT / 8] = r;
++ o.val[GREEN_SHIFT / 8] = g;
++ o.val[BLUE_SHIFT / 8] = b;
++ o.val[ALPHA_SHIFT / 8] = vdup_n_u8(0);
++ vst4_u8((uint8 *)target, o);
++#endif
++}
++
++template<int mode>
++static void Mix_Line(const mix_t &m, bpp_t *target, const uint32 *vdc, const uint32 *bg, const uint32 *rb, const uint32 *vdc_raw, int width)
++{
++ const uint8x16_t none = vdupq_n_u8(0x10), eight = vdupq_n_u8(8);
++ const uint8x16x4_t bpc = vld4q_dup_u8((const uint8 *)&m.bpc);
++
++ for(int x = 0; x < width; x += 16)
++ {
++  uint8x16x4_t l[3], p, z = bpc;
++  uint8x16_t t[3], spr_ok = vdupq_n_u8(0xFF);
++  uint8x16_t any;
++
++  l[0] = vld4q_u8((const uint8 *)(vdc + x));
++  l[1] = vld4q_u8((const uint8 *)(bg + x));
++  l[2] = vld4q_u8((const uint8 *)(rb + x));
++
++  for(int i = 0; i < 3; i++)
++  {
++   t[i] = vqtbl1q_u8(m.prio, vshrq_n_u8(l[i].val[3], 4));
++   t[i] = vbslq_u8(vtstq_u8(t[i], t[i]), t[i], none);
++  }
++
++  if(mode && m.spr_ble)
++  {
++   const uint16x8_t a = vcombine_u16(vmovn_u32(vld1q_u32(vdc_raw + x)), vmovn_u32(vld1q_u32(vdc_raw + x + 4)));
++   const uint16x8_t b = vcombine_u16(vmovn_u32(vld1q_u32(vdc_raw + x + 8)), vmovn_u32(vld1q_u32(vdc_raw + x + 12)));
++   spr_ok = vqtbl1q_u8(m.spbl, vshrq_n_u8(vcombine_u8(vmovn_u16(a), vmovn_u16(b)), 4));
++  }
++
++  {
++   const uint8x16_t on0 = vcltq_u8(t[0], eight), on1 = vcltq_u8(t[1], eight), on2 = vcltq_u8(t[2], eight);
++   const uint8x16_t lt01 = vcltq_u8(t[0], t[1]), lt02 = vcltq_u8(t[0], t[2]), lt12 = vcltq_u8(t[1], t[2]);
++   const uint8x16_t gt01 = vcgtq_u8(t[0], t[1]), gt02 = vcgtq_u8(t[0], t[2]), gt12 = vcgtq_u8(t[1], t[2]);
++   const uint8x16_t lo0 = vandq_u8(on0, vandq_u8(lt01, lt02));
++   const uint8x16_t lo1 = vandq_u8(on1, vandq_u8(gt01, lt12));
++   const uint8x16_t lo2 = vandq_u8(on2, vandq_u8(gt02, gt12));
++   const uint8x16_t hi0 = vandq_u8(on0, vandq_u8(gt01, gt02));
++   const uint8x16_t hi1 = vandq_u8(on1, vandq_u8(lt01, gt12));
++   const uint8x16_t hi2 = vandq_u8(on2, vandq_u8(lt02, lt12));
++   const uint8x16_t mi0 = vbicq_u8(on0, vorrq_u8(lo0, hi0));
++   const uint8x16_t mi1 = vbicq_u8(on1, vorrq_u8(lo1, hi1));
++   const uint8x16_t mi2 = vbicq_u8(on2, vorrq_u8(lo2, hi2));
++
++   for(int i = 0; i < 4; i++)
++    p.val[i] = vorrq_u8(vorrq_u8(vandq_u8(l[0].val[i], lo0), vandq_u8(l[1].val[i], lo1)), vandq_u8(l[2].val[i], lo2));
++   Mix_Over(m, z, p, spr_ok, mode == 3, false);
++
++   any = vorrq_u8(vorrq_u8(mi0, mi1), mi2);
++   if(vmaxvq_u8(any))
++   {
++    for(int i = 0; i < 4; i++)
++     p.val[i] = vbslq_u8(mi2, l[2].val[i], vbslq_u8(mi1, l[1].val[i], vandq_u8(l[0].val[i], mi0)));
++    Mix_Over(m, z, p, spr_ok, mode != 0, mode != 3);
++   }
++
++   any = vorrq_u8(vorrq_u8(hi0, hi1), hi2);
++   if(vmaxvq_u8(any))
++   {
++    for(int i = 0; i < 4; i++)
++     p.val[i] = vorrq_u8(vorrq_u8(vandq_u8(l[0].val[i], hi0), vandq_u8(l[1].val[i], hi1)), vandq_u8(l[2].val[i], hi2));
++    Mix_Over(m, z, p, spr_ok, mode != 0, mode != 3);
++   }
++  }
++
++  if(mode == 2)
++  {
++   /* y from 0 to 255 and the sum in 16 bits, clamped */
++   uint8x16_t c[3];
++   for(int i = 0; i < 3; i++)
++    c[i] = vcombine_u8(m.front_back[i], m.front_back[i]);
++   const uint8x16_t y = Mix_ScaleY(z.val[2], c[2]);
++   z.val[2] = vqaddq_u8(y, vdupq_n_u8(m.front[2]));
++   for(int i = 0; i < 2; i++)
++    z.val[i] = veorq_u8(vreinterpretq_u8_s8(vqaddq_s8(Mix_ScaleUV(z.val[i], c[i]), vdupq_n_s8(m.front[i]))), vdupq_n_u8(0x80));
++  }
++
++  Mix_Store(target + x, vget_low_u8(z.val[0]), vget_low_u8(z.val[1]), vget_low_u8(z.val[2]));
++  Mix_Store(target + x + 8, vget_high_u8(z.val[0]), vget_high_u8(z.val[1]), vget_high_u8(z.val[2]));
++ }
++}
++
++/* false: something the vectors have no answer to, nothing was drawn */
++static bool MixLayers_NEON(bpp_t *target, const uint32 *priority_remap, const uint32 *ble_cache, const bool ble_cache_any, const uint32 bpc_default)
++{
++ const vce_rendercache_t &vr = vce_rendercache;
++ const uint32 *vdc = vdc_linebuffer_yuved, *bg = bg_linebuffer + 8, *rb = rainbow_linebuffer;
++ mix_t m;
++ uint8 prio[16], ble[16], spbl[16], fore[3][16], back[3][16];
++ int width = 256;
++
++ memset(prio, 0, sizeof(prio));
++ memset(ble, 0, sizeof(ble));
++ memset(fore, 0, sizeof(fore));
++ memset(back, 0, sizeof(back));
++ for(int i = 0; i < 8; i++)
++ {
++  if(priority_remap[i] >= 8)
++   return false;
++  prio[i] = priority_remap[i];
++  ble[i] = ble_cache[i];
++ }
++ for(int i = 0; i < 16; i++)
++  spbl[i] = ((vr.SPBL >> i) & 1) ? 0xFF : 0;
++ for(int i = 0; i < 3; i++)
++  for(int c = 0; c < 3; c++)
++  {
++   fore[c][1 + i] = (vr.coefficients[i * 2 + 0] >> (c * 4)) & 0xF;
++   back[c][1 + i] = (vr.coefficients[i * 2 + 1] >> (c * 4)) & 0xF;
++  }
++
++ m.prio = vld1q_u8(prio);
++ m.ble = vld1q_u8(ble);
++ m.spbl = vld1q_u8(spbl);
++ m.spr_ble = ble[LAYER_VDC_SPR] != 0;
++ for(int c = 0; c < 3; c++)
++ {
++  m.fore[c] = vld1q_u8(fore[c]);
++  m.back[c] = vld1q_u8(back[c]);
++ }
++ m.bpc = bpc_default;
++
++ if(fx_vce.dot_clock)
++ {
++  /* No cellophane.  The lines are stretched to the width of the picture. */
++  static uint32 wide[3][1024 + 16];
++  static bpp_t out[1024 + 16];
++
++  if(HighDotClockWidth == 256)
++  {
++   for(int x = 0; x < 256; x++)
++    wide[0][x] = vdc[x * 341 / 256];
++   Mix_Line<0>(m, target, wide[0], bg, rb, vdc_linebuffer, 256);
++  }
++  else if(HighDotClockWidth == 341)
++  {
++   for(int x = 0; x < 341; x++)
++   {
++    wide[1][x] = bg[x * 256 / 341];
++    wide[2][x] = rb[x * 256 / 341];
++   }
++   Mix_Line<0>(m, out, vdc, wide[1], wide[2], vdc_linebuffer, 341);
++   memcpy(target, out, 341 * sizeof(bpp_t));
++  }
++  else
++  {
++   for(int x = 0; x < 256; x++)
++   {
++    vst1q_u32(&wide[1][x * 4], vdupq_n_u32(bg[x]));
++    vst1q_u32(&wide[2][x * 4], vdupq_n_u32(rb[x]));
++   }
++   for(int x = 0; x < 342; x++)
++    wide[0][x * 3 + 0] = wide[0][x * 3 + 1] = wide[0][x * 3 + 2] = vdc[x];
++   Mix_Line<0>(m, target, wide[0], wide[1], wide[2], vdc_linebuffer, 1024);
++  }
++  return true;
++ }
++
++ if((vr.BLE & 0xC000) == 0xC000)
++ {
++  const uint32 co = vr.coefficients[0], back0 = vr.coefficients[1];
++  m.front[2] = vr.coefficient_mul_table_y[(co >> 8) & 0xF][(vr.CCR >> 8) & 0xFF];
++  m.front[1] = vr.coefficient_mul_table_uv[(co >> 4) & 0xF][vr.CCR & 0xF0];
++  m.front[0] = vr.coefficient_mul_table_uv[(co >> 0) & 0xF][(vr.CCR << 4) & 0xF0];
++  for(int c = 0; c < 3; c++)
++   m.front_back[c] = vdup_n_u8((back0 >> (c * 4)) & 0xF);
++  m.bpc = 0x008080 | (LAYER_NONE << 28);
++  Mix_Line<2>(m, target, vdc, bg, rb, vdc_linebuffer, width);
++ }
++ else if((vr.BLE & 0xC000) == 0x4000)
++ {
++  m.bpc = ((vr.CCR & 0xFF00) << 8) | ((vr.CCR & 0xF0) << 8) | ((vr.CCR & 0x0F) << 4) | (LAYER_NONE << 28);
++  Mix_Line<3>(m, target, vdc, bg, rb, vdc_linebuffer, width);
++ }
++ else if(ble_cache_any)
++  Mix_Line<1>(m, target, vdc, bg, rb, vdc_linebuffer, width);
++ else
++  Mix_Line<0>(m, target, vdc, bg, rb, vdc_linebuffer, width);
++ return true;
++}
+diff --git a/mednafen/pcfx/king_rotate.inc b/mednafen/pcfx/king_rotate.inc
+new file mode 100644
+index 0000000..481dc24
+--- /dev/null
++++ b/mednafen/pcfx/king_rotate.inc
+@@ -0,0 +1,101 @@
++// The line of the rotating background, the same as the general loops of
++// DrawBG() with everything that is fixed for a line decided before the loop.
++
++struct RotateLine
++{
++ const uint8 *cg;		// 128Ki halfwords, low byte first
++ const uint16 *bat;
++ const uint32 *palette;
++ uint32 cg_offset, bat_offset;
++ uint32 layer_or;
++ int32 x, y, dx, dy;		// 8 bits of fraction
++ uint32 width_shift;		// in pixels
++ uint32 width_mask, height_mask;	// in characters
++ uint32 width, height;
++ uint32 y_mask;			// in pixels, without a BAT
++};
++
++template<unsigned mode, bool has_bat, bool endless>
++static NO_INLINE void DrawRotateLine(uint32 *__restrict__ target, const RotateLine &r)
++{
++ // log2 of the bits of a pixel
++ const unsigned depth = (mode == BGMODE_4) ? 1 : (mode == BGMODE_16) ? 2 : (mode == BGMODE_256) ? 3 : 4;
++ const uint8 *const cg = r.cg;
++ const uint16 *const bat = r.bat;
++ const uint32 *const palette = r.palette;
++ const uint32 cg_offset = r.cg_offset, bat_offset = r.bat_offset, layer_or = r.layer_or;
++ const uint32 width_shift = r.width_shift, width_mask = r.width_mask, height_mask = r.height_mask;
++ const uint32 width = r.width, height = r.height, y_mask = r.y_mask;
++ const int32 dx = r.dx, dy = r.dy;
++ int32 xaccum = r.x, yaccum = r.y;
++
++ for(int i = 0; i < 256; i++, xaccum += dx, yaccum += dy)
++ {
++  const uint32 x = (uint16)(xaccum >> 8);
++  const uint32 y = (uint16)(yaccum >> 8);
++  const uint32 bat_x = (x >> 3) & width_mask;
++  const uint32 bat_y = (y >> 3) & height_mask;
++  uint32 pbn = 0;
++  uint32 row;		// halfword of the first pixel of this row of the character
++
++  if(!endless && (bat_x >= width || bat_y >= height))
++   continue;
++
++  if(has_bat)
++  {
++   uint32 ch = bat[(bat_offset + bat_x + ((bat_y << width_shift) >> 3)) & 0x1FFFF];
++
++   if(depth <= 2)
++   {
++    pbn = (ch >> 12) << (1 << depth);
++    ch &= 0x0FFF;
++   }
++   row = cg_offset + (((ch << 3) + (y & 7)) << (depth - 1));
++  }
++  else
++   row = cg_offset + ((bat_x + (((y & y_mask) << width_shift) >> 3)) << (depth - 1));
++
++  row &= 0x1FFFF;
++
++  if(mode == BGMODE_64K)
++  {
++   const uint32 c = ((const uint16 *)cg)[row + (x & 7)];
++
++   if(c >> 8)
++    target[i] = ((c & 0x00F0) << 8) | ((c & 0x000F) << 4) | ((c & 0xFF00) << 8) | layer_or;
++  }
++  else
++  {
++   uint32 c;
++
++   if(mode == BGMODE_256)
++    c = cg[(row * 2 + (x & 7)) ^ 1];
++   else if(mode == BGMODE_16)
++    c = (cg[(row * 2 + ((x & 7) >> 1)) ^ 1] >> ((~x & 1) << 2)) & 0x0F;
++   else
++    c = (cg[(row * 2 + ((x & 7) >> 2)) ^ 1] >> ((~x & 3) << 1)) & 0x03;
++
++   if(c)
++    target[i] = palette[pbn + c] | layer_or;
++  }
++ }
++}
++
++template<unsigned mode>
++static void DrawRotate(uint32 *target, const RotateLine &r, bool has_bat, bool endless)
++{
++ if(has_bat)
++ {
++  if(endless)
++   DrawRotateLine<mode, true, true>(target, r);
++  else
++   DrawRotateLine<mode, true, false>(target, r);
++ }
++ else
++ {
++  if(endless)
++   DrawRotateLine<mode, false, true>(target, r);
++  else
++   DrawRotateLine<mode, false, false>(target, r);
++ }
++}
+diff --git a/mednafen/pcfx/soundbox.cpp b/mednafen/pcfx/soundbox.cpp
+index 24a66cd..84e5dca 100644
+--- a/mednafen/pcfx/soundbox.cpp
++++ b/mednafen/pcfx/soundbox.cpp
+@@ -434,13 +434,14 @@ int32 SoundBox_Flush(const v810_timestamp_t end_timestamp, v810_timestamp_t* new
+       if(SoundEnabled && FXres)
+       {
+          FXsbuf[y]->Integrate(rsc, 0, 0, FXCDDABufs[y]);
+-         FrameCount = FXres->Resample(FXsbuf[y], rsc, SoundBuf + y, MaxSoundFrames);
+       }
+       else
+          FXsbuf[y]->ResampleSkipped(rsc);
+ 
+       FXCDDABufs[y]->Finish(rsc);
+    }
++   if(SoundEnabled && FXres)
++      FrameCount = FXres->ResampleStereo(FXsbuf, rsc, SoundBuf, MaxSoundFrames);
+ 
+    return(FrameCount);
+ }
+diff --git a/mednafen/sound/OwlResampler.cpp b/mednafen/sound/OwlResampler.cpp
+index 8201001..5623b57 100644
+--- a/mednafen/sound/OwlResampler.cpp
++++ b/mednafen/sound/OwlResampler.cpp
+@@ -274,6 +274,61 @@ static void normalize( double* io, int size, double gain = 1.0 )
+ }
+ 
+ 
++#ifdef __aarch64__
++#include <arm_neon.h>
++
++static INLINE int32 SumMAC(float32x4_t acc)
++{
++ return vaddvq_f32(acc);
++}
++
++static INLINE void DoMAC(float *wave, float *coeffs, int32 count, int32 *accum_output)
++{
++ float32x4_t a0 = vdupq_n_f32(0), a1 = vdupq_n_f32(0);
++ int32 c = 0;
++
++ for(; c + 8 <= count; c += 8)
++ {
++  a0 = vfmaq_f32(a0, vld1q_f32(wave + c), vld1q_f32(coeffs + c));
++  a1 = vfmaq_f32(a1, vld1q_f32(wave + c + 4), vld1q_f32(coeffs + c + 4));
++ }
++ if(c < count)
++  a0 = vfmaq_f32(a0, vld1q_f32(wave + c), vld1q_f32(coeffs + c));
++
++ *accum_output = SumMAC(vaddq_f32(a0, a1));
++}
++
++// The same for two channels.  They share the coefficients, and four sums
++// give the adders something to do while they wait for each other.
++static INLINE void DoMAC2(const float *wave0, const float *wave1, const float *coeffs, int32 count, int32 *out0, int32 *out1)
++{
++ float32x4_t a0 = vdupq_n_f32(0), a1 = a0, b0 = a0, b1 = a0;
++ int32 n = count >> 3;
++
++ for(; n; n--)
++ {
++  const float32x4x2_t c = vld1q_f32_x2(coeffs);
++  const float32x4x2_t w0 = vld1q_f32_x2(wave0);
++  const float32x4x2_t w1 = vld1q_f32_x2(wave1);
++  a0 = vfmaq_f32(a0, w0.val[0], c.val[0]);
++  a1 = vfmaq_f32(a1, w0.val[1], c.val[1]);
++  b0 = vfmaq_f32(b0, w1.val[0], c.val[0]);
++  b1 = vfmaq_f32(b1, w1.val[1], c.val[1]);
++  coeffs += 8;
++  wave0 += 8;
++  wave1 += 8;
++ }
++ if(count & 4)
++ {
++  const float32x4_t c = vld1q_f32(coeffs);
++  a0 = vfmaq_f32(a0, vld1q_f32(wave0), c);
++  b0 = vfmaq_f32(b0, vld1q_f32(wave1), c);
++ }
++
++ *out0 = SumMAC(vaddq_f32(a0, a1));
++ *out1 = SumMAC(vaddq_f32(b0, b1));
++}
++#else
+ static INLINE void DoMAC(float *wave, float *coeffs, int32 count, int32 *accum_output)
+ {
+  float acc[4] = { 0, 0, 0, 0 };
+@@ -289,6 +344,8 @@ static INLINE void DoMAC(float *wave, float *coeffs, int32 count, int32 *accum_o
+  *accum_output = (acc[0] + acc[2]) + (acc[1] + acc[3]);
+ }
+ 
++#endif
++
+ #if defined(ARCH_X86)
+ 
+ #if defined(__x86_64__) && !defined(__ILP32__)
+@@ -490,6 +547,58 @@ static T SDP2(T v)
+  return ((v + tmp) >> sa);
+ }
+ 
++// What follows the filter: the state of the buffer, and the samples in 16 bits.
++void OwlResampler::Finish(OwlBuffer* in, const uint32 in_count, int16* out, const int32* boobuf, const uint32 count, const uint32 InputPhase, uint32 InputIndex)
++{
++   const uint32 in_count_WLO = in->leftover + in_count;
++   int32 leftover;
++
++   if(InputIndex > in_count_WLO)
++   {
++      leftover = 0;
++      InputIndex -= in_count_WLO;
++   }
++   else
++   {
++      leftover = (int32)in_count_WLO - (int32)InputIndex;
++      InputIndex = 0;
++   }
++
++   {
++      int64 debias = in->debias;
++
++      for(uint32 x = 0; x < count; x++)
++      {
++         int32 sample = boobuf[x];
++         int32 s;
++
++         debias += ((((int64)sample << 16) - debias) * debias_multiplier) >> 16;
++         s = SDP2<int32, 8>(sample - (debias >> 16));
++
++         if(s < -32768 || s > 32767)
++         {
++            if(s < -32768)
++               s = -32768;
++            else if(s > 32767)
++               s = 32767;
++         }
++         out[x * 2] = s;
++      }
++
++      in->debias = debias;
++   }
++
++   memmove(in->Buf() - leftover,
++         in->Buf() + in_count - leftover,
++         sizeof(int32) * (leftover + OwlBuffer::HRBUF_OVERFLOW_PADDING));
++
++   memset(in->Buf() + OwlBuffer::HRBUF_OVERFLOW_PADDING, 0, sizeof(int32) * in_count);
++
++   in->leftover = leftover;
++   in->InputPhase = InputPhase;
++   in->InputIndex = InputIndex;
++}
++
+ int32 OwlResampler::Resample(OwlBuffer* in, const uint32 in_count, int16* out, const uint32 max_out_count)
+ {
+ 	uint32 count = 0;
+@@ -500,7 +609,6 @@ int32 OwlResampler::Resample(OwlBuffer* in, const uint32 in_count, int16* out, c
+         uint32 InputPhase = in->InputPhase;
+         uint32 InputIndex = in->InputIndex;
+ 	OwlBuffer::I32_F_Pudding* InSamps = in->BufPudding() - in->leftover;
+-	int32 leftover;
+ 
+    while(InputIndex < max)
+    {
+@@ -532,52 +640,45 @@ int32 OwlResampler::Resample(OwlBuffer* in, const uint32 in_count, int16* out, c
+       InputIndex += PhaseStep[InputPhase];
+    }
+ 
+-   if(InputIndex > in_count_WLO)
+-   {
+-      leftover = 0;
+-      InputIndex -= in_count_WLO;
+-   }
+-   else
+-   {
+-      leftover = (int32)in_count_WLO - (int32)InputIndex;
+-      InputIndex = 0;
+-   }
++   Finish(in, in_count, out, boobuf, count, InputPhase, InputIndex);
+ 
+-   {
+-      int64 debias = in->debias;
++   return(count);
++}
+ 
+-      for(uint32 x = 0; x < count; x++)
++int32 OwlResampler::ResampleStereo(OwlBuffer* const* in, const uint32 in_count, int16* out, const uint32 max_out_count)
++{
++#ifdef __aarch64__
++   // They always are where the other one is, unless a saved state is odd.
++   if(in[0]->leftover == in[1]->leftover && in[0]->InputPhase == in[1]->InputPhase && in[0]->InputIndex == in[1]->InputIndex)
++   {
++      const uint32 in_count_WLO = in[0]->leftover + in_count;
++      const uint32 max = std::max<int64>(0, (int64)in_count_WLO - NumCoeffs);
++      const OwlBuffer::I32_F_Pudding* InSamps0 = in[0]->BufPudding() - in[0]->leftover;
++      const OwlBuffer::I32_F_Pudding* InSamps1 = in[1]->BufPudding() - in[1]->leftover;
++      const uint32 half = IntermediateBuffer.size() / 2;
++      int32 *out0 = &IntermediateBuffer[0];
++      int32 *out1 = &IntermediateBuffer[half];
++      uint32 InputPhase = in[0]->InputPhase;
++      uint32 InputIndex = in[0]->InputIndex;
++      uint32 count = 0;
++
++      while(InputIndex < max && count < half)
+       {
+-         int32 sample = boobuf[x];
+-         int32 s;
++         DoMAC2(&InSamps0[InputIndex].f, &InSamps1[InputIndex].f, &FIR_Coeffs[InputPhase][0].f, NumCoeffs, &out0[count], &out1[count]);
++         count++;
+ 
+-         debias += ((((int64)sample << 16) - debias) * debias_multiplier) >> 16;
+-         s = SDP2<int32, 8>(sample - (debias >> 16));
+-
+-         if(s < -32768 || s > 32767)
+-         {
+-            if(s < -32768)
+-               s = -32768;
+-            else if(s > 32767)
+-               s = 32767;
+-         }
+-         out[x * 2] = s;
++         InputPhase = PhaseNext[InputPhase];
++         InputIndex += PhaseStep[InputPhase];
+       }
+ 
+-      in->debias = debias;
++      Finish(in[0], in_count, out + 0, out0, count, InputPhase, InputIndex);
++      Finish(in[1], in_count, out + 1, out1, count, InputPhase, InputIndex);
++      return(count);
+    }
++#endif
+ 
+-   memmove(in->Buf() - leftover,
+-         in->Buf() + in_count - leftover,
+-         sizeof(int32) * (leftover + OwlBuffer::HRBUF_OVERFLOW_PADDING));
+-
+-   memset(in->Buf() + OwlBuffer::HRBUF_OVERFLOW_PADDING, 0, sizeof(int32) * in_count);
+-
+-	in->leftover = leftover;
+-	in->InputPhase = InputPhase;
+-	in->InputIndex = InputIndex;
+-
+-	return(count);
++   Resample(in[0], in_count, out + 0, max_out_count);
++   return Resample(in[1], in_count, out + 1, max_out_count);
+ }
+ 
+ void OwlResampler::ResetBufResampState(OwlBuffer* buf)
+diff --git a/mednafen/sound/OwlResampler.h b/mednafen/sound/OwlResampler.h
+index 7dc7b96..f25b31e 100644
+--- a/mednafen/sound/OwlResampler.h
++++ b/mednafen/sound/OwlResampler.h
+@@ -101,6 +101,8 @@ class OwlResampler
+ 	~OwlResampler() MDFN_COLD;
+ 
+ 	int32 Resample(OwlBuffer* in, const uint32 in_count, int16* out, const uint32 max_out_count);
++	// Both channels at once, to out[0] and out[1].
++	int32 ResampleStereo(OwlBuffer* const* in, const uint32 in_count, int16* out, const uint32 max_out_count);
+ 	void ResetBufResampState(OwlBuffer* buf);
+ 
+ 	// Get the InputRate / OutputRate ratio, expressed as a / b
+@@ -137,6 +139,8 @@ class OwlResampler
+ 	OwlBuffer::I32_F_Pudding **FIR_Coeffs;
+ 	OwlBuffer::I32_F_Pudding **FIR_Coeffs_Real;
+ 
++	void Finish(OwlBuffer* in, const uint32 in_count, int16* out, const int32* boobuf, const uint32 count, const uint32 InputPhase, uint32 InputIndex);
++
+ 	std::vector<int32> IntermediateBuffer; //int32 boobuf[8192];
+ 
+ 	uint32 cpuext;

@@ -1,0 +1,1576 @@
+diff --git a/src/beeb/include/beeb/1770.h b/src/beeb/include/beeb/1770.h
+index 2cf6f6e..8640de3 100644
+--- a/src/beeb/include/beeb/1770.h
++++ b/src/beeb/include/beeb/1770.h
+@@ -161,7 +161,18 @@ struct WD1770 {
+ 
+     void SetTrace(Trace *trace);
+ 
+-    Pins Update();
++    __attribute__((always_inline)) Pins Update() {
++        if (m_state == WD1770State_IdleWithMotorOff) {
++            return m_pins;
++        }
++
++        if (m_state == WD1770State_Wait && m_state_time + 1 < m_wait_us) {
++            ++m_state_time;
++            return m_pins;
++        }
++
++        return this->UpdateFull();
++    }
+ 
+     void Set1772(bool is1772);
+     void SetNoINTRQ(bool no_intrq);
+@@ -191,6 +202,8 @@ struct WD1770 {
+     int m_wait_us = 0;
+     uint8_t m_address[6] = {};
+ 
++    Pins UpdateFull();
++
+     WD1770State m_state = WD1770State_BeginIdle;
+     WD1770State m_next_state = WD1770State_BeginIdle;
+     int m_state_time = 0;
+diff --git a/src/beeb/include/beeb/6522.h b/src/beeb/include/beeb/6522.h
+index 6bd0f0a..c202096 100644
+--- a/src/beeb/include/beeb/6522.h
++++ b/src/beeb/include/beeb/6522.h
+@@ -182,8 +182,82 @@ class R6522 {
+     PCR GetPCR() const;
+ 
+     // Return non-0 to indicate IRQ.
+-    uint8_t UpdatePhi2LeadingEdge();
+-    uint8_t UpdatePhi2TrailingEdge();
++    __attribute__((always_inline)) uint8_t UpdatePhi2LeadingEdge() {
++        if (m_t1_timeout | m_t2_timeout) {
++            return this->UpdatePhi2LeadingEdgeFull();
++        }
++
++        if (m_acr.bits.t2_count_pb6) {
++            m_t2_count = !!((m_old_pb & 0x40) & ~(this->b.p & 0x40));
++            m_old_pb = this->b.p;
++        } else {
++            m_t2_count = true;
++        }
++
++        return this->ier.value & this->ifr.value & 0x7f;
++    }
++
++    __attribute__((always_inline)) uint8_t UpdatePhi2TrailingEdge() {
++#if BBCMICRO_TRACE
++        return this->UpdatePhi2TrailingEdgeFull();
++#else
++        // No change on the control lines, no control output (besides a
++        // constant 1), no timer reload.
++        const unsigned control_output = m_pcr.value & 0x88 & ~(m_pcr.value << 1 & m_pcr.value << 2);
++        if ((a.c1 ^ a.old_c1) | (a.c2 ^ a.old_c2) | (b.c1 ^ b.old_c1) | (b.c2 ^ b.old_c2) | control_output | m_t1_reload | m_t2_reload) {
++            return this->UpdatePhi2TrailingEdgeFull();
++        }
++
++        a.c1 = 1;
++        a.c2 = 1;
++        a.p = ~a.ddr | (a.or_ & a.ddr);
++        b.c1 = 1;
++        b.c2 = 1;
++        b.p = ~b.ddr | (b.or_ & b.ddr);
++
++        --m_t1;
++        m_t1_reload = m_t1 == 0xffff;
++        m_t1_timeout = m_t1_pending & m_t1_reload;
++
++        m_t2 -= m_t2_count;
++        m_t2_timeout = m_t2_count & m_t2_pending & (m_t2 == 0xffff);
++
++        return this->ier.value & this->ifr.value & 0x7f;
++#endif
++    }
++
++    // The same updates, for a VIA that has nothing connected: the ports and
++    // control lines are only changed by the CPU. When the only thing going on
++    // is the timers counting down, the updates are counted and the timers
++    // brought up to date later.
++    __attribute__((always_inline)) uint8_t UpdateUnconnectedPhi2LeadingEdge() {
++        if (m_num_quiet_updates != 0) {
++            return m_quiet_irq;
++        }
++
++        return this->UpdatePhi2LeadingEdge();
++    }
++
++    __attribute__((always_inline)) uint8_t UpdateUnconnectedPhi2TrailingEdge() {
++        if (m_num_quiet_updates != 0) {
++            --m_num_quiet_updates;
++            return m_quiet_irq;
++        }
++
++        return this->UpdateUnconnectedPhi2TrailingEdgeFull();
++    }
++
++    // Brings the timers up to date. Must be called before anything looks at or
++    // changes the state.
++    __attribute__((always_inline)) void CatchUp() {
++        if (m_num_quiet_updates_total != 0) {
++            uint16_t num_updates = m_num_quiet_updates_total - m_num_quiet_updates;
++            m_t1 -= num_updates;
++            m_t2 -= num_updates;
++            m_num_quiet_updates_total = 0;
++            m_num_quiet_updates = 0;
++        }
++    }
+ 
+ #if BBCMICRO_TRACE
+     void SetTrace(Trace *t, bool extra);
+@@ -228,6 +302,13 @@ class R6522 {
+     uint8_t m_id = 0;
+     const char *m_name = nullptr;
+ 
++    uint16_t m_num_quiet_updates = 0;
++    uint16_t m_num_quiet_updates_total = 0;
++    uint8_t m_quiet_irq = 0;
++
++    uint8_t UpdateUnconnectedPhi2TrailingEdgeFull();
++    uint8_t UpdatePhi2LeadingEdgeFull();
++    uint8_t UpdatePhi2TrailingEdgeFull();
+     void TickControlPhi2TrailingEdge(Port *port,
+                                      uint8_t latching,
+                                      uint8_t pcr_bits,
+diff --git a/src/beeb/include/beeb/BBCMicro.h b/src/beeb/include/beeb/BBCMicro.h
+index 6c62e0e..66de92a 100644
+--- a/src/beeb/include/beeb/BBCMicro.h
++++ b/src/beeb/include/beeb/BBCMicro.h
+@@ -53,7 +53,12 @@ class BBCMicro : private WD1770Handler {
+ 
+     typedef void (*UpdateROMSELPagesFn)(BBCMicro *);
+     typedef void (*UpdateACCCONPagesFn)(BBCMicro *, const ACCCON *);
+-    typedef uint32_t (BBCMicro::*UpdateMFn)(VideoDataUnit *, SoundDataUnit *);
++    struct UpdateOutput {
++        VideoDataUnit *video_unit, *video_units_end;
++        SoundDataUnit *sound_unit, *sound_units_end;
++    };
++
++    typedef void (BBCMicro::*UpdateMFn)(UpdateOutput *);
+ 
+     static constexpr size_t NUM_UPDATE_MFNS = 65536;
+ 
+@@ -306,9 +311,11 @@ class BBCMicro : private WD1770Handler {
+     void SetTeletextDebug(bool teletext_debug);
+ #endif
+ 
+-    // Result is a combination of BBCMicroUpdateResultFlag values.
+-    uint32_t Update(VideoDataUnit *video_unit, SoundDataUnit *sound_unit) {
+-        return (this->*m_update_mfn)(video_unit, sound_unit);
++    // Runs until there is no room for more video units or sound units.
++    void Update(UpdateOutput *output) {
++        while (output->video_unit != output->video_units_end && output->sound_unit != output->sound_units_end) {
++            (this->*m_update_mfn)(output);
++        }
+     }
+ 
+     // Update stats and debug stuff that need updating only at low frequency
+@@ -712,7 +719,11 @@ class BBCMicro : private WD1770Handler {
+     static uint16_t ReadAnalogueChannel(uint8_t channel, void *context);
+ 
+     template <uint32_t UPDATE_FLAGS>
+-    uint32_t UpdateTemplated(VideoDataUnit *video_unit, SoundDataUnit *sound_unit);
++    void UpdateTemplated(UpdateOutput *output);
++
++    // Result is a combination of BBCMicroUpdateResultFlag values.
++    template <uint32_t UPDATE_FLAGS>
++    uint32_t UpdateOneCycle(VideoDataUnit *video_unit, SoundDataUnit *sound_unit);
+ 
+ #if BBCMICRO_DEBUGGER
+     void UpdateUpdateMFnData();
+diff --git a/src/beeb/include/beeb/TVOutput.h b/src/beeb/include/beeb/TVOutput.h
+index b5259f9..1a108fe 100644
+--- a/src/beeb/include/beeb/TVOutput.h
++++ b/src/beeb/include/beeb/TVOutput.h
+@@ -105,6 +105,18 @@ class TVOutput {
+     size_t m_y = 0;
+     int m_state_timer = 0;
+     size_t m_num_fields = 0;
++    // The colours of a pair of background and foreground colours, and the blends
++    // of the two.
++    static constexpr size_t NUM_TELETEXT_COLOURS = 64;
++    struct TeletextColours {
++        uint32_t colours[8] = {};
++        uint32_t key = 0;
++    };
++    TeletextColours m_teletext_colours[NUM_TELETEXT_COLOURS];
++
++    void UpdateTeletextColours(TeletextColours *colours, uint32_t key) const;
++    const VideoDataUnit *UpdateScanout(const VideoDataUnit *unit, const VideoDataUnit *units_end);
++
+     bool m_interlace = false; //it's horrid. It's there, but you don't want it
+ #if BBCMICRO_DEBUGGER
+     bool m_texture_dirty = false;
+diff --git a/src/beeb/include/beeb/VideoULA.h b/src/beeb/include/beeb/VideoULA.h
+index 47bb24f..b502bf9 100644
+--- a/src/beeb/include/beeb/VideoULA.h
++++ b/src/beeb/include/beeb/VideoULA.h
+@@ -95,11 +95,20 @@ class VideoULA {
+     uint8_t m_blanking_counter = 0;
+     NuLAAttributeMode m_attribute_mode = {};
+     PixelBuffer m_pixel_buffer = {};
++
++    // Set once the pixel buffer may hold something besides the current pixels.
++    bool m_pixel_buffer_used = false;
++
++    // What GetPalette returns for each logical colour.
++    bool m_mapped_palette_valid = false;
++    uint8_t m_mapped_palette_lo[16] = {};
++    uint8_t m_mapped_palette_hi[16] = {};
+ #if BBCMICRO_TRACE
+     Trace *m_trace = nullptr;
+ #endif
+ 
+     void UpdatePixelBufferOffset();
++    void UpdateMappedPalette();
+ 
+     void ResetNuLAState();
+     VideoDataPixel GetPalette(uint8_t index);
+diff --git a/src/beeb/include/beeb/adc.h b/src/beeb/include/beeb/adc.h
+index ed3b8ac..d1b4e50 100644
+--- a/src/beeb/include/beeb/adc.h
++++ b/src/beeb/include/beeb/adc.h
+@@ -65,7 +65,17 @@ class ADC {
+     static uint8_t Read3(void *adc, M6502Word addr);
+ 
+     // Returns ~EOC.
+-    bool Update();
++    __attribute__((always_inline)) bool Update() {
++        if (m_timer > 0) {
++            if (m_timer == 1) {
++                return this->UpdateFull();
++            }
++
++            --m_timer;
++        }
++
++        return m_status.bits.not_eoc;
++    }
+ 
+ #if BBCMICRO_TRACE
+     void SetTrace(Trace *t);
+@@ -76,6 +86,7 @@ class ADC {
+ 
+   protected:
+   private:
++    bool UpdateFull();
+     HandlerFn m_handler_fn = nullptr;
+     void *m_handler_context = nullptr;
+     ADCStatusRegister m_status = {};
+diff --git a/src/beeb/include/beeb/crtc.h b/src/beeb/include/beeb/crtc.h
+index 5a99636..44e43be 100644
+--- a/src/beeb/include/beeb/crtc.h
++++ b/src/beeb/include/beeb/crtc.h
+@@ -43,7 +43,34 @@ class CRTC {
+     static uint8_t ReadData(void *c_, M6502Word a);
+     static void WriteData(void *c_, M6502Word a, uint8_t value);
+ 
+-    Output Update(uint8_t lightpen);
++    // Nothing but the counters changes between the columns where something
++    // happens. UpdateFull works out how many such updates follow, and those
++    // take the short route.
++    __attribute__((always_inline)) Output Update(uint8_t lightpen) {
++        if (m_st.num_quiet_updates == 0 || m_st.old_lightpen != !!lightpen) {
++            return this->UpdateFull(lightpen);
++        }
++
++        --m_st.num_quiet_updates;
++        ++m_st.num_updates;
++        ++m_st.column;
++
++        Output output;
++        output.address = m_st.char_addr.w++;
++        output.raster = m_st.raster;
++
++        uint8_t skewed_display = m_st.skewed_display | m_st.quiet_display;
++        output.display = skewed_display & 1;
++        m_st.skewed_display = skewed_display >> 1;
++
++        output.cudisp = m_st.skewed_cudisp & 1;
++        m_st.skewed_cudisp >>= 1;
++
++        output.hsync = 0;
++        output.vsync = m_st.vsync_counter >= 0;
++
++        return output;
++    }
+ 
+ #if BBCMICRO_TRACE
+     void SetTrace(Trace *t,
+@@ -148,6 +175,8 @@ class CRTC {
+         bool end_of_frame_latched = false;
+         bool cursor = false;
+         bool old_lightpen = false;
++        uint8_t num_quiet_updates = 0;
++        uint8_t quiet_display = 0;
+     };
+ 
+     Registers m_registers = {};
+@@ -166,6 +195,8 @@ class CRTC {
+     bool m_trace_scanlines_separators = false;
+ #endif
+ 
++    Output UpdateFull(uint8_t lightpen);
++    void FindQuietUpdates();
+     void EndOfFrame();
+     void EndOfRow();
+     void EndOfScanline();
+diff --git a/src/beeb/include/beeb/teletext.h b/src/beeb/include/beeb/teletext.h
+index 6e0a456..76b7ee1 100644
+--- a/src/beeb/include/beeb/teletext.h
++++ b/src/beeb/include/beeb/teletext.h
+@@ -28,7 +28,16 @@ class SAA5050 {
+     void Byte(uint8_t byte, uint8_t dispen);
+ 
+     // One char is 2 units wide.
+-    void EmitPixels(VideoDataUnitPixels *pixels, const VideoDataPixel *palette);
++    __attribute__((always_inline)) void EmitPixels(VideoDataUnitPixels *pixels, const VideoDataPixel *palette) {
++        const Output output = m_output[m_read_index];
++
++        // Pixels 0 and 1 are the two colours; 2 and 3 the bits of both rows.
++        uint64_t bg = palette[output.bg].all;
++        uint64_t fg = palette[output.fg].all;
++        pixels->values[0] = (bg & 0x0fff) | (uint64_t)VideoDataType_Teletext << 12 | fg << 16 | (uint64_t)output.data0 << 32 | (uint64_t)output.data1 << 48;
++
++        m_read_index = (m_read_index + 1) & 7;
++    }
+ 
+     void StartOfLine();
+     void EndOfLine();
+diff --git a/src/beeb/src/1770.cpp b/src/beeb/src/1770.cpp
+index 3b2ec59..600d44b 100644
+--- a/src/beeb/src/1770.cpp
++++ b/src/beeb/src/1770.cpp
+@@ -674,7 +674,7 @@ void WD1770::SetTrace(Trace *trace) {
+ //////////////////////////////////////////////////////////////////////////
+ //////////////////////////////////////////////////////////////////////////
+ 
+-WD1770::Pins WD1770::Update() {
++WD1770::Pins WD1770::UpdateFull() {
+     WD1770State old_state = m_state;
+ 
+     switch (m_state) {
+diff --git a/src/beeb/src/6522.cpp b/src/beeb/src/6522.cpp
+index 1e20d54..e478fe6 100644
+--- a/src/beeb/src/6522.cpp
++++ b/src/beeb/src/6522.cpp
+@@ -1,3 +1,4 @@
++#include <algorithm>
+ #include <shared/system.h>
+ #include <shared/debug.h>
+ #include <stdio.h>
+@@ -50,6 +51,7 @@ const TraceEventType R6522::TIMER_TICK_EVENT("R6522TimerTick", sizeof(TimerTickE
+ //////////////////////////////////////////////////////////////////////////
+ 
+ void R6522::Reset() {
++    this->CatchUp();
+     R6522 old = *this;
+ 
+     *this = R6522();
+@@ -73,6 +75,7 @@ void R6522::SetID(uint8_t id, const char *name) {
+ /* IRB */
+ uint8_t R6522::Read0(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     uint8_t value = via->b.or_ & via->b.ddr;
+@@ -103,6 +106,7 @@ uint8_t R6522::Read0(void *via_, M6502Word addr) {
+ /* ORB */
+ void R6522::Write0(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     via->b.or_ = value;
+@@ -141,6 +145,7 @@ void R6522::Write0(void *via_, M6502Word addr, uint8_t value) {
+ /* IRA (no handshaking) */
+ uint8_t R6522::ReadF(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     if (via->m_acr.bits.pa_latching) {
+@@ -153,6 +158,7 @@ uint8_t R6522::ReadF(void *via_, M6502Word addr) {
+ /* IRA */
+ uint8_t R6522::Read1(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     // Clear port A interrupt flags.
+@@ -180,6 +186,7 @@ uint8_t R6522::Read1(void *via_, M6502Word addr) {
+ /* ORA (no handshaking) */
+ void R6522::WriteF(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     via->a.or_ = value;
+@@ -188,6 +195,7 @@ void R6522::WriteF(void *via_, M6502Word addr, uint8_t value) {
+ /* ORA */
+ void R6522::Write1(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     // Clear port A interrupt flags.
+@@ -218,6 +226,7 @@ void R6522::Write1(void *via_, M6502Word addr, uint8_t value) {
+ /* DDRB */
+ uint8_t R6522::Read2(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     return via->b.ddr;
+@@ -225,6 +234,7 @@ uint8_t R6522::Read2(void *via_, M6502Word addr) {
+ 
+ void R6522::Write2(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     via->b.ddr = value;
+@@ -236,6 +246,7 @@ void R6522::Write2(void *via_, M6502Word addr, uint8_t value) {
+ /* DDRA */
+ uint8_t R6522::Read3(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     return via->a.ddr;
+@@ -243,6 +254,7 @@ uint8_t R6522::Read3(void *via_, M6502Word addr) {
+ 
+ void R6522::Write3(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     via->a.ddr = value;
+@@ -254,6 +266,7 @@ void R6522::Write3(void *via_, M6502Word addr, uint8_t value) {
+ /* T1C-L */
+ uint8_t R6522::Read4(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     if (via->m_t1_timeout) {
+@@ -268,6 +281,7 @@ uint8_t R6522::Read4(void *via_, M6502Word addr) {
+ /* T1L-L */
+ void R6522::Write4(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     via->m_t1ll = value;
+@@ -279,6 +293,7 @@ void R6522::Write4(void *via_, M6502Word addr, uint8_t value) {
+ /* T1C-H */
+ uint8_t R6522::Read5(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     return (uint8_t)(via->m_t1 >> 8);
+@@ -286,6 +301,7 @@ uint8_t R6522::Read5(void *via_, M6502Word addr) {
+ 
+ void R6522::Write5(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     if (via->m_t1_timeout) {
+@@ -309,6 +325,7 @@ void R6522::Write5(void *via_, M6502Word addr, uint8_t value) {
+ /* T1L-L */
+ uint8_t R6522::Read6(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     return via->m_t1ll;
+@@ -316,6 +333,7 @@ uint8_t R6522::Read6(void *via_, M6502Word addr) {
+ 
+ void R6522::Write6(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     via->m_t1ll = value;
+@@ -327,6 +345,7 @@ void R6522::Write6(void *via_, M6502Word addr, uint8_t value) {
+ /* T1L-H */
+ uint8_t R6522::Read7(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     return via->m_t1lh;
+@@ -334,6 +353,7 @@ uint8_t R6522::Read7(void *via_, M6502Word addr) {
+ 
+ void R6522::Write7(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     /* See V.TIMERS. My model-b notes say Skirmish needs this. */
+@@ -354,6 +374,7 @@ void R6522::Write7(void *via_, M6502Word addr, uint8_t value) {
+ /* T2C-L */
+ uint8_t R6522::Read8(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     if (via->m_t2_timeout) {
+@@ -367,6 +388,7 @@ uint8_t R6522::Read8(void *via_, M6502Word addr) {
+ 
+ void R6522::Write8(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     via->m_t2ll = value;
+@@ -378,6 +400,7 @@ void R6522::Write8(void *via_, M6502Word addr, uint8_t value) {
+ /* T2C-H */
+ uint8_t R6522::Read9(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     return (uint8_t)(via->m_t2 >> 8);
+@@ -385,6 +408,7 @@ uint8_t R6522::Read9(void *via_, M6502Word addr) {
+ 
+ void R6522::Write9(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     if (via->m_t2_timeout) {
+@@ -404,6 +428,7 @@ void R6522::Write9(void *via_, M6502Word addr, uint8_t value) {
+ /* SR */
+ uint8_t R6522::ReadA(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     return via->m_sr;
+@@ -411,6 +436,7 @@ uint8_t R6522::ReadA(void *via_, M6502Word addr) {
+ 
+ void R6522::WriteA(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     via->m_sr = value;
+@@ -422,6 +448,7 @@ void R6522::WriteA(void *via_, M6502Word addr, uint8_t value) {
+ /* ACR */
+ uint8_t R6522::ReadB(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     return via->m_acr.value;
+@@ -429,6 +456,7 @@ uint8_t R6522::ReadB(void *via_, M6502Word addr) {
+ 
+ void R6522::WriteB(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     via->m_acr.value = value;
+@@ -446,6 +474,7 @@ void R6522::WriteB(void *via_, M6502Word addr, uint8_t value) {
+ /* PCR */
+ uint8_t R6522::ReadC(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     return via->m_pcr.value;
+@@ -453,6 +482,7 @@ uint8_t R6522::ReadC(void *via_, M6502Word addr) {
+ 
+ void R6522::WriteC(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     via->m_pcr.value = value;
+@@ -468,6 +498,7 @@ R6522::PCR R6522::GetPCR() const {
+ /* IFR */
+ uint8_t R6522::ReadD(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     uint8_t value = via->ifr.value & 0x7f;
+@@ -481,6 +512,7 @@ uint8_t R6522::ReadD(void *via_, M6502Word addr) {
+ 
+ void R6522::WriteD(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     via->ifr.value &= ~value;
+@@ -494,6 +526,7 @@ void R6522::WriteD(void *via_, M6502Word addr, uint8_t value) {
+ /* IER */
+ uint8_t R6522::ReadE(void *via_, M6502Word addr) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     return via->ier.value | 0x80;
+@@ -501,6 +534,7 @@ uint8_t R6522::ReadE(void *via_, M6502Word addr) {
+ 
+ void R6522::WriteE(void *via_, M6502Word addr, uint8_t value) {
+     auto via = (R6522 *)via_;
++    via->CatchUp();
+     (void)addr;
+ 
+     if (value & 0x80) {
+@@ -515,7 +549,28 @@ void R6522::WriteE(void *via_, M6502Word addr, uint8_t value) {
+ //////////////////////////////////////////////////////////////////////////
+ //////////////////////////////////////////////////////////////////////////
+ 
+-uint8_t R6522::UpdatePhi2LeadingEdge() {
++uint8_t R6522::UpdateUnconnectedPhi2TrailingEdgeFull() {
++    this->CatchUp();
++
++    uint8_t irq = this->UpdatePhi2TrailingEdge();
++
++#if !BBCMICRO_TRACE
++    const unsigned control_output = m_pcr.value & 0x88 & ~(m_pcr.value << 1 & m_pcr.value << 2);
++
++    if ((a.c1 & a.old_c1 & a.c2 & a.old_c2 & b.c1 & b.old_c1 & b.c2 & b.old_c2 & m_t2_count) &&
++        !(control_output | m_t1_reload | m_t1_timeout | m_t2_reload | m_t2_timeout | m_acr.bits.t2_count_pb6)) {
++        m_num_quiet_updates_total = m_num_quiet_updates = std::min(m_t1, m_t2);
++        m_quiet_irq = irq;
++    }
++#endif
++
++    return irq;
++}
++
++//////////////////////////////////////////////////////////////////////////
++//////////////////////////////////////////////////////////////////////////
++
++uint8_t R6522::UpdatePhi2LeadingEdgeFull() {
+     if (m_t1_timeout) {
+         m_t1_pending = m_acr.bits.t1_continuous;
+         this->ifr.bits.t1 = 1;
+@@ -545,7 +600,7 @@ uint8_t R6522::UpdatePhi2LeadingEdge() {
+ //////////////////////////////////////////////////////////////////////////
+ //////////////////////////////////////////////////////////////////////////
+ 
+-uint8_t R6522::UpdatePhi2TrailingEdge() {
++uint8_t R6522::UpdatePhi2TrailingEdgeFull() {
+     /* CA1/CA2 */
+     TickControlPhi2TrailingEdge(&this->a, m_acr.bits.pa_latching, m_pcr.value >> 0, R6522IRQMask_CA2, 'A');
+ 
+diff --git a/src/beeb/src/BBCMicro_Update.inl b/src/beeb/src/BBCMicro_Update.inl
+index 38240dc..b7043a4 100644
+--- a/src/beeb/src/BBCMicro_Update.inl
++++ b/src/beeb/src/BBCMicro_Update.inl
+@@ -101,13 +101,15 @@ uint64_t Get3MHzCycleCount(CycleCount n) {
+ // 1. Delay the trailing edge for 1 x 2 MHz cycle. The trailing edges of both
+ // clocks then line up.
+ template <uint32_t UPDATE_FLAGS>
+-uint32_t BBCMicro::UpdateTemplated(VideoDataUnit *video_unit, SoundDataUnit *sound_unit) {
++inline __attribute__((always_inline)) uint32_t BBCMicro::UpdateOneCycle(VideoDataUnit *video_unit, SoundDataUnit *sound_unit) {
+     static_assert(CYCLES_PER_SECOND == 4000000, "BBCMicro::Update needs updating");
+ 
+     uint8_t phi2_2MHz_trailing_edge = m_state.cycle_count.n & 1;
+     uint8_t phi2_1MHz_trailing_edge = m_state.cycle_count.n & 2;
+     uint32_t result = 0;
+ 
++    constexpr bool is_user_via_unconnected = (UPDATE_FLAGS & (BBCMicroUpdateFlag_Mouse | BBCMicroUpdateFlag_IsMasterCompact | BBCMicroUpdateFlag_ParallelPrinter)) == 0;
++
+     if constexpr ((UPDATE_FLAGS & BBCMicroUpdateFlag_Parasite) != 0) {
+         if constexpr ((UPDATE_FLAGS & BBCMicroUpdateFlag_Parasite3MHzExternal) != 0) {
+             // When running in 3 MHz mode, just cheekily skip every 4th update.
+@@ -822,18 +824,27 @@ parasite_update_done:
+ 
+             // Update IRQs.
+             m_state.system_via_irq_pending |= m_state.system_via.UpdatePhi2TrailingEdge();
+-            m_state.user_via_irq_pending |= m_state.user_via.UpdatePhi2TrailingEdge();
+-
+-            if (m_state.system_via_irq_pending) {
+-                M6502_SetDeviceIRQ(&m_state.cpu, BBCMicroIRQDevice_SystemVIA, 1);
++            if constexpr (is_user_via_unconnected) {
++                m_state.user_via_irq_pending |= m_state.user_via.UpdateUnconnectedPhi2TrailingEdge();
+             } else {
+-                M6502_SetDeviceIRQ(&m_state.cpu, BBCMicroIRQDevice_SystemVIA, 0);
++                m_state.user_via.CatchUp();
++                m_state.user_via_irq_pending |= m_state.user_via.UpdatePhi2TrailingEdge();
+             }
+ 
+-            if (m_state.user_via_irq_pending) {
+-                M6502_SetDeviceIRQ(&m_state.cpu, BBCMicroIRQDevice_UserVIA, 1);
+-            } else {
+-                M6502_SetDeviceIRQ(&m_state.cpu, BBCMicroIRQDevice_UserVIA, 0);
++            // (Same as M6502_SetDeviceIRQ for both.)
++            {
++                M6502_DeviceIRQFlags device_irq_flags = m_state.cpu.device_irq_flags & ~(BBCMicroIRQDevice_SystemVIA | BBCMicroIRQDevice_UserVIA);
++
++                if (m_state.system_via_irq_pending) {
++                    device_irq_flags |= BBCMicroIRQDevice_SystemVIA;
++                }
++
++                if (m_state.user_via_irq_pending) {
++                    device_irq_flags |= BBCMicroIRQDevice_UserVIA;
++                }
++
++                m_state.cpu.device_irq_flags = device_irq_flags;
++                m_state.cpu.irq_flags = device_irq_flags;
+             }
+ 
+             // Update keyboard.
+@@ -976,12 +987,23 @@ parasite_update_done:
+             m_state.old_addressable_latch = m_state.addressable_latch;
+         } else {
+             m_state.system_via_irq_pending = m_state.system_via.UpdatePhi2LeadingEdge();
+-            m_state.user_via_irq_pending = m_state.user_via.UpdatePhi2LeadingEdge();
++            if constexpr (is_user_via_unconnected) {
++                m_state.user_via_irq_pending = m_state.user_via.UpdateUnconnectedPhi2LeadingEdge();
++            } else {
++                m_state.user_via.CatchUp();
++                m_state.user_via_irq_pending = m_state.user_via.UpdatePhi2LeadingEdge();
++            }
+         }
+ 
+         if (phi2_1MHz_trailing_edge) {
+             // Update 1770.
+-            M6502_SetDeviceNMI(&m_state.cpu, BBCMicroNMIDevice_1770, m_state.fdc.Update().value);
++            // (Same as M6502_SetDeviceNMI.)
++            if (m_state.fdc.Update().value) {
++                m_state.cpu.nmi_flags |= ~m_state.cpu.device_nmi_flags & BBCMicroNMIDevice_1770;
++                m_state.cpu.device_nmi_flags |= BBCMicroNMIDevice_1770;
++            } else {
++                m_state.cpu.device_nmi_flags &= ~BBCMicroNMIDevice_1770;
++            }
+ 
+             if constexpr ((UPDATE_FLAGS & BBCMicroUpdateFlag_IsMasterCompact) == 0) {
+                 // Update ADC.
+@@ -1051,6 +1073,13 @@ parasite_update_done:
+ 
+     ++m_state.cycle_count.n;
+ 
++    if constexpr ((UPDATE_FLAGS & BBCMicroUpdateFlag_Parasite) == 0) {
++        // Without a parasite CPU, an update on an odd cycle does nothing.
++        if (!phi2_2MHz_trailing_edge) {
++            ++m_state.cycle_count.n;
++        }
++    }
++
+     return result;
+ 
+     // Dumb way of inhibiting unreferenced label warning. And you
+@@ -1062,6 +1091,35 @@ parasite_update_done:
+     goto parasite_update_done;
+ }
+ 
++// Stays in one function for as long as the update flags stay the same.
++template <uint32_t UPDATE_FLAGS>
++void BBCMicro::UpdateTemplated(UpdateOutput *output) {
++    VideoDataUnit *video_unit = output->video_unit;
++    VideoDataUnit *const video_units_end = output->video_units_end;
++    SoundDataUnit *sound_unit = output->sound_unit;
++    SoundDataUnit *const sound_units_end = output->sound_units_end;
++    const UpdateMFn update_mfn = m_update_mfn;
++
++    do {
++        uint32_t result = this->UpdateOneCycle<UPDATE_FLAGS>(video_unit, sound_unit);
++
++        if (result & BBCMicroUpdateResultFlag_VideoUnit) {
++            ++video_unit;
++        }
++
++        if (result & BBCMicroUpdateResultFlag_AudioUnit) {
++            ++sound_unit;
++
++            if (sound_unit == sound_units_end) {
++                break;
++            }
++        }
++    } while (video_unit != video_units_end && m_update_mfn == update_mfn);
++
++    output->video_unit = video_unit;
++    output->sound_unit = sound_unit;
++}
++
+ //////////////////////////////////////////////////////////////////////////
+ //////////////////////////////////////////////////////////////////////////
+ 
+diff --git a/src/beeb/src/TVOutput.cpp b/src/beeb/src/TVOutput.cpp
+index f3260b7..85c591b 100644
+--- a/src/beeb/src/TVOutput.cpp
++++ b/src/beeb/src/TVOutput.cpp
+@@ -1,4 +1,7 @@
+ #include <shared/system.h>
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
+ #include <beeb/conf.h>
+ #include <beeb/TVOutput.h>
+ #include <beeb/OutputData.h>
+@@ -101,16 +104,183 @@ static const int MAX_NUM_SCANNED_LINES = 500;
+ #endif
+ #endif
+ 
++void TVOutput::UpdateTeletextColours(TeletextColours *colours, uint32_t key) const {
++    VideoDataPixel p[2];
++    p[0].all = key & 0xfff;
++    p[1].all = key >> 12 & 0xfff;
++
++    colours->key = key;
++
++    for (unsigned a = 0; a < 2; ++a) {
++        colours->colours[a] = this->GetTexelValue(p[a].bits.r * 17u, p[a].bits.g * 17u, p[a].bits.b * 17u);
++
++        for (unsigned b = 0; b < 2; ++b) {
++            colours->colours[2 + a * 2 + b] = this->GetTexelValue(m_blend[p[a].bits.r][p[b].bits.r],
++                                                                  m_blend[p[a].bits.g][p[b].bits.g],
++                                                                  m_blend[p[a].bits.b][p[b].bits.b]);
++        }
++    }
++}
++
++#if defined(__aarch64__) && defined(B2_LIBRETRO_CORE) && !VIDEO_TRACK_METADATA
++#define TVOUTPUT_FAST 1
++
++// Which of the 6 colours in TeletextColours each of the 8 pixels has, as byte
++// indexes, for each combination of 6 teletext pixels.
++struct TeletextIndexes {
++    uint8_t indexes[64][32];
++
++    TeletextIndexes() {
++        // 0/1: background/foreground as is. 2+: blend[2 * a + b].
++        for (unsigned value = 0; value < 64; ++value) {
++            unsigned p[6];
++            for (unsigned i = 0; i < 6; ++i) {
++                p[i] = value >> i & 1;
++            }
++
++            const unsigned colours[8] = {
++                p[0],
++                2 + p[0] * 2 + p[1],
++                2 + p[2] * 2 + p[1],
++                p[2],
++                p[3],
++                2 + p[3] * 2 + p[4],
++                2 + p[5] * 2 + p[4],
++                p[5],
++            };
++
++            for (unsigned i = 0; i < 32; ++i) {
++                this->indexes[value][i] = (uint8_t)(colours[i / 4] * 4 + i % 4);
++            }
++        }
++    }
++};
++
++static const TeletextIndexes TELETEXT_INDEXES;
++
++// Handles units from the visible part of a scanline, as long as nothing but
++// drawing happens. Returns the first unit not handled.
++//
++// The second of each pair of lines isn't drawn, as the core doesn't show it
++// (when not interlaced).
++const VideoDataUnit *TVOutput::UpdateScanout(const VideoDataUnit *unit, const VideoDataUnit *units_end) {
++    // The last unit of the line changes the state.
++    int max_num_units = SCAN_OUT_CYCLES - m_state_timer;
++    if (max_num_units <= 0) {
++        return unit;
++    }
++
++    const VideoDataUnit *begin = unit;
++    if (units_end - unit > max_num_units) {
++        units_end = unit + max_num_units;
++    }
++
++    static const VideoDataPixel FLAGS_PIXEL = {{0, 0, 0, VideoDataUnitFlag_VSync | VideoDataUnitFlag_HSync}};
++    const uint16_t flags_mask = FLAGS_PIXEL.all;
++
++    // Off to the right, or off the bottom.
++    size_t x = m_x;
++    const size_t max_x = m_y < TV_TEXTURE_HEIGHT ? TV_TEXTURE_WIDTH : 0;
++
++    const uint8x16_t mask = vdupq_n_u8(0xf);
++
++    for (; unit != units_end; ++unit) {
++        const uint64_t value0 = unit->pixels.values[0];
++
++        if ((uint16_t)(value0 >> 16) & flags_mask) {
++            break;
++        }
++
++        unsigned type = (uint16_t)value0 >> 12;
++
++        if (x < max_x) {
++            auto dest = (uint8_t *)(m_pixels_line + x);
++
++            if (type == VideoDataType_Bitmap16MHz) {
++                uint8x16x2_t bytes = vuzpq_u8(vld1q_u8((const uint8_t *)unit->pixels.pixels), vdupq_n_u8(0));
++                // val[0]: green << 4 | blue, val[1]: red (and 4 bits of other stuff)
++                uint8x16_t b = vandq_u8(bytes.val[0], mask);
++                uint8x16_t g = vshrq_n_u8(bytes.val[0], 4);
++                uint8x16_t r = vandq_u8(bytes.val[1], mask);
++
++                uint8x8x4_t result;
++                result.val[0] = vget_low_u8(vsliq_n_u8(b, b, 4));
++                result.val[1] = vget_low_u8(vsliq_n_u8(g, g, 4));
++                result.val[2] = vget_low_u8(vsliq_n_u8(r, r, 4));
++                result.val[3] = vdup_n_u8(0);
++                vst4_u8(dest, result);
++            } else if (type == VideoDataType_Teletext) {
++                uint32_t key = (value0 & 0xfff) | (value0 >> 4 & 0xfff000);
++                TeletextColours *colours = &m_teletext_colours[(key ^ key >> 9 ^ key >> 17) & (NUM_TELETEXT_COLOURS - 1)];
++                if (colours->key != key) {
++                    this->UpdateTeletextColours(colours, key);
++                }
++
++                uint8x16x2_t table = vld1q_u8_x2((const uint8_t *)colours->colours);
++                uint8x16x2_t indexes = vld1q_u8_x2(TELETEXT_INDEXES.indexes[value0 >> 32 & 63]);
++                uint8x16x2_t result;
++                result.val[0] = vqtbl2q_u8(table, indexes.val[0]);
++                result.val[1] = vqtbl2q_u8(table, indexes.val[1]);
++                vst1q_u8_x2(dest, result);
++            } else {
++                break;
++            }
++        }
++
++        x += 8;
++    }
++
++    m_x = x;
++    m_state_timer += (int)(unit - begin);
++
++    return unit;
++}
++#endif
++
+ void TVOutput::Update(const VideoDataUnit *units, size_t num_units) {
+     const VideoDataUnit *unit = units;
+ 
+     for (size_t i = 0; i < num_units; ++i, ++unit) {
++#if TVOUTPUT_FAST
++        if (m_state == TVOutputState_Scanout) {
++            if (!m_interlace) {
++                unit = this->UpdateScanout(unit, units + num_units);
++            }
++        } else {
++            // Skip the units that are ignored, except the last one.
++            int num_ignored = 0;
++
++            if (m_state == TVOutputState_VerticalRetraceWait) {
++                num_ignored = VERTICAL_RETRACE_SCANLINES * SCANLINE_CYCLES - m_state_timer;
++            } else if (m_state == TVOutputState_HorizontalRetraceWait) {
++                num_ignored = HORIZONTAL_RETRACE_CYCLES - 1 - m_state_timer;
++            } else if (m_state == TVOutputState_BackPorch) {
++                num_ignored = BACK_PORCH_CYCLES - 1 - m_state_timer;
++            }
++
++            if (num_ignored > 0) {
++                if ((size_t)num_ignored > num_units - i) {
++                    num_ignored = (int)(num_units - i);
++                }
++
++                m_state_timer += num_ignored;
++                unit += num_ignored;
++            }
++        }
++
++        i = (size_t)(unit - units);
++        if (i == num_units) {
++            break;
++        }
++#endif
++
+         switch (m_state) {
+         default:
+             ASSERT(0);
+             break;
+ 
+         case TVOutputState_VerticalRetrace:
++#if !defined(B2_LIBRETRO_CORE) // (nothing in the libretro core uses this copy)
+             {
+                 LockGuard<Mutex> lock(m_last_vsync_texture_pixels_mutex);
+ 
+@@ -119,6 +289,7 @@ void TVOutput::Update(const VideoDataUnit *units, size_t num_units) {
+                        m_texture_pixels.data(),
+                        m_texture_pixels.size() * sizeof m_texture_pixels[0]);
+             }
++#endif
+ 
+             // With interlaced output, odd fields start 1 scanline lower.
+             //
+@@ -729,6 +900,10 @@ void TVOutput::InitPalette() {
+         }
+     }
+ 
++    for (TeletextColours &colours : m_teletext_colours) {
++        this->UpdateTeletextColours(&colours, 0);
++    }
++
+     m_usec_marker_xor = this->GetTexelValue(0, 128, 128);
+     m_half_usec_marker_xor = this->GetTexelValue(128, 0, 0);
+     m_6845_raster0_marker_xor = this->GetTexelValue(128, 128, 0);
+diff --git a/src/beeb/src/VideoULA.cpp b/src/beeb/src/VideoULA.cpp
+index c49f7f9..7ce843e 100644
+--- a/src/beeb/src/VideoULA.cpp
++++ b/src/beeb/src/VideoULA.cpp
+@@ -1,4 +1,7 @@
+ #include <shared/system.h>
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
+ #include <beeb/6502.h>
+ #include <string.h>
+ #include <beeb/VideoULA.h>
+@@ -25,6 +28,7 @@ void VideoULA::WriteControlRegister(void *ula_, M6502Word a, uint8_t value) {
+         TRACEF(ula->m_trace, "ULA Control: Flash=%s Teletext=%s Line Width=%d Fast6845=%s Cursor=%d\n", BOOL_STR(ula->control.bits.flash), BOOL_STR(ula->control.bits.teletext), ula->control.bits.line_width, BOOL_STR(ula->control.bits.fast_6845), ula->control.bits.cursor);
+ 
+         ula->UpdatePixelBufferOffset();
++        ula->m_mapped_palette_valid = false;
+     }
+ }
+ 
+@@ -39,6 +43,7 @@ void VideoULA::WritePalette(void *ula_, M6502Word a, uint8_t value) {
+     uint8_t log = value >> 4;
+ 
+     ula->m_palette[log] = phy;
++    ula->m_mapped_palette_valid = false;
+ }
+ 
+ //////////////////////////////////////////////////////////////////////////
+@@ -52,6 +57,8 @@ void VideoULA::WriteNuLAControlRegister(void *ula_, M6502Word a, uint8_t value)
+     } else {
+         uint8_t code = value >> 4, param = value & 0xf;
+ 
++        ula->m_mapped_palette_valid = false;
++
+         switch (code) {
+         case 1:
+             // Toggle direct palette mode.
+@@ -139,6 +146,7 @@ void VideoULA::WriteNuLAPalette(void *ula_, M6502Word a, uint8_t value) {
+             entry->bits.x = 0;
+ 
+             ula->m_flash[index] = 0;
++            ula->m_mapped_palette_valid = false;
+ 
+             TRACEF(ula->m_trace,
+                    "NuLA Palette: index=%u, rgb=0x%x%x%x\n",
+@@ -183,7 +191,71 @@ void VideoULA::Byte(uint8_t byte) {
+ //////////////////////////////////////////////////////////////////////////
+ //////////////////////////////////////////////////////////////////////////
+ 
++// Which of the 16 logical colours each of the next 8 pixels has, by line width
++// and work byte.
++struct PixelIndexes {
++    uint8_t indexes[4][256][8];
++
++    PixelIndexes() {
++        for (unsigned line_width = 0; line_width < 4; ++line_width) {
++            for (unsigned byte = 0; byte < 256; ++byte) {
++                uint8_t work_byte = (uint8_t)byte;
++                unsigned num_repeats = 8u >> line_width;
++
++                for (unsigned i = 0; i < 8; i += num_repeats) {
++                    uint8_t index = ((work_byte >> 1) & 1) | ((work_byte >> 2) & 2) | ((work_byte >> 3) & 4) | ((work_byte >> 4) & 8);
++
++                    for (unsigned j = 0; j < num_repeats; ++j) {
++                        this->indexes[line_width][byte][i + j] = index;
++                    }
++
++                    work_byte = (uint8_t)(work_byte << 1 | 1);
++                }
++            }
++        }
++    }
++};
++
++static const PixelIndexes PIXEL_INDEXES;
++
++void VideoULA::UpdateMappedPalette() {
++    for (uint8_t i = 0; i < 16; ++i) {
++        uint16_t pixel = this->GetPalette(i).all;
++
++        m_mapped_palette_lo[i] = (uint8_t)pixel;
++        m_mapped_palette_hi[i] = (uint8_t)(pixel >> 8);
++    }
++
++    m_mapped_palette_valid = true;
++}
++
++//////////////////////////////////////////////////////////////////////////
++//////////////////////////////////////////////////////////////////////////
++
+ void VideoULA::EmitPixels(VideoDataUnitPixels *pixels) {
++#if defined(__aarch64__)
++    if (m_attribute_mode.value == 0 && m_pixel_buffer_offset == 0 && !m_pixel_buffer_used && m_blanking_counter == 0) {
++        if (!m_mapped_palette_valid) {
++            this->UpdateMappedPalette();
++        }
++
++        unsigned line_width = this->control.bits.line_width;
++        unsigned num_shifts = 1u << line_width;
++        unsigned work_byte = m_work_byte;
++
++        uint8x8_t indexes = vld1_u8(PIXEL_INDEXES.indexes[line_width][work_byte]);
++        uint8x8x2_t result;
++        result.val[0] = vqtbl1_u8(vld1q_u8(m_mapped_palette_lo), indexes);
++        result.val[1] = vqtbl1_u8(vld1q_u8(m_mapped_palette_hi), indexes);
++        vst2_u8((uint8_t *)pixels, result);
++
++        m_work_byte = (uint8_t)(((work_byte + 1) << num_shifts) - 1);
++        return;
++    }
++
++    m_pixel_buffer_used = true;
++#endif
++
+     (this->*EMIT_MFNS[this->m_attribute_mode.value][this->control.bits.fast_6845][this->control.bits.line_width])(pixels);
+ 
+     if (m_blanking_counter > 0) {
+@@ -242,6 +314,8 @@ void VideoULA::ResetNuLAState() {
+ 
+     // Reset attribute mode.
+     m_attribute_mode = {};
++
++    m_mapped_palette_valid = false;
+ }
+ 
+ //////////////////////////////////////////////////////////////////////////
+diff --git a/src/beeb/src/adc.cpp b/src/beeb/src/adc.cpp
+index f3ac564..4ef1700 100644
+--- a/src/beeb/src/adc.cpp
++++ b/src/beeb/src/adc.cpp
+@@ -106,7 +106,7 @@ uint8_t ADC::Read3(void *adc, M6502Word addr) {
+ //////////////////////////////////////////////////////////////////////////
+ //////////////////////////////////////////////////////////////////////////
+ 
+-bool ADC::Update() {
++bool ADC::UpdateFull() {
+     if (m_timer > 0) {
+         --m_timer;
+ 
+diff --git a/src/beeb/src/crtc.cpp b/src/beeb/src/crtc.cpp
+index 956a1b8..d337f6d 100644
+--- a/src/beeb/src/crtc.cpp
++++ b/src/beeb/src/crtc.cpp
+@@ -99,13 +99,65 @@ void CRTC::WriteData(void *c_, M6502Word a, uint8_t value) {
+     if (reg & CrtcRegister_CanWrite) {
+         TRACEF(c->m_trace, "6845 - %u - R%u was %u ($%02x), now %u ($%02x)", c->m_st.num_updates, c->m_address, c->m_registers.values[c->m_address], c->m_registers.values[c->m_address], value & reg, value & reg);
+         c->m_registers.values[c->m_address] = value & reg;
++        c->m_st.num_quiet_updates = 0;
+     }
+ }
+ 
+ //////////////////////////////////////////////////////////////////////////
+ //////////////////////////////////////////////////////////////////////////
+ 
+-CRTC::Output CRTC::Update(uint8_t lightpen) {
++void CRTC::FindQuietUpdates() {
++    m_st.num_quiet_updates = 0;
++
++    if (m_st.hsync_counter >= 0 || m_st.check_vadj) {
++        return;
++    }
++
++    // The column that is half of R0 always gets a full update, so the
++    // half-line vsync doesn't matter here.
++    if (!m_registers.bits.r8.bits.s || !m_st.do_even_frame_logic) {
++        if (m_st.vsync_counter == m_registers.bits.nsw.bits.wv) {
++            return;
++        }
++
++        if (m_st.row == m_registers.values[7] && m_st.vsync_counter < 0 && !m_st.had_vsync_this_row) {
++            return;
++        }
++    }
++
++    unsigned n = 255u - m_st.column;
++
++    const unsigned columns[] = {
++        1u,
++        m_registers.values[0],
++        (unsigned)m_registers.values[0] >> 1u,
++        m_registers.values[1],
++        m_registers.values[2],
++    };
++
++    for (unsigned column : columns) {
++        if (column >= m_st.column && column - m_st.column < n) {
++            n = column - m_st.column;
++        }
++    }
++
++    bool display = m_st.hdisp && m_st.vdisp;
++
++    if (display) {
++        unsigned cursor = (uint16_t)((m_registers.bits.cursorh << 8 | m_registers.bits.cursorl) - m_st.char_addr.w);
++        if (cursor < n) {
++            n = cursor;
++        }
++    }
++
++    m_st.quiet_display = display && m_registers.bits.r8.bits.d != 3 ? 1 << m_registers.bits.r8.bits.d : 0;
++    m_st.num_quiet_updates = (uint8_t)n;
++}
++
++//////////////////////////////////////////////////////////////////////////
++//////////////////////////////////////////////////////////////////////////
++
++CRTC::Output CRTC::UpdateFull(uint8_t lightpen) {
+     ++m_st.num_updates;
+ 
+     if (lightpen && !m_st.old_lightpen) {
+@@ -291,6 +343,8 @@ CRTC::Output CRTC::Update(uint8_t lightpen) {
+     output.hsync = m_st.hsync_counter >= 0;
+     output.vsync = m_st.vsync_counter >= 0;
+ 
++    this->FindQuietUpdates();
++
+     return output;
+ }
+ 
+diff --git a/src/beeb/src/teletext.cpp b/src/beeb/src/teletext.cpp
+index 04ad05d..2d9eb03 100644
+--- a/src/beeb/src/teletext.cpp
++++ b/src/beeb/src/teletext.cpp
+@@ -457,24 +457,6 @@ void SAA5050::Byte(uint8_t value, uint8_t dispen) {
+ //////////////////////////////////////////////////////////////////////////
+ //////////////////////////////////////////////////////////////////////////
+ 
+-void SAA5050::EmitPixels(VideoDataUnitPixels *pixels,
+-                         const VideoDataPixel *palette) {
+-    Output *output = &m_output[m_read_index];
+-
+-    pixels->pixels[0] = palette[output->bg];
+-    pixels->pixels[0].bits.x = VideoDataType_Teletext;
+-
+-    pixels->pixels[1] = palette[output->fg];
+-
+-    pixels->pixels[2].all = output->data0;
+-    pixels->pixels[3].all = output->data1;
+-
+-    m_read_index = (m_read_index + 1) & 7;
+-}
+-
+-//////////////////////////////////////////////////////////////////////////
+-//////////////////////////////////////////////////////////////////////////
+-
+ void SAA5050::StartOfLine() {
+     m_conceal = false;
+     m_fg = 7;
+diff --git a/src/libretro/Makefile b/src/libretro/Makefile
+index 2724c48..d98b7ab 100644
+--- a/src/libretro/Makefile
++++ b/src/libretro/Makefile
+@@ -42,7 +42,7 @@ endif
+ ifeq ($(platform), unix)
+ 	TARGET := $(TARGET_NAME)_libretro.so
+ 	fpic := -fPIC
+-	SHARED := -shared -Wl,-version-script=link.T -Wl,-no-undefined
++	SHARED := -shared -Wl,-version-script=link.T -Wl,--no-undefined
+ 	CC ?= gcc
+ 	CXX ?= g++
+   LDFLAGS += -Wl,--as-needed
+@@ -504,7 +504,7 @@ ifeq ($(STATIC_LINKING), 1)
+     EXT := a
+ endif
+ 
+-LIBM		= -lpthread -lz 
++LIBM		= -lpthread 
+ ifeq ($(EXCLUDE_SOUND_LIBS), 0)
+   LIBM += -lsndfile
+ endif
+@@ -516,16 +516,16 @@ ifeq ($(DEBUG), 1)
+ 	CFLAGS += -O0 -g
+ 	CXXFLAGS += -O0 -g
+ else
+-    CFLAGS += -O3 -fno-inline-functions -fomit-frame-pointer -ffast-math
+-	CXXFLAGS += -O3 -fno-inline-functions -fomit-frame-pointer -ffast-math
+-    LDFLAGS += -s
++    CFLAGS += -O3  -fomit-frame-pointer -ffast-math
++	CXXFLAGS += -O3  -fomit-frame-pointer -ffast-math
++    LDFLAGS +=
+ endif
+ 
+ ifeq ($(platform), libounce)
+     LDFLAGS := $(filter-out -s,$(LDFLAGS))
+ endif
+ 
+-DEFINES := -DB2_LIBRETRO_CORE -DBUILD_TYPE_Final -DBBCMICRO_TRACE $(PLATFORM_DEFINES)
++DEFINES := -DB2_LIBRETRO_CORE -DBUILD_TYPE_Final -DBBCMICRO_TRACE=$(TRACE) $(PLATFORM_DEFINES)
+ 
+ CFLAGS += $(DEFINES)
+ CXXFLAGS += $(DEFINES) -std=c++17
+diff --git a/src/libretro/core.cpp b/src/libretro/core.cpp
+index 556204a..9c7a91a 100644
+--- a/src/libretro/core.cpp
++++ b/src/libretro/core.cpp
+@@ -103,6 +103,7 @@ other QoL
+ #include "libretro.h"
+ #include "adapters.h"
+ #include "b2_libretro_keymap.h"
++#include <algorithm>
+ #include "vfs.h"
+ 
+ LOG_DEFINE(OUTPUT,"OUTPUT",&log_printer_nowhere,false);
+@@ -164,7 +165,6 @@ uint64_t version;
+ static constexpr size_t NUM_VIDEO_UNITS = 262144;
+ static constexpr size_t NUM_AUDIO_UNITS = NUM_VIDEO_UNITS / 2; //(1<<SOUND_CLOCK_SHIFT);
+ 
+-OutputDataBuffer<VideoDataUnit> m_video_output(NUM_VIDEO_UNITS);
+ OutputDataBuffer<SoundDataUnit> m_sound_output(NUM_AUDIO_UNITS);
+ CycleCount num_cycles = {CYCLES_PER_SECOND / 50 /*1000*/};
+     
+@@ -655,7 +655,8 @@ void retro_init(void)
+ 
+   check_variables();
+   log_cb(RETRO_LOG_DEBUG, "Starting core...\n");
+-  core->Update(&vdu,&sdu);
++  BBCMicro::UpdateOutput output = {&vdu, &vdu + 1, &sdu, &sdu + 1};
++  core->Update(&output);
+   updateCount++;
+ 
+ /* 
+@@ -957,30 +958,14 @@ void retro_run(void)
+ 
+    const uint32_t *pixels = tv.GetTexturePixels(&version);
+ 
+-   VideoDataUnit *va, *vb;
+-   size_t num_va, num_vb;
++   // The picture is drawn from a short buffer that is used over and over, so
++   // that it stays in the cache.
++   static VideoDataUnit video_units[512];
+    size_t num_video_units = (size_t)(num_cycles.n >> RSHIFT_CYCLE_COUNT_TO_2MHZ);
+-   if (!m_video_output.GetProducerBuffers(&va, &num_va, &vb, &num_vb))
+-   {
+-      log_cb(RETRO_LOG_ERROR, "Unable to allocate video buffers\n");
+-   }
+-   //log_cb(RETRO_LOG_DEBUG, "Allocated buffers: num_video_units %d, va %d, vb %d\n",num_video_units, num_va, num_vb);
+-   if (num_va + num_vb > num_video_units)
+-   {
+-      if (num_va > num_video_units)
+-      {
+-         num_va = num_video_units;
+-         num_vb = 0;
+-      }
+-      else
+-      {
+-         num_vb = num_video_units - num_va;
+-      }
+-   }
+ 
+    SoundDataUnit *sa, *sb;
+    size_t num_sa, num_sb;
+-   size_t num_sound_units = (size_t)((num_va + num_vb + (1 << LSHIFT_SOUND_CLOCK_TO_CYCLE_COUNT) - 1) >> RSHIFT_CYCLE_COUNT_TO_SOUND_CLOCK);
++   size_t num_sound_units = (size_t)((num_video_units + (1 << LSHIFT_SOUND_CLOCK_TO_CYCLE_COUNT) - 1) >> RSHIFT_CYCLE_COUNT_TO_SOUND_CLOCK);
+    if (!m_sound_output.GetProducerBuffers(&sa, &num_sa, &sb, &num_sb))
+    {
+       log_cb(RETRO_LOG_ERROR, "Unable to allocate sound buffers\n");
+@@ -995,117 +980,55 @@ void retro_run(void)
+ 
+ //   total_num_audio_units_produced += num_sound_units;
+ 
+-   if (num_va + num_vb > 0)
++   if (num_video_units > 0)
+    {
+       //log_cb(RETRO_LOG_DEBUG, "Mainloop start\n");
+-      VideoDataUnit *vunit = va;
+-      VideoDataUnit *vunit_end = va + num_va;
+-      bool vunits_a = true;
+-      size_t num_vunits = 0;
++      tv.PrepareForUpdate();
+ 
+-      SoundDataUnit *sunit = sa;
+-      SoundDataUnit *sunit_end = sa + num_sa;
++      BBCMicro::UpdateOutput output;
++      output.video_unit = video_units;
++      output.video_units_end = video_units + std::min(num_video_units, sizeof video_units / sizeof video_units[0]);
++      output.sound_unit = sa;
++      output.sound_units_end = sa + num_sa;
+       bool sunits_a = true;
+ 
+       for (;;)
+       {
++         const SoundDataUnit *sunit_begin = output.sound_unit;
++         core->Update(&output);
++         m_sound_output.Produce((size_t)(output.sound_unit - sunit_begin));
+ 
+-         uint32_t update_result = core->Update(vunit, sunit);
+-//         log_cb(RETRO_LOG_DEBUG, "Update\n");
+-         if (update_result & BBCMicroUpdateResultFlag_VideoUnit)
+-         {
+-            //tv.Update(vunit, 1);
+-            ++vunit;
+-            ++num_vunits;
+-            if (vunit == vunit_end)
+-            {
+-               if (vunits_a && num_vb > 0)
+-               {
+-                  vunit = vb;
+-                  vunit_end = vb + num_vb;
+-                  vunits_a = false;
+-               }
+-               else
+-               {
+-                  break;
+-               }
+-            }
+-         }
+-
+-         if (update_result & BBCMicroUpdateResultFlag_AudioUnit)
++         if (output.video_unit == output.video_units_end)
+          {
+-            /*if(sunit->sn_output.ch[0])
+-               printf("%d,",sunit->sn_output.ch[0]);*/
+-            ++sunit;
+-            m_sound_output.Produce(1);
+-            
++            size_t num_vunits = (size_t)(output.video_unit - video_units);
+ 
+-            if (sunit == sunit_end)
++            tv.Update(video_units, num_vunits);
++            num_video_units -= num_vunits;
++            if (num_video_units == 0)
+             {
+-               if (sunits_a && num_sb > 0)
+-               {
+-                  sunit = sb;
+-                  sunit_end = sb + num_sb;
+-                  sunits_a = false;
+-               }
+-               else
+-               {
+-                  break;
+-               }
++               break;
+             }
+-         }
+-      }
+-
+-      m_video_output.Produce(num_vunits);
+-      //m_video_output.Consume(num_vunits);
+-   }
+-    const VideoDataUnit *a, *b;
+-    size_t na, nb;
+-
+-   if (m_video_output.GetConsumerBuffers(&a, &na, &b, &nb))
+-   {
+-      //log_cb(RETRO_LOG_DEBUG, "Consume video: %d + %d\n",na,nb);
+-      size_t num_left;
+-      const size_t MAX_UPDATE_SIZE = 200;
+ 
+-      tv.PrepareForUpdate();
+-
+-      // A.
+-      num_left = na;
+-      while (num_left > 0)
+-      {
+-         size_t n = num_left;
+-         if (n > MAX_UPDATE_SIZE)
+-         {
+-            n = MAX_UPDATE_SIZE;
++            output.video_unit = video_units;
++            output.video_units_end = video_units + std::min(num_video_units, sizeof video_units / sizeof video_units[0]);
+          }
+ 
+-         tv.Update(a, n);
+-
+-         a += n;
+-         m_video_output.Consume(n);
+-         num_left -= n;
+-      }
+-
+-      // B.
+-      num_left = nb;
+-      while (num_left > 0)
+-      {
+-         size_t n = num_left;
+-         if (n > MAX_UPDATE_SIZE)
++         if (output.sound_unit == output.sound_units_end)
+          {
+-            n = MAX_UPDATE_SIZE;
++            if (sunits_a && num_sb > 0)
++            {
++               output.sound_unit = sb;
++               output.sound_units_end = sb + num_sb;
++               sunits_a = false;
++            }
++            else
++            {
++               break;
++            }
+          }
+-
+-         tv.Update(b, n);
+-
+-         b += n;
+-         m_video_output.Consume(n);
+-         num_left -= n;
+       }
+    }
+ 
+-
+    uint64_t new_version;
+    pixels = tv.GetTexturePixels(&new_version);
+    if (new_version > version)
+@@ -1120,6 +1043,7 @@ void retro_run(void)
+    //video_cb(pixels, TV_TEXTURE_WIDTH, TV_TEXTURE_HEIGHT, stride << 2);
+    video_cb(pixels, TV_TEXTURE_WIDTH, TV_TEXTURE_HEIGHT/2, stride << 3);
+    const SoundDataUnit *aa, *bb;
++   size_t na, nb;
+    if (m_sound_output.GetConsumerBuffers(&aa, &na, &bb, &nb))
+    {
+       //log_cb(RETRO_LOG_DEBUG, "Consume audio: %d + %d\n",na,nb);
+@@ -1149,7 +1073,7 @@ void retro_run(void)
+       
+       while (buf_idx < na+nb)
+       {
+-         buf_value= (int16_t)10000.0f*(
++         buf_value = (int16_t)32767.0f/4.0f*(
+             VOLUMES_TABLE[bb[buf_idx-na].sn_output.ch[0]]+
+             VOLUMES_TABLE[bb[buf_idx-na].sn_output.ch[1]]+
+             VOLUMES_TABLE[bb[buf_idx-na].sn_output.ch[2]]+
+@@ -1252,7 +1176,7 @@ size_t retro_serialize_size(void)
+ /*  if(core && core->config) {
+     return (size_t)EP128EMU_SNAPSHOT_SIZE + (size_t)(core->config->memory.ram.size > 128 ? (core->config->memory.ram.size-128)*1024 : 0);
+   } else*/
+-    return B2_SNAPSHOT_SIZE;
++    return 0; // no saved states
+ }
+ 
+ bool retro_serialize(void *data_, size_t size)
+@@ -1272,8 +1196,8 @@ bool retro_serialize(void *data_, size_t size)
+ 
+ bool retro_unserialize(const void *data_, size_t size)
+ {
+-  if (size < retro_serialize_size())
+-    return false;
++  (void)data_;
++  (void)size;
+ /*
+   unsigned char *buf= (unsigned char*)data_;
+ 
+@@ -1295,7 +1219,7 @@ bool retro_unserialize(const void *data_, size_t size)
+   if(vmThread) vmThread->resetKeyboard();
+ */
+   // todo: restore filenamecallback if file is used?
+-  return true;
++  return false;
+ }
+ 
+ void *retro_get_memory_data(unsigned id)
+diff --git a/src/shared/c/system_linux.cpp b/src/shared/c/system_linux.cpp
+index ac4b946..f0781c4 100644
+--- a/src/shared/c/system_linux.cpp
++++ b/src/shared/c/system_linux.cpp
+@@ -8,7 +8,6 @@
+ #include <stdlib.h>
+ #if !defined(ANDROID) && !defined(__SWITCH2__)
+ #include <execinfo.h>
+-#include <uuid/uuid.h>
+ #endif
+ #include <shared/debug.h>
+ #include <fcntl.h>

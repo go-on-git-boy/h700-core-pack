@@ -1,0 +1,412 @@
+diff --git a/source/NTSC.cpp b/source/NTSC.cpp
+index f8c2e27..889b513 100644
+--- a/source/NTSC.cpp
++++ b/source/NTSC.cpp
+@@ -598,10 +598,123 @@ void update7MonoPixels( uint16_t bits )
+ 
+ //===========================================================================
+ 
++// The 14 pixels of one byte column at once, for the TV and monitor styles.
++// Same result as 14 calls of the pixel function. Returns false for any other function.
++template<bool isTV, bool isDouble>
++inline void write14Pixels(const uint32_t* const pTables[4], uint16_t bits)
++{
++	uint32_t color0[14];
++	uint32_t signal = g_nSignalBitsNTSC;
++	uint32_t phase = g_nColorPhaseNTSC;
++	for (int i = 0; i < 14; i++)
++	{
++		signal = ((signal << 1) | (bits & 1)) & 0xFFF;	// 12-bit
++		bits >>= 1;
++		color0[i] = pTables[phase][signal];
++		phase = (phase + 1) & 3;
++	}
++	g_nSignalBitsNTSC = signal;
++	g_nColorPhaseNTSC = phase;
++
++	uint32_t* pCurr = getScanlineCurrent();
++	if (isTV)
++	{
++		uint32_t color2[14];
++		memcpy(color2, getScanlinePrevious(), sizeof(color2));
++		for (int i = 0; i < 14; i++)
++		{
++			uint32_t color1 = ((color0[i] & 0x00fefefe) >> 1) + ((color2[i] & 0x00fefefe) >> 1);
++			if (!isDouble)
++				color1 = (color1 & 0x00fefefe) >> 1;
++			color2[i] = color1 | ALPHA32_MASK;
++		}
++		memcpy(getScanlinePreviousInbetween(), color2, sizeof(color2));
++
++		if (g_nVideoClockVert == (VIDEO_SCANNER_Y_DISPLAY-1))
++		{
++			uint32_t* pNext = getScanlineNextInbetween();
++			for (int i = 0; i < 14; i++)
++				pNext[i] = (isDouble ? ((color0[i] & 0x00fefefe) >> 1) : ((color0[i] & 0x00fcfcfc) >> 2)) | ALPHA32_MASK;
++		}
++	}
++	else
++	{
++		uint32_t* pNext = getScanlineNextInbetween();
++		for (int i = 0; i < 14; i++)
++			pNext[i] = isDouble ? color0[i] : (0 | ALPHA32_MASK);
++	}
++	memcpy(pCurr, color0, sizeof(color0));
++	g_pVideoAddress += 14;
++}
++
++inline bool update14Pixels(UpdatePixelFunc_t func, uint16_t bits)
++{
++#define NTSC_HUE_TABLES(table) const uint32_t* const pTables[4] = { \
++		(const uint32_t*)table[0], (const uint32_t*)table[1], (const uint32_t*)table[2], (const uint32_t*)table[3] }
++#define NTSC_BNW_TABLES(table) const uint32_t* const pTables[4] = { \
++		(const uint32_t*)table, (const uint32_t*)table, (const uint32_t*)table, (const uint32_t*)table }
++
++	if (func == updatePixelHueColorTVSingleScanline)
++	{
++		NTSC_HUE_TABLES(g_aHueColorTV);
++		write14Pixels<true, false>(pTables, bits);
++	}
++	else if (func == updatePixelHueColorTVDoubleScanline)
++	{
++		NTSC_HUE_TABLES(g_aHueColorTV);
++		write14Pixels<true, true>(pTables, bits);
++	}
++	else if (func == updatePixelBnWColorTVSingleScanline)
++	{
++		NTSC_BNW_TABLES(g_aBnWColorTVCustom);
++		write14Pixels<true, false>(pTables, bits);
++	}
++	else if (func == updatePixelBnWColorTVDoubleScanline)
++	{
++		NTSC_BNW_TABLES(g_aBnWColorTVCustom);
++		write14Pixels<true, true>(pTables, bits);
++	}
++	else if (func == updatePixelHueMonitorSingleScanline)
++	{
++		NTSC_HUE_TABLES(g_aHueMonitor);
++		write14Pixels<false, false>(pTables, bits);
++	}
++	else if (func == updatePixelHueMonitorDoubleScanline)
++	{
++		NTSC_HUE_TABLES(g_aHueMonitor);
++		write14Pixels<false, true>(pTables, bits);
++	}
++	else if (func == updatePixelBnWMonitorSingleScanline)
++	{
++		NTSC_BNW_TABLES(g_aBnWMonitorCustom);
++		write14Pixels<false, false>(pTables, bits);
++	}
++	else if (func == updatePixelBnWMonitorDoubleScanline)
++	{
++		NTSC_BNW_TABLES(g_aBnWMonitorCustom);
++		write14Pixels<false, true>(pTables, bits);
++	}
++	else
++	{
++		return false;
++	}
++	return true;
++#undef NTSC_HUE_TABLES
++#undef NTSC_BNW_TABLES
++}
++
++//===========================================================================
++
+ // NB. g_nLastColumnPixelNTSC = bits.b13 will be superseded by these parent funcs which use bits.b14:
+ // . updateScreenDoubleHires80(), updateScreenDoubleLores80(), updateScreenText80()
+ inline void updatePixels(uint16_t bits)
+ {
++	if (update14Pixels(GetColorBurst() ? g_pFuncUpdateHuePixel : g_pFuncUpdateBnWPixel, bits))
++	{
++		g_nLastColumnPixelNTSC = (bits >> 13) & 1;
++		return;
++	}
++
+ 	if (!GetColorBurst())
+ 	{ 
+ 		/* #1 of 7 */
+diff --git a/source/SSI263Synth.cpp b/source/SSI263Synth.cpp
+index 6244639..f8a910c 100644
+--- a/source/SSI263Synth.cpp
++++ b/source/SSI263Synth.cpp
+@@ -207,6 +207,9 @@ void SSI263Synth::Write(uint8_t reg, uint8_t value)
+ 	reg &= 7;
+ 	if (reg >= 4)
+ 		reg = 4;
++	m_quiet = false;
++	m_resting = false;
++	m_restCheck = 0;
+ 	const bool oldControl = (m_control.m_regs[3] & 0x80) != 0;
+ 	m_control.Write(reg, value);
+ 	if (reg == 0 && !oldControl)
+@@ -220,30 +223,190 @@ void SSI263Synth::Write(uint8_t reg, uint8_t value)
+ 	}
+ }
+ 
++bool SSI263Synth::FindRest() const
++{
++	// Powered down, no charge in the filters, every parameter arrived and the voice and
++	// noise gates closed: from here on only the free-running counters move, until a write.
++	const Control& c = m_control;
++	const Source& s = m_source;
++	const Codes& codes = s.m_output.m_codes;
++	if (m_tract.m_hasExcitation || c.m_active || (c.m_regs[3] & 0x80) == 0 ||
++		c.m_controlSetupPending || c.m_controlSetupWindow || c.m_phoneSetupPending || c.m_phoneSetupWindow ||
++		c.m_articulationPending || c.m_articulationWindow || c.m_amplitudePending || c.m_amplitudeWindow ||
++		c.m_durationPending || c.m_durationWindow)
++		return false;
++	if (s.m_amplitude != 0 || s.m_voiceCount != 15 || s.m_envelopeClock || s.m_noiseClock || s.m_pitchSync || s.m_loadPending ||
++		s.m_output.m_voiceDrive != 0 || s.m_output.m_fricDrive != 0)
++		return false;
++
++	// Another scan must not change any latch.
++	Control scan = c;
++	for (scan.m_selector = 0; scan.m_selector < 7; ++scan.m_selector)
++	{
++		scan.LatchParameter(true, 1);
++		scan.LatchParameter(false, 1);
++	}
++	if (scan.m_codes != c.m_codes || scan.m_pw0 != c.m_pw0 || scan.m_pw1 != c.m_pw1 || scan.m_pw2 != c.m_pw2 ||
++		scan.m_pw3 != c.m_pw3 || scan.m_pw5 != c.m_pw5 || scan.m_route != c.m_route)
++		return false;
++	const int fric2 = c.m_route < 0 ? -1 : 1 - c.m_route;
++	if (c.m_fric1 != c.m_route || c.m_fric2 != fric2 ||
++		(c.m_fric1 >= 0 && s.m_output.m_fric1 != (c.m_fric1 != 0)) || (c.m_fric2 >= 0 && s.m_output.m_fric2 != (c.m_fric2 != 0)))
++		return false;
++
++	const bool closed = c.m_pw3 == 1;
++	if (closed && s.m_voiceToggle)
++		return false;
++	return c.m_codes[5] == 0 && c.m_codes[6] == 0 && codes.m_voiceAmp == 0 && codes.m_fricAmp == 0 &&
++		codes.m_f1 == c.m_codes[0] && codes.m_f2 == c.m_codes[1] && codes.m_f2q == c.m_codes[2] &&
++		codes.m_f3 == c.m_codes[3] && codes.m_f4 == c.m_codes[3] && codes.m_filterAmp == (closed ? 0 : c.m_codes[4] & 1);
++}
++
++void SSI263Synth::AdvanceResting(uint32_t ticks)
++{
++	// The same result as "ticks" passes of the loop in Advance() while m_resting.
++	Control& c = m_control;
++	Source& s = m_source;
++
++	const uint32_t scan = c.m_scanPhase + ticks;
++	c.m_scanPhase = scan & 15;
++	c.m_selector = (c.m_selector + (scan >> 4)) & 7;
++
++	c.m_filterEdge = false;
++	if (ticks < (uint32_t)c.m_filterLeft)
++	{
++		c.m_filterLeft -= ticks;
++	}
++	else
++	{
++		const uint32_t period = 256 - c.m_regs[4];
++		const uint32_t rest = ticks - c.m_filterLeft;
++		const uint32_t edges = 1 + rest / period;
++		const uint32_t since = rest % period;
++		c.m_filterLeft = period - since;
++		c.m_filterEdge = since == 0;
++		if (edges & 1)
++			c.m_filterPhase = !c.m_filterPhase;
++	}
++
++	while (ticks)
++	{
++		const uint32_t step = ticks < (uint32_t)s.m_voiceLeft ? ticks : s.m_voiceLeft;
++		AdvanceGlide(step);
++		s.m_voiceLeft -= step;
++		if (s.m_voiceLeft == 0)
++		{
++			s.m_voiceLeft = 4 * (4096 - ActiveInflection());
++			if (c.m_pw3 != 1)
++				s.m_voiceToggle = !s.m_voiceToggle;
++		}
++		ticks -= step;
++	}
++
++	s.m_output.m_phase = c.m_filterPhase;
++	s.m_output.m_phaseEdge = c.m_filterEdge;
++	s.m_output.m_outputOpen = c.m_filterEdge && !c.m_filterPhase;
++	m_tract.m_applied = s.m_output;
++}
++
++uint32_t SSI263Synth::QuietTicks() const
++{
++	// Number of ticks that change nothing but counters. After a settled tick without
++	// a filter edge, the source and the filters see the same inputs until the next
++	// scan action, filter edge, timer end or pitch reload.
++	const Control& c = m_control;
++	static const uint8_t toScanAction[16] = {1, 0, 7, 6, 5, 4, 3, 2, 1, 0, 0, 4, 3, 2, 1, 0};
++	int n = toScanAction[c.m_scanPhase];
++	n = (std::min)(n, c.m_filterLeft - 1);
++	n = (std::min)(n, m_source.m_voiceLeft - 1);
++	if (c.m_active && c.m_phoneValid)
++	{
++		n = (std::min)(n, c.m_durationLeft - 1);
++		n = (std::min)(n, c.m_articulationLeft - 1);
++		n = (std::min)(n, c.m_amplitudeLeft - 1);
++	}
++	return n;
++}
++
+ void SSI263Synth::Advance(uint32_t ticks)
+ {
+-	while (ticks--)
++	if (!ticks)
++		return;
++	if (!m_resting && (m_control.m_regs[3] & 0x80) != 0)
+ 	{
++		// Look every few scans whether the chip came to rest.
++		m_restCheck += ticks;
++		if (m_restCheck >= 1024)
++		{
++			m_restCheck = 0;
++			m_resting = FindRest();
++		}
++	}
++	if (m_resting)
++	{
++		AdvanceResting(ticks);
++		return;
++	}
++
++	while (ticks)
++	{
++		if (m_quiet)
++		{
++			const uint32_t quiet = (std::min)(ticks, QuietTicks());
++			if (quiet)
++			{
++				Control& c = m_control;
++				c.m_scanPhase += quiet;
++				c.m_filterLeft -= quiet;
++				if (c.m_active && c.m_phoneValid)
++				{
++					c.m_durationLeft -= quiet;
++					c.m_articulationLeft -= quiet;
++					c.m_amplitudeLeft -= quiet;
++				}
++				m_source.m_voiceLeft -= quiet;
++				AdvanceGlide(quiet);
++				ticks -= quiet;
++				if (!ticks)
++					return;
++			}
++		}
++		--ticks;
+ 		// The controller sees the envelope before this edge; source and tract follow.
+ 		m_control.Tick(m_source.AmplitudeZero());
+-		AdvanceGlide();
++		AdvanceGlide(1);
++		if (m_quiet && m_control.m_scanPhase == 2 && !m_control.m_filterEdge && m_source.m_voiceLeft != 1)
++		{
++			// Writing a parameter reaches the source only at the next latch phase.
++			--m_source.m_voiceLeft;
++			continue;
++		}
+ 		m_source.Tick(m_control, ActiveInflection());
+ 		m_tract.Process(m_source.m_output);
++		m_quiet = !m_control.m_filterEdge;
+ 	}
+ }
+ 
+-void SSI263Synth::AdvanceGlide()
++inline void SSI263Synth::AdvanceGlide(uint32_t ticks)
++{
++	// "ticks" may reach past several rises of SEL1.
++	m_glideSel1 += ticks;
++	while (m_glideSel1 >= 64)
++	{
++		m_glideSel1 -= 64;
++		StepGlide();
++	}
++}
++
++void SSI263Synth::StepGlide()
+ {
+ 	// SC-02 prototype pitch glide (schematic sheet 3: U27, U21A, U66, U65/U64),
+-	// called once per effective clock. SEL1 rises once per 64 clocks. U27
++	// called once per rise of SEL1, which rises once per 64 clocks. U27
+ 	// divides by 16-RATE and U21A halves, so RATECLK has a period of
+ 	// 128*(16-RATE) clocks. U66 divides its rises by 8-I[5:3]. Each U66 output
+ 	// moves the 8-bit counter I[10:3] one count toward {I[10:6],000}. The
+ 	// result is one count per 128*(16-RATE)*(8-I[5:3]) clocks, which agrees
+ 	// with measurements of real chips. The counters run in all function modes.
+-	if (++m_glideSel1 != 64)
+-		return;
+-	m_glideSel1 = 0;
+ 	if (m_glideRateLeft != 1)
+ 	{
+ 		--m_glideRateLeft;
+diff --git a/source/SSI263Synth.h b/source/SSI263Synth.h
+index e56ee3e..a6af952 100644
+--- a/source/SSI263Synth.h
++++ b/source/SSI263Synth.h
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <algorithm>
+ #include <array>
+ 
+ // SSI-263 speech from its parameter ROM and an ideal SC-02 prototype circuit.
+@@ -181,7 +182,11 @@ private:
+ 	int LiveInflection() const;
+ 	int ActiveInflection() const;
+ 	void StartPitch();
+-	void AdvanceGlide();
++	void AdvanceGlide(uint32_t ticks);
++	void StepGlide();
++	bool FindRest() const;
++	void AdvanceResting(uint32_t ticks);
++	uint32_t QuietTicks() const;
+ 
+ 	uint32_t m_clockHz;
+ 	Control m_control;
+@@ -195,4 +200,9 @@ private:
+ 	int m_glideMoveLeft = 8;
+ 	bool m_glideRateClk = false;
+ 	bool m_pitchSeeded = false;
++	// The last tick was settled and without a filter edge, and nothing was written since.
++	bool m_quiet = false;
++	// Powered down and settled: only counters move until the next write.
++	bool m_resting = false;
++	uint32_t m_restCheck = 0;
+ };
+diff --git a/source/frontends/libretro/libretro.cpp b/source/frontends/libretro/libretro.cpp
+index eb9f3f0..874726f 100644
+--- a/source/frontends/libretro/libretro.cpp
++++ b/source/frontends/libretro/libretro.cpp
+@@ -1,4 +1,5 @@
+ #include "libretro.h"
++#include <cstdlib>
+ #include <memory>
+ #include <cstring>
+ 
+@@ -350,6 +351,11 @@ void retro_run(void)
+ 
+ bool retro_load_game(const retro_game_info *info)
+ {
++    // Some frontends leave without retro_unload_game. Then the game has to go before the static objects that it uses:
++    // what is registered last runs first.
++    static const int atExit = std::atexit([] { ourGame.reset(); });
++    (void)atExit;
++
+     ourGame.reset();
+     ra2::log_cb(RETRO_LOG_INFO, "RA2: %s\n", __FUNCTION__);
+ 
+@@ -515,7 +521,6 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
+ 
+ void *retro_get_memory_data(unsigned id)
+ {
+-    ra2::log_cb(RETRO_LOG_INFO, "RA2: %s (%d)\n", __FUNCTION__, id);
+     switch (id & RETRO_MEMORY_MASK)
+     {
+     case RETRO_MEMORY_SYSTEM_RAM:
+@@ -527,7 +532,6 @@ void *retro_get_memory_data(unsigned id)
+ 
+ size_t retro_get_memory_size(unsigned id)
+ {
+-    ra2::log_cb(RETRO_LOG_INFO, "RA2: %s (%d)\n", __FUNCTION__, id);
+     switch (id & RETRO_MEMORY_MASK)
+     {
+     case RETRO_MEMORY_SYSTEM_RAM:

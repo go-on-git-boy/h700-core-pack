@@ -3,16 +3,24 @@
 [Flycast](https://github.com/flyinghead/flycast) by flyinghead and contributors, at commit
 `6c97987589022eb883dcdc02c02ed69f1c44d247` (21 December 2026), plus [h700.patch](h700.patch).
 
+**Tested on: RG35XX SP.** A newer version, [update 7](update-7/README.md), has only been tested on a computer so far.
+
 ## Results on an RG35XX SP
 
-| Game | First test builds | Later test build | Released build, not measured |
+| Game | First test builds | Later test build | Released build, as seen by its player |
 |---|---|---|---|
 | Tony Hawk's Pro Skater 2 | 35-39 % speed, 5-6 pictures a second | 99 % speed, 30 pictures a second | No slowdown seen |
 | Marvel vs. Capcom 2 | 99 % speed, about 39 pictures a second | 98 % speed, 51 pictures a second | No slowdown seen |
 
-The numbers were measured on the handheld, on different days and in different scenes. The first test builds already had some of
-the changes, and the original Flycast wasn't measured. The last column is what the handheld's owner saw while playing the
-released build. All of this was on our own system with the open graphics driver (Mesa Panfrost). See the
+Measured with the released build:
+
+| Game | Result |
+|---|---|
+| [Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 1 | Score **993** of 1000. All four scenes at 99 % speed, 59.5 pictures a second (lowest 56). Version 2, which is much harder, hasn't been run on the handheld yet |
+| Mat Hoffman's Pro BMX | **Still slows down:** 21 to 28 pictures a second while riding, and 13 at 81 % speed in the heaviest spot |
+
+The numbers in the first table were measured on the handheld, on different days and in different scenes. The first test builds already had some of
+the changes, and the original Flycast wasn't measured. The last column is what the handheld's owner saw while playing. All of this was on our own system with the open graphics driver (Mesa Panfrost). See the
 [main page](../../README.md) for other firmwares.
 
 ## Install in RetroArch (Knulli, muOS, ROCKNIX and others)

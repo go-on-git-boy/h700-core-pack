@@ -1,0 +1,604 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 94f7db2..6886d65 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -59,6 +59,7 @@ target_sources(arduous_libretro PRIVATE
+   ${CMAKE_SOURCE_DIR}/simavr/simavr/sim/sim_avr.c
+   ${CMAKE_SOURCE_DIR}/simavr/simavr/sim/sim_cmds.c
+   ${CMAKE_SOURCE_DIR}/simavr/simavr/sim/sim_core.c
++  ${CMAKE_SOURCE_DIR}/simavr/simavr/sim/sim_core_fast.c
+   ${CMAKE_SOURCE_DIR}/simavr/simavr/sim/sim_cycle_timers.c
+   ${CMAKE_SOURCE_DIR}/simavr/simavr/sim/sim_hex.c
+   ${CMAKE_SOURCE_DIR}/simavr/simavr/sim/sim_interrupts.c
+diff --git a/simavr b/simavr
+--- a/simavr
++++ b/simavr
+@@ -1 +1 @@
+-Subproject commit e2023d1a5bfd448fb42df343ce56c1fc9637a794
++Subproject commit e2023d1a5bfd448fb42df343ce56c1fc9637a794-dirty
+diff --git a/src/arduous/arduous.cpp b/src/arduous/arduous.cpp
+index 607adfa..5768f61 100644
+--- a/src/arduous/arduous.cpp
++++ b/src/arduous/arduous.cpp
+@@ -14,6 +14,7 @@
+ #include "sim_avr.h"
+ #include "sim_elf.h"
+ #include "sim_hex.h"
++#include "sim_core_fast.h"
+ 
+ void noOpSleep(avr_t* avr, avr_cycle_count_t how_long) {}
+ 
+@@ -200,6 +201,8 @@ void Arduous::init(uint8_t* boot, uint32_t bootBase, uint32_t bootSize) {
+     };
+     ssd1306_connect(&screen, &wiring);
+ 
++    avr_fast_flash_changed(cpu);
++
+     pinCallbackParamTs = {PinCallbackParamT{.self = this, .speakerPin = 0},
+                           PinCallbackParamT{.self = this, .speakerPin = 1}};
+ 
+@@ -223,21 +226,7 @@ void Arduous::emulateFrame() {
+     frameEndCycle = frameStartCycle + cyclesPerVideoFrame;
+     audioBuffer.clear();
+ 
+-    while (cpu->cycle < frameEndCycle) {
+-        int state = avr_run(cpu);
+-        switch (state) {
+-            case cpu_Done:
+-                // TODO(jmaroeder): exit cleanly
+-                std::cerr << "cpu state is done\n";
+-                break;
+-            case cpu_Crashed:
+-                // TODO(jmaroeder): exit cleanly
+-                std::cerr << "cpu state is crashed\n";
+-                break;
+-            default:
+-                break;
+-        }
+-    }
++    avr_run_until(cpu, frameEndCycle);
+ }
+ 
+ void Arduous::update(int steps) {
+diff --git a/src/libretro/libretro.cpp b/src/libretro/libretro.cpp
+index 607c504..ded0fe6 100644
+--- a/src/libretro/libretro.cpp
++++ b/src/libretro/libretro.cpp
+@@ -76,7 +76,7 @@ void update_video() {
+ }
+ 
+ void update_audio() {
+-    memcpy(audio_buffer, arduous->getAudioBuffer().data(), TIMING_SAMPLE_RATE / TIMING_FPS * 2);
++    memcpy(audio_buffer, arduous->getAudioBuffer().data(), sizeof(audio_buffer));
+     audio_batch_cb(audio_buffer, TIMING_SAMPLE_RATE / TIMING_FPS);
+ }
+ 
+@@ -131,7 +131,7 @@ void retro_set_input_state(retro_input_state_t cb) { input_state_cb = cb; }
+ 
+ void retro_init(void) {
+     struct retro_log_callback log;
+-    unsigned level = 4;
++    static unsigned level[2] = {4}; // one more: NextUI's player writes 8 bytes here, past a single one
+ 
+     arduous = make_unique<Arduous>();
+ 
+@@ -141,7 +141,7 @@ void retro_init(void) {
+         log_cb = fallback_log;
+     }
+ 
+-    environ_cb(RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL, &level);
++    environ_cb(RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL, level);
+ }
+ 
+ void retro_get_system_info(struct retro_system_info* info) {
+diff --git a/simavr/simavr/sim/avr_flash.c b/simavr/simavr/sim/avr_flash.c
+index cc1fd96..9098366 100644
+--- a/simavr/simavr/sim/avr_flash.c
++++ b/simavr/simavr/sim/avr_flash.c
+@@ -23,6 +23,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include "avr_flash.h"
++#include "sim_core_fast.h"
+ 
+ static avr_cycle_count_t avr_progen_clear(struct avr_t * avr, avr_cycle_count_t when, void * param)
+ {
+@@ -75,6 +76,7 @@ static int avr_flash_ioctl(struct avr_io_t * port, uint32_t ctl, void * io_param
+ 			AVR_LOG(avr, LOG_TRACE, "FLASH: Erasing page %04x (%d)\n", (z / p->spm_pagesize), p->spm_pagesize);
+ 			for (int i = 0; i < p->spm_pagesize; i++)
+ 				avr->flash[z++] = 0xff;
++			avr_fast_flash_changed(avr);
+ 		} else if (avr_regbit_get(avr, p->pgwrt)) {
+ 			z &= ~(p->spm_pagesize - 1);
+ 			AVR_LOG(avr, LOG_TRACE, "FLASH: Writing page %04x (%d)\n", (z / p->spm_pagesize), p->spm_pagesize);
+@@ -83,6 +85,7 @@ static int avr_flash_ioctl(struct avr_io_t * port, uint32_t ctl, void * io_param
+ 				avr->flash[z++] = p->tmppage[i] >> 8;
+ 			}
+ 			avr_flash_clear_temppage(p);
++			avr_fast_flash_changed(avr);
+ 		} else if (avr_regbit_get(avr, p->blbset)) {
+ 			AVR_LOG(avr, LOG_TRACE, "FLASH: Setting lock bits (ignored)\n");
+ 		} else if (p->flags & AVR_SELFPROG_HAVE_RWW && avr_regbit_get(avr, p->rwwsre)) {
+diff --git a/simavr/simavr/sim/sim_core_fast.c b/simavr/simavr/sim/sim_core_fast.c
+new file mode 100644
+index 0000000..350ab0a
+--- /dev/null
++++ b/simavr/simavr/sim/sim_core_fast.c
+@@ -0,0 +1,448 @@
++/*
++	sim_core_fast.c
++
++	A quicker way through the instructions for avr_run_until(): the flash is
++	decoded once, registers for the flags stay in the host's registers, and
++	the time is looked at only against the next timer. Everything that isn't
++	plain calculation, memory or a jump is handed to avr_run_one(), one
++	instruction at a time.
++
++	This file is part of simavr.
++
++	simavr is free software: you can redistribute it and/or modify
++	it under the terms of the GNU General Public License as published by
++	the Free Software Foundation, either version 3 of the License, or
++	(at your option) any later version.
++
++	simavr is distributed in the hope that it will be useful,
++	but WITHOUT ANY WARRANTY; without even the implied warranty of
++	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++	GNU General Public License for more details.
++
++	You should have received a copy of the GNU General Public License
++	along with simavr.  If not, see <http://www.gnu.org/licenses/>.
++ */
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "sim_avr.h"
++#include "sim_core.h"
++#include "sim_core_fast.h"
++
++#define KINDS(K) \
++	K(SLOW) K(NOP) K(MOVW) K(MULS) K(MULSU) K(CPC) K(SBC) K(ADD) K(CPSE) K(CP) K(SUB) K(ADC) \
++	K(AND) K(EOR) K(OR) K(MOV) K(CPI) K(SBCI) K(SUBI) K(ORI) K(ANDI) \
++	K(LDDZ) K(LDDY) K(STDZ) K(STDY) K(LDS) K(STS) K(LDXP) K(LDX) K(LDXM) K(STXP) K(STX) K(STXM) \
++	K(LDYP) K(LDYM) K(STYP) K(STYM) K(LDZP) K(LDZM) K(STZP) K(STZM) \
++	K(LPM) K(LPMP) K(POP) K(PUSH) K(COM) K(NEG) K(SWAP) K(INC) K(ASR) K(LSR) K(ROR) K(DEC) \
++	K(JMP) K(CALL) K(RCALL) K(RJMP) K(RET) K(IJMP) K(ICALL) K(ADIW) K(SBIW) K(MUL) K(IN) K(OUT) K(INSREG) K(CLI) \
++	K(LDI) K(BRCS) K(BRCC) K(BREQ) K(BRNE) K(BRMI) K(BRPL) K(BRLT) K(BRGE) K(BRTS) K(BRTC) \
++	K(BLD0) K(BLD1) K(BST) K(SBRC) K(SBRS) K(SBIC) K(SBIS)
++
++#define K(n) K_##n,
++enum { KINDS(K) K_COUNT };
++#undef K
++
++typedef struct {
++	uint8_t kind, a;
++	uint16_t b;
++} fast_op_t;
++
++static fast_op_t *ops;
++static uint32_t words;	// of flash
++static const avr_t *ops_of;
++
++static int plain_read(avr_t *avr, int addr)
++{
++	avr_io_addr_t io = AVR_DATA_TO_IO(addr);
++	return addr != R_SREG && !avr->io[io].r.c && !avr->io[io].irq;
++}
++
++static int plain_write(avr_t *avr, int addr)
++{
++	avr_io_addr_t io = AVR_DATA_TO_IO(addr);
++	return addr != R_SREG && !avr->io[io].w.c && !avr->io[io].irq;
++}
++
++static inline uint16_t word_at(const avr_t *avr, uint32_t w)
++{
++	return w < words ? avr->flash[w * 2] | (avr->flash[w * 2 + 1] << 8) : 0;
++}
++
++static int two_words(uint16_t o)
++{
++	o &= 0xfe0f;
++	return o == 0x9200 || o == 0x9000 || o == 0x940c || o == 0x940d || o == 0x940e || o == 0x940f;
++}
++
++static fast_op_t decode(avr_t *avr, uint32_t w)
++{
++	const uint16_t o = word_at(avr, w);
++	const uint8_t d = (o >> 4) & 31, r = ((o >> 5) & 16) | (o & 15);
++	const uint8_t h = 16 + ((o >> 4) & 15), k = ((o >> 4) & 0xf0) | (o & 15);
++	const uint8_t q = ((o & 0x2000) >> 8) | ((o & 0x0c00) >> 7) | (o & 7);
++	const uint8_t skip = two_words(word_at(avr, w + 1)) ? 2 : 1;
++	const uint32_t mask = words - 1;
++#define IS(n, x, y) return (fast_op_t){ K_##n, (x), (y) }
++	switch (o >> 10) {
++		case 0x00:
++			if (o == 0) IS(NOP, 0, 0);
++			if ((o >> 8) == 1) IS(MOVW, (o >> 3) & 30, (o & 15) << 1);
++			if ((o >> 8) == 2) IS(MULS, h, 16 + (o & 15));
++			if ((o & 0xff88) == 0x0300) IS(MULSU, 16 + ((o >> 4) & 7), 16 + (o & 7));
++			IS(SLOW, 0, 0);
++		case 0x01: IS(CPC, d, r);
++		case 0x02: IS(SBC, d, r);
++		case 0x03: IS(ADD, d, r);
++		case 0x04: IS(CPSE, d, r | skip << 8);
++		case 0x05: IS(CP, d, r);
++		case 0x06: IS(SUB, d, r);
++		case 0x07: IS(ADC, d, r);
++		case 0x08: IS(AND, d, r);
++		case 0x09: IS(EOR, d, r);
++		case 0x0a: IS(OR, d, r);
++		case 0x0b: IS(MOV, d, r);
++		case 0x27: IS(MUL, d, r);
++	}
++	switch (o >> 12) {
++		case 0x3: IS(CPI, h, k);
++		case 0x4: IS(SBCI, h, k);
++		case 0x5: IS(SUBI, h, k);
++		case 0x6: IS(ORI, h, k);
++		case 0x7: IS(ANDI, h, k);
++		case 0x8:
++		case 0xa:
++			switch (o & 0x0208) {
++				case 0x0000: IS(LDDZ, d, q);
++				case 0x0008: IS(LDDY, d, q);
++				case 0x0200: IS(STDZ, d, q);
++				case 0x0208: IS(STDY, d, q);
++			}
++			break;
++		case 0xb: {
++			const int A = (((o >> 5) & 0x30) | (o & 15)) + 32;
++			if (o & 0x0800) {
++				if (plain_write(avr, A)) IS(OUT, d, A);
++			} else {
++				if (A == R_SREG) IS(INSREG, d, 0);
++				if (plain_read(avr, A)) IS(IN, d, A);
++			}
++			break;
++		}
++		case 0xc: IS(RJMP, 0, (w + 1 + ((int16_t)(o << 4) >> 4)) & mask);
++		case 0xd: IS(RCALL, 0, (w + 1 + ((int16_t)(o << 4) >> 4)) & mask);
++		case 0xe: IS(LDI, h, k);
++		case 0xf: {
++			const uint32_t to = w + 1 + ((int16_t)(o << 6) >> 9);
++			if (!(o & 0x0800)) {
++				if (to >= words) break;
++				switch (o & 0x0407) {
++					case 0x0000: IS(BRCS, 0, to);
++					case 0x0400: IS(BRCC, 0, to);
++					case 0x0001: IS(BREQ, 0, to);
++					case 0x0401: IS(BRNE, 0, to);
++					case 0x0002: IS(BRMI, 0, to);
++					case 0x0402: IS(BRPL, 0, to);
++					case 0x0004: IS(BRLT, 0, to);
++					case 0x0404: IS(BRGE, 0, to);
++					case 0x0006: IS(BRTS, 0, to);
++					case 0x0406: IS(BRTC, 0, to);
++				}
++				break;
++			}
++			if (o & 8) break;
++			switch (o & 0x0600) {
++				case 0x0000: IS(BLD0, d, 1 << (o & 7));
++				case 0x0200: IS(BST, d, o & 7);
++				case 0x0400: IS(SBRC, d, 1 << (o & 7) | skip << 8);
++				case 0x0600: IS(SBRS, d, 1 << (o & 7) | skip << 8);
++			}
++			break;
++		}
++		case 0x9:
++			if (o == 0x94f8) IS(CLI, 0, 0);
++			if (o == 0x9508) IS(RET, 0, 0);
++			if (o == 0x9409) IS(IJMP, 0, 0);
++			if (o == 0x9509) IS(ICALL, 0, 0);
++			if (o == 0x95c8) IS(LPM, 0, 0);
++			switch (o & 0xfe0f) {
++				case 0x9000: IS(LDS, d, word_at(avr, w + 1));
++				case 0x9200: IS(STS, d, word_at(avr, w + 1));
++				case 0x9001: IS(LDZP, d, 0);
++				case 0x9002: IS(LDZM, d, 0);
++				case 0x9004: IS(LPM, d, 0);
++				case 0x9005: IS(LPMP, d, 0);
++				case 0x9009: IS(LDYP, d, 0);
++				case 0x900a: IS(LDYM, d, 0);
++				case 0x900c: IS(LDX, d, 0);
++				case 0x900d: IS(LDXP, d, 0);
++				case 0x900e: IS(LDXM, d, 0);
++				case 0x900f: IS(POP, d, 0);
++				case 0x9201: IS(STZP, d, 0);
++				case 0x9202: IS(STZM, d, 0);
++				case 0x9209: IS(STYP, d, 0);
++				case 0x920a: IS(STYM, d, 0);
++				case 0x920c: IS(STX, d, 0);
++				case 0x920d: IS(STXP, d, 0);
++				case 0x920e: IS(STXM, d, 0);
++				case 0x920f: IS(PUSH, d, 0);
++				case 0x9400: IS(COM, d, 0);
++				case 0x9401: IS(NEG, d, 0);
++				case 0x9402: IS(SWAP, d, 0);
++				case 0x9403: IS(INC, d, 0);
++				case 0x9405: IS(ASR, d, 0);
++				case 0x9406: IS(LSR, d, 0);
++				case 0x9407: IS(ROR, d, 0);
++				case 0x940a: IS(DEC, d, 0);
++				case 0x940c:
++				case 0x940d:
++				case 0x940e:
++				case 0x940f: {
++					const uint16_t to = word_at(avr, w + 1);
++					if ((o & 0x01f1) || to >= words) break;
++					if (o & 2) IS(CALL, 0, to);
++					IS(JMP, 0, to);
++				}
++			}
++			switch (o >> 8) {
++				case 0x96: IS(ADIW, 24 + ((o >> 3) & 6), ((o & 0xc0) >> 2) | (o & 15));
++				case 0x97: IS(SBIW, 24 + ((o >> 3) & 6), ((o & 0xc0) >> 2) | (o & 15));
++				case 0x99:
++				case 0x9b: {
++					const int A = ((o >> 3) & 31) + 32;
++					if (!plain_read(avr, A)) break;
++					if (o & 0x0200) IS(SBIS, A, 1 << (o & 7) | skip << 8);
++					IS(SBIC, A, 1 << (o & 7) | skip << 8);
++				}
++			}
++			break;
++	}
++#undef IS
++	return (fast_op_t){ K_SLOW, 0, 0 };
++}
++
++void avr_fast_flash_changed(avr_t *avr)
++{
++	words = (avr->flashend + 1) / 2;
++	free(ops);
++	ops = NULL;
++	ops_of = avr;
++	// two bytes for an address on the stack, and the stack pointer has to be plain memory
++	if ((words & (words - 1)) || words > 0x8000 || avr->address_size != 2 ||
++			!plain_read(avr, R_SPL) || !plain_read(avr, R_SPH) ||
++			!plain_write(avr, R_SPL) || !plain_write(avr, R_SPH))
++		return;
++	ops = malloc((words + 4) * sizeof(*ops));
++	for (uint32_t w = 0; w < words + 4; w++)
++		ops[w] = w < words - 1 ? decode(avr, w) : (fast_op_t){ K_SLOW, 0, 0 };
++}
++
++static inline avr_cycle_count_t next_stop(const avr_t *avr, avr_cycle_count_t end)
++{
++	const avr_cycle_timer_slot_p t = avr->cycle_timers.timer;
++	return t && t->when < end ? t->when : end;
++}
++
++// Runs at least one instruction and stops as avr_run_one() would: when a timer
++// is due, at the end, when an interrupt waits, or when the CPU isn't running.
++static avr_flashaddr_t run_fast(avr_t *avr, const avr_cycle_count_t end)
++{
++	static const void *const label[K_COUNT] = {
++#define K(n) &&do_##n,
++		KINDS(K)
++#undef K
++	};
++	uint8_t *const data = avr->data;
++	const uint8_t *const flash = avr->flash;
++	const fast_op_t *code = ops;
++	const uint32_t ram = avr->ioend + 1, ram_size = avr->ramend - avr->ioend;
++	uint32_t pc = avr->pc >> 1;
++	avr_cycle_count_t stop;
++	int32_t left;
++	// flags: c and t are 0 or 1, Z is z == 0, N and V are bit 7, H is bit 4
++	uint32_t c, z, n, v, h, t;
++	fast_op_t op;
++	uint32_t x, y;
++
++#define TAKE_FLAGS() { \
++		c = avr->sreg[S_C]; z = !avr->sreg[S_Z]; n = avr->sreg[S_N] << 7; \
++		v = avr->sreg[S_V] << 7; h = avr->sreg[S_H] << 4; t = avr->sreg[S_T]; }
++#define GIVE_FLAGS() { \
++		avr->sreg[S_C] = c; avr->sreg[S_Z] = z == 0; avr->sreg[S_N] = (n >> 7) & 1; \
++		avr->sreg[S_V] = (v >> 7) & 1; avr->sreg[S_S] = ((n ^ v) >> 7) & 1; \
++		avr->sreg[S_H] = (h >> 4) & 1; avr->sreg[S_T] = t; }
++#define START() { stop = next_stop(avr, end); \
++		left = stop > avr->cycle ? (stop - avr->cycle < 0x40000000 ? stop - avr->cycle : 0x40000000) : 1; stop = avr->cycle + left; }
++#define DISPATCH() { op = code[pc]; goto *label[op.kind]; }
++#define NEXT(cycles) { left -= (cycles); if (__builtin_expect(left <= 0, 0)) goto out; DISPATCH(); }
++#define IN_RAM(a) ((uint32_t)((a) - ram) < ram_size)
++#define PAIR(p) (data[p] | data[(p) + 1] << 8)
++#define SET_PAIR(p, val) { const uint32_t val_ = (val); data[p] = val_; data[(p) + 1] = val_ >> 8; }
++#define X 26
++#define Y 28
++#define Z 30
++
++	if (avr->sreg[S_S] != (avr->sreg[S_N] ^ avr->sreg[S_V]))
++		return avr_run_one(avr);	// a flag set by hand
++	START();
++	TAKE_FLAGS();
++	DISPATCH();
++
++do_SLOW:
++	GIVE_FLAGS();
++	avr->pc = pc << 1;
++	avr->cycle = stop - left;
++	x = avr_run_one(avr);
++	code = ops;	// may have written to the flash
++	if (avr->state != cpu_Running || avr->interrupt_state != 0 || avr->cycle >= next_stop(avr, end) ||
++			avr->sreg[S_S] != (avr->sreg[S_N] ^ avr->sreg[S_V]) || (x & 1))
++		return x;
++	pc = x >> 1;
++	if (pc >= words)
++		return x;
++	START();
++	TAKE_FLAGS();
++	DISPATCH();
++
++do_NOP: pc++; NEXT(1);
++do_MOVW: data[op.a] = data[op.b]; data[op.a + 1] = data[op.b + 1]; pc++; NEXT(1);
++do_MOV: data[op.a] = data[op.b]; pc++; NEXT(1);
++do_LDI: data[op.a] = op.b; pc++; NEXT(1);
++
++do_MUL: x = data[op.a] * data[op.b]; goto product;
++do_MULS: x = (int8_t)data[op.a] * (int8_t)data[op.b]; goto product;
++do_MULSU: x = (int8_t)data[op.a] * data[op.b]; goto product;
++product:
++	SET_PAIR(0, x); z = x & 0xffff; c = (x >> 15) & 1; pc++; NEXT(2);
++
++#define ADDING(cin) { const uint32_t a = data[op.a], b = data[op.b], s = a + b + (cin); \
++		data[op.a] = s; h = a ^ b ^ s; v = (a ^ s) & (b ^ s); c = s >> 8; n = z = s & 0xff; pc++; NEXT(1); }
++do_ADD: ADDING(0)
++do_ADC: ADDING(c)
++#define TAKING(second, cin, keep, sum) { const uint32_t a = data[op.a], b = (second), s = a - b - (cin); \
++		if (keep) data[op.a] = s; h = a ^ b ^ s; v = (a ^ b) & (a ^ s); c = s >> 31; n = s & 0xff; z = sum; pc++; NEXT(1); }
++do_SUB: TAKING(data[op.b], 0, 1, n)
++do_SBC: TAKING(data[op.b], c, 1, z | n)
++do_CP: TAKING(data[op.b], 0, 0, n)
++do_CPC: TAKING(data[op.b], c, 0, z | n)
++do_CPI: TAKING(op.b, 0, 0, n)
++do_SUBI: TAKING(op.b, 0, 1, n)
++do_SBCI: TAKING(op.b, c, 1, z | n)
++#define LOGIC(e) { n = z = (e); data[op.a] = n; v = 0; pc++; NEXT(1); }
++do_AND: LOGIC(data[op.a] & data[op.b])
++do_EOR: LOGIC(data[op.a] ^ data[op.b])
++do_OR: LOGIC(data[op.a] | data[op.b])
++do_ANDI: LOGIC(data[op.a] & op.b)
++do_ORI: LOGIC(data[op.a] | op.b)
++
++do_COM: n = z = data[op.a] ^ 0xff; data[op.a] = n; v = 0; c = 1; pc++; NEXT(1);
++do_NEG: x = data[op.a]; n = z = -x & 0xff; data[op.a] = n; h = (x | n) << 1; v = (n == 0x80) << 7; c = n != 0; pc++; NEXT(1);
++do_SWAP: x = data[op.a]; data[op.a] = x >> 4 | x << 4; pc++; NEXT(1);
++do_INC: n = z = (data[op.a] + 1) & 0xff; data[op.a] = n; v = (n == 0x80) << 7; pc++; NEXT(1);
++do_DEC: n = z = (data[op.a] - 1) & 0xff; data[op.a] = n; v = (n == 0x7f) << 7; pc++; NEXT(1);
++do_ASR: x = data[op.a]; n = z = x >> 1 | (x & 0x80); goto shifted;
++do_LSR: x = data[op.a]; n = z = x >> 1; goto shifted;
++do_ROR: x = data[op.a]; n = z = x >> 1 | c << 7; goto shifted;
++shifted:
++	data[op.a] = n; c = x & 1; v = n ^ c << 7; pc++; NEXT(1);
++do_ADIW: x = PAIR(op.a); y = (x + op.b) & 0xffff; SET_PAIR(op.a, y); v = (~x & y) >> 8; c = ((~y & x) >> 15) & 1; z = y; n = y >> 8; pc++; NEXT(2);
++do_SBIW: x = PAIR(op.a); y = (x - op.b) & 0xffff; SET_PAIR(op.a, y); v = (x & ~y) >> 8; c = ((y & ~x) >> 15) & 1; z = y; n = y >> 8; pc++; NEXT(2);
++
++#define LOAD(at, after) { x = (at) & 0xffff; if (__builtin_expect(!IN_RAM(x), 0)) goto do_SLOW; y = data[x]; after; data[op.a] = y; pc++; NEXT(2); }
++#define STORE(at, after) { x = (at) & 0xffff; if (__builtin_expect(!IN_RAM(x), 0)) goto do_SLOW; data[x] = data[op.a]; after; pc++; NEXT(2); }
++do_LDDZ: LOAD(PAIR(Z) + op.b, )
++do_LDDY: LOAD(PAIR(Y) + op.b, )
++do_STDZ: STORE(PAIR(Z) + op.b, )
++do_STDY: STORE(PAIR(Y) + op.b, )
++do_LDX: LOAD(PAIR(X), )
++do_LDXP: LOAD(PAIR(X), SET_PAIR(X, x + 1))
++do_LDXM: LOAD(PAIR(X) - 1, SET_PAIR(X, x))
++do_LDYP: LOAD(PAIR(Y), SET_PAIR(Y, x + 1))
++do_LDYM: LOAD(PAIR(Y) - 1, SET_PAIR(Y, x))
++do_LDZP: LOAD(PAIR(Z), SET_PAIR(Z, x + 1))
++do_LDZM: LOAD(PAIR(Z) - 1, SET_PAIR(Z, x))
++do_STX: STORE(PAIR(X), )
++do_STXP: STORE(PAIR(X), SET_PAIR(X, x + 1))
++do_STXM: STORE(PAIR(X) - 1, SET_PAIR(X, x))
++do_STYP: STORE(PAIR(Y), SET_PAIR(Y, x + 1))
++do_STYM: STORE(PAIR(Y) - 1, SET_PAIR(Y, x))
++do_STZP: STORE(PAIR(Z), SET_PAIR(Z, x + 1))
++do_STZM: STORE(PAIR(Z) - 1, SET_PAIR(Z, x))
++do_LDS: if (!IN_RAM(op.b)) goto do_SLOW; data[op.a] = data[op.b]; pc += 2; NEXT(2);
++do_STS: if (!IN_RAM(op.b)) goto do_SLOW; data[op.b] = data[op.a]; pc += 2; NEXT(2);
++do_LPM: x = PAIR(Z); if (x > avr->flashend) goto do_SLOW; data[op.a] = flash[x]; pc++; NEXT(3);
++do_LPMP: x = PAIR(Z); if (x > avr->flashend) goto do_SLOW; data[op.a] = flash[x]; SET_PAIR(Z, x + 1); pc++; NEXT(3);
++do_POP: x = PAIR(R_SPL) + 1; if (!IN_RAM(x)) goto do_SLOW; SET_PAIR(R_SPL, x); data[op.a] = data[x]; pc++; NEXT(2);
++do_PUSH: x = PAIR(R_SPL); if (!IN_RAM(x)) goto do_SLOW; data[x] = data[op.a]; SET_PAIR(R_SPL, x - 1); pc++; NEXT(2);
++do_IN: data[op.a] = data[op.b]; pc++; NEXT(1);
++do_OUT: data[op.b] = data[op.a]; pc++; NEXT(1);
++do_INSREG:
++	GIVE_FLAGS();
++	READ_SREG_INTO(avr, data[R_SREG]);
++	data[op.a] = data[R_SREG]; pc++; NEXT(1);
++do_CLI: avr->sreg[S_I] = 0; avr->interrupt_state = 0; pc++; NEXT(1);
++
++do_JMP: pc = op.b; NEXT(3);
++do_RJMP: pc = op.b; NEXT(2);
++do_IJMP: x = PAIR(Z); if (x >= words) goto do_SLOW; pc = x; NEXT(2);
++#define PUSH_PC(from) { x = PAIR(R_SPL); if (!IN_RAM(x) || !IN_RAM(x - 1)) goto do_SLOW; data[x] = (from); data[x - 1] = (from) >> 8; SET_PAIR(R_SPL, x - 2); }
++do_CALL: PUSH_PC(pc + 2); pc = op.b; NEXT(4);
++do_RCALL: PUSH_PC(pc + 1); pc = op.b; NEXT(3);
++do_ICALL: y = PAIR(Z); if (y >= words) goto do_SLOW; PUSH_PC(pc + 1); pc = y; NEXT(3);
++do_RET: x = PAIR(R_SPL) + 1; if (!IN_RAM(x) || !IN_RAM(x + 1)) goto do_SLOW; y = data[x] << 8 | data[x + 1]; if (y >= words) goto do_SLOW; SET_PAIR(R_SPL, x + 1); pc = y; NEXT(4);
++
++#define BRANCH(when) { if (when) { pc = op.b; NEXT(2); } pc++; NEXT(1); }
++do_BRCS: BRANCH(c)
++do_BRCC: BRANCH(!c)
++do_BREQ: BRANCH(z == 0)
++do_BRNE: BRANCH(z != 0)
++do_BRMI: BRANCH(n & 0x80)
++do_BRPL: BRANCH(!(n & 0x80))
++do_BRLT: BRANCH((n ^ v) & 0x80)
++do_BRGE: BRANCH(!((n ^ v) & 0x80))
++do_BRTS: BRANCH(t)
++do_BRTC: BRANCH(!t)
++do_BLD0:
++do_BLD1: data[op.a] = t ? data[op.a] | op.b : data[op.a] & ~op.b; pc++; NEXT(1);
++do_BST: t = (data[op.a] >> op.b) & 1; pc++; NEXT(1);
++#define SKIP(when) { if (when) { x = 1 + (op.b >> 8); pc += x; NEXT(x); } pc++; NEXT(1); }
++do_SBRC:
++do_SBIC: SKIP(!(data[op.a] & op.b & 0xff))
++do_SBRS:
++do_SBIS: SKIP(data[op.a] & op.b & 0xff)
++do_CPSE: SKIP(data[op.a] == data[op.b & 0xff])
++
++out:
++	GIVE_FLAGS();
++	avr->cycle = stop - left;
++	return pc << 1;
++}
++
++void avr_run_until(avr_t *avr, avr_cycle_count_t end)
++{
++	if (ops_of != avr)
++		avr_fast_flash_changed(avr);
++	while (avr->cycle < end) {
++		avr_flashaddr_t new_pc = avr->pc;
++
++		if (avr->state == cpu_Running)
++			new_pc = ops && !avr->interrupt_state && !(new_pc & 1) && (new_pc >> 1) < words ? run_fast(avr, end) : avr_run_one(avr);
++
++		avr_cycle_count_t sleep = avr_cycle_timer_process(avr);
++		avr->pc = new_pc;
++
++		if (avr->state == cpu_Sleeping) {
++			if (!avr->sreg[S_I]) {
++				avr->state = cpu_Done;
++				return;
++			}
++			avr->cycle += 1 + sleep;
++		}
++		if (avr->state == cpu_Running || avr->state == cpu_Sleeping) {
++			if (avr->interrupt_state)
++				avr_service_interrupts(avr);
++		} else {
++			return;
++		}
++	}
++}
+diff --git a/simavr/simavr/sim/sim_core_fast.h b/simavr/simavr/sim/sim_core_fast.h
+new file mode 100644
+index 0000000..9c2bace
+--- /dev/null
++++ b/simavr/simavr/sim/sim_core_fast.h
+@@ -0,0 +1,23 @@
++/*
++	sim_core_fast.h, part of simavr, GNU General Public License version 3 or later
++ */
++#ifndef __SIM_CORE_FAST_H__
++#define __SIM_CORE_FAST_H__
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/*
++ * The same as calling avr_run() until the cycle `end` is reached, or the CPU
++ * neither runs nor sleeps. Leaves the sleep callback out.
++ */
++void avr_run_until(avr_t *avr, avr_cycle_count_t end);
++/* Has to be called after the flash or the callbacks of I/O registers changed */
++void avr_fast_flash_changed(avr_t *avr);
++
++#ifdef __cplusplus
++};
++#endif
++
++#endif
