@@ -11,14 +11,16 @@ The next version of our [Nintendo 64 core](../README.md), from the same original
 ## Results
 
 Load of the emulator in [N64 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64), version 3, as a share of one processor core at 1512 MHz.
-**This is calculated, not measured, and probably too low.** The graphics chip isn't counted.
+**This is calculated, not measured.** The graphics chip isn't counted.
 
-| Scene | Release 1 | Release 2 |
-|---|---|---|
-| WORLD | 61 % | **46 %** |
-| CROWD | 45 % | 45 % |
-| EFFECTS | 49 % | 49 % |
-| SPLIT | 73 % | 73 % |
+| Scene | Release 2 |
+|---|---|
+| WORLD | 57 % |
+| CROWD | 57 % |
+| EFFECTS | 63 % |
+| SPLIT | 91 % |
+
+For release 1 there is only an older calculation, which came out too low. It gave 61 % for release 1 and 46 % for release 2 in WORLD, and no difference in the other scenes.
 
 So a gain can only show in games like WORLD, which have much of their own program checked again and again.
 

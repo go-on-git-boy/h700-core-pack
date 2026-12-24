@@ -5,7 +5,7 @@ corename = "Opera"
 categories = "Emulator"
 license = "LGPL/Non-commercial"
 permissions = ""
-display_version = "h700-1"
+display_version = "h700-2"
 
 manufacturer = "Panasonic|GoldStar|Sanyo"
 systemname = "3DO"

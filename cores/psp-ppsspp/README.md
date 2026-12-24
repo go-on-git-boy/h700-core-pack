@@ -11,7 +11,16 @@
 
 This is release 2. **It hasn't run on the handheld yet.** Release 1 wasn't tried there either.
 
-Load of the emulator in [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp), version 2, as a share of one processor core at 1512 MHz. **This is calculated, not measured, and probably too low.** Two parts run side by side, and the graphics chip isn't counted.
+Load of the emulator in [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp), version 2, as a share of one processor core at 1512 MHz. **This is calculated, not measured.** The emulator's parts run side by side, and the graphics chip isn't counted.
+
+| Scene | Release 2, busiest processor core |
+|---|---|
+| WORLD | **93 %** |
+| CROWD | **76 %** |
+| EFFECTS | **66 %** |
+| LOGIC | **79 %** |
+
+For release 1 there is only an older calculation, which came out too low. It still shows how much less work release 2 has:
 
 | Scene | Main part, release 1 | Release 2 | Drawing part, release 1 | Release 2 |
 |---|---|---|---|---|

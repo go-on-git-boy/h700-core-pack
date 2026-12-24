@@ -1,3 +1,17 @@
+diff --git a/Makefile.common b/Makefile.common
+index 913877a..81eacc1 100644
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -40,6 +40,9 @@ SOURCES_C += \
+         $(OPERA_DIR)/opera_fixedpoint_math.c \
+         $(OPERA_DIR)/opera_log.c \
+         $(OPERA_DIR)/opera_madam.c \
++        $(OPERA_DIR)/opera_madam_band.c \
++        $(OPERA_DIR)/opera_madam_band1.c \
++        $(OPERA_DIR)/opera_madam_band2.c \
+         $(OPERA_DIR)/opera_mem.c \
+         $(OPERA_DIR)/opera_nvram.c \
+         $(OPERA_DIR)/opera_pbus.c \
 diff --git a/libopera/opera_3do.c b/libopera/opera_3do.c
 index 9d6b3b0..a5d46df 100644
 --- a/libopera/opera_3do.c
@@ -1870,10 +1884,43 @@ index f518733..5dcdb98 100644
  uint32_t opera_dsp_state_size(void);
  uint32_t opera_dsp_state_size_v1(void);
 diff --git a/libopera/opera_madam.c b/libopera/opera_madam.c
-index d6b0214..c576ed0 100644
+index d6b0214..f9d00f0 100644
 --- a/libopera/opera_madam.c
 +++ b/libopera/opera_madam.c
-@@ -738,12 +738,18 @@ static bool    TestInitVisual(bool const packed);
+@@ -38,6 +38,7 @@
+ #include "opera_clock.h"
+ #include "opera_core.h"
+ #include "opera_madam.h"
++#include "opera_madam_band.h"
+ #include "opera_mem.h"
+ #include "opera_pbus.h"
+ #include "opera_state.h"
+@@ -519,6 +520,15 @@ static uint64_t g_CEL_BUSY_UNTIL    = 0;
+ static bool     g_CEL_DRAW_PENDING  = false;
+ static uint32_t g_CEL_SPEED_PERCENT = 100;
+ 
++/* The screen lines this engine draws: all, or its share (opera_madam_band.h) */
++static int32_t  g_BAND_Y0 = INT32_MIN;
++static int32_t  g_BAND_Y1 = INT32_MAX;
++/* Source pixels it went through that count in another band. */
++static uint64_t g_BAND_FOREIGN = 0;
++
++#ifndef MADAM_BAND_DRAW
++static bool     g_CEL_BANDS = false;
++
+ static
+ void
+ madam_cel_busy_start(void)
+@@ -731,6 +741,8 @@ opera_madam_state_load(const void     *buf_,
+   return opera_state_reader_used(&reader);
+ }
+ 
++#endif /* !MADAM_BAND_DRAW */
++
+ #define PACKED   true
+ #define UNPACKED false
+ 
+@@ -738,14 +750,22 @@ static bool    TestInitVisual(bool const packed);
  static bool    InitLineMap(void);
  static void    InitScaleMap(void);
  static void    InitArbitraryMap(void);
@@ -1892,10 +1939,51 @@ index d6b0214..c576ed0 100644
  static void    DrawLRCel(void);
 +static void    CelTexelsBegin(void);
 +static void    InitQuadLines(void);
++#ifndef MADAM_BAND_DRAW
  static void    HandleDMA8(void);
  static void    DMAPBus(void);
++#endif
  
-@@ -1409,6 +1415,8 @@ opera_madam_cel_handle(void)
+ static struct
+ {
+@@ -874,6 +894,7 @@ clipping(const int32_t x_,
+           ((uint32_t)y_ > MADAM.clipy));
+ }
+ 
++#ifndef MADAM_BAND_DRAW
+ uint32_t
+ opera_madam_peek(uint32_t addr_)
+ {
+@@ -1125,6 +1146,8 @@ opera_madam_poke(uint32_t addr_,
+     }
+ }
+ 
++#endif /* !MADAM_BAND_DRAW */
++
+ enum texel_draw_func_e
+   {
+     TEXEL_DRAW_FUNC_LINE,
+@@ -1195,15 +1218,17 @@ LoadPLUT(uint32_t pnt_,
+     MADAM.PLUT[i] = opera_mem_read16((((pnt_ >> 1) + i)) << 1);
+ }
+ 
++/* Goes through the CEL list and draws the lines of this engine's band. */
++static
+ void
+-opera_madam_cel_handle(void)
++CelListDraw(void)
+ {
+   CCBFLAGS = 0;
+-  set_flag(STATBITS,SPRON);
+ 
+   g_CEL_PIXELS_DRAWN  = 0;
+   g_CEL_TEXELS_WALKED = 0;
+   g_CEL_LIST_CELS     = 0;
++  g_BAND_FOREIGN      = 0;
+ 
+   /*
+     When the CPU writes to the SPRSTRT address, after
+@@ -1409,6 +1434,8 @@ opera_madam_cel_handle(void)
        if(flag_is_set(CCBFLAGS,CCB_SKIP))
          continue;
  
@@ -1904,19 +1992,559 @@ index d6b0214..c576ed0 100644
        if(flag_is_set(CCBFLAGS,CCB_PACKED))
          DrawPackedCel();
        else if(flag_is_set(PRE1,PRE1_LRFORM) && (BPP[PRE0 & PRE0_BPP_MASK] == 16))
-@@ -1496,6 +1504,8 @@ opera_madam_init()
- 
-   bitoper.bitset = 1;
- 
-+  InitQuadLines();
+@@ -1416,7 +1443,446 @@ opera_madam_cel_handle(void)
+       else
+         DrawLiteralCel();
+     }
++}
 +
-   MADAM.FSM = FSM_IDLE;
++/* What drawing the band cost: a source pixel is about three drawn ones. */
++static
++INLINE
++uint64_t
++BandWork(void)
++{
++  return (((g_CEL_TEXELS_WALKED + g_BAND_FOREIGN) * 3) + g_CEL_PIXELS_DRAWN + 1);
++}
++
++#ifdef MADAM_BAND_DRAW
++
++static void InitMaps(void);
++
++/* The engine of another processor core: see opera_madam_band.h. */
++void
++MADAM_BAND_DRAW(madam_band_t *band_)
++{
++  static bool ready = false;
++
++  if(!ready)
++    {
++      InitMaps();
++      ready = true;
++    }
++
++  memcpy(&MADAM,band_->madam,sizeof(MADAM));
++  HDX1616   = band_->dims[0];
++  HDY1616   = band_->dims[1];
++  VDX1616   = band_->dims[2];
++  VDY1616   = band_->dims[3];
++  HDDX1616  = band_->dims[4];
++  HDDY1616  = band_->dims[5];
++  XPOS1616  = band_->dims[6];
++  YPOS1616  = band_->dims[7];
++  PIXC      = band_->ccb[0];
++  PRE0      = band_->ccb[1];
++  PRE1      = band_->ccb[2];
++  PXOR1     = band_->ccb[3];
++  PXOR2     = band_->ccb[4];
++  g_BAND_Y0 = band_->y0;
++  g_BAND_Y1 = band_->y1;
++
++  CelListDraw();
++
++  band_->pixels = g_CEL_PIXELS_DRAWN;
++  band_->texels = g_CEL_TEXELS_WALKED;
++  band_->work   = BandWork();
++}
++
++#else
++
++#define CEL_PLAN_LINES    4     /* lines per part of the screen, even */
++#define CEL_PLAN_PARTS    64
++#define CEL_PLAN_CELS     8192
++#define CEL_PLAN_MIN_WORK 12000
++#define CEL_PLAN_CCB_SIZE 80
++#define CEL_PLAN_MARGIN   256   /* a reader can go this far past a row */
++
++/* Where the list draws, and how the work is spread over the screen. */
++struct cel_plan_s
++{
++  uint32_t begin;
++  uint32_t end;
++  uint32_t total;
++  uint32_t work[CEL_PLAN_PARTS + 1];
++};
++
++typedef struct cel_plan_s cel_plan_t;
++
++/*
++  How far off the estimates were for the last lists. Only decides which
++  processor core draws a line, never what is drawn.
++*/
++static float g_CEL_PLAN_FIX[CEL_PLAN_PARTS];
++
++/* If the CEL engine can read there while other engines draw. */
++static
++INLINE
++bool
++CelPlanReadable(cel_plan_t const *plan_,
++                uint32_t const    addr_,
++                uint32_t const    size_)
++{
++  uint64_t const end = ((uint64_t)addr_ + size_ + CEL_PLAN_MARGIN);
++
++  return ((end <= RAM_SIZE) && ((end <= plan_->begin) || (addr_ >= plan_->end)));
++}
++
++static
++INLINE
++int32_t
++CelPlanPart(int64_t const y1616_)
++{
++  int64_t const part = ((y1616_ >> 16) / CEL_PLAN_LINES);
++
++  return (int32_t)((part < 0) ? 0 : (part >= CEL_PLAN_PARTS) ? (CEL_PLAN_PARTS - 1) : part);
++}
++
++/*
++  Looks through the list as CelListDraw() does, without drawing. False if it
++  has to be drawn in one go: if it draws over anything it reads, or uses what
++  the bands don't know. The numbers for the work are estimates.
++*/
++static
++bool
++CelPlan(cel_plan_t *plan_)
++{
++  uint32_t n;
++  uint32_t flags;
++  uint32_t next;
++  uint32_t pre0;
++  uint32_t pre1;
++  int64_t  hdx;
++  int64_t  hdy;
++  int64_t  vdx;
++  int64_t  vdy;
++  int64_t  hddy;
++  int64_t  y;
++  int64_t  size;
++
++  if(HIRESMODE || (MADAM.wmod <= 0) || (REGCTL3 & 3) ||
++     (((MADAM.clipx + 1) << 2) > MADAM.wmod) ||
++     (REGCTL3 >= RAM_SIZE))
++    return false;
++
++  size         = ((int64_t)((MADAM.clipy >> 1) + 1) * MADAM.wmod);
++  plan_->begin = REGCTL3;
++  plan_->end   = (uint32_t)(REGCTL3 + size);
++  plan_->total = 0;
++  if((plan_->end + CEL_PLAN_MARGIN) > RAM_SIZE)
++    return false;
++  if((REGCTL2 != REGCTL3) || (MADAM.rmod != MADAM.wmod))
++    {
++      size = ((int64_t)((MADAM.clipy >> 1) + 1) * MADAM.rmod);
++      if((REGCTL2 & 3) || (REGCTL2 >= RAM_SIZE) || (MADAM.rmod < 0) ||
++         !CelPlanReadable(plan_,REGCTL2,(uint32_t)size + ((MADAM.clipx + 1) << 2)))
++        return false;
++    }
++  memset(plan_->work,0,sizeof(plan_->work));
++
++  flags = 0;
++  next  = NEXTCCB;
++  hdx   = HDX1616;
++  hdy   = HDY1616;
++  vdx   = VDX1616;
++  vdy   = VDY1616;
++  hddy  = HDDY1616;
++  y     = YPOS1616;
++  for(n = 0; next && flag_is_clr(flags,CCB_LAST); n++)
++    {
++      uint32_t ccb;
++      uint32_t data;
++      uint32_t plut;
++      uint32_t bpp;
++      uint32_t rows;
++      uint32_t work;
++      int64_t  wide;
++      int64_t  high;
++      int64_t  miny;
++      int64_t  maxy;
++      int64_t  corner;
++      int32_t  part;
++      int32_t  last;
++
++      ccb = (next & ALIGNED_24BIT_MASK);
++      if((n >= CEL_PLAN_CELS) || !CelPlanReadable(plan_,ccb,CEL_PLAN_CCB_SIZE))
++        return false;
++
++      flags = opera_mem_read32(ccb);
++      next  = (opera_mem_read32(ccb + 4) & ALIGNED_24BIT_MASK);
++      if(flag_is_clr(flags,CCB_NPABS))
++        next += (ccb + 8);
++      data  = (opera_mem_read32(ccb + 8) & ALIGNED_24BIT_MASK);
++      if(flag_is_clr(flags,CCB_SPABS))
++        data += (ccb + 12);
++      plut  = (opera_mem_read32(ccb + 12) & ALIGNED_24BIT_MASK);
++      if(flag_is_clr(flags,CCB_PPABS))
++        plut += (ccb + 16);
++      if(flag_is_clr(flags,CCB_SKIP) && flag_is_set(flags,CCB_YOXY))
++        y = (int32_t)opera_mem_read32(ccb + 20);
++      ccb += 24;
++
++      if(flag_is_set(flags,CCB_LDSIZE))
++        {
++          hdx  = (((int32_t)opera_mem_read32(ccb + 0)) >> 4);
++          hdy  = (((int32_t)opera_mem_read32(ccb + 4)) >> 4);
++          vdx  = (int32_t)opera_mem_read32(ccb + 8);
++          vdy  = (int32_t)opera_mem_read32(ccb + 12);
++          ccb += 16;
++        }
++      if(flag_is_set(flags,CCB_LDPRS))
++        {
++          hddy = (((int32_t)opera_mem_read32(ccb + 4)) >> 4);
++          ccb += 8;
++        }
++      if(flag_is_set(flags,CCB_LDPPMP))
++        ccb += 4;
++
++      /* Bit 0 and 1 of an address are clear or it is not readable. */
++      if((data & 3) || !CelPlanReadable(plan_,data,8))
++        return false;
++      if(flag_is_clr(flags,CCB_CCBPRE))
++        {
++          ccb   = data;
++          data += (flag_is_set(flags,CCB_PACKED) ? 4 : 8);
++        }
++      pre0 = opera_mem_read32(ccb);
++      pre1 = opera_mem_read32(ccb + 4);
++
++      if((pre0 & PRE0_BPP_MASK) == PRE0_BPP_RESERVED_7)
++        continue;
++      if(flag_is_set(flags,CCB_LDPLUT) && ((plut & 1) || !CelPlanReadable(plan_,plut,64)))
++        return false;
++      if(flag_is_set(flags,CCB_SKIP))
++        continue;
++      if(flag_is_set(flags,CCB_MARIA))
++        return false;
++
++      bpp  = BPP[pre0 & PRE0_BPP_MASK];
++      rows = (1 + ((pre0 & PRE0_VCNT_MASK) >> PRE0_VCNT_SHIFT));
++      if(flag_is_set(flags,CCB_PACKED))
++        {
++          uint32_t       i;
++          uint32_t const begin = data;
++
++          for(i = 0; i < rows; i++)
++            {
++              uint32_t offset;
++
++              if(!CelPlanReadable(plan_,data,4))
++                return false;
++              offset = opera_mem_read32(data);
++              offset = ((bpp < 8) ? (offset >> 24) : (offset >> 16));
++              data  += ((offset + 2) << 2);
++            }
++          /* The rows run upwards: nothing of them may be drawn over. */
++          if(!CelPlanReadable(plan_,begin,(data - begin)))
++            return false;
++          /* Its width is not known: between all pixels alike and none. */
++          wide = ((((int64_t)(data - begin) << 3) / (bpp * rows)) + 16);
++        }
++      else
++        {
++          uint32_t offset;
++
++          offset = ((bpp < 8) ?
++                    ((pre1 & PRE1_WOFFSET8_MASK)  >> PRE1_WOFFSET8_SHIFT) :
++                    ((pre1 & PRE1_WOFFSET10_MASK) >> PRE1_WOFFSET10_SHIFT));
++          if(flag_is_set(pre1,PRE1_LRFORM))
++            rows <<= 1;
++          wide = (1 + (pre1 & PRE1_TLHPCNT_MASK));
++          /* The last row may be wider than its distance to the next one. */
++          if(!CelPlanReadable(plan_,data,((rows * ((offset + 2) << 2)) + ((uint32_t)wide << 2))))
++            return false;
++        }
++
++      /* The lines between its corners, and what it costs to draw it. */
++      high   = rows;
++      miny   = maxy = y;
++      corner = (y + (hdy * wide));
++      if(corner < miny)
++        miny = corner;
++      if(corner > maxy)
++        maxy = corner;
++      y      = (int32_t)(uint32_t)(y + (vdy * high));
++      if(y < miny)
++        miny = y;
++      if(y > maxy)
++        maxy = y;
++      corner = (y + ((hdy + (hddy * high)) * wide));
++      if(corner < miny)
++        miny = corner;
++      if(corner > maxy)
++        maxy = corner;
++
++      if((maxy < 0) || ((miny >> 16) > MADAM.clipy))
++        continue;
++
++      part = CelPlanPart(miny);
++      last = CelPlanPart((maxy > ((int64_t)MADAM.clipy << 16)) ?
++                         ((int64_t)MADAM.clipy << 16) : maxy);
++      /* An upright CEL also costs what it covers. */
++      size = (wide * high);
++      if((hdy == 0) && (vdx == 0))
++        {
++          int64_t const covers = ((((hdx < 0) ? -hdx : hdx) * wide) >> 16);
++
++          size += (((covers > (MADAM.clipx + 1)) ? (MADAM.clipx + 1) : covers) *
++                   ((last - part) + 1) * (CEL_PLAN_LINES / 2));
++        }
++      work          = (uint32_t)((size > 1000000) ? 1000000 : size);
++      plan_->total += work;
++      work          = ((work / ((last - part) + 1)) + 1);
++      for(; part <= last; part++)
++        plan_->work[part] += work;
++    }
++
++  return true;
++}
++
++static
++void
++CelPlanLearn(cel_plan_t const   *plan_,
++             madam_band_t const *band_,
++             uint32_t const      bands_)
++{
++  uint32_t i;
++  uint32_t part;
++  float    planned[MADAM_BANDS];
++  float    all_planned;
++  float    all_work;
++
++  part        = 0;
++  all_planned = 0;
++  all_work    = 0;
++  for(i = 0; i < bands_; i++)
++    {
++      planned[i] = 1;
++      for(; (part < CEL_PLAN_PARTS) && ((int32_t)(part * CEL_PLAN_LINES) < band_[i].y1); part++)
++        planned[i] += (plan_->work[part] * g_CEL_PLAN_FIX[part]);
++      all_planned += planned[i];
++      all_work    += band_[i].work;
++    }
++
++  part = 0;
++  for(i = 0; i < bands_; i++)
++    {
++      float fix = ((band_[i].work * all_planned) / (planned[i] * all_work));
++
++      fix = ((fix < 0.25f) ? 0.25f : (fix > 4.0f) ? 4.0f : fix);
++      fix = ((1.0f + fix) / 2);
++      for(; (part < CEL_PLAN_PARTS) && ((int32_t)(part * CEL_PLAN_LINES) < band_[i].y1); part++)
++        {
++          float const now = (g_CEL_PLAN_FIX[part] * fix);
++
++          g_CEL_PLAN_FIX[part] = ((now < 0.1f) ? 0.1f : (now > 10.0f) ? 10.0f : now);
++        }
++    }
++}
++
++/* Draws the list on several processor cores. False if nothing was done. */
++static
++bool
++CelListDrawBands(void)
++{
++  uint32_t     i;
++  uint32_t     bands;
++  uint32_t     part;
++  float        sum;
++  float        total;
++  cel_plan_t   plan;
++  madam_t      madam;
++  madam_band_t band[MADAM_BANDS];
++
++  if(!g_CEL_BANDS || !CelPlan(&plan) || (plan.total < CEL_PLAN_MIN_WORK))
++    return false;
++  bands = opera_madam_bands_ready();
++  if(bands < 2)
++    return false;
++
++  total = 0;
++  for(part = 0; part < CEL_PLAN_PARTS; part++)
++    {
++      if(g_CEL_PLAN_FIX[part] == 0)
++        g_CEL_PLAN_FIX[part] = 1;
++      total += (plan.work[part] * g_CEL_PLAN_FIX[part]);
++    }
++
++  madam = MADAM;
++  sum   = 0;
++  part  = 0;
++  for(i = 0; i < bands; i++)
++    {
++      madam_band_t *b = &band[i];
++
++      b->madam   = &madam;
++      b->dims[0] = HDX1616;
++      b->dims[1] = HDY1616;
++      b->dims[2] = VDX1616;
++      b->dims[3] = VDY1616;
++      b->dims[4] = HDDX1616;
++      b->dims[5] = HDDY1616;
++      b->dims[6] = XPOS1616;
++      b->dims[7] = YPOS1616;
++      b->ccb[0]  = PIXC;
++      b->ccb[1]  = PRE0;
++      b->ccb[2]  = PRE1;
++      b->ccb[3]  = PXOR1;
++      b->ccb[4]  = PXOR2;
++
++      /* As many lines as make up this band's share of the work. */
++      b->y0 = ((i == 0) ? INT32_MIN : band[i - 1].y1);
++      while((part < CEL_PLAN_PARTS) && ((sum * bands) < (total * (i + 1))))
++        {
++          sum += (plan.work[part] * g_CEL_PLAN_FIX[part]);
++          part++;
++        }
++      b->y1 = ((i == (bands - 1)) ? INT32_MAX : (int32_t)(part * CEL_PLAN_LINES));
++    }
++
++  for(i = 1; i < bands; i++)
++    opera_madam_bands_post(i,&band[i]);
  
-   MADAM.mregs[MADAM_REG_ID] = ((ME_MODE == ME_MODE_HARDWARE) ?
-@@ -1986,20 +1996,197 @@ PPROC(uint32_t pixel_,
++  g_BAND_Y0 = band[0].y0;
++  g_BAND_Y1 = band[0].y1;
++  CelListDraw();
++  band[0].work = BandWork();
++  g_BAND_Y0 = INT32_MIN;
++  g_BAND_Y1 = INT32_MAX;
++
++  for(i = 1; i < bands; i++)
++    {
++      opera_madam_bands_wait(i);
++      g_CEL_PIXELS_DRAWN  += band[i].pixels;
++      g_CEL_TEXELS_WALKED += band[i].texels;
++    }
++  CelPlanLearn(&plan,band,bands);
++
++  return true;
++}
++
++void
++opera_madam_cel_threads_set(uint32_t threads_)
++{
++  g_CEL_BANDS = (threads_ > 1);
++  opera_madam_bands_set(threads_);
++}
++
++#endif
++
++#ifndef MADAM_BAND_DRAW
++
++void
++opera_madam_cel_handle(void)
++{
++  set_flag(STATBITS,SPRON);
++  if(!CelListDrawBands())
++    CelListDraw();
+   clr_flag(STATBITS,SPRON);
+ 
+   /*
+@@ -1485,26 +1951,17 @@ DMAPBus(void)
+   MADAM.mregs[MADAM_REG_DMA8_LEN] = MADAM_DMA8_IDLE_LEN;
  }
  
++#endif /* !MADAM_BAND_DRAW */
++
++static
+ void
+-opera_madam_init()
++InitMaps(void)
+ {
+   int32_t i;
+   int32_t j;
+   int32_t n;
  
+-  opera_madam_reset();
+-
+-  bitoper.bitset = 1;
+-
+-  MADAM.FSM = FSM_IDLE;
+-
+-  MADAM.mregs[MADAM_REG_ID] = ((ME_MODE == ME_MODE_HARDWARE) ?
+-                               MADAM_ID_GREEN_HARDWARE :
+-                               MADAM_ID_GREEN_SOFTWARE);
+-
+-  /* DRAM dux init */
+-  MADAM.mregs[MADAM_REG_MSYSBITS] = opera_mem_madam_red_sysbits(MADAM_SYSBITS_RED);
+-  MADAM.mregs[MADAM_REG_DMA8_LEN] = MADAM_DMA8_IDLE_LEN;
++  InitQuadLines();
+ 
+   for(i = 0; i < 32; i++)
+     for(j = 0; j < 8; j++)
+@@ -1540,6 +1997,30 @@ opera_madam_init()
+     }
+ }
+ 
++#ifndef MADAM_BAND_DRAW
++
++void
++opera_madam_init()
++{
++  opera_madam_reset();
++
++  bitoper.bitset = 1;
++
++  MADAM.FSM = FSM_IDLE;
++
++  MADAM.mregs[MADAM_REG_ID] = ((ME_MODE == ME_MODE_HARDWARE) ?
++                               MADAM_ID_GREEN_HARDWARE :
++                               MADAM_ID_GREEN_SOFTWARE);
++
++  /* DRAM dux init */
++  MADAM.mregs[MADAM_REG_MSYSBITS] = opera_mem_madam_red_sysbits(MADAM_SYSBITS_RED);
++  MADAM.mregs[MADAM_REG_DMA8_LEN] = MADAM_DMA8_IDLE_LEN;
++
++  InitMaps();
++}
++
++#endif /* !MADAM_BAND_DRAW */
++
+ /*
+   https://3dodev.com?do=search&id=start&q=UNCLSB
+   https://3dodev.com?do=search&id=start&q=PDCLSB
+@@ -1950,70 +2431,837 @@ PPROC(uint32_t pixel_,
+       BOP.G = ((BOP.G << 3) >> 3);
+     }
+ 
+-  color2.R = ((AOP.R + BOP.R + AV.avsignal.NEG) >> pixc.meaning.dv2);
+-  color2.G = ((AOP.G + BOP.G + AV.avsignal.NEG) >> pixc.meaning.dv2);
+-  color2.B = ((AOP.B + BOP.B + AV.avsignal.NEG) >> pixc.meaning.dv2);
++  color2.R = ((AOP.R + BOP.R + AV.avsignal.NEG) >> pixc.meaning.dv2);
++  color2.G = ((AOP.G + BOP.G + AV.avsignal.NEG) >> pixc.meaning.dv2);
++  color2.B = ((AOP.B + BOP.B + AV.avsignal.NEG) >> pixc.meaning.dv2);
++
++  if(!AV.avsignal.nCLIP)
++    {
++      color2.R = clamp_i8(color2.R,0,31);
++      color2.G = clamp_i8(color2.G,0,31);
++      color2.B = clamp_i8(color2.B,0,31);
++    }
++
++  out.raw    = 0;
++  out.r16b.r = color2.R;
++  out.r16b.g = color2.G;
++  out.r16b.b = color2.B;
++
++  /* TODO: Is this something the PROJECTOR should do? */
++  if(flag_is_clr(CCBFLAGS,CCB_NOBLK) && IS_RGB15_BLACK(out.raw))
++    out.raw = RGB15_NEAR_BLACK;
++
++  /*
++    if(!(PRE1 & PRE1_NOSWAP) && (CECONTROL & (1 << 27)))
++    out.raw = ((out.raw & 0x7FFE) |
++    ((out.raw & 0x8000) >> 15) |
++    ((out.raw & 1) << 15));
++  */
++
++  /*
++    if(!(CECONTROL & 0x80000000))
++    out.raw = ((out.raw & 0x7FFF) | ((CECONTROL >> 15) & 0x8000));
++  */
++
++  return out.raw;
++}
++
++
 +/*
 +  Texels of the current CEL that have already been through the pixel decoder
 +  and, where the result does not depend on the frame buffer, the pixel
@@ -2098,32 +2726,262 @@ index d6b0214..c576ed0 100644
 +  return (word >> (32 - bits_));
 +}
 +
- static
- INLINE
- void
--process_pixel(int32_t x_,
--              int32_t y_,
--              uint32_t curpix_,
--              uint32_t lawv_)
++/* Where the next source pixel of a row goes: A and D of its quad. */
++struct cel_cursor_s
++{
++  int32_t xcur;
++  int32_t ycur;
++  int32_t xdown;
++  int32_t ydown;
++};
++
++typedef struct cel_cursor_s cel_cursor_t;
++
++static
++OPERA_FORCEINLINE
++bool
++InBand(int32_t const y_)
++{
++  return ((y_ >= g_BAND_Y0) && (y_ < g_BAND_Y1));
++}
++
++/*
++  A row of source pixels in a list drawn in bands. Its texels count in the
++  band the row starts in, so that every texel counts once; other bands can
++  skip the row if none of its pixels are theirs.
++*/
++struct band_row_s
++{
++  bool     foreign;
++  uint64_t texels;
++};
++
++typedef struct band_row_s band_row_t;
++
++/*
++  Whether count_ steps of hdy_ from y_ stay out of the band; a negative count
++  is an unknown one. Positions that would overflow are left to the engine.
++*/
++static
++bool
++OutOfBand(int32_t const y_,
++          int32_t const hdy_,
++          int32_t const count_)
++{
++  int64_t end;
++  int32_t miny;
++  int32_t maxy;
++
++  if(count_ >= 0)
++    end = (y_ + ((int64_t)hdy_ * count_));
++  else
++    end = ((hdy_ > 0) ? INT64_MAX : (hdy_ < 0) ? INT64_MIN : y_);
++  if((end > INT32_MAX) || (end < INT32_MIN))
++    return false;
++
++  miny = (((y_ < end) ? y_ : (int32_t)end) >> 16);
++  maxy = (((y_ < end) ? (int32_t)end : y_) >> 16);
++
++  return ((maxy < g_BAND_Y0) || (miny >= g_BAND_Y1));
++}
++
++/*
++  Whether no source pixel of the CEL is this band's: neither a line it touches
++  nor the start of a row. All of them are between the corners. The width is
++  negative if it is not known.
++*/
++static
++bool
++CelOutOfBand(int32_t const width_)
++{
++  int64_t y[4];
++  int64_t miny;
++  int64_t maxy;
++  int32_t i;
++
++  if((g_BAND_Y0 == INT32_MIN) && (g_BAND_Y1 == INT32_MAX))
++    return false;
++  if((width_ < 0) && ((HDY1616 != 0) || (HDDY1616 != 0)))
++    return false;
++
++  y[0] = YPOS1616;
++  y[1] = (y[0] + ((int64_t)HDY1616 * width_));
++  y[2] = (y[0] + ((int64_t)VDY1616 * SPRHI));
++  y[3] = (y[2] + ((HDY1616 + ((int64_t)HDDY1616 * SPRHI)) * width_));
++  miny = maxy = y[0];
++  for(i = 1; i < 4; i++)
++    {
++      if(y[i] < miny)
++        miny = y[i];
++      if(y[i] > maxy)
++        maxy = y[i];
++    }
++  if((miny < INT32_MIN) || (maxy > INT32_MAX))
++    return false;
++
++  return (((maxy >> 16) < g_BAND_Y0) || ((miny >> 16) >= g_BAND_Y1));
++}
++
++/* What going through all rows would have changed for the next CEL. */
++static
++void
++CelSkipRows(void)
++{
++  if(TEXEL_DRAW_FUNC != TEXEL_DRAW_FUNC_ARBITRARY)
++    return;
++
++  HDX1616 = (int32_t)((uint32_t)HDX1616 + ((uint32_t)HDDX1616 * (uint32_t)SPRHI));
++  HDY1616 = (int32_t)((uint32_t)HDY1616 + ((uint32_t)HDDY1616 * (uint32_t)SPRHI));
++}
++
++/*
++  In a row of another band only the source pixels from the first to the last
++  that can touch a line of this one are of interest. True if there are any.
++*/
++static
++bool
++BandRowTrim(cel_cursor_t *cursor_,
++            int32_t const hdx_,
++            int32_t const hdy_,
++            int32_t      *first_,
++            int32_t      *count_)
++{
++  int32_t const count = *count_;
++  int32_t       first;
++  int32_t       last;
++  int64_t const lo    = ((int64_t)g_BAND_Y0 << 16);
++  int64_t const hi    = ((int64_t)g_BAND_Y1 << 16);
++  int64_t const a0    = cursor_->ycur;
++  int64_t const d0    = cursor_->ydown;
++  int64_t const a1    = (a0 + ((int64_t)hdy_ * count));
++  int64_t const d1    = (d0 + ((int64_t)HDY1616 * count));
++
++  *first_ = 0;
++  if((a1 < INT32_MIN) || (a1 > INT32_MAX) || (d1 < INT32_MIN) || (d1 > INT32_MAX))
++    return true;
++
++  first = 0;
++  last  = count;
++  if((hdy_ > 0) && (HDY1616 > 0))
++    {
++      /* Down the screen: wholly above it first, wholly below it last. */
++      int64_t const top    = ((a0 > d0) ? a0 : d0);
++      int64_t const bottom = ((a0 < d0) ? a0 : d0);
++      int32_t const most   = ((hdy_ > HDY1616) ? hdy_ : HDY1616);
++      int32_t const least  = ((hdy_ < HDY1616) ? hdy_ : HDY1616);
++
++      if(top < lo)
++        first = (int32_t)(((lo - top) / most) - 1);
++      if(bottom < hi)
++        {
++          int64_t const steps = (((hi - bottom) / least) + 1);
++
++          if(steps < last)
++            last = (int32_t)steps;
++        }
++    }
++  else if((hdy_ < 0) && (HDY1616 < 0))
++    {
++      int64_t const top    = ((a0 > d0) ? a0 : d0);
++      int64_t const bottom = ((a0 < d0) ? a0 : d0);
++      int32_t const most   = ((hdy_ < HDY1616) ? hdy_ : HDY1616);
++      int32_t const least  = ((hdy_ > HDY1616) ? hdy_ : HDY1616);
++
++      if(bottom > hi)
++        first = (int32_t)(((bottom - hi) / -(int64_t)most) - 1);
++      if(top > lo)
++        {
++          int64_t const steps = (((top - lo) / -(int64_t)least) + 2);
++
++          if(steps < last)
++            last = (int32_t)steps;
++        }
++    }
++  if(first < 0)
++    first = 0;
++  if(first >= last)
++    return false;
++
++  cursor_->xcur  = (int32_t)((uint32_t)cursor_->xcur  + ((uint32_t)hdx_    * (uint32_t)first));
++  cursor_->ycur  = (int32_t)((uint32_t)cursor_->ycur  + ((uint32_t)hdy_    * (uint32_t)first));
++  cursor_->xdown = (int32_t)((uint32_t)cursor_->xdown + ((uint32_t)HDX1616 * (uint32_t)first));
++  cursor_->ydown = (int32_t)((uint32_t)cursor_->ydown + ((uint32_t)HDY1616 * (uint32_t)first));
++  *first_ = first;
++  *count_ = (last - first);
++
++  return true;
++}
++
++/* Between the lines from ycur_ and ydown_, and wholly above or below. */
++static
++bool
++RowOutOfBand(int32_t const ycur_,
++             int32_t const hdy_,
++             int32_t const ydown_,
++             int32_t const hdydown_,
++             int32_t const count_)
++{
++  return (OutOfBand(ycur_,hdy_,count_) &&
++          OutOfBand(ydown_,hdydown_,count_) &&
++          (((ycur_ >> 16) < g_BAND_Y0) == ((ydown_ >> 16) < g_BAND_Y0)));
++}
++
++/* False if the row can be skipped. */
++static
++INLINE
++bool
++BandRowBegin(band_row_t   *row_,
++             int32_t const ycur_,
++             int32_t const hdy_,
++             int32_t const ydown_,
++             int32_t const hdydown_,
++             int32_t const count_)
++{
++  row_->foreign = !InBand(ycur_ >> 16);
++  if(!row_->foreign)
++    return true;
++
++  row_->texels = g_CEL_TEXELS_WALKED;
++  return !RowOutOfBand(ycur_,hdy_,ydown_,hdydown_,count_);
++}
++
++static
++INLINE
++void
++BandRowEnd(band_row_t const *row_)
++{
++  if(!row_->foreign)
++    return;
++
++  g_BAND_FOREIGN     += (g_CEL_TEXELS_WALKED - row_->texels);
++  g_CEL_TEXELS_WALKED = row_->texels;
++}
++
++static
++INLINE
++void
 +process_pixel(int32_t      x_,
 +              int32_t      y_,
 +              cel_texel_t *texel_)
- {
--  int32_t p;
--  int32_t fp;
++{
 +  uint32_t p;
- 
--  fp = opera_mem_read16(REGCTL2 + XY2OFF(x_,y_,MADAM.rmod));
--  p  = PPROC(curpix_,fp,lawv_);
--  p  = PPROJ_OUTPUT(p,fp);
++
++  if(!InBand(y_))
++    return;
++
 +  p = CelTexelOutput(texel_,opera_mem_read16(REGCTL2 + XY2OFF(x_,y_,MADAM.rmod)));
-   opera_mem_write16(REGCTL3 + XY2OFF(x_,y_,MADAM.wmod),p);
-   g_CEL_PIXELS_DRAWN++;
- }
-@@ -2010,10 +2197,375 @@ opera_madam_registers(void)
-   return MADAM.mregs;
- }
- 
++  opera_mem_write16(REGCTL3 + XY2OFF(x_,y_,MADAM.wmod),p);
++  g_CEL_PIXELS_DRAWN++;
++}
++
++#ifndef MADAM_BAND_DRAW
++uint32_t*
++opera_madam_registers(void)
++{
++  return MADAM.mregs;
++}
++#endif
++
 +/*
 +  The facing ACW and ACCW select: clockwise when the projected texel keeps
 +  the source's clockwise corner order on screen, from the sign of twice its
@@ -2214,7 +3072,7 @@ index d6b0214..c576ed0 100644
 +  if(x_ < 0)
 +    x_ = 0;
 +  n = (end_ - x_);
-+  if(n <= 0)
++  if((n <= 0) || !InBand(y_))
 +    return;
 +
 +  g_CEL_PIXELS_DRAWN += n;
@@ -2287,20 +3145,9 @@ index d6b0214..c576ed0 100644
 +    }
 +}
 +
-+/* Where the next source pixel of a row goes: A and D of its quad. */
-+struct cel_cursor_s
-+{
-+  int32_t xcur;
-+  int32_t ycur;
-+  int32_t xdown;
-+  int32_t ydown;
-+};
-+
-+typedef struct cel_cursor_s cel_cursor_t;
-+
 +/* If leaving the clip area can end a span: see _rasterize_arbitrary. */
- static
- INLINE
++static
++INLINE
 +bool
 +SpanCanEnd(void)
 +{
@@ -2309,7 +3156,8 @@ index d6b0214..c576ed0 100644
 +          ((HDY1616 < 0) && (HDDY1616 < 0)) ||
 +          ((HDY1616 > 0) && (HDDY1616 > 0)));
 +}
-+
+ 
+-  if(!AV.avsignal.nCLIP)
 +/* Draws a quad on a single screen line. False if there are more lines. */
 +static
 +OPERA_FORCEINLINE
@@ -2358,44 +3206,74 @@ index d6b0214..c576ed0 100644
 +  x[3] = (xD_ >> 16);
 +
 +  if((quad->corners > 2) && draws_[quad->down[2]])
-+    {
+     {
+-      color2.R = clamp_i8(color2.R,0,31);
+-      color2.G = clamp_i8(color2.G,0,31);
+-      color2.B = clamp_i8(color2.B,0,31);
 +      x1 = x[quad->corner[3]];
 +      _draw_span(texel_,x[quad->corner[2]],(((x1 > clipx_) ? clipx_ : x1) + 1),miny);
-+    }
-+
+     }
+ 
+-  out.raw    = 0;
+-  out.r16b.r = color2.R;
+-  out.r16b.g = color2.G;
+-  out.r16b.b = color2.B;
+-
+-  /* TODO: Is this something the PROJECTOR should do? */
+-  if(flag_is_clr(CCBFLAGS,CCB_NOBLK) && IS_RGB15_BLACK(out.raw))
+-    out.raw = RGB15_NEAR_BLACK;
 +  x0   = x[quad->corner[0]];
 +  x1   = x[quad->corner[1]];
 +  down = quad->down[0];
 +  if(x0 > x1)
 +    {
 +      int32_t const tmp = x0;
-+
+ 
+-  /*
+-    if(!(PRE1 & PRE1_NOSWAP) && (CECONTROL & (1 << 27)))
+-    out.raw = ((out.raw & 0x7FFE) |
+-    ((out.raw & 0x8000) >> 15) |
+-    ((out.raw & 1) << 15));
+-  */
 +      x0   = x1;
 +      x1   = tmp;
 +      down = quad->down[1];
 +    }
-+
+ 
+-  /*
+-    if(!(CECONTROL & 0x80000000))
+-    out.raw = ((out.raw & 0x7FFF) | ((CECONTROL >> 15) & 0x8000));
+-  */
 +  if(draws_[down])
 +    _draw_span(texel_,x0,(((x1 > clipx_) ? clipx_ : x1) + 1),miny);
-+
+ 
+-  return out.raw;
 +  return true;
-+}
-+
+ }
+ 
+-
 +/*
 +  Draws count_ source pixels in a row that each have a value of their own.
 +  Returns how many were left when leaving the clip area ended the span. As
 +  that pixel does not move the cursor on, neither does this.
 +*/
-+static
- uint32_t
--PackedSkipPixels(const uint32_t  type_,
+ static
+-INLINE
+-void
+-process_pixel(int32_t x_,
+-              int32_t y_,
+-              uint32_t curpix_,
+-              uint32_t lawv_)
++uint32_t
 +DrawArbitraryRow(struct BitReaderBig *bit_,
 +                 uint32_t const       bpp_,
 +                 uint32_t             count_,
 +                 cel_cursor_t        *cursor_,
 +                 int32_t const        hdx_,
 +                 int32_t const        hdy_)
-+{
+ {
+-  int32_t p;
+-  int32_t fp;
 +  uint32_t const buf     = bit_->buf;
 +  uint32_t const gen     = g_CEL_TEXEL_GENERATION;
 +  int32_t const  hdx1616 = HDX1616;
@@ -2465,11 +3343,21 @@ index d6b0214..c576ed0 100644
 +                _rasterize_native(texel,xA,yA,xB,yB,xC,yC,xD,yD);
 +              goto next;
 +            }
-+
+ 
+-  fp = opera_mem_read16(REGCTL2 + XY2OFF(x_,y_,MADAM.rmod));
+-  p  = PPROC(curpix_,fp,lawv_);
+-  p  = PPROJ_OUTPUT(p,fp);
+-  opera_mem_write16(REGCTL3 + XY2OFF(x_,y_,MADAM.wmod),p);
+-  g_CEL_PIXELS_DRAWN++;
+-}
 +          if(DrawArbitrary(texel,xA,yA,xB,yB,xC,yC,xD,yD))
 +            break;
 +        }
-+
+ 
+-uint32_t*
+-opera_madam_registers(void)
+-{
+-  return MADAM.mregs;
 +    next:
 +      xA = xB;
 +      yA = yB;
@@ -2487,17 +3375,18 @@ index d6b0214..c576ed0 100644
 +  bit_->bitpoint = (pos & 7);
 +
 +  return count_;
-+}
-+
-+static
-+INLINE
-+uint32_t
+ }
+ 
+ static
+ INLINE
+ uint32_t
+-PackedSkipPixels(const uint32_t  type_,
 +PackedSkipPixels(struct BitReaderBig *bit_,
 +                 const uint32_t  type_,
                   const uint32_t  pixel_count_,
                   uint32_t       *skip_pixels_,
                   const uint32_t  bpp_)
-@@ -2028,11 +2580,11 @@ PackedSkipPixels(const uint32_t  type_,
+@@ -2028,11 +3276,11 @@ PackedSkipPixels(const uint32_t  type_,
    switch(type_)
      {
      case PACK_LITERAL:
@@ -2511,7 +3400,7 @@ index d6b0214..c576ed0 100644
        break;
      default:
        break;
-@@ -2049,8 +2601,8 @@ DrawPackedCel(void)
+@@ -2049,8 +3297,8 @@ DrawPackedCel(void)
  {
    int row;
    bool eor;
@@ -2522,7 +3411,20 @@ index d6b0214..c576ed0 100644
    int32_t lastaddr;
    int32_t xcur;
    int32_t ycur;
-@@ -2104,8 +2656,8 @@ DrawPackedCel(void)
+@@ -2089,6 +3337,12 @@ DrawPackedCel(void)
+       StoreXYPosFromDrawHeight(origin_x,origin_y,origin_vdx,origin_vdy,SPRHI);
+       return;
+     }
++  if(CelOutOfBand(-1))
++    {
++      CelSkipRows();
++      StoreXYPosFromDrawHeight(origin_x,origin_y,origin_vdx,origin_vdy,SPRHI);
++      return;
++    }
+ 
+   xvert = XPOS1616;
+   yvert = YPOS1616;
+@@ -2104,8 +3358,8 @@ DrawPackedCel(void)
              int scipw;
              uint32_t src_skip;
  
@@ -2533,7 +3435,19 @@ index d6b0214..c576ed0 100644
  
              lastaddr  = (pdata + ((offset + 2) << 2));
              eor       = false;
-@@ -2128,15 +2680,15 @@ DrawPackedCel(void)
+@@ -2120,6 +3374,11 @@ DrawPackedCel(void)
+                 pdata = lastaddr;
+                 continue;
+               }
++            if((HDY1616 == 0) && !InBand(ycur >> 16))
++              {
++                pdata = lastaddr;
++                continue;
++              }
+ 
+             src_skip = skipx;
+             scipw = TEXTURE_WI_START;
+@@ -2128,15 +3387,15 @@ DrawPackedCel(void)
              /* while not end of row */
              while(!eor)
                {
@@ -2553,7 +3467,7 @@ index d6b0214..c576ed0 100644
                      if(!pixel_count)
                        continue;
                    }
-@@ -2153,9 +2705,9 @@ DrawPackedCel(void)
+@@ -2153,9 +3412,9 @@ DrawPackedCel(void)
                          if(HDY1616)
                            ycur += (HDY1616 * pixel_count);
                          if(type == PACK_LITERAL)
@@ -2565,7 +3479,7 @@ index d6b0214..c576ed0 100644
                          continue;
                        }
                      else
-@@ -2166,7 +2718,7 @@ DrawPackedCel(void)
+@@ -2166,7 +3425,7 @@ DrawPackedCel(void)
                            ycur += (HDY1616 * scipw);
                          pixel_count -= scipw;
                          if(type == PACK_LITERAL)
@@ -2574,7 +3488,7 @@ index d6b0214..c576ed0 100644
                          scipw = 0;
                        }
                    }
-@@ -2195,9 +2747,9 @@ DrawPackedCel(void)
+@@ -2195,9 +3454,9 @@ DrawPackedCel(void)
                        int pix;
                        for(pix = 0; pix < pixel_count; pix++)
                          {
@@ -2587,7 +3501,7 @@ index d6b0214..c576ed0 100644
  
                            xcur += HDX1616;
                            ycur += HDY1616;
-@@ -2211,10 +2763,10 @@ DrawPackedCel(void)
+@@ -2211,10 +3470,10 @@ DrawPackedCel(void)
                        ycur += (HDY1616 * pixel_count);
                      break;
                    case PACK_PACKED:
@@ -2601,7 +3515,11 @@ index d6b0214..c576ed0 100644
  
                      if(HDX1616)
                        xcur += (HDX1616 * pixel_count);
-@@ -2238,8 +2790,8 @@ DrawPackedCel(void)
+@@ -2235,11 +3494,12 @@ DrawPackedCel(void)
+       {
+         int row;
+         uint32_t src_skip;
++        band_row_t band;
  
          for(row = 0; row < SPRHI; row++)
            {
@@ -2612,7 +3530,18 @@ index d6b0214..c576ed0 100644
  
              lastaddr = (pdata + ((offset + 2) << 2));
  
-@@ -2256,15 +2808,15 @@ DrawPackedCel(void)
+@@ -2251,20 +3511,26 @@ DrawPackedCel(void)
+             xvert += VDX1616;
+             yvert += VDY1616;
+ 
++            if(!BandRowBegin(&band,ycur,HDY1616,yvert,HDY1616,-1))
++              {
++                pdata = lastaddr;
++                continue;
++              }
++
+             /* while not end of row */
+             while(!eor)
                {
                  int32_t pixel_count;
  
@@ -2632,7 +3561,7 @@ index d6b0214..c576ed0 100644
                      if(!pixel_count)
                        continue;
                    }
-@@ -2278,12 +2830,11 @@ DrawPackedCel(void)
+@@ -2278,12 +3544,11 @@ DrawPackedCel(void)
                      while(pixel_count)
                        {
                          pixel_count--;
@@ -2648,7 +3577,7 @@ index d6b0214..c576ed0 100644
                                                xcur >> 16,
                                                ycur >> 16,
                                                ((xcur + (HDX1616 + VDX1616)) >> 16),
-@@ -2301,15 +2852,14 @@ DrawPackedCel(void)
+@@ -2301,15 +3566,14 @@ DrawPackedCel(void)
                      pixel_count  = 0;
                      break;
                    case PACK_PACKED:
@@ -2667,7 +3596,7 @@ index d6b0214..c576ed0 100644
                                                    xcur >> 16,
                                                    ycur >> 16,
                                                    ((xcur + HDX1616 + VDX1616) >> 16),
-@@ -2324,8 +2874,7 @@ DrawPackedCel(void)
+@@ -2324,8 +3588,7 @@ DrawPackedCel(void)
                            }
                          else
                            {
@@ -2677,8 +3606,12 @@ index d6b0214..c576ed0 100644
                                                xcur >> 16,
                                                ycur >> 16,
                                                ((xcur + (HDX1616 * pixel_count) + VDX1616) >> 16),
-@@ -2356,8 +2905,8 @@ DrawPackedCel(void)
+@@ -2354,10 +3617,12 @@ DrawPackedCel(void)
+         int row;
+         uint32_t pixel_count;
          uint32_t src_skip;
++        band_row_t band;
++
          for(row = 0; row < SPRHI; row++)
            {
 -            BitReaderBig_AttachBuffer(&bitoper,pdata);
@@ -2688,7 +3621,16 @@ index d6b0214..c576ed0 100644
  
              lastaddr = (pdata + ((offset + 2) << 2));
  
-@@ -2380,15 +2929,15 @@ DrawPackedCel(void)
+@@ -2377,18 +3642,24 @@ DrawPackedCel(void)
+             xdown = xvert;
+             ydown = yvert;
+ 
++            if(!BandRowBegin(&band,ycur,hdy,ydown,HDY1616,-1))
++              {
++                pdata = lastaddr;
++                continue;
++              }
++
              /* while not end of row */
              while(!eor)
                {
@@ -2708,7 +3650,7 @@ index d6b0214..c576ed0 100644
                      if(!pixel_count)
                        continue;
                    }
-@@ -2399,31 +2948,19 @@ DrawPackedCel(void)
+@@ -2399,31 +3670,19 @@ DrawPackedCel(void)
                      eor = true;
                      break;
                    case PACK_LITERAL:
@@ -2753,7 +3695,7 @@ index d6b0214..c576ed0 100644
                      break;
                    case PACK_TRANSPARENT:
                      xcur  += (hdx * pixel_count);
-@@ -2433,15 +2970,14 @@ DrawPackedCel(void)
+@@ -2433,15 +3692,14 @@ DrawPackedCel(void)
                      pixel_count = 0;
                      break;
                    case PACK_PACKED:
@@ -2772,7 +3714,15 @@ index d6b0214..c576ed0 100644
                                                    xcur,
                                                    ycur,
                                                    xcur + hdx,
-@@ -2499,8 +3035,8 @@ DrawLiteralCel(void)
+@@ -2472,6 +3730,7 @@ DrawPackedCel(void)
+                   break;
+               }
+ 
++            BandRowEnd(&band);
+             pdata = lastaddr;
+           }
+       }
+@@ -2499,8 +3758,8 @@ DrawLiteralCel(void)
    int32_t origin_y;
    int32_t origin_vdx;
    int32_t origin_vdy;
@@ -2783,7 +3733,28 @@ index d6b0214..c576ed0 100644
    bool     lrform;
    uint32_t bpp;
    uint32_t offset;
-@@ -2572,27 +3108,27 @@ DrawLiteralCel(void)
+@@ -2509,6 +3768,7 @@ DrawLiteralCel(void)
+   uint32_t skipx;
+   uint32_t source_base;
+   uint32_t source_width;
++  band_row_t band;
+ 
+   bpp     = BPP[PRE0 & PRE0_BPP_MASK];
+   lrform  = flag_is_set(PRE1,PRE1_LRFORM);
+@@ -2552,6 +3812,12 @@ DrawLiteralCel(void)
+       StoreXYPosFromDrawHeight(origin_x,origin_y,origin_vdx,origin_vdy,SPRHI);
+       return;
+     }
++  if(CelOutOfBand(SPRWI))
++    {
++      CelSkipRows();
++      StoreXYPosFromDrawHeight(origin_x,origin_y,origin_vdx,origin_vdy,SPRHI);
++      return;
++    }
+ 
+   xvert = XPOS1616;
+   yvert = YPOS1616;
+@@ -2572,27 +3838,30 @@ DrawLiteralCel(void)
            {
              uint32_t j;
  
@@ -2803,6 +3774,9 @@ index d6b0214..c576ed0 100644
              xvert += VDX1616;
              yvert += VDY1616;
  
++            if((HDY1616 == 0) && !InBand(ycur >> 16))
++              continue;
++
              for(j = TEXTURE_WI_START; j < SPRWI; j++)
                {
 -                CURPIX = PDEC(lrform ?
@@ -2819,7 +3793,7 @@ index d6b0214..c576ed0 100644
  
                  xcur += HDX1616;
                  ycur += HDY1616;
-@@ -2607,7 +3143,7 @@ DrawLiteralCel(void)
+@@ -2607,7 +3876,7 @@ DrawLiteralCel(void)
  
          for(i = 0; i < SPRHI; i++)
            {
@@ -2828,12 +3802,15 @@ index d6b0214..c576ed0 100644
                                        source_base + (lrform ?
                                                       XY2OFF(0,i,row_bytes) :
                                                       (row_bytes * i)));
-@@ -2615,18 +3151,17 @@ DrawLiteralCel(void)
+@@ -2615,18 +3884,20 @@ DrawLiteralCel(void)
              ycur   = yvert;
              xvert += VDX1616;
              yvert += VDY1616;
 -            BitReaderBig_Skip(&bitoper,(bpp * skipx));
 +            BitReaderBig_Skip(&bits,(bpp * skipx));
++
++            if(!BandRowBegin(&band,ycur,HDY1616,yvert,HDY1616,SPRWI))
++              continue;
  
              for(j = 0; j < SPRWI; j++)
                {
@@ -2853,7 +3830,7 @@ index d6b0214..c576ed0 100644
                                        xcur >> 16,
                                        ycur >> 16,
                                        ((xcur + HDX1616 + VDX1616) >> 16),
-@@ -2648,7 +3183,7 @@ DrawLiteralCel(void)
+@@ -2648,7 +3919,7 @@ DrawLiteralCel(void)
  
          for(i = 0; i < SPRHI; i++)
            {
@@ -2862,7 +3839,7 @@ index d6b0214..c576ed0 100644
                                        source_base + (lrform ?
                                                       XY2OFF(0,i,row_bytes) :
                                                       (row_bytes * i)));
-@@ -2663,21 +3198,32 @@ DrawLiteralCel(void)
+@@ -2663,21 +3934,49 @@ DrawLiteralCel(void)
              HDX1616 += HDDX1616;
              HDY1616 += HDDY1616;
  
@@ -2872,15 +3849,32 @@ index d6b0214..c576ed0 100644
              xdown = xvert;
              ydown = yvert;
  
++            if(!BandRowBegin(&band,ycur,hdy,ydown,HDY1616,SPRWI))
++              continue;
++
 +            if(!lrform)
 +              {
++                int32_t      first;
++                int32_t      count;
 +                cel_cursor_t cursor;
 +
 +                cursor.xcur  = xcur;
 +                cursor.ycur  = ycur;
 +                cursor.xdown = xdown;
 +                cursor.ydown = ydown;
-+                DrawArbitraryRow(&bits,bpp,SPRWI,&cursor,hdx,hdy);
++                if(!band.foreign)
++                  {
++                    DrawArbitraryRow(&bits,bpp,SPRWI,&cursor,hdx,hdy);
++                    continue;
++                  }
++
++                count = SPRWI;
++                if(BandRowTrim(&cursor,hdx,hdy,&first,&count))
++                  {
++                    BitReaderBig_Skip(&bits,(bpp * first));
++                    DrawArbitraryRow(&bits,bpp,count,&cursor,hdx,hdy);
++                  }
++                BandRowEnd(&band);
 +                continue;
 +              }
 +
@@ -2902,7 +3896,16 @@ index d6b0214..c576ed0 100644
                                            xcur,
                                            ycur,
                                            xcur + hdx,
-@@ -2720,8 +3266,7 @@ DrawLRCel(void)
+@@ -2694,6 +3993,8 @@ DrawLiteralCel(void)
+                 xdown += HDX1616;
+                 ydown += HDY1616;
+               }
++
++            BandRowEnd(&band);
+           }
+       }
+       break;
+@@ -2720,11 +4021,11 @@ DrawLRCel(void)
    int32_t origin_y;
    int32_t origin_vdx;
    int32_t origin_vdy;
@@ -2912,8 +3915,30 @@ index d6b0214..c576ed0 100644
    uint32_t bpp;
    uint32_t offset;
    uint32_t offsetl;
-@@ -2772,19 +3317,11 @@ DrawLRCel(void)
++  band_row_t band;
  
+   bpp      = BPP[PRE0 & PRE0_BPP_MASK];
+   offsetl  = ((bpp < 8) ? 1 : 2);
+@@ -2746,6 +4047,12 @@ DrawLRCel(void)
+       StoreXYPosFromDrawHeight(origin_x,origin_y,origin_vdx,origin_vdy,SPRHI);
+       return;
+     }
++  if(CelOutOfBand(SPRWI))
++    {
++      CelSkipRows();
++      StoreXYPosFromDrawHeight(origin_x,origin_y,origin_vdx,origin_vdy,SPRHI);
++      return;
++    }
+ 
+   xvert = XPOS1616;
+   yvert = YPOS1616;
+@@ -2770,21 +4077,16 @@ DrawLRCel(void)
+           xvert += VDX1616;
+           yvert += VDY1616;
+ 
++          if((HDY1616 == 0) && !InBand(ycur >> 16))
++            continue;
++
            for(j = TEXTURE_WI_START; j < SPRWI; j++)
              {
 -              CURPIX = PDEC(opera_mem_read16((PDATA + XY2OFF(j,i,offset << 2))),&LAMV);
@@ -2935,8 +3960,13 @@ index d6b0214..c576ed0 100644
                  }
  
                xcur += HDX1616;
-@@ -2803,12 +3340,11 @@ DrawLRCel(void)
+@@ -2801,14 +4103,16 @@ DrawLRCel(void)
+             xvert += VDX1616;
+             yvert += VDY1616;
  
++            if(!BandRowBegin(&band,ycur,HDY1616,yvert,HDY1616,SPRWI))
++              continue;
++
              for(j = 0; j < SPRWI; j++)
                {
 -                CURPIX = PDEC(opera_mem_read16((PDATA+XY2OFF(j,i,offset<<2))),&LAMV);
@@ -2951,8 +3981,13 @@ index d6b0214..c576ed0 100644
                                        xcur >> 16,
                                        ycur >> 16,
                                        ((xcur+HDX1616+VDX1616)>>16),
-@@ -2839,12 +3375,11 @@ DrawLRCel(void)
+@@ -2837,14 +4141,16 @@ DrawLRCel(void)
+           HDX1616 += HDDX1616;
+           HDY1616 += HDDY1616;
  
++          if(!BandRowBegin(&band,ycur,hdy,ydown,HDY1616,SPRWI))
++            continue;
++
            for(j = 0; j < SPRWI; j++)
              {
 -              CURPIX = PDEC(opera_mem_read16((PDATA+XY2OFF(j,i,offset<<2))),&LAMV);
@@ -2967,7 +4002,34 @@ index d6b0214..c576ed0 100644
                                          xcur,
                                          ycur,
                                          xcur + hdx,
-@@ -3252,8 +3787,7 @@ InitArbitraryMap(void)
+@@ -2861,6 +4167,8 @@ DrawLRCel(void)
+               xdown += HDX1616;
+               ydown += HDY1616;
+             }
++
++          BandRowEnd(&band);
+         }
+       break;
+     }
+@@ -2868,6 +4176,8 @@ DrawLRCel(void)
+   StoreXYPosFromDrawHeight(origin_x,origin_y,origin_vdx,origin_vdy,SPRHI);
+ }
+ 
++#ifndef MADAM_BAND_DRAW
++
+ void
+ opera_madam_reset(void)
+ {
+@@ -2886,6 +4196,8 @@ opera_madam_soft_reset(void)
+   MADAM.FSM = FSM_IDLE;
+ }
+ 
++#endif /* !MADAM_BAND_DRAW */
++
+ static
+ INLINE
+ uint32_t
+@@ -3252,8 +4564,7 @@ InitArbitraryMap(void)
  
  static
  void
@@ -2977,7 +4039,21 @@ index d6b0214..c576ed0 100644
                int32_t  xcur_,
                int32_t  ycur_,
                int32_t  cnt_)
-@@ -3275,8 +3809,7 @@ TexelDrawLine(uint16_t CURPIX_,
+@@ -3265,18 +4576,20 @@ TexelDrawLine(uint16_t CURPIX_,
+   xcur_ >>= 16;
+   ycur_ >>= 16;
+   curr = 0xFFFFFFFF;
+-  g_CEL_PIXELS_DRAWN += (cnt_ > 0) ? (uint64_t)cnt_ : 0;
+ 
+   for(i = 0; i < cnt_; i++, xcur_ += (HDX1616 >> 16), ycur_ += (HDY1616 >> 16))
+     {
+       uint32_t next;
+ 
++      if(!InBand(ycur_))
++        continue;
++      g_CEL_PIXELS_DRAWN++;
++
+       next = opera_mem_read16(REGCTL2 + XY2OFF(xcur_,ycur_,MADAM.rmod));
        if(next != curr)
          {
            curr  = next;
@@ -2987,7 +4063,7 @@ index d6b0214..c576ed0 100644
          }
  
        opera_mem_write16(REGCTL3 + XY2OFF(xcur_,ycur_,MADAM.wmod),pixel);
-@@ -3328,8 +3861,7 @@ writePIX(int32_t  x_,
+@@ -3328,8 +4641,7 @@ writePIX(int32_t  x_,
  
  static
  int32_t
@@ -2997,7 +4073,7 @@ index d6b0214..c576ed0 100644
                 int32_t  xcur_,
                 int32_t  ycur_,
                 int32_t  deltax_,
-@@ -3357,7 +3889,7 @@ TexelDrawScale(uint16_t CURPIX_,
+@@ -3357,7 +4669,7 @@ TexelDrawScale(uint16_t CURPIX_,
            if(clipping(x,y))
              continue;
  
@@ -3006,7 +4082,7 @@ index d6b0214..c576ed0 100644
            if(flag_is_set(CCBFLAGS,CCB_MARIA))
              return 0;
          }
-@@ -3368,8 +3900,7 @@ TexelDrawScale(uint16_t CURPIX_,
+@@ -3368,8 +4680,7 @@ TexelDrawScale(uint16_t CURPIX_,
  
  static
  int32_t
@@ -3016,7 +4092,7 @@ index d6b0214..c576ed0 100644
                       int32_t  xA_,
                       int32_t  yA_,
                       int32_t  xB_,
-@@ -3549,8 +4080,7 @@ _rasterize_arbitrary(uint16_t curpix_,
+@@ -3549,8 +4860,7 @@ _rasterize_arbitrary(uint16_t curpix_,
                        if(next != curr)
                          {
                            curr  = next;
@@ -3026,7 +4102,7 @@ index d6b0214..c576ed0 100644
                          }
                        writePIX(x,y,pixel);
                        if(flag_is_set(CCBFLAGS,CCB_MARIA))
-@@ -3587,8 +4117,7 @@ _rasterize_arbitrary(uint16_t curpix_,
+@@ -3587,8 +4897,7 @@ _rasterize_arbitrary(uint16_t curpix_,
                    if(next != curr)
                      {
                        curr  = next;
@@ -3036,7 +4112,7 @@ index d6b0214..c576ed0 100644
                      }
                    writePIX(x,y,pixel);
                    if(flag_is_set(CCBFLAGS,CCB_MARIA))
-@@ -3601,40 +4130,185 @@ _rasterize_arbitrary(uint16_t curpix_,
+@@ -3601,40 +4910,185 @@ _rasterize_arbitrary(uint16_t curpix_,
    return 0;
  }
  
@@ -3248,7 +4324,7 @@ index d6b0214..c576ed0 100644
                     int32_t  xA_,
                     int32_t  yA_,
                     int32_t  xB_,
-@@ -3646,7 +4320,6 @@ TexelDrawArbitrary(uint16_t curpix_,
+@@ -3646,7 +5100,6 @@ TexelDrawArbitrary(uint16_t curpix_,
  {
    int32_t result;
  
@@ -3256,7 +4332,7 @@ index d6b0214..c576ed0 100644
    /*
      ACW and ACCW are tested for each source pixel: one whose projection
      faces the disabled way is walked but draws nothing. Deciding it once
-@@ -3655,10 +4328,12 @@ TexelDrawArbitrary(uint16_t curpix_,
+@@ -3655,10 +5108,12 @@ TexelDrawArbitrary(uint16_t curpix_,
    if(((CCBFLAGS & (CCB_ACW | CCB_ACCW)) != (CCB_ACW | CCB_ACCW)) &&
       !(CCBFLAGS & TexelFacing(xA_,yA_,xB_,yB_,xC_,yC_,xD_,yD_)))
      return 0;
@@ -3271,7 +4347,7 @@ index d6b0214..c576ed0 100644
                                 xA_,
                                 yA_,
                                 xB_,
-@@ -3670,8 +4345,7 @@ TexelDrawArbitrary(uint16_t curpix_,
+@@ -3670,8 +5125,7 @@ TexelDrawArbitrary(uint16_t curpix_,
                                 false,
                                 !HIRESMODE);
    if(HIRESMODE)
@@ -3281,6 +4357,258 @@ index d6b0214..c576ed0 100644
                           xA_,
                           yA_,
                           xB_,
+diff --git a/libopera/opera_madam.h b/libopera/opera_madam.h
+index d908770..a0f8238 100644
+--- a/libopera/opera_madam.h
++++ b/libopera/opera_madam.h
+@@ -56,6 +56,8 @@ void      opera_madam_cel_handle(void);
+ void      opera_madam_cel_tick(void);
+ /* Rendering speed in percent of stock; 0 draws each list instantly. */
+ void      opera_madam_cel_speed_set(uint32_t percent);
++/* Processor cores a CEL list is drawn on; 1 also ends the extra threads. */
++void      opera_madam_cel_threads_set(uint32_t threads);
+ 
+ uint32_t *opera_madam_registers(void);
+ 
+diff --git a/libopera/opera_madam_band.c b/libopera/opera_madam_band.c
+new file mode 100644
+index 0000000..6ca4af4
+--- /dev/null
++++ b/libopera/opera_madam_band.c
+@@ -0,0 +1,158 @@
++#include "opera_madam_band.h"
++
++#include "boolean.h"
++
++#include <stddef.h>
++
++#if defined(HAVE_THREADS)
++
++#include <rthreads/rthreads.h>
++
++struct band_thread_s
++{
++  sthread_t    *thread;
++  slock_t      *lock;
++  scond_t      *wake;           /* there is work, or the thread shall end */
++  scond_t      *done;
++  madam_band_t *work;
++  bool          quit;
++  void        (*draw)(madam_band_t *band);
++};
++
++typedef struct band_thread_s band_thread_t;
++
++static band_thread_t g_THREADS[MADAM_BANDS];
++static uint32_t      g_WANTED = 1;
++static uint32_t      g_READY  = 1;
++
++static
++void
++band_thread_loop(void *thread_)
++{
++  band_thread_t *t = (band_thread_t*)thread_;
++
++  slock_lock(t->lock);
++  while(!t->quit)
++    {
++      madam_band_t *work = t->work;
++
++      if(!work)
++        {
++          scond_wait(t->wake,t->lock);
++          continue;
++        }
++
++      slock_unlock(t->lock);
++      t->draw(work);
++      slock_lock(t->lock);
++      t->work = NULL;
++      scond_signal(t->done);
++    }
++  slock_unlock(t->lock);
++}
++
++static
++void
++band_thread_free(band_thread_t *t_)
++{
++  if(t_->thread)
++    {
++      slock_lock(t_->lock);
++      t_->quit = true;
++      scond_signal(t_->wake);
++      slock_unlock(t_->lock);
++      sthread_join(t_->thread);
++    }
++  if(t_->done)
++    scond_free(t_->done);
++  if(t_->wake)
++    scond_free(t_->wake);
++  if(t_->lock)
++    slock_free(t_->lock);
++
++  t_->thread = NULL;
++  t_->lock   = NULL;
++  t_->wake   = NULL;
++  t_->done   = NULL;
++  t_->work   = NULL;
++  t_->quit   = false;
++}
++
++static
++bool
++band_thread_start(band_thread_t *t_)
++{
++  t_->lock = slock_new();
++  t_->wake = scond_new();
++  t_->done = scond_new();
++  if(t_->lock && t_->wake && t_->done)
++    t_->thread = sthread_create(band_thread_loop,t_);
++  if(!t_->thread)
++    band_thread_free(t_);
++
++  return (t_->thread != NULL);
++}
++
++void
++opera_madam_bands_set(uint32_t threads_)
++{
++  g_WANTED = threads_;
++  if(g_WANTED < 1)
++    g_WANTED = 1;
++  if(g_WANTED > MADAM_BANDS)
++    g_WANTED = MADAM_BANDS;
++
++  while(g_READY > g_WANTED)
++    band_thread_free(&g_THREADS[--g_READY]);
++}
++
++uint32_t
++opera_madam_bands_ready(void)
++{
++  g_THREADS[1].draw = opera_madam_band1_draw;
++  g_THREADS[2].draw = opera_madam_band2_draw;
++
++  while(g_READY < g_WANTED)
++    {
++      if(!band_thread_start(&g_THREADS[g_READY]))
++        {
++          g_WANTED = g_READY;
++          break;
++        }
++      g_READY++;
++    }
++
++  return g_READY;
++}
++
++void
++opera_madam_bands_post(uint32_t      n_,
++                       madam_band_t *band_)
++{
++  band_thread_t *t = &g_THREADS[n_];
++
++  slock_lock(t->lock);
++  t->work = band_;
++  scond_signal(t->wake);
++  slock_unlock(t->lock);
++}
++
++void
++opera_madam_bands_wait(uint32_t n_)
++{
++  band_thread_t *t = &g_THREADS[n_];
++
++  slock_lock(t->lock);
++  while(t->work)
++    scond_wait(t->done,t->lock);
++  slock_unlock(t->lock);
++}
++
++#else
++
++void     opera_madam_bands_set(uint32_t threads_) { (void)threads_; }
++uint32_t opera_madam_bands_ready(void) { return 1; }
++void     opera_madam_bands_post(uint32_t n_, madam_band_t *band_) { (void)n_; (void)band_; }
++void     opera_madam_bands_wait(uint32_t n_) { (void)n_; }
++
++#endif
+diff --git a/libopera/opera_madam_band.h b/libopera/opera_madam_band.h
+new file mode 100644
+index 0000000..613ce67
+--- /dev/null
++++ b/libopera/opera_madam_band.h
+@@ -0,0 +1,51 @@
++#ifndef LIBOPERA_MADAM_BAND_H_INCLUDED
++#define LIBOPERA_MADAM_BAND_H_INCLUDED
++
++/*
++  Drawing one CEL list on several processor cores.
++
++  Every core goes through the whole list with a CEL engine of its own, but
++  only draws the screen lines of its band. No line belongs to two bands, so
++  the frame buffer ends up exactly as if one engine had drawn everything.
++  opera_madam.c is the only definition of the engine: opera_madam_band1.c and
++  opera_madam_band2.c compile its drawing part again, with their own state.
++*/
++
++#include "extern_c.h"
++
++#include <stdint.h>
++
++#define MADAM_BANDS 3
++
++/* What the engine of another core starts from and what it counted. */
++struct madam_band_s
++{
++  void const *madam;
++  int32_t     dims[8];
++  uint32_t    ccb[5];
++  int32_t     y0;               /* first line, and the one after the last */
++  int32_t     y1;
++  uint64_t    pixels;
++  uint64_t    texels;
++  uint64_t    work;
++};
++
++typedef struct madam_band_s madam_band_t;
++
++EXTERN_C_BEGIN
++
++/* Threads to draw with, 1 to MADAM_BANDS. 1 also ends the other threads. */
++void     opera_madam_bands_set(uint32_t threads);
++/* As above, but starts the threads: how many there are. */
++uint32_t opera_madam_bands_ready(void);
++
++/* Draws band n on another thread, 1 <= n < opera_madam_bands_ready(). */
++void     opera_madam_bands_post(uint32_t n, madam_band_t *band);
++void     opera_madam_bands_wait(uint32_t n);
++
++void     opera_madam_band1_draw(madam_band_t *band);
++void     opera_madam_band2_draw(madam_band_t *band);
++
++EXTERN_C_END
++
++#endif
+diff --git a/libopera/opera_madam_band1.c b/libopera/opera_madam_band1.c
+new file mode 100644
+index 0000000..ed627bb
+--- /dev/null
++++ b/libopera/opera_madam_band1.c
+@@ -0,0 +1,3 @@
++/* The CEL engine once more, for another processor core. */
++#define MADAM_BAND_DRAW opera_madam_band1_draw
++#include "opera_madam.c"
+diff --git a/libopera/opera_madam_band2.c b/libopera/opera_madam_band2.c
+new file mode 100644
+index 0000000..7e5d13c
+--- /dev/null
++++ b/libopera/opera_madam_band2.c
+@@ -0,0 +1,3 @@
++/* The CEL engine once more, for another processor core. */
++#define MADAM_BAND_DRAW opera_madam_band2_draw
++#include "opera_madam.c"
 diff --git a/libopera/opera_vdlp.c b/libopera/opera_vdlp.c
 index e059d41..021d85a 100644
 --- a/libopera/opera_vdlp.c
@@ -3403,6 +4731,67 @@ index 6009c6b..d04f1d1 100644
    xdev[i](XBP_INIT,NULL);
  
    return i;
+diff --git a/libretro.c b/libretro.c
+index cd66905..9d1e2a4 100644
+--- a/libretro.c
++++ b/libretro.c
+@@ -552,6 +552,7 @@ retro_unload_game(void)
+ 
+   opera_3do_destroy();
+   opera_mem_destroy();
++  opera_madam_cel_threads_set(1);
+ 
+   content_runtime_reset();
+   retro_cdimage_close(&CDIMAGE);
+diff --git a/libretro_core_options.c b/libretro_core_options.c
+index 1bae8f9..c959af7 100644
+--- a/libretro_core_options.c
++++ b/libretro_core_options.c
+@@ -111,6 +111,23 @@ static struct retro_core_option_v2_definition option_defs_us_v2[] =
+       },
+       "1x"
+     },
++#if defined(THREADED_DSP) && defined(HAVE_THREADS)
++    {
++      "opera_cel_threads",
++      "CEL Engine Threads",
++      NULL,
++      "Draw large CEL (sprite) lists on this many processor cores. The picture is the same with any number.",
++      NULL,
++      "advanced",
++      {
++        { "1", NULL },
++        { "2", NULL },
++        { "3", NULL },
++        { NULL, NULL },
++      },
++      "3"
++    },
++#endif
+     {
+       "opera_mem_capacity",
+       "Memory Capacity",
+@@ -444,6 +461,20 @@ static struct retro_core_option_definition option_defs_us[] =
+       },
+       "1x"
+     },
++#if defined(THREADED_DSP) && defined(HAVE_THREADS)
++    {
++      "opera_cel_threads",
++      "CEL Engine Threads",
++      "Draw large CEL (sprite) lists on this many processor cores. The picture is the same with any number.",
++      {
++        { "1", NULL },
++        { "2", NULL },
++        { "3", NULL },
++        { NULL, NULL },
++      },
++      "3"
++    },
++#endif
+     {
+       "opera_mem_capacity",
+       "Memory Capacity",
 diff --git a/opera_lr_dsp_threaded.ic b/opera_lr_dsp_threaded.ic
 index 75b82d1..9907dba 100644
 --- a/opera_lr_dsp_threaded.ic
@@ -3427,3 +4816,73 @@ index 75b82d1..9907dba 100644
  
    /* Carry samples not yet uploaded over to the unthreaded buffer,
     * leaving it room for the next frame. */
+diff --git a/opera_lr_opts.c b/opera_lr_opts.c
+index f95ed9c..01b9408 100644
+--- a/opera_lr_opts.c
++++ b/opera_lr_opts.c
+@@ -553,6 +553,24 @@ opera_lr_opts_set_cel_speed(opera_lr_opts_t const *opts_)
+   g_OPTS.cel_speed = opts_->cel_speed;
+ }
+ 
++static
++void
++opera_lr_opts_get_cel_threads(opera_lr_opts_t *opts_)
++{
++  char const *val;
++
++  val = getval("cel_threads");
++  opts_->cel_threads = ((val == NULL) ? 1 : (uint32_t)atoi(val));
++}
++
++static
++void
++opera_lr_opts_set_cel_threads(opera_lr_opts_t const *opts_)
++{
++  opera_madam_cel_threads_set(opts_->cel_threads);
++  g_OPTS.cel_threads = opts_->cel_threads;
++}
++
+ static
+ void
+ opera_lr_opts_get_cpu_overclock(opera_lr_opts_t *opts_)
+@@ -781,6 +799,7 @@ opera_lr_opts_get(opera_lr_opts_t *opts_)
+   opera_lr_opts_get_active_devices(opts_);
+   opera_lr_opts_get_cd_speed(opts_);
+   opera_lr_opts_get_cel_speed(opts_);
++  opera_lr_opts_get_cel_threads(opts_);
+   opera_lr_opts_get_cpu_overclock(opts_);
+   opera_lr_opts_get_dsp_threaded(opts_);
+   opera_lr_opts_get_hide_lightgun_crosshairs(opts_);
+@@ -811,6 +830,7 @@ opera_lr_opts_set(opera_lr_opts_t const *opts_)
+   opera_lr_opts_set_active_devices(opts_);
+   opera_lr_opts_set_cd_speed(opts_);
+   opera_lr_opts_set_cel_speed(opts_);
++  opera_lr_opts_set_cel_threads(opts_);
+   opera_lr_opts_set_cpu_overclock(opts_);
+   opera_lr_opts_set_dsp_threaded(opts_);
+   opera_lr_opts_set_hide_lightgun_crosshairs(opts_);
+diff --git a/opera_lr_opts.h b/opera_lr_opts.h
+index 7e4add7..18dc6b7 100644
+--- a/opera_lr_opts.h
++++ b/opera_lr_opts.h
+@@ -25,6 +25,7 @@ struct opera_lr_opts_t
+   opera_region_e region;
+   uint32_t cd_speed;
+   uint32_t cel_speed;
++  uint32_t cel_threads;
+   float cpu_overclock;
+   vdlp_pixel_format_e vdlp_pixel_format;
+   bool vdlp_bypass_clut;
+diff --git a/tests/madam/run b/tests/madam/run
+index 04c1580..606a864 100755
+--- a/tests/madam/run
++++ b/tests/madam/run
+@@ -33,7 +33,7 @@ SRC="tests/madam/cel_facing_test.c $OPERA
+      $L/encodings/encoding_deflate.c $L/encodings/encoding_utf.c
+      $L/features/features_cpu.c $L/file/file_path.c
+      $L/file/file_path_io.c $L/file/retro_dirent.c $L/lists/dir_list.c
+-     $L/lists/string_list.c $L/memmap/memalign.c
++     $L/lists/string_list.c $L/memmap/memalign.c $L/rthreads/rthreads.c
+      $L/streams/file_stream.c $L/string/rstrtod.c $L/string/stdstring.c
+      $L/time/rtime.c $L/vfs/vfs_implementation.c
+      $L/vfs/vfs_implementation_cdrom.c"

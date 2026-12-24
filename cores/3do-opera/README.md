@@ -3,28 +3,34 @@
 [Opera](https://github.com/libretro/opera-libretro) by the FreeDO team (Alexander Troosh, Maxim Grishin, Allen Wright, John Sammons, Felix Lazarev) and Antonio SJ Musumeci (trapexit), at commit
 `ad9d717a44076282f059830ddf52f716bbd844d2`, plus [h700.patch](h700.patch).
 
-**[Download](../../downloads/h700-3do-opera-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+**[Download](../../downloads/h700-3do-opera-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
 **Tested on: PC**
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, for the [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do):
+This is release 2. **It hasn't run on the handheld yet.** Release 1 wasn't tried there either.
 
-| Scene | Original, share of one core | This core |
-|---|---|---|
-| FLIGHT | 71 % | 30 % |
-| RACE | 167 % | 70 % |
-| CROWD | 159 % | 70 % |
-| BATTLE | 150 % | 62 % |
+Load of the emulator in the [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do) as a share of one processor core at 1512 MHz, for the busiest core. **This is calculated, not measured.**
 
-- Such calculations have come out too low before, so the real load may be higher. The heaviest single pictures need 140 to 190 % of a core, so a few may be left out.
+| Scene | Release 1, average | Release 2, average | Release 1, slowest pictures | Release 2, slowest pictures |
+|---|---|---|---|---|
+| FLIGHT | 32 % | **29 %** | 32 % | **30 %** |
+| RACE | 74 % | **52 %** | 170 % | **91 %** |
+| CROWD | 71 % | **52 %** | 163 % | **102 %** |
+| BATTLE | 66 % | **47 %** | 142 % | **77 %** |
+
+- Two more processor cores help with the picture. They need 6 to 10 % on average.
+- Above 100 % the handheld can't keep up, so in CROWD a few pictures may be late.
+- An older and less exact calculation gave 71 to 167 % for the original core, where release 1 had 30 to 70 %.
 - On a computer, the whole benchmark gave exactly the same pictures and sound as the original core. No bought game was tried.
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `3AF2397F`.
 
 ## What was changed
 
+- **Several processor cores, new in release 2:** long lists of things to draw are shared by up to three cores. The option "CEL Engine Threads" sets how many. The picture is the same with any number.
+- **Order of the program, new in release 2:** [profile.txt](profile.txt) tells the compiler which lines run most. It changes no result.
 - **Picture:** decoded textures are kept and whole rows are drawn at once (not in the high resolution mode).
 - **Sound:** the sound chip's programs are decoded once and kept.
 - **Processor:** common instructions run in one tight loop, and the timers are counted together.

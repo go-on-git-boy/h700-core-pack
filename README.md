@@ -26,10 +26,10 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 | System and core | Result | Get it |
 |---|---|---|
 | **Dreamcast**<br>[Flycast, update 7](cores/dreamcast-flycast/update-7/README.md) | Faster in heavy scenes on a slowed down computer. Until it has run on the handheld, the version above is the one we recommend | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-2.zip) |
-| **3DO**<br>[Opera](cores/3do-opera/README.md) | By calculation 62 to 70 % of a processor core in the heavy scenes instead of 150 to 167 %. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-1.zip) |
-| **Nintendo 64**<br>[Mupen64Plus-Next, release 2](cores/n64-mupen64plus-next/release-2/README.md) | By calculation 46 instead of 61 % of a processor core in one of four scenes, the others as before. Until it has run on the handheld, release 1 above is the one we recommend | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-2.zip) |
+| **3DO**<br>[Opera, release 2](cores/3do-opera/README.md) | By calculation 47 to 52 % of a processor core in the heavy scenes, release 1 needed 66 to 74 %. The slowest pictures need up to 102 %. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-2.zip) |
+| **Nintendo 64**<br>[Mupen64Plus-Next, release 2](cores/n64-mupen64plus-next/release-2/README.md) | Less work in one of four scenes, the others as before. By calculation 57 to 91 % of a processor core. Until it has run on the handheld, release 1 above is the one we recommend | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-2.zip) |
 | **Atari Jaguar**<br>[Virtual Jaguar, release 2](cores/jaguar-virtualjaguar/release-2/README.md) | By calculation 77 and 80 % of a processor core in the two scenes that were too slow, instead of 107 and 102 %. Until it has run on the handheld, release 1 above is the one we recommend | [patch and build script only](cores/jaguar-virtualjaguar/release-2/README.md) |
-| **PlayStation Portable**<br>[PPSSPP, release 2](cores/psp-ppsspp/README.md) | By calculation 56 to 68 % of a processor core in its main part, release 1 needed 66 to 90 % | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-2.zip) |
+| **PlayStation Portable**<br>[PPSSPP, release 2](cores/psp-ppsspp/README.md) | By calculation 66 to 93 % of a processor core, with 14 to 27 % less work in its main part than release 1 | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-2.zip) |
 
 ## Untested
 
@@ -54,21 +54,26 @@ of every scene.
 | Atari Jaguar, Virtual Jaguar | version 2 | not measured | **about 91 %** speed | 68 to 99 % |
 | PlayStation Portable, PPSSPP | version 1 | score 995 | not run there yet | |
 
-**Only calculated,** with a model of the handheld's processor. This shows how much less work a core has. The real load was up to about
-three times as high, so these numbers don't tell if a game runs at full speed.
+**Only calculated,** with a model of the handheld's processor. The numbers are shares of one processor core at 1512 MHz, for the busiest core and without the graphics chip.
+Above 100 % the handheld can't keep up. Only a run on the handheld shows if a game reaches full speed.
 
-| Core | Benchmark | Original core, share of one processor core | This core |
+| Core | Benchmark | Release before | This release |
 |---|---|---|---|
-| 3DO, Opera | version 1 | 71 to 167 % | 30 to 70 % |
-| PlayStation Portable, PPSSPP | version 2 | not calculated | main part 56 to 68 %, drawing part 26 to 83 % (release 1: 66 to 90 % and 31 to 102 %) |
-| Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not calculated | 45 to 73 % (as release 1, but WORLD 46 instead of 61 %) |
+| Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not calculated | 57 to 91 % |
+| PlayStation Portable, PPSSPP, release 2 | version 2 | not calculated | 66 to 93 % |
+| 3DO, Opera, release 2 | version 1 | 32 to 74 %, slowest pictures 32 to 170 % | 29 to 52 %, slowest pictures 30 to 102 % |
+| Atari Jaguar, Virtual Jaguar, release 2 | version 2 | 68 to 107 % | 61 to 80 % |
+
+The next numbers come from **an older model, which came out up to about three times too low.** They only show how much less work a core has than the original one.
+
+| Core | Benchmark | Original core | This core |
+|---|---|---|---|
 | NEC PC-FX, Beetle PC-FX | version 1 | 87 to 100 % | 63 to 77 % |
 | Arduboy, Arduous | version 1 | 78 to 161 % | 9 to 17 % |
 | Commander X16, x16emu | version 1 | 143 to 266 % | 27 to 65 % |
 | Apple II, AppleWin | version 1 | 44 % | 17 % |
 | BBC Micro, b2 | version 1 | 94 % | 38 to 43 % |
 | Atari Jaguar, Virtual Jaguar | version 1 | 164 to 475 % | 58 to 72 % |
-| Atari Jaguar, Virtual Jaguar, release 2 | version 2 | not calculated | 61 to 80 % (release 1: 68 to 107 %), with a newer and stricter model than the other rows |
 
 Dreamcast update 7 was measured in another way, see [its page](cores/dreamcast-flycast/update-7/README.md).
 
