@@ -3,11 +3,13 @@
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus one patch, with a test program that shows the gain and a script that builds it.
 
-| Preview | Core | System | State |
-|---|---|---|---|
-| [<img src="cores/dreamcast-flycast/benchmark/fight-test.png" width="320" alt="Two pictures of the Fight Test, the test program for this core">](cores/dreamcast-flycast/README.md) | [Flycast](cores/dreamcast-flycast/README.md) | Dreamcast | [Download](downloads/h700-dreamcast-flycast-1.zip). Runs well on an RG35XX SP |
+| Core | System | State |
+|---|---|---|
+| [Flycast](cores/dreamcast-flycast/README.md) | Dreamcast | [Download](downloads/h700-dreamcast-flycast-1.zip). Runs well on an RG35XX SP |
 
-The picture shows the core's own test program, not a game.
+[<img src="cores/dreamcast-flycast/benchmark/fight-test.png" width="640" alt="Two pictures of the Fight Test, the test program for the Dreamcast core">](cores/dreamcast-flycast/README.md)
+
+The Fight Test, our own test program for the Dreamcast core. It is not a game.
 
 More cores follow once each of them has been played on a handheld.
 
