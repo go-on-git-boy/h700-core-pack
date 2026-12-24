@@ -22,8 +22,8 @@ Measured on a computer that was slowed down to about the speed of the handheld. 
 | First scene of the [Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 2 | 57 %, 4.4 | 69 %, 9.9 |
 | Fight Test | 93 %, 29 | 95 %, 32 |
 
-The whole Dreamcast Benchmark ran right on a computer (check number `AD7C3860`). The ARM file was started and ran in a simulated
-processor.
+The whole Dreamcast Benchmark, version 2, ran right on a computer (check number `AD7C3860`). The file in the download also ran it from start to
+end as ARM code in a simulated processor (qemu), without the drawing, and had the same number in its memory.
 
 ## What is new
 

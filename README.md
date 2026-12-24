@@ -27,7 +27,8 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 |---|---|---|
 | **Dreamcast**<br>[Flycast, update 7](cores/dreamcast-flycast/update-7/README.md) | Faster in heavy scenes on a slowed down computer. Until it has run on the handheld, the version above is the one we recommend | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-2.zip) |
 | **3DO**<br>[Opera](cores/3do-opera/README.md) | By calculation 62 to 70 % of a processor core in the heavy scenes instead of 150 to 167 %. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-1.zip) |
-| **PlayStation Portable**<br>[PPSSPP](cores/psp-ppsspp/README.md) | By calculation 16 to 20 % less work | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-1.zip) |
+| **Nintendo 64**<br>[Mupen64Plus-Next, release 2](cores/n64-mupen64plus-next/release-2/README.md) | By calculation 46 instead of 61 % of a processor core in one of four scenes, the others as before. Until it has run on the handheld, release 1 above is the one we recommend | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-2.zip) |
+| **PlayStation Portable**<br>[PPSSPP, release 2](cores/psp-ppsspp/README.md) | By calculation 56 to 68 % of a processor core in its main part, release 1 needed 66 to 90 % | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-2.zip) |
 
 ## Untested
 
@@ -58,7 +59,8 @@ three times as high, so these numbers don't tell if a game runs at full speed.
 | Core | Benchmark | Original core, share of one processor core | This core |
 |---|---|---|---|
 | 3DO, Opera | version 1 | 71 to 167 % | 30 to 70 % |
-| PlayStation Portable, PPSSPP | version 1 | 100 parts of work | 80 to 84 parts |
+| PlayStation Portable, PPSSPP | version 2 | not calculated | main part 56 to 68 %, drawing part 26 to 83 % (release 1: 66 to 90 % and 31 to 102 %) |
+| Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not calculated | 45 to 73 % (as release 1, but WORLD 46 instead of 61 %) |
 | NEC PC-FX, Beetle PC-FX | version 1 | 87 to 100 % | 63 to 77 % |
 | Arduboy, Arduous | version 1 | 78 to 161 % | 9 to 17 % |
 | Commander X16, x16emu | version 1 | 143 to 266 % | 27 to 65 % |
