@@ -18,7 +18,7 @@
 | CROWD | 7.5 |
 | BATTLE | 8.2 |
 
-The few pictures are what an Apple II can draw. The original core wasn't measured on the handheld. **By calculation,** it needs 44 % of a processor core, and this one 17 %. The measured load was much higher than that. The benchmark's version 2, which is harder, hasn't been run on the handheld yet.
+The few pictures are what an Apple II can draw. The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** it needs 44 % of a processor core, and this one 17 %. The measured load was much higher than that. The benchmark's version 2, which is harder, hasn't been run on the handheld yet.
 
 The handheld ran the version before this one. This one only writes far fewer log lines and no longer crashes when it is closed. It has only run on a computer.
 

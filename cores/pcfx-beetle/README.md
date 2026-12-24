@@ -18,7 +18,7 @@
 | CROWD | 30.0 (30) |
 | BATTLE | 15.0 (15) |
 
-The original core wasn't measured on the handheld. **By calculation,** for version 1 of the benchmark, it needs 87 to 100 % of a processor core, and this one 63 to 77 %.
+The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** for version 1 of the benchmark, it needs 87 to 100 % of a processor core, and this one 63 to 77 %.
 
 Some figures in the scene CROWD showed thin horizontal strips on the handheld. We don't know yet if the emulator or the screenshot did that.
 

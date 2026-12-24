@@ -18,7 +18,7 @@
 | CROWD | 30.0 (30) |
 | BATTLE | 14.7 (14) |
 
-The original core wasn't measured on the handheld. **By calculation,** it needs 143 to 266 % of a processor core, and this one 27 to 65 %. The measured load was higher than that.
+The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** it needs 143 to 266 % of a processor core, and this one 27 to 65 %. The measured load was higher than that.
 
 The handheld ran the version before this one. The only difference is a small red mark at the edge of the picture, which the older version showed. This version has only run on a computer.
 

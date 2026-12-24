@@ -18,7 +18,7 @@
 | CROWD | 99 % | 29.9 (30) |
 | BATTLE | 84 to 86 % | 29.3 (27) |
 
-It took 68 to 99 % of one processor core. The original core wasn't measured on the handheld. **By calculation,** for version 1 of the benchmark, it needs 164 to 475 % of a processor core, and this one 58 to 72 %. The measured load was clearly higher than that.
+It took 68 to 99 % of one processor core. The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** for version 1 of the benchmark, it needs 164 to 475 % of a processor core, and this one 58 to 72 %. The measured load was clearly higher than that.
 
 A newer version, [release 2](release-2/README.md), needs less work in the two slow scenes by calculation. It has only been tested on a computer so far.
 

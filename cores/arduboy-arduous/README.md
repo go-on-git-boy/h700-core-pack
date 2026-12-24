@@ -20,7 +20,7 @@
 
 These are the numbers that the benchmark has to show.
 
-The original core wasn't measured on the handheld. **By calculation,** it needs 78 to 161 % of a processor core, and this one 9 to 17 %.
+The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** it needs 78 to 161 % of a processor core, and this one 9 to 17 %.
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `58CD3FE7`.
 
