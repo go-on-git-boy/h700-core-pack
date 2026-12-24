@@ -28,6 +28,7 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 | **Dreamcast**<br>[Flycast, update 7](cores/dreamcast-flycast/update-7/README.md) | Faster in heavy scenes on a slowed down computer. Until it has run on the handheld, the version above is the one we recommend | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-2.zip) |
 | **3DO**<br>[Opera](cores/3do-opera/README.md) | By calculation 62 to 70 % of a processor core in the heavy scenes instead of 150 to 167 %. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-1.zip) |
 | **Nintendo 64**<br>[Mupen64Plus-Next, release 2](cores/n64-mupen64plus-next/release-2/README.md) | By calculation 46 instead of 61 % of a processor core in one of four scenes, the others as before. Until it has run on the handheld, release 1 above is the one we recommend | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-2.zip) |
+| **Atari Jaguar**<br>[Virtual Jaguar, release 2](cores/jaguar-virtualjaguar/release-2/README.md) | By calculation 77 and 80 % of a processor core in the two scenes that were too slow, instead of 107 and 102 %. Until it has run on the handheld, release 1 above is the one we recommend | [patch and build script only](cores/jaguar-virtualjaguar/release-2/README.md) |
 | **PlayStation Portable**<br>[PPSSPP, release 2](cores/psp-ppsspp/README.md) | By calculation 56 to 68 % of a processor core in its main part, release 1 needed 66 to 90 % | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-2.zip) |
 
 ## Untested
@@ -67,6 +68,7 @@ three times as high, so these numbers don't tell if a game runs at full speed.
 | Apple II, AppleWin | version 1 | 44 % | 17 % |
 | BBC Micro, b2 | version 1 | 94 % | 38 to 43 % |
 | Atari Jaguar, Virtual Jaguar | version 1 | 164 to 475 % | 58 to 72 % |
+| Atari Jaguar, Virtual Jaguar, release 2 | version 2 | not calculated | 61 to 80 % (release 1: 68 to 107 %), with a newer and stricter model than the other rows |
 
 Dreamcast update 7 was measured in another way, see [its page](cores/dreamcast-flycast/update-7/README.md).
 
