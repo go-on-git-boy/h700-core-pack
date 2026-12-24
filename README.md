@@ -7,6 +7,10 @@ Each core is the original emulator plus one patch, with a test program that show
 |---|---|---|
 | [Flycast](cores/dreamcast-flycast/README.md) | Dreamcast | [Download](downloads/h700-dreamcast-flycast-1.zip). Runs well on an RG35XX SP |
 
+[<img src="cores/dreamcast-flycast/benchmark/fight-test.png" width="640" alt="Two pictures of the Fight Test, the test program for the Dreamcast core">](cores/dreamcast-flycast/README.md)
+
+The Fight Test, our own test program for the Dreamcast core. It is not a game.
+
 More cores follow once each of them has been played on a handheld.
 
 **Download:** [Dreamcast core](downloads/h700-dreamcast-flycast-1.zip) (choose "Download raw file" on that page). **No games and no BIOS files are included**, and you can't get them here.
