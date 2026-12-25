@@ -581,14 +581,14 @@
      "id": "consoles/nes/NES Benchmark.nes",
      "kind": "game",
      "name": "NES / Famicom",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/nes",
      "paths": [
       "consoles/nes/NES Benchmark.nes",
       "consoles/nes/README.md"
      ],
      "noSale": false,
-     "size": 300104
+     "size": 791427
     },
     {
      "id": "consoles/snes/SNES Benchmark.sfc",
@@ -847,14 +847,14 @@
      "id": "consoles/dreamcast/Dreamcast Benchmark.zip",
      "kind": "game",
      "name": "Dreamcast",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/dreamcast",
      "paths": [
       "consoles/dreamcast/Dreamcast Benchmark.zip",
       "consoles/dreamcast/README.md"
      ],
      "noSale": false,
-     "size": 36557
+     "size": 1702246
     },
     {
      "id": "consoles/xbox/Xbox Benchmark.zip",
@@ -1254,14 +1254,14 @@
      "id": "consoles/adventure-vision/Adventure Vision Benchmark.zip",
      "kind": "game",
      "name": "Entex Adventure Vision",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/adventure-vision",
      "paths": [
       "consoles/adventure-vision/Adventure Vision Benchmark.zip",
       "consoles/adventure-vision/README.md"
      ],
      "noSale": false,
-     "size": 9783
+     "size": 9991
     },
     {
      "id": "consoles/cassette-vision/Cassette Vision Benchmark.zip",
@@ -1319,14 +1319,14 @@
      "id": "consoles/vc4000/Interton VC 4000 Benchmark.bin",
      "kind": "game",
      "name": "Interton VC 4000",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/vc4000",
      "paths": [
       "consoles/vc4000/Interton VC 4000 Benchmark.bin",
       "consoles/vc4000/README.md"
      ],
      "noSale": false,
-     "size": 8777
+     "size": 8985
     },
     {
      "id": "consoles/clickstart/ClickStart Benchmark.zip",
@@ -1345,14 +1345,14 @@
      "id": "consoles/videoart/VideoArt Benchmark.zip",
      "kind": "game",
      "name": "LJN VideoArt",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/videoart",
      "paths": [
       "consoles/videoart/VideoArt Benchmark.zip",
       "consoles/videoart/README.md"
      ],
      "noSale": false,
-     "size": 11220
+     "size": 11540
     },
     {
      "id": "consoles/hyperscan/HyperScan Benchmark.bin",
