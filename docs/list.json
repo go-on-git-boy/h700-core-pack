@@ -780,7 +780,7 @@
       "consoles/nes/README.md"
      ],
      "noSale": false,
-     "size": 791427
+     "size": 792477
     },
     {
      "id": "consoles/snes/SNES Benchmark.sfc",
@@ -793,7 +793,7 @@
       "consoles/snes/README.md"
      ],
      "noSale": false,
-     "size": 1054834
+     "size": 2102607
     },
     {
      "id": "consoles/sgb/Super Game Boy Benchmark.gb",
@@ -819,7 +819,7 @@
       "consoles/n64/README.md"
      ],
      "noSale": false,
-     "size": 1054064
+     "size": 3150913
     },
     {
      "id": "consoles/gamecube/GameCube Benchmark.zip",
@@ -888,7 +888,7 @@
       "consoles/ps1/README.md"
      ],
      "noSale": false,
-     "size": 7893818
+     "size": 7911572
     },
     {
      "id": "consoles/ps2/PlayStation 2 Benchmark.elf",
@@ -961,27 +961,27 @@
      "id": "consoles/sms/Master System Benchmark.sms",
      "kind": "game",
      "name": "Master System",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/sms",
      "paths": [
       "consoles/sms/Master System Benchmark.sms",
       "consoles/sms/README.md"
      ],
      "noSale": false,
-     "size": 136053
+     "size": 4199364
     },
     {
      "id": "consoles/genesis/Genesis Benchmark.gen",
      "kind": "game",
      "name": "Genesis / Mega Drive",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/genesis",
      "paths": [
       "consoles/genesis/Genesis Benchmark.gen",
       "consoles/genesis/README.md"
      ],
      "noSale": false,
-     "size": 1053333
+     "size": 4199339
     },
     {
      "id": "consoles/sega-cd/Sega CD Benchmark.zip",
@@ -1046,7 +1046,7 @@
       "consoles/dreamcast/README.md"
      ],
      "noSale": false,
-     "size": 1702246
+     "size": 1707005
     },
     {
      "id": "consoles/xbox/Xbox Benchmark.zip",
@@ -1164,7 +1164,7 @@
       "consoles/atari2600/README.md"
      ],
      "noSale": false,
-     "size": 528900
+     "size": 529072
     },
     {
      "id": "consoles/atari5200/Atari 5200 Benchmark.a52",
@@ -1183,14 +1183,14 @@
      "id": "consoles/atari7800/Atari 7800 Benchmark.a78",
      "kind": "game",
      "name": "Atari 7800",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/atari7800",
      "paths": [
       "consoles/atari7800/Atari 7800 Benchmark.a78",
       "consoles/atari7800/README.md"
      ],
      "noSale": false,
-     "size": 53491
+     "size": 529562
     },
     {
      "id": "consoles/jaguar/Jaguar Benchmark.j64",
@@ -1634,7 +1634,7 @@
       "consoles/super-acan/README.md"
      ],
      "noSale": false,
-     "size": 37177
+     "size": 37631
     },
     {
      "id": "consoles/tv-boy/tvboyn.zip",
@@ -1778,27 +1778,27 @@
      "id": "handhelds/gb/Game Boy Benchmark.gb",
      "kind": "game",
      "name": "Game Boy",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gb",
      "paths": [
       "handhelds/gb/Game Boy Benchmark.gb",
       "handhelds/gb/README.md"
      ],
      "noSale": false,
-     "size": 135785
+     "size": 8393613
     },
     {
      "id": "handhelds/gbc/Game Boy Color Benchmark.gbc",
      "kind": "game",
      "name": "Game Boy Color",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gbc",
      "paths": [
       "handhelds/gbc/Game Boy Color Benchmark.gbc",
       "handhelds/gbc/README.md"
      ],
      "noSale": false,
-     "size": 135670
+     "size": 8393691
     },
     {
      "id": "handhelds/gba/GBA Benchmark.gba",
@@ -1811,7 +1811,7 @@
       "handhelds/gba/README.md"
      ],
      "noSale": false,
-     "size": 13637247
+     "size": 13637349
     },
     {
      "id": "handhelds/nds/DS Benchmark.nds",
@@ -1938,14 +1938,14 @@
      "id": "handhelds/gg/Game Gear Benchmark.gg",
      "kind": "game",
      "name": "Game Gear",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gg",
      "paths": [
       "handhelds/gg/Game Gear Benchmark.gg",
       "handhelds/gg/README.md"
      ],
      "noSale": false,
-     "size": 135795
+     "size": 4199395
     },
     {
      "id": "handhelds/dreamcast-vmu/VMU Benchmark.vms",
@@ -3112,7 +3112,7 @@
       "computers/pc6001/README.md"
      ],
      "noSale": false,
-     "size": 20293
+     "size": 20367
     },
     {
      "id": "computers/pc8001/NEC PC-8001 Benchmark.cmt",
@@ -3416,7 +3416,7 @@
       "computers/coco/README.md"
      ],
      "noSale": false,
-     "size": 20237
+     "size": 20288
     },
     {
      "id": "computers/mc10/MC-10 Benchmark.c10",
@@ -3429,7 +3429,7 @@
       "computers/mc10/README.md"
      ],
      "noSale": false,
-     "size": 14080
+     "size": 14162
     },
     {
      "id": "computers/m100/TRS-80 Model 100 Benchmark.co",
@@ -4034,7 +4034,7 @@
       "computers/orao/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 16061
+     "size": 16143
     },
     {
      "id": "computers/p2000t/Philips P2000T Benchmark.cas",
@@ -4103,7 +4103,7 @@
       "computers/spc1000/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 237906
+     "size": 237988
     },
     {
      "id": "computers/sv328/Spectravideo Benchmark.rom",
@@ -4182,7 +4182,7 @@
       "computers/tvc/README.md"
      ],
      "noSale": false,
-     "size": 28473
+     "size": 28530
     },
     {
      "id": "computers/vz/VTech Laser Benchmark.vz",
@@ -4292,7 +4292,7 @@
       "arcade/naomi/README.md"
      ],
      "noSale": false,
-     "size": 3375347
+     "size": 3385302
     },
     {
      "id": "arcade/naomi2/Naomi 2 Benchmark.zip",
@@ -4318,7 +4318,7 @@
       "arcade/atomiswave/README.md"
      ],
      "noSale": false,
-     "size": 1686403
+     "size": 1692222
     },
     {
      "id": "arcade/triforce/Triforce Benchmark.zip",

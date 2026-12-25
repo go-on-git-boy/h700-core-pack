@@ -49,6 +49,7 @@ Still to gain: Processor use. Saved states and other games not tested by us. [Ho
 - **The file in the download ran on the handheld.** It is the one that comes with [NextUI v6.15.0-pvaibhav.7](https://github.com/pvaibhav/NextUI/releases/tag/v6.15.0-pvaibhav.7).
 - On a computer, as ARM code in a simulated processor (qemu), that file and a fresh build from the script here both ran the whole benchmarks with the right check number. Pictures and sound were the same, except in one scene of the Genesis and the Sega Pico: **in the file that ran, a few small pieces are missing in a very crowded picture** (of the word CROWD only the D is there). The build from the script here shows them.
 - Saved states weren't tested on the handheld. Nobody listened to the sound there.
+- The Genesis, Master System and Game Gear benchmarks were version 2. Version 3 of them is online now and hasn't run on the handheld yet.
 - Known fault: enlarged, turned pictures on the Sega CD have small notches.
 - Known fault: a few small pieces are missing in very crowded Genesis pictures.
 - **No bought game was tried by us.**

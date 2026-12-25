@@ -43,6 +43,7 @@ Still to gain: Processor use. Saved states and other games not tested by us. [Ho
 - **The handheld ran a build by libretro of the same version.** The file in the download is the one that comes with [NextUI v6.15.0-pvaibhav.7](https://github.com/pvaibhav/NextUI/releases/tag/v6.15.0-pvaibhav.7). On a computer both showed the same pictures and made the same sound.
 - On a computer, as ARM code in a simulated processor (qemu), the file in the download and a fresh build from the script here both ran the whole benchmark with the right check number. All pictures and the sound were exactly the same, so this is the right source.
 - Saved states weren't tested on the handheld. Nobody listened to the sound there.
+- That was version 2 of the benchmark. Version 3 is online now and hasn't run on the handheld yet.
 - **No bought game was tried by us.**
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).

@@ -44,6 +44,7 @@ Still to gain: Processor use. Saved states and other games not tested by us. [Ho
 - **The file in the download ran on the handheld.** It is the one that comes with [NextUI v6.15.0-pvaibhav.7](https://github.com/pvaibhav/NextUI/releases/tag/v6.15.0-pvaibhav.7).
 - On a computer, as ARM code in a simulated processor (qemu), that file and a fresh build from the script here both ran the whole benchmarks with the right check number. All pictures and the sound were exactly the same, so this is the right source.
 - Saved states weren't tested on the handheld. Nobody listened to the sound there.
+- Those were version 2 of the Game Boy benchmark and version 1 of the Game Boy Color one. Versions 3 and 2 are online now and haven't run on the handheld yet.
 - **No bought game was tried by us.**
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).

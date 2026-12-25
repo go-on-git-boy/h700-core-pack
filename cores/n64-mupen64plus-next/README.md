@@ -62,7 +62,7 @@ It is made for the scene EFFECTS, where the graphics chip is the limit and not t
 <details>
 <summary><b>Version before, on an RG35XX SP</b></summary>
 
-It scored **977 of 1000** in version 3 of the benchmark, and 976 in a second run. The older versions had 929 and 830. The check number was right each time (`EA819064`).
+It scored **977 of 1000** in version 3 of the benchmark, and 976 in a second run. The older versions had 929 and 830. The check number was right each time (`EA819064`). Version 5 of the benchmark is online now. It hasn't run on the handheld yet, and its numbers can't be compared with these.
 
 | Scene | Version before | Release 3 | Release 2 |
 |---|---|---|---|
