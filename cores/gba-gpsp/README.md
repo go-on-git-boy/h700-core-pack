@@ -35,7 +35,7 @@ Still to gain: Four free games crash. Timing a little off, so not every picture 
 
 **The gain is only against that build of libretro.** The gpSP that comes with a handheld's firmware can already have the translator. The one on our RG35XX SP has it, so this core brings nothing new there. If the core options show "Dynamic Recompiler", yours has it too.
 
-By calculation, load in the [GBA Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gba), version 2, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
+By calculation, load in the [GBA Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gba), version 2, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
 
 | Scene | libretro's build, typical | This core, typical | libretro's build, slowest pictures | This core, slowest pictures |
 |---|---|---|---|---|

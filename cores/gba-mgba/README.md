@@ -33,7 +33,7 @@ Still to gain: Not run on the handheld yet. [How the points are given](../../SCO
 
 **Two cores for the Game Boy Advance are in this pack for a reason:** they are different emulators. [gpSP](../gba-gpsp/README.md) is much lighter, mGBA is the more exact one. mGBA also runs games of the Game Boy and Game Boy Color.
 
-By calculation, load in the [GBA Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gba), version 2, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
+By calculation, load in the [GBA Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gba), version 2, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
 
 | Place in the run | Usual core, typical | This core, typical | Usual core, slowest pictures | This core, slowest pictures |
 |---|---|---|---|---|

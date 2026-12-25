@@ -31,7 +31,7 @@ Still to gain: Processor use. Other PICO-8 games not tried. [How the points are 
 
 ## Results
 
-Everything here is for the [PICO-8 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/pico8), version 2.
+Everything here is for the [PICO-8 Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/pico8), version 2.
 
 ### This version, on an RG35XX SP
 

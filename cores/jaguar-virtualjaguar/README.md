@@ -31,7 +31,7 @@ Still to gain: Processor use and the slowest pictures in FLIGHT and BATTLE. [How
 
 ## Results
 
-[Jaguar Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/jaguar), version 2, on the handheld: **99 % speed.** It took 42.4 seconds instead of 42.0. The check number was right (`8E2DBFA8`).
+[Jaguar Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/jaguar), version 2, on the handheld: **99 % speed.** It took 42.4 seconds instead of 42.0. The check number was right (`8E2DBFA8`).
 
 | Scene | Pictures a second (lowest) in the console's own time |
 |---|---|

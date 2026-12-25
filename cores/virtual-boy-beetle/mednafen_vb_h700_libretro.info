@@ -1,0 +1,17 @@
+display_name = "Virtual Boy (Beetle VB for H700)"
+authors = "Mednafen Team"
+supported_extensions = "vb|vboy|bin"
+corename = "Beetle VB"
+license = "GPL-2.0-or-later"
+permissions = ""
+display_version = "h700-1"
+categories = "Emulator"
+
+manufacturer = "Nintendo"
+systemname = "Virtual Boy"
+systemid = "virtual_boy"
+
+supports_no_game = "false"
+database = "Nintendo - Virtual Boy"
+
+description = "A port of Mednafen's Virtual Boy emulation core to libretro. This core supports a variety of different 3D display methods for use with anaglyph glasses, head-mounted displays and 3D monitors."

@@ -33,7 +33,7 @@ Still to gain: Saved states. No other program tried. [How the points are given](
 
 **On an RG35XX SP:** full speed in the whole benchmark, 42.5 seconds instead of 42.0, with at most 21 % of one processor core, and the right check number (`3A0D3344`). The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
 
-By calculation, not measured: load in the [Cassette Vision Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/cassette-vision), as a share of one processor core at 1512 MHz:
+By calculation, not measured: load in the [Cassette Vision Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/cassette-vision), as a share of one processor core at 1512 MHz:
 
 | Scene | Original, for each picture of the console | This core |
 |---|---|---|

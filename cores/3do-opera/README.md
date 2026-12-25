@@ -31,12 +31,12 @@ Still to gain: Slowest pictures in CROWD. [How the points are given](../../SCORE
 
 ## Results
 
-**On the handheld it ran the whole [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do) at 99 % speed:** 42.4 seconds instead of 42.0, with 15 pictures a second in the console's own time in every scene, as it should be. The check number was right. The busiest part of the emulator took up to 51 % of one processor core. The time was taken from pictures of the screen, to about half a second.
+**On the handheld it ran the whole [3DO Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/3do) at 99 % speed:** 42.4 seconds instead of 42.0, with 15 pictures a second in the console's own time in every scene, as it should be. The check number was right. The busiest part of the emulator took up to 51 % of one processor core. The time was taken from pictures of the screen, to about half a second.
 
 - The sound output was running, but nobody has listened to it yet.
 - Neither the original core nor the version before was measured there. No bought game was tried.
 
-How much work this version saves, by calculation: load of the emulator in the [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do) as a share of one processor core at 1512 MHz, for the busiest core. **These numbers are calculated, not measured.**
+How much work this version saves, by calculation: load of the emulator in the [3DO Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/3do) as a share of one processor core at 1512 MHz, for the busiest core. **These numbers are calculated, not measured.**
 
 | Scene | Version before, average | This version, average | Version before, slowest pictures | This version, slowest pictures |
 |---|---|---|---|---|

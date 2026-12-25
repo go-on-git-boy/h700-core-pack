@@ -1,22 +1,22 @@
 # H700 core pack
 
-**Total: 26 cores** (23 tested on an RG35XX SP, 3 on a PC only)
+**Total: 54 cores** (51 tested on an RG35XX SP, 3 on a PC only). 27 are sped up or repaired by us, 27 are the usual cores.
 
-**Benchmarks run on the RG35XX SP: 63 of 295 (21 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/emulator-benchmark-roms/blob/main/RG35XXSP.md)).
+**Benchmarks run on the RG35XX SP: 63 of 295 (21 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
 
-**[ZIP builder](https://go-on-git-boy.github.io/h700-core-pack/)**: pick the cores and [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/emulator-benchmark-roms) you want and get them in one ZIP.
+**[ZIP builder](https://go-on-git-boy.github.io/h700-core-pack/)**: pick the cores and [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks) you want and get them in one ZIP.
 
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus our changes, with a script that builds it.
 
-**More:** [results](RESULTS.md) · [scores](SCORES.md) · [license, BIOS and size of every core](CORE-INFO.md) · [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/emulator-benchmark-roms)
+**More:** [results](RESULTS.md) · [scores](SCORES.md) · [license, BIOS and size of every core](CORE-INFO.md) · [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks)
 
 ## Cores
 
 <!-- scores -->
 **[Score](SCORES.md)** out of 100: the original core on a PC / with our changes on a PC / **with our changes on the RG35XX SP**.
 
-On a PC the average of 23 cores went from 51 to 79. The best one on the handheld is the Arduboy core with 91. "–": no number yet, "+": at least, "ᴴ": the original was only measured on the handheld.
+On a PC the average of 23 cores went from 51 to 79. The best one of these on the handheld is the Arduboy core with 91. A usual core only has the score from the handheld. "–": no number yet, "+": at least, "ᴴ": the original was only measured on the handheld.
 <!-- /scores -->
 
 Tap a core's name for its page, with what is better, how to install it and what isn't tested. **No games and no BIOS files are included.**
@@ -50,6 +50,43 @@ Measured from start to end on the handheld.
 | **Quake**<br>[TyrQuake](cores/quake-tyrquake/README.md) | 40 / 67 / **62** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake-tyrquake-2.zip) |
 | **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | 11 / 61 / **53** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-3.zip) |
 | **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | 31 / 58 / **65** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-2.zip) |
+
+<!-- usual -->
+### Usual cores that ran on an RG35XX SP
+
+**These are the usual cores, not changed by us** (only JollyCV has two small repairs). They ran our benchmarks on the handheld, nearly all at full speed. If we make a faster one, it takes their place.
+
+| System and core | Score | Get it |
+|---|---|---|
+| **PlayStation**<br>[PCSX ReARMed](cores/ps1-pcsx-rearmed/README.md) | **84** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-ps1-pcsx-rearmed-1.zip) |
+| **Nintendo (NES)**<br>[FCEUmm](cores/nes-fceumm/README.md) | **86** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-nes-fceumm-1.zip) |
+| **Game Boy and Game Boy Color**<br>[Gambatte](cores/gb-gambatte/README.md) | **87** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gb-gambatte-1.zip) |
+| **Genesis, Sega CD, 32X, Master System, Game Gear, SG-1000 and Sega Pico**<br>[PicoDrive](cores/sega-picodrive/README.md) | **78** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-sega-picodrive-1.zip)<br>no commercial use |
+| **Arcade**<br>[FBNeo](cores/arcade-fbneo/README.md) | **79** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-arcade-fbneo-1.zip)<br>no commercial use |
+| **Neo Geo AES**<br>[Geolith](cores/neo-geo-geolith/README.md) | **75** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-neo-geo-geolith-1.zip) |
+| **Atari 2600**<br>[Stella 2014](cores/atari2600-stella2014/README.md) | **88** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-atari2600-stella2014-1.zip) |
+| **Commodore Amiga**<br>[PUAE 2021](cores/amiga-puae2021/README.md) | **79** | [build it yourself](cores/amiga-puae2021/README.md) |
+| **Commodore 64**<br>[VICE x64](cores/c64-vice-x64/README.md) | **84** | [build it yourself](cores/c64-vice-x64/README.md) |
+| **Atari 7800**<br>[ProSystem](cores/atari7800-prosystem/README.md) | **86** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-atari7800-prosystem-1.zip) |
+| **TurboGrafx-16 and TurboGrafx-CD**<br>[Beetle PCE Fast](cores/turbografx-16-beetle-pce-fast/README.md) | **84** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-turbografx-16-beetle-pce-fast-1.zip) |
+| **ColecoVision**<br>[Gearcoleco](cores/colecovision-gearcoleco/README.md) | **85** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-colecovision-gearcoleco-1.zip) |
+| **Intellivision**<br>[FreeIntv](cores/intellivision-freeintv/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-intellivision-freeintv-1.zip) |
+| **MSX**<br>[blueMSX](cores/msx-bluemsx/README.md) | **86** | [build it yourself](cores/msx-bluemsx/README.md) |
+| **Atari 5200**<br>[a5200](cores/atari5200-a5200/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-atari5200-a5200-1.zip) |
+| **Vectrex**<br>[VecX](cores/vectrex-vecx/README.md) | **48+** | [build it yourself](cores/vectrex-vecx/README.md) |
+| **Odyssey 2**<br>[O2EM](cores/odyssey2-o2em/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-odyssey2-o2em-1.zip) |
+| **Channel F**<br>[FreeChaF](cores/channelf-freechaf/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-channelf-freechaf-1.zip) |
+| **Atari Lynx**<br>[Handy](cores/atari-lynx-handy/README.md) | **87** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-atari-lynx-handy-1.zip) |
+| **Neo Geo Pocket and Neo Geo Pocket Color**<br>[RACE](cores/neo-geo-pocket-race/README.md) | **87** | [build it yourself](cores/neo-geo-pocket-race/README.md) |
+| **WonderSwan and WonderSwan Color**<br>[Beetle WonderSwan](cores/wonderswan-beetle/README.md) | **81** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-wonderswan-beetle-1.zip) |
+| **Virtual Boy**<br>[Beetle VB](cores/virtual-boy-beetle/README.md) | **81** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-virtual-boy-beetle-1.zip) |
+| **Pokemon mini**<br>[PokeMini](cores/pokemon-mini-pokemini/README.md) | **88** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pokemon-mini-pokemini-1.zip) |
+| **Amstrad CPC**<br>[Caprice32](cores/cpc-caprice32/README.md) | **83** | [build it yourself](cores/cpc-caprice32/README.md) |
+| **Commodore VIC-20**<br>[VICE xvic](cores/vic20-vice-xvic/README.md) | **84** | [build it yourself](cores/vic20-vice-xvic/README.md) |
+| **Commodore Plus/4**<br>[VICE xplus4](cores/plus4-vice-xplus4/README.md) | **82** | [build it yourself](cores/plus4-vice-xplus4/README.md) |
+| **Commodore PET**<br>[VICE xpet](cores/pet-vice-xpet/README.md) | **86** | [build it yourself](cores/pet-vice-xpet/README.md) |
+| **CreatiVision**<br>[JollyCV](cores/creativision-jollycv/README.md) | **84** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-creativision-jollycv-1.zip) |
+<!-- /usual -->
 
 ### Tested on a PC only
 
@@ -112,6 +149,6 @@ Check sums of the downloads: [SHA256SUMS.txt](downloads/SHA256SUMS.txt).
 This pack is free. We make no money with it, and nobody should. Every core keeps the license of the original emulator.
 
 **You don't need to ask us** if you want to bundle our work with a handheld, a console or a game: whoever keeps to the rules already has our
-permission. **The 3DO, CD-i, Super Nintendo and Neo Geo CD cores may not be bundled with anything that is sold.** The rules for every part are in [LICENSES.md](LICENSES.md).
+permission. **The cores marked "no commercial use" may not be bundled with anything that is sold.** The rules for every part are in [LICENSES.md](LICENSES.md).
 
-This project isn't connected to Anbernic, Allwinner, Sega, Nintendo, Sony, NEC, Apple, Acorn, Atari, Philips, SNK, Lexaloffle, or the makers of the firmwares and emulators named here.
+This project isn't connected to Anbernic, Allwinner, Sega, Nintendo, Sony, NEC, Apple, Acorn, Atari, Commodore, Philips, SNK, Lexaloffle, or the makers of the firmwares and emulators named here.

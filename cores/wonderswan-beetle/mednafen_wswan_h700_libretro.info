@@ -1,0 +1,19 @@
+display_name = "WonderSwan and WonderSwan Color (Beetle WonderSwan for H700)"
+authors = "Dox|Mednafen Team"
+supported_extensions = "ws|wsc|pc2|pcv2"
+corename = "Beetle WonderSwan"
+license = "GPL-2.0-or-later"
+permissions = ""
+display_version = "h700-1"
+categories = "Emulator"
+
+manufacturer = "Bandai"
+systemname = "WonderSwan/Color"
+systemid = "wonderswan"
+
+supports_no_game = "false"
+database = "Bandai - WonderSwan|Bandai - WonderSwan Color"
+savestate = "true"
+savestate_features = "deterministic"
+
+description = "A port of Mednafen's WonderSwan Color emulation core to libretro."

@@ -31,7 +31,7 @@ Still to gain: Processor use, and no room in the heaviest moments (98 % of a cor
 
 ## Results
 
-Everything here is for the [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp). Its version 2 is much harder than version 1, so compare only numbers of the same version.
+Everything here is for the [PSP Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/psp). Its version 2 is much harder than version 1, so compare only numbers of the same version.
 
 ### This version, on an RG35XX SP
 

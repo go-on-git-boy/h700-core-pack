@@ -8,6 +8,8 @@ Every core gets up to 100 points, three times:
 - **After (PC):** the core with our changes, tested on a computer. No number from the handheld is in it.
 - **RG35XX SP:** the core with our changes, tested on the handheld itself. No calculated load or speed is in it.
 
+The usual cores, which we didn't change, only have the last one.
+
 On a computer, the load and speed are calculated for the handheld's processor. 100 would be perfect, and nearly no core can reach it.
 Points are only given for what was calculated, measured or tested.
 
@@ -40,6 +42,41 @@ Points are only given for what was calculated, measured or tested.
 | [Game Boy Advance](cores/gba-mgba/README.md)<br>mGBA | 81 | **84** | not run yet |
 | [TIC-80](cores/tic80-tic80/README.md)<br>TIC-80 | 57 | **77** | not run yet |
 
+## Usual cores, not changed by us
+
+Only measured on the RG35XX SP.
+
+| Core | RG35XX SP |
+|---|---|
+| [Intellivision](cores/intellivision-freeintv/README.md)<br>FreeIntv | **89** |
+| [Atari 5200](cores/atari5200-a5200/README.md)<br>a5200 | **89** |
+| [Odyssey 2](cores/odyssey2-o2em/README.md)<br>O2EM | **89** |
+| [Channel F](cores/channelf-freechaf/README.md)<br>FreeChaF | **89** |
+| [Atari 2600](cores/atari2600-stella2014/README.md)<br>Stella 2014 | **88** |
+| [Pokemon mini](cores/pokemon-mini-pokemini/README.md)<br>PokeMini | **88** |
+| [Game Boy and Game Boy Color](cores/gb-gambatte/README.md)<br>Gambatte | **87** |
+| [Atari Lynx](cores/atari-lynx-handy/README.md)<br>Handy | **87** |
+| [Neo Geo Pocket and Neo Geo Pocket Color](cores/neo-geo-pocket-race/README.md)<br>RACE | **87** |
+| [Nintendo (NES)](cores/nes-fceumm/README.md)<br>FCEUmm | **86** |
+| [Atari 7800](cores/atari7800-prosystem/README.md)<br>ProSystem | **86** |
+| [MSX](cores/msx-bluemsx/README.md)<br>blueMSX | **86** |
+| [Commodore PET](cores/pet-vice-xpet/README.md)<br>VICE xpet | **86** |
+| [ColecoVision](cores/colecovision-gearcoleco/README.md)<br>Gearcoleco | **85** |
+| [PlayStation](cores/ps1-pcsx-rearmed/README.md)<br>PCSX ReARMed | **84** |
+| [Commodore 64](cores/c64-vice-x64/README.md)<br>VICE x64 | **84** |
+| [TurboGrafx-16 and TurboGrafx-CD](cores/turbografx-16-beetle-pce-fast/README.md)<br>Beetle PCE Fast | **84** |
+| [Commodore VIC-20](cores/vic20-vice-xvic/README.md)<br>VICE xvic | **84** |
+| [CreatiVision](cores/creativision-jollycv/README.md)<br>JollyCV | **84** |
+| [Amstrad CPC](cores/cpc-caprice32/README.md)<br>Caprice32 | **83** |
+| [Commodore Plus/4](cores/plus4-vice-xplus4/README.md)<br>VICE xplus4 | **82** |
+| [Virtual Boy](cores/virtual-boy-beetle/README.md)<br>Beetle VB | **81** |
+| [WonderSwan and WonderSwan Color](cores/wonderswan-beetle/README.md)<br>Beetle WonderSwan | **81** |
+| [Commodore Amiga](cores/amiga-puae2021/README.md)<br>PUAE 2021 | **79** |
+| [Arcade](cores/arcade-fbneo/README.md)<br>FBNeo | **79** |
+| [Genesis · Sega CD · 32X · Master System · Game Gear · SG-1000 and Sega Pico](cores/sega-picodrive/README.md)<br>PicoDrive | **78** |
+| [Neo Geo AES](cores/neo-geo-geolith/README.md)<br>Geolith | **75** |
+| [Vectrex](cores/vectrex-vecx/README.md)<br>VecX | **at least 48** |
+
 "At least": a part wasn't measured and got no points.
 
 ## How the points are given
@@ -63,7 +100,7 @@ a check against the real machine. No core here has the last 4 yet, so none can g
 - ᴴ: the original was only measured on the handheld, there is no PC number for it. It isn't in the average.
 - The display shows 59.5 pictures a second, so 99 % is full speed for a game with 60.
 - A calculation can't see the graphics chip. It comes out lower than the load on the handheld, so "After (PC)" is often higher than "RG35XX SP".
-- For 3DO, Jaguar, Apple II, BBC Micro and Arduboy only the highest load was noted on the handheld. It counts as the average for "Battery" too,
+- For most usual cores, and for 3DO, Jaguar, Apple II, BBC Micro and Arduboy, only the highest load was noted on the handheld. It counts as the average for "Battery" too,
   so their real score there is a little higher.
 - The numbers are for our benchmarks, which are heavy on purpose. They don't say how every game runs.
 - "Not measured" means that there is no fair number yet. We don't guess one.
@@ -101,6 +138,34 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | Quake II, vitaQuakeII | 0 / 10 / 10 | 3 / 5 / 5 | 0 / 25 / 22 | 0 / 8 / 3 | 0 / 5 / 5 | 8 / 8 / 8 | Saved states, Restart, speed (95 %). |
 | PICO-8, FAKE-08 | 10 / 10 / 10 | 3 / 13 / 13 | 20 / 25 / 25 | 0 / 9 / 12 | 10 / 12 / 11 | 13 / 13 / 13 | Processor use. Other PICO-8 games not tried. |
 | TIC-80, TIC-80 | 10 / 10 / – | 10 / 10 / – | 19 / 25 / – | 0 / 9 / – | 5 / 10 / – | 13 / 13 / – | Saved states. Not run on the handheld yet. |
+| PlayStation, PCSX ReARMed | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 13 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Nintendo (NES), FCEUmm | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 14 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Game Boy and Game Boy Color, Gambatte | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 14 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Genesis · Sega CD · 32X · Master System · Game Gear · SG-1000 and Sega Pico, PicoDrive | – / – / 10 | – / – / 11 | – / – / 24 | – / – / 11 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Neo Geo AES, Geolith | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 7 | – / – / 8 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Atari 2600, Stella 2014 | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Commodore Amiga, PUAE 2021 | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 10 | – / – / 10 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Commodore 64, VICE x64 | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 13 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Atari 7800, ProSystem | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| TurboGrafx-16 and TurboGrafx-CD, Beetle PCE Fast | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 12 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| ColecoVision, Gearcoleco | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Intellivision, FreeIntv | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| MSX, blueMSX | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 14 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Atari 5200, a5200 | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Vectrex, VecX | – / – / 10 | – / – / 15 | – / – / – | – / – / 0 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
+| Odyssey 2, O2EM | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Channel F, FreeChaF | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Atari Lynx, Handy | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Neo Geo Pocket and Neo Geo Pocket Color, RACE | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Virtual Boy, Beetle VB | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 11 | – / – / 10 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Pokemon mini, PokeMini | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Amstrad CPC, Caprice32 | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 12 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Commodore VIC-20, VICE xvic | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 13 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Commodore Plus/4, VICE xplus4 | – / – / 10 | – / – / 15 | – / – / 23 | – / – / 12 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Commodore PET, VICE xpet | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| CreatiVision, JollyCV | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 13 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Arcade, FBNeo | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 10 | – / – / 10 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| WonderSwan and WonderSwan Color, Beetle WonderSwan | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 11 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 
 </details>
 
@@ -262,6 +327,118 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 - Before (PC): calculated, version 2. Faults: saved states don't bring the game back (5).
 - After (PC): calculated, version 2. Faults: saved states don't bring the game back (5).
 - RG35XX SP: not run yet.
+
+**PlayStation, PCSX ReARMed**
+
+- RG35XX SP: PlayStation 42.6 s instead of 42.0. Faults: none known.
+
+**Nintendo (NES), FCEUmm**
+
+- RG35XX SP: NES 42.6 s instead of 41.9. Faults: none known.
+
+**Game Boy and Game Boy Color, Gambatte**
+
+- RG35XX SP: Game Boy 42.5 s instead of 42.2, Game Boy Color 42.6 s instead of 42.2. Faults: none known.
+
+**Genesis · Sega CD · 32X · Master System · Game Gear · SG-1000 and Sega Pico, PicoDrive**
+
+- RG35XX SP: Genesis 42.4 s instead of 42.0, Sega CD 42.9 s instead of 42.1, 32X 42.5 s instead of 42.0, Master System 42.4 s instead of 42.2, Game Gear 42.6 s instead of 42.2, SG-1000 42.6 s instead of 42.2, Sega Pico 42.2 s instead of 42.0. Faults: enlarged, turned pictures on the Sega CD have small notches (2); a few small pieces are missing in very crowded Genesis pictures (2).
+
+**Neo Geo AES, Geolith**
+
+- RG35XX SP: Neo Geo AES 42.6 s instead of 42.3. Faults: none known.
+
+**Atari 2600, Stella 2014**
+
+- RG35XX SP: Atari 2600 42.4 s instead of 42.0. Faults: none known.
+
+**Commodore Amiga, PUAE 2021**
+
+- RG35XX SP: Amiga 42.9 s instead of 42.0. Faults: none known.
+
+**Commodore 64, VICE x64**
+
+- RG35XX SP: Commodore 64 42.2 s instead of 42.0. Faults: none known.
+
+**Atari 7800, ProSystem**
+
+- RG35XX SP: Atari 7800 42.6 s instead of 42.0. Faults: none known.
+
+**TurboGrafx-16 and TurboGrafx-CD, Beetle PCE Fast**
+
+- RG35XX SP: TurboGrafx-16 42.2 s instead of 42.2, TurboGrafx-CD 42.7 s instead of 42.2. Faults: none known.
+
+**ColecoVision, Gearcoleco**
+
+- RG35XX SP: ColecoVision 42.7 s instead of 42.0. Faults: none known.
+
+**Intellivision, FreeIntv**
+
+- RG35XX SP: Intellivision 42.6 s instead of 42.0. Faults: none known.
+
+**MSX, blueMSX**
+
+- RG35XX SP: MSX 42.9 s instead of 42.0. Faults: none known.
+
+**Atari 5200, a5200**
+
+- RG35XX SP: Atari 5200 42.3 s instead of 42.0. Faults: none known.
+
+**Vectrex, VecX**
+
+- RG35XX SP: Vectrex time not noted. Faults: none known.
+
+**Odyssey 2, O2EM**
+
+- RG35XX SP: Odyssey 2 42.1 s instead of 42.0. Faults: none known.
+
+**Channel F, FreeChaF**
+
+- RG35XX SP: Channel F 42.2 s instead of 42.0. Faults: none known.
+
+**Atari Lynx, Handy**
+
+- RG35XX SP: Atari Lynx 42.4 s instead of 42.2. Faults: none known.
+
+**Neo Geo Pocket and Neo Geo Pocket Color, RACE**
+
+- RG35XX SP: Neo Geo Pocket 42.5 s instead of 42.2, Neo Geo Pocket Color 42.4 s instead of 42.2. Faults: none known.
+
+**Virtual Boy, Beetle VB**
+
+- RG35XX SP: Virtual Boy 41.8 s instead of 41.8. Faults: none known.
+
+**Pokemon mini, PokeMini**
+
+- RG35XX SP: Pokemon mini 42.3 s instead of 42.0. Faults: none known.
+
+**Amstrad CPC, Caprice32**
+
+- RG35XX SP: Amstrad CPC 42.3 s instead of 42.0. Faults: none known.
+
+**Commodore VIC-20, VICE xvic**
+
+- RG35XX SP: Commodore VIC-20 42.2 s instead of 42.0. Faults: none known.
+
+**Commodore Plus/4, VICE xplus4**
+
+- RG35XX SP: Commodore Plus/4 43.2 s instead of 42.0. Faults: none known.
+
+**Commodore PET, VICE xpet**
+
+- RG35XX SP: Commodore PET 42.3 s instead of 42.0. Faults: none known.
+
+**CreatiVision, JollyCV**
+
+- RG35XX SP: CreatiVision 41.8 s instead of 42.0. Faults: none known.
+
+**Arcade, FBNeo**
+
+- RG35XX SP: Arcade 42.8 s instead of 42.0. Faults: none known.
+
+**WonderSwan and WonderSwan Color, Beetle WonderSwan**
+
+- RG35XX SP: WonderSwan 42.1 s instead of 41.7, WonderSwan Color 42.6 s instead of 41.7. Faults: none known.
 
 </details>
 

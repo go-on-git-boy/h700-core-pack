@@ -31,7 +31,7 @@ Still to gain: Saved states, Restart, speed (95 %). [How the points are given](.
 
 ## Results
 
-Everything here is for the [Quake II Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake2). It shows no check number.
+Everything here is for the [Quake II Engine Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/quake2). It shows no check number.
 
 ### This version, on an RG35XX SP
 

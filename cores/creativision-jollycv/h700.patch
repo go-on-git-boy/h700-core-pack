@@ -1,0 +1,23 @@
+diff --git a/libretro/libretro.c b/libretro/libretro.c
+index c4ddedd..75d543f 100644
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -676,6 +676,9 @@ bool retro_load_game(const struct retro_game_info *info) {
+ 
+         if (detected >= 0)
+             systype = detected;
++        // Unknown 18K file with the CreatiVision bank order marker
++        else if (info->size == 0x4800 && !memcmp(info->data, "\xa5\x62\x18\x69", 4))
++            systype = JCV_SYS_CRVISION;
+     }
+ 
+     // Set the region and system type
+@@ -750,7 +753,7 @@ void retro_unload_game(void) {
+ }
+ 
+ unsigned retro_get_region(void) {
+-    return RETRO_REGION_NTSC;
++    return systype == JCV_SYS_CRVISION ? RETRO_REGION_PAL : RETRO_REGION_NTSC;
+ }
+ 
+ bool retro_load_game_special(unsigned type, const struct retro_game_info *info,

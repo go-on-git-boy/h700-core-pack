@@ -31,7 +31,7 @@ Still to gain: Processor use: more than one whole core. Needs our own player for
 
 ## Results
 
-Everything here is for the [N64 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64). Its version 3 is much harder than versions 1 and 2, so compare only numbers of the same version.
+Everything here is for the [N64 Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/n64). Its version 3 is much harder than versions 1 and 2, so compare only numbers of the same version.
 
 ### This version, on an RG35XX SP
 

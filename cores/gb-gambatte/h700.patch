@@ -1,0 +1,41 @@
+diff --git forkSrcPrefix/Makefile.libretro forkDstPrefix/Makefile.libretro
+index ffaba21e7a88f90786d818ab550b68acd05738bf..2095b2f843eaf6be9abec24ce3da69b551da86a6 100644
+--- forkSrcPrefix/Makefile.libretro
++++ forkDstPrefix/Makefile.libretro
+@@ -381,6 +381,19 @@ else ifeq ($(platform), gcw0)
+    CFLAGS += -fomit-frame-pointer -ffast-math -march=mips32 -mtune=mips32r2 -mhard-float
+    CXXFLAGS += $(CFLAGS)
+ 
++# Anbernic H700
++else ifeq ($(platform), h700)
++	TARGET := $(TARGET_NAME)_libretro.so
++	CC = $(CROSS_COMPILE)gcc
++	CXX = $(CROSS_COMPILE)g++
++	AR = $(CROSS_COMPILE)ar
++	SHARED := -shared -Wl,--version-script=$(version_script)
++	LDFLAGS += -fPIC -flto
++	PLATFORM_DEFINES := -DCC_RESAMPLER -DCC_RESAMPLER_NO_HIGHPASS
++	CFLAGS += -mtune=cortex-a53 -mcpu=cortex-a53 -march=armv8-a
++	CFLAGS += -fomit-frame-pointer -ffast-math -fPIC -flto
++	CXXFLAGS += $(CFLAGS)
++
+ # RETROFW
+ else ifeq ($(platform), retrofw)
+    TARGET := $(TARGET_NAME)_libretro.so
+diff --git forkSrcPrefix/libgambatte/libretro/libretro.cpp forkDstPrefix/libgambatte/libretro/libretro.cpp
+index 74b2b1dd0bb3f76b77a616ebac2485ba09565467..caa2d1ef21235ffb09ad22440266495d99d9be4e 100644
+--- forkSrcPrefix/libgambatte/libretro/libretro.cpp
++++ forkDstPrefix/libgambatte/libretro/libretro.cpp
+@@ -2387,6 +2387,12 @@ static void check_variables(bool startup)
+          {
+             rgb32 = gb.gbcToRgb32(gbc_bios_palette[palnum * 4 + colornum]);
+             gb.setDmgPaletteColor(palnum, colornum, rgb32);
++			
++			if (palnum==0 && colornum==0) {
++			    char cmd[32];
++			    sprintf(cmd, "echo %i > /tmp/dmg_grid_color", rgb32);
++			    system(cmd);
++			}
+          }
+       }
+    }

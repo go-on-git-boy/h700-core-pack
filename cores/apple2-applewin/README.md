@@ -31,7 +31,7 @@ Still to gain: No other program tried. [How the points are given](../../SCORES.m
 
 ## Results
 
-[Apple II Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/apple2), version 2, on the handheld: **98 % speed** (42.9 seconds instead of 42), with at most 48 % of one processor core, and the right check number (`46D6DE63`). That was our own earlier build of exactly this patch.
+[Apple II Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/apple2), version 2, on the handheld: **98 % speed** (42.9 seconds instead of 42), with at most 48 % of one processor core, and the right check number (`46D6DE63`). That was our own earlier build of exactly this patch.
 
 Version 1 of the benchmark, which is easier, with the version before this one: **99 % speed**, with 53 to 55 % of one processor core (`B87920E0`).
 

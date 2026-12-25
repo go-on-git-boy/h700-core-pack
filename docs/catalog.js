@@ -2,7 +2,7 @@
 // benchmark games, so that a new upload shows up here without any change to this page.
 
 export const CORES = 'go-on-git-boy/h700-core-pack';
-export const GAMES = 'go-on-git-boy/emulator-benchmark-roms';
+export const GAMES = 'go-on-git-boy/PurMark-Emulation-Benchmarks';
 
 const plain = s => s
   .replace(/<br>/g, ' ')

@@ -31,7 +31,7 @@ Still to gain: Processor use. The thin strips in CROWD. [How the points are give
 
 ## Results
 
-Everything here is for the [PC-FX Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pcfx), version 2.
+Everything here is for the [PC-FX Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/pcfx), version 2.
 
 ### This version, on an RG35XX SP
 

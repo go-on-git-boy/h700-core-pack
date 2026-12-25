@@ -31,7 +31,7 @@ Still to gain: Saved states. Not run on the handheld yet. [How the points are gi
 
 ## Results
 
-Everything here is for the [TIC-80 Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/tic80), version 2.
+Everything here is for the [TIC-80 Engine Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/tic80), version 2.
 
 By calculation, load as a share of one processor core at 1512 MHz, average of 20 pictures, the slowest picture in brackets. **These numbers are calculated, not measured.**
 

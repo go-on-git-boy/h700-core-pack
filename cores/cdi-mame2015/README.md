@@ -33,7 +33,7 @@ Still to gain: Digital Video discs. No other program tried. [How the points are 
 
 **On an RG35XX SP:** 98 % speed in the whole benchmark, 46.7 seconds instead of 45.7, with at most 61 % of one processor core, and the right check number (`9A7DF210`). The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
 
-By calculation, not measured: load in the [CD-i Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/cdi), as a share of one processor core at 1512 MHz, with 8 to 12 pictures of each scene:
+By calculation, not measured: load in the [CD-i Engine Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/cdi), as a share of one processor core at 1512 MHz, with 8 to 12 pictures of each scene:
 
 | Scene | Original | This core |
 |---|---|---|

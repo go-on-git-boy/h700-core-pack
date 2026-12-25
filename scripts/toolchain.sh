@@ -6,7 +6,7 @@ WORK=${WORK:-$PWD/build}
 mkdir -p "$WORK"; WORK=$(cd "$WORK" && pwd)
 TC=$WORK/toolchain
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-if [ ! -x "$TC/cc" ]; then
+if [ ! -x "$TC/cc" ] || ! grep -qs mword-relocations "$TC/plain-cc"; then # also when made by an older version of this script
 	mkdir -p "$TC/include"
 	python3 -m venv "$TC/venv"
 	"$TC/venv/bin/pip" install -q ziglang==0.13.0
@@ -21,9 +21,9 @@ if [ ! -x "$TC/cc" ]; then
 	for c in cc c++; do cat > "$TC/plain-$c" <<-T
 	#!/bin/bash
 	a=(); for x in "\$@"; do case "\$x" in
-	-mcpu=*|-mtune=*|-march=*|-mvectorize-with-neon-quad|-ftree-vectorizer-verbose=*|-Wl,-Map*|-Wno-discarded-qualifiers) ;;
+	-mcpu=*|-mtune=*|-march=*|-mvectorize-with-neon-quad|-ftree-vectorizer-verbose=*|-Wl,-Map*|-Wl,-no-undefined|-mword-relocations|-munaligned-access|-Wno-discarded-qualifiers) ;;
 	*) a+=("\$x") ;; esac; done
-	exec "$TC/$c" -w "\${a[@]}"
+	exec "$TC/$c" -w -Wno-incompatible-function-pointer-types "\${a[@]}"
 	T
 	chmod +x "$TC/plain-$c"; done
 	# The OpenGL ES headers are the same for every processor (Debian/Ubuntu: libgles-dev, libegl-dev)

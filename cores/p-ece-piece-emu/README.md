@@ -33,7 +33,7 @@ Still to gain: Saved states. No other program tried. [How the points are given](
 
 **On an RG35XX SP:** full speed in the whole benchmark, 42.3 seconds instead of 42.0, with at most 24 % of one processor core, and the right check number (`54BA6B7B`). The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
 
-By calculation, not measured: load in the [P/ECE Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/p-ece), as a share of one processor core at 1512 MHz:
+By calculation, not measured: load in the [P/ECE Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/p-ece), as a share of one processor core at 1512 MHz:
 
 | Part of the run | Average | Slowest pictures |
 |---|---|---|

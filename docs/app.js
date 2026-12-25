@@ -90,7 +90,7 @@ function show() {
     $('groups').append(group.section);
   }
   if (list.build.length) {
-    $('build').append('Not here, because a finished core would contain system programs of others. You can build them yourself: ');
+    $('build').append('Not here, because a finished core would contain programs or data of others. You can build them yourself: ');
     list.build.forEach((b, n) => $('build').append(n ? ', ' : '', el('a', { href: b.page, textContent: b.system })));
     $('build').append('.');
     $('build').hidden = false;

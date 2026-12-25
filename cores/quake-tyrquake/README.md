@@ -31,7 +31,7 @@ Still to gain: Saved states. No room in FLIGHT. [How the points are given](../..
 
 ## Results
 
-Everything here is for the [Quake Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake), version 1, at 320 x 200.
+Everything here is for the [Quake Engine Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/quake), version 1, at 320 x 200.
 
 ### This version, on an RG35XX SP
 

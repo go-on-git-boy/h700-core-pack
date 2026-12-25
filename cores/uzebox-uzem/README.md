@@ -33,7 +33,7 @@ Still to gain: No other game tried. [How the points are given](../../SCORES.md).
 
 **On an RG35XX SP:** full speed in the whole benchmark, 42.7 seconds instead of 42.0, with at most 47 % of one processor core, and the right check number (`F5B428C4`). The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
 
-By calculation, not measured: load in the [Uzebox Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/uzebox), as a share of one processor core at 1512 MHz:
+By calculation, not measured: load in the [Uzebox Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/uzebox), as a share of one processor core at 1512 MHz:
 
 | | Average | Slowest pictures |
 |---|---|---|

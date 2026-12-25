@@ -33,7 +33,7 @@ Still to gain: The one known difference. No sold game tried. [How the points are
 
 **On an RG35XX SP:** full speed in version 2 of the benchmark, 42.3 seconds instead of 42.0, with at most 30 % of one processor core, and the right check number (`13BCAE70`). The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
 
-By calculation, not measured: load in the [Dingoo A320 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dingoo-a320), version 1, as a share of one processor core at 1512 MHz, with 20 pictures of each scene:
+By calculation, not measured: load in the [Dingoo A320 Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/dingoo-a320), version 1, as a share of one processor core at 1512 MHz, with 20 pictures of each scene:
 
 | Scene | Original, average | Original, slowest picture | This core, average | This core, slowest picture |
 |---|---|---|---|---|

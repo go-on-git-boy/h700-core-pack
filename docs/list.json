@@ -287,7 +287,7 @@
      "kind": "game",
      "name": "NES / Famicom",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/nes",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/nes",
      "paths": [
       "consoles/nes/NES Benchmark.nes",
       "consoles/nes/README.md"
@@ -300,7 +300,7 @@
      "kind": "game",
      "name": "Super Nintendo",
      "detail": "Tested on PC, RG35XX SP (version 2)",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/snes",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/snes",
      "paths": [
       "consoles/snes/SNES Benchmark.sfc",
       "consoles/snes/README.md"
@@ -313,7 +313,7 @@
      "kind": "game",
      "name": "Super Game Boy",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/sgb",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/sgb",
      "paths": [
       "consoles/sgb/Super Game Boy Benchmark.gb",
       "consoles/sgb/README.md"
@@ -326,7 +326,7 @@
      "kind": "game",
      "name": "Nintendo 64",
      "detail": "Tested on PC, RG35XX SP (version 3)",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/n64",
      "paths": [
       "consoles/n64/N64 Benchmark.z64",
       "consoles/n64/README.md"
@@ -339,7 +339,7 @@
      "kind": "game",
      "name": "GameCube",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/gamecube",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/gamecube",
      "paths": [
       "consoles/gamecube/GameCube Benchmark.zip",
       "consoles/gamecube/LICENSES-LIBRARIES.txt",
@@ -353,7 +353,7 @@
      "kind": "game",
      "name": "Wii",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/wii",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/wii",
      "paths": [
       "consoles/wii/Wii Benchmark.zip",
       "consoles/wii/LICENSES-LIBRARIES.txt",
@@ -367,7 +367,7 @@
      "kind": "game",
      "name": "Wii U",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/wii-u",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/wii-u",
      "paths": [
       "consoles/wii-u/Wii U Benchmark.zip",
       "consoles/wii-u/LICENSES-LIBRARIES.txt",
@@ -381,7 +381,7 @@
      "kind": "game",
      "name": "Nintendo Switch",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/switch",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/switch",
      "paths": [
       "consoles/switch/Switch Benchmark.zip",
       "consoles/switch/LICENSES-LIBRARIES.txt",
@@ -395,20 +395,20 @@
      "kind": "game",
      "name": "PlayStation 1",
      "detail": "Tested on PC, RG35XX SP (version 3)",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/ps1",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/ps1",
      "paths": [
       "consoles/ps1/PlayStation Benchmark.zip",
       "consoles/ps1/README.md"
      ],
      "noSale": false,
-     "size": 409856
+     "size": 7797635
     },
     {
      "id": "consoles/ps2/PlayStation 2 Benchmark.elf",
      "kind": "game",
      "name": "PlayStation 2",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/ps2",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/ps2",
      "paths": [
       "consoles/ps2/PlayStation 2 Benchmark.elf",
       "consoles/ps2/README.md",
@@ -423,7 +423,7 @@
      "kind": "game",
      "name": "PlayStation 3",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/ps3",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/ps3",
      "paths": [
       "consoles/ps3/PS3 Benchmark.zip",
       "consoles/ps3/README.md"
@@ -436,7 +436,7 @@
      "kind": "game",
      "name": "PlayStation 4",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/ps4",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/ps4",
      "paths": [
       "consoles/ps4/PS4 Benchmark.zip",
       "consoles/ps4/README.md"
@@ -449,7 +449,7 @@
      "kind": "game",
      "name": "PlayStation 5",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/ps5",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/ps5",
      "paths": [
       "consoles/ps5/PS5 Benchmark.zip",
       "consoles/ps5/README.md"
@@ -462,7 +462,7 @@
      "kind": "game",
      "name": "SG-1000",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/sg1000",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/sg1000",
      "paths": [
       "consoles/sg1000/SG-1000 Benchmark.sg",
       "consoles/sg1000/README.md"
@@ -475,7 +475,7 @@
      "kind": "game",
      "name": "Master System",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/sms",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/sms",
      "paths": [
       "consoles/sms/Master System Benchmark.sms",
       "consoles/sms/README.md"
@@ -488,7 +488,7 @@
      "kind": "game",
      "name": "Genesis / Mega Drive",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/genesis",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/genesis",
      "paths": [
       "consoles/genesis/Genesis Benchmark.gen",
       "consoles/genesis/README.md"
@@ -501,7 +501,7 @@
      "kind": "game",
      "name": "Sega CD / Mega CD",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/sega-cd",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/sega-cd",
      "paths": [
       "consoles/sega-cd/Sega CD Benchmark.zip",
       "consoles/sega-cd/README.md"
@@ -514,7 +514,7 @@
      "kind": "game",
      "name": "Sega 32X",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/32x",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/32x",
      "paths": [
       "consoles/32x/32X Benchmark.32x",
       "consoles/32x/README.md"
@@ -527,7 +527,7 @@
      "kind": "game",
      "name": "Sega Pico",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/sega-pico",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/sega-pico",
      "paths": [
       "consoles/sega-pico/Sega Pico Benchmark.bin",
       "consoles/sega-pico/README.md"
@@ -540,7 +540,7 @@
      "kind": "game",
      "name": "Sega Saturn",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/saturn",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/saturn",
      "paths": [
       "consoles/saturn/Saturn Benchmark.zip",
       "consoles/saturn/README.md"
@@ -553,7 +553,7 @@
      "kind": "game",
      "name": "Dreamcast",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/dreamcast",
      "paths": [
       "consoles/dreamcast/Dreamcast Benchmark.zip",
       "consoles/dreamcast/README.md"
@@ -566,7 +566,7 @@
      "kind": "game",
      "name": "Xbox (2001)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/xbox",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/xbox",
      "paths": [
       "consoles/xbox/Xbox Benchmark.zip",
       "consoles/xbox/README.md",
@@ -580,7 +580,7 @@
      "kind": "game",
      "name": "Xbox 360",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/xbox360",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/xbox360",
      "paths": [
       "consoles/xbox360/Xbox 360 Benchmark.zip",
       "consoles/xbox360/README.md"
@@ -593,7 +593,7 @@
      "kind": "game",
      "name": "TurboGrafx-16 / PC Engine",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/turbografx-16",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/turbografx-16",
      "paths": [
       "consoles/turbografx-16/TurboGrafx-16 Benchmark.pce",
       "consoles/turbografx-16/README.md"
@@ -606,7 +606,7 @@
      "kind": "game",
      "name": "SuperGrafx",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/supergrafx",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/supergrafx",
      "paths": [
       "consoles/supergrafx/SuperGrafx Benchmark.sgx",
       "consoles/supergrafx/README.md"
@@ -619,7 +619,7 @@
      "kind": "game",
      "name": "TurboGrafx-CD / PC Engine CD",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/turbografx-cd",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/turbografx-cd",
      "paths": [
       "consoles/turbografx-cd/TurboGrafx-CD Benchmark.zip",
       "consoles/turbografx-cd/README.md"
@@ -632,7 +632,7 @@
      "kind": "game",
      "name": "PC-FX",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pcfx",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/pcfx",
      "paths": [
       "consoles/pcfx/PC-FX Benchmark.zip",
       "consoles/pcfx/README.md"
@@ -645,7 +645,7 @@
      "kind": "game",
      "name": "Neo Geo AES",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/neo-geo",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/neo-geo",
      "paths": [
       "consoles/neo-geo/Neo Geo Benchmark.zip",
       "consoles/neo-geo/README.md"
@@ -658,7 +658,7 @@
      "kind": "game",
      "name": "Neo Geo CD",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/neo-geo-cd",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/neo-geo-cd",
      "paths": [
       "consoles/neo-geo-cd/Neo Geo CD Benchmark.zip",
       "consoles/neo-geo-cd/README.md"
@@ -671,7 +671,7 @@
      "kind": "game",
      "name": "Atari 2600",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/atari2600",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/atari2600",
      "paths": [
       "consoles/atari2600/Atari 2600 Benchmark.a26",
       "consoles/atari2600/README.md",
@@ -685,7 +685,7 @@
      "kind": "game",
      "name": "Atari 5200",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/atari5200",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/atari5200",
      "paths": [
       "consoles/atari5200/Atari 5200 Benchmark.a52",
       "consoles/atari5200/README.md"
@@ -698,7 +698,7 @@
      "kind": "game",
      "name": "Atari 7800",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/atari7800",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/atari7800",
      "paths": [
       "consoles/atari7800/Atari 7800 Benchmark.a78",
       "consoles/atari7800/README.md"
@@ -711,7 +711,7 @@
      "kind": "game",
      "name": "Atari Jaguar",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/jaguar",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/jaguar",
      "paths": [
       "consoles/jaguar/Jaguar Benchmark.j64",
       "consoles/jaguar/README.md"
@@ -724,7 +724,7 @@
      "kind": "game",
      "name": "3DO",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/3do",
      "paths": [
       "consoles/3do/3DO Benchmark.iso",
       "consoles/3do/README.md"
@@ -737,7 +737,7 @@
      "kind": "game",
      "name": "CD-i",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/cdi",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/cdi",
      "paths": [
       "consoles/cdi/CD-i Engine Benchmark.zip",
       "consoles/cdi/README.md"
@@ -750,7 +750,7 @@
      "kind": "game",
      "name": "Amiga CD32",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/amiga-cd32",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/amiga-cd32",
      "paths": [
       "consoles/amiga-cd32/Amiga CD32 Benchmark.zip",
       "consoles/amiga-cd32/README.md"
@@ -763,7 +763,7 @@
      "kind": "game",
      "name": "Amiga CDTV",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/amiga-cdtv",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/amiga-cdtv",
      "paths": [
       "consoles/amiga-cdtv/Amiga CDTV Benchmark.zip",
       "consoles/amiga-cdtv/README.md"
@@ -776,7 +776,7 @@
      "kind": "game",
      "name": "Apple Bandai Pippin",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pippin",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/pippin",
      "paths": [
       "consoles/pippin/pippin.zip",
       "consoles/pippin/README.md"
@@ -789,7 +789,7 @@
      "kind": "game",
      "name": "Pioneer LaserActive",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/laseractive",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/laseractive",
      "paths": [
       "consoles/laseractive/LaserActive Benchmark.zip",
       "consoles/laseractive/README.md"
@@ -802,7 +802,7 @@
      "kind": "game",
      "name": "Playdia",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/playdia",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/playdia",
      "paths": [
       "consoles/playdia/Playdia Benchmark.zip",
       "consoles/playdia/README.md"
@@ -815,7 +815,7 @@
      "kind": "game",
      "name": "Tandy VIS",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/tandy-vis",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/tandy-vis",
      "paths": [
       "consoles/tandy-vis/Tandy VIS Benchmark.zip",
       "consoles/tandy-vis/README.md"
@@ -828,7 +828,7 @@
      "kind": "game",
      "name": "Nuon",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/nuon",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/nuon",
      "paths": [
       "consoles/nuon/Nuon Benchmark.cof",
       "consoles/nuon/README.md"
@@ -841,7 +841,7 @@
      "kind": "game",
      "name": "APF MP1000",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/apf-mp1000",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/apf-mp1000",
      "paths": [
       "consoles/apf-mp1000/APF MP1000 Benchmark.zip",
       "consoles/apf-mp1000/README.md"
@@ -854,7 +854,7 @@
      "kind": "game",
      "name": "Arcadia 2001",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/arcadia2001",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/arcadia2001",
      "paths": [
       "consoles/arcadia2001/Arcadia 2001 Benchmark.bin",
       "consoles/arcadia2001/README.md"
@@ -867,7 +867,7 @@
      "kind": "game",
      "name": "Bally Astrocade",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/astrocade",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/astrocade",
      "paths": [
       "consoles/astrocade/Bally Astrocade Benchmark.zip",
       "consoles/astrocade/README.md"
@@ -880,7 +880,7 @@
      "kind": "game",
      "name": "Bandai Super Vision 8000",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/super-vision-8000",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/super-vision-8000",
      "paths": [
       "consoles/super-vision-8000/Super Vision 8000 Benchmark.bin",
       "consoles/super-vision-8000/README.md"
@@ -893,7 +893,7 @@
      "kind": "game",
      "name": "Casio Loopy",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/casio-loopy",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/casio-loopy",
      "paths": [
       "consoles/casio-loopy/Casio Loopy Benchmark.zip",
       "consoles/casio-loopy/README.md"
@@ -906,7 +906,7 @@
      "kind": "game",
      "name": "Casio PV-1000",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pv-1000",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/pv-1000",
      "paths": [
       "consoles/pv-1000/Casio PV-1000 Benchmark.bin",
       "consoles/pv-1000/README.md"
@@ -919,7 +919,7 @@
      "kind": "game",
      "name": "Channel F",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/channelf",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/channelf",
      "paths": [
       "consoles/channelf/Channel F Benchmark.chf",
       "consoles/channelf/README.md"
@@ -932,7 +932,7 @@
      "kind": "game",
      "name": "ColecoVision",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/colecovision",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/colecovision",
      "paths": [
       "consoles/colecovision/ColecoVision Benchmark.col",
       "consoles/colecovision/README.md"
@@ -945,7 +945,7 @@
      "kind": "game",
      "name": "CreatiVision",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/creativision",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/creativision",
      "paths": [
       "consoles/creativision/CreatiVision Benchmark.rom",
       "consoles/creativision/README.md",
@@ -960,7 +960,7 @@
      "kind": "game",
      "name": "Entex Adventure Vision",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/adventure-vision",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/adventure-vision",
      "paths": [
       "consoles/adventure-vision/Adventure Vision Benchmark.zip",
       "consoles/adventure-vision/README.md"
@@ -973,7 +973,7 @@
      "kind": "game",
      "name": "Epoch Cassette Vision",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/cassette-vision",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/cassette-vision",
      "paths": [
       "consoles/cassette-vision/Cassette Vision Benchmark.zip",
       "consoles/cassette-vision/README.md"
@@ -986,7 +986,7 @@
      "kind": "game",
      "name": "Epoch Super Cassette Vision",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/super-cassette-vision",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/super-cassette-vision",
      "paths": [
       "consoles/super-cassette-vision/Super Cassette Vision Benchmark.zip",
       "consoles/super-cassette-vision/README.md"
@@ -999,7 +999,7 @@
      "kind": "game",
      "name": "GameTank",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/gametank",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/gametank",
      "paths": [
       "consoles/gametank/GameTank Benchmark.gtr",
       "consoles/gametank/README.md"
@@ -1012,7 +1012,7 @@
      "kind": "game",
      "name": "Intellivision",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/intellivision",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/intellivision",
      "paths": [
       "consoles/intellivision/Intellivision Benchmark.int",
       "consoles/intellivision/README.md"
@@ -1025,7 +1025,7 @@
      "kind": "game",
      "name": "Interton VC 4000",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/vc4000",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/vc4000",
      "paths": [
       "consoles/vc4000/Interton VC 4000 Benchmark.bin",
       "consoles/vc4000/README.md"
@@ -1038,7 +1038,7 @@
      "kind": "game",
      "name": "LeapFrog ClickStart",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/clickstart",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/clickstart",
      "paths": [
       "consoles/clickstart/ClickStart Benchmark.zip",
       "consoles/clickstart/README.md"
@@ -1051,7 +1051,7 @@
      "kind": "game",
      "name": "LJN VideoArt",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/videoart",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/videoart",
      "paths": [
       "consoles/videoart/VideoArt Benchmark.zip",
       "consoles/videoart/README.md"
@@ -1064,7 +1064,7 @@
      "kind": "game",
      "name": "Mattel HyperScan",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/hyperscan",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/hyperscan",
      "paths": [
       "consoles/hyperscan/HyperScan Benchmark.bin",
       "consoles/hyperscan/README.md"
@@ -1077,7 +1077,7 @@
      "kind": "game",
      "name": "My Vision",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/my-vision",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/my-vision",
      "paths": [
       "consoles/my-vision/My Vision Benchmark.bin",
       "consoles/my-vision/README.md"
@@ -1090,7 +1090,7 @@
      "kind": "game",
      "name": "Odyssey 2 / Videopac",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/odyssey2",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/odyssey2",
      "paths": [
       "consoles/odyssey2/Odyssey 2 Benchmark.bin",
       "consoles/odyssey2/README.md"
@@ -1103,7 +1103,7 @@
      "kind": "game",
      "name": "Philips Videopac+ G7400",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/videopac-plus",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/videopac-plus",
      "paths": [
       "consoles/videopac-plus/Videopac+ G7400 Benchmark.zip",
       "consoles/videopac-plus/README.md"
@@ -1116,7 +1116,7 @@
      "kind": "game",
      "name": "RCA Studio II",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/studio2",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/studio2",
      "paths": [
       "consoles/studio2/Studio II Benchmark.zip",
       "consoles/studio2/README.md"
@@ -1129,7 +1129,7 @@
      "kind": "game",
      "name": "Roku",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/roku",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/roku",
      "paths": [
       "consoles/roku/Roku Benchmark.zip",
       "consoles/roku/README.md"
@@ -1142,7 +1142,7 @@
      "kind": "game",
      "name": "Super A'can",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/super-acan",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/super-acan",
      "paths": [
       "consoles/super-acan/Super Acan Benchmark.zip",
       "consoles/super-acan/README.md"
@@ -1155,7 +1155,7 @@
      "kind": "game",
      "name": "TV Boy",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/tv-boy",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/tv-boy",
      "paths": [
       "consoles/tv-boy/tvboyn.zip",
       "consoles/tv-boy/README.md"
@@ -1168,7 +1168,7 @@
      "kind": "game",
      "name": "Unisonic Champion 2711",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/champion-2711",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/champion-2711",
      "paths": [
       "consoles/champion-2711/Champion 2711 Benchmark.zip",
       "consoles/champion-2711/README.md"
@@ -1181,7 +1181,7 @@
      "kind": "game",
      "name": "Uzebox",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/uzebox",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/uzebox",
      "paths": [
       "consoles/uzebox/Uzebox Benchmark.zip",
       "consoles/uzebox/README.md",
@@ -1195,7 +1195,7 @@
      "kind": "game",
      "name": "Vectrex",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/vectrex",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/vectrex",
      "paths": [
       "consoles/vectrex/Vectrex Benchmark.vec",
       "consoles/vectrex/README.md"
@@ -1208,7 +1208,7 @@
      "kind": "game",
      "name": "VideoBrain Family Computer",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/videobrain",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/videobrain",
      "paths": [
       "consoles/videobrain/VideoBrain Benchmark.zip",
       "consoles/videobrain/README.md"
@@ -1221,7 +1221,7 @@
      "kind": "game",
      "name": "VTech Socrates",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/socrates",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/socrates",
      "paths": [
       "consoles/socrates/Socrates Benchmark.zip",
       "consoles/socrates/README.md"
@@ -1234,7 +1234,7 @@
      "kind": "game",
      "name": "VTech V.Smile",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/v-smile",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/v-smile",
      "paths": [
       "consoles/v-smile/V.Smile Benchmark.zip",
       "consoles/v-smile/README.md"
@@ -1247,7 +1247,7 @@
      "kind": "game",
      "name": "XaviXPORT",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/xavixport",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/xavixport",
      "paths": [
       "consoles/xavixport/xavtenni.zip",
       "consoles/xavixport/README.md"
@@ -1260,7 +1260,7 @@
      "kind": "game",
      "name": "Zeebo",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/zeebo",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/zeebo",
      "paths": [
       "consoles/zeebo/Zeebo Benchmark.zip",
       "consoles/zeebo/README.md",
@@ -1280,7 +1280,7 @@
      "kind": "game",
      "name": "Game & Watch (gw-libretro)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/game-and-watch",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/game-and-watch",
      "paths": [
       "handhelds/game-and-watch/Game and Watch Benchmark.mgw",
       "handhelds/game-and-watch/README.md"
@@ -1293,7 +1293,7 @@
      "kind": "game",
      "name": "Game Boy",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gb",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gb",
      "paths": [
       "handhelds/gb/Game Boy Benchmark.gb",
       "handhelds/gb/README.md"
@@ -1306,7 +1306,7 @@
      "kind": "game",
      "name": "Game Boy Color",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gbc",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gbc",
      "paths": [
       "handhelds/gbc/Game Boy Color Benchmark.gbc",
       "handhelds/gbc/README.md"
@@ -1319,7 +1319,7 @@
      "kind": "game",
      "name": "Game Boy Advance",
      "detail": "Tested on PC, RG35XX SP (version 2)",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gba",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gba",
      "paths": [
       "handhelds/gba/GBA Benchmark.gba",
       "handhelds/gba/README.md"
@@ -1332,7 +1332,7 @@
      "kind": "game",
      "name": "Nintendo DS",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/nds",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/nds",
      "paths": [
       "handhelds/nds/DS Benchmark.nds",
       "handhelds/nds/README.md"
@@ -1345,7 +1345,7 @@
      "kind": "game",
      "name": "Nintendo DSi",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/nintendo-dsi",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/nintendo-dsi",
      "paths": [
       "handhelds/nintendo-dsi/DSi Benchmark.zip",
       "handhelds/nintendo-dsi/README.md"
@@ -1358,7 +1358,7 @@
      "kind": "game",
      "name": "Nintendo 3DS",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/3ds",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/3ds",
      "paths": [
       "handhelds/3ds/3DS Benchmark.3dsx",
       "handhelds/3ds/README.md",
@@ -1372,7 +1372,7 @@
      "kind": "game",
      "name": "New Nintendo 3DS",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/new-3ds",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/new-3ds",
      "paths": [
       "handhelds/new-3ds/New 3DS Benchmark.3dsx",
       "handhelds/new-3ds/README.md",
@@ -1386,7 +1386,7 @@
      "kind": "game",
      "name": "Virtual Boy",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/virtual-boy",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/virtual-boy",
      "paths": [
       "handhelds/virtual-boy/Virtual Boy Benchmark.vb",
       "handhelds/virtual-boy/README.md"
@@ -1399,7 +1399,7 @@
      "kind": "game",
      "name": "Pokemon mini",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pokemon-mini",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/pokemon-mini",
      "paths": [
       "handhelds/pokemon-mini/Pokemon mini Benchmark.min",
       "handhelds/pokemon-mini/README.md"
@@ -1412,7 +1412,7 @@
      "kind": "game",
      "name": "PSP",
      "detail": "Tested on PC, RG35XX SP (version 2)",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/psp",
      "paths": [
       "handhelds/psp/PSP Benchmark.iso",
       "handhelds/psp/README.md"
@@ -1425,7 +1425,7 @@
      "kind": "game",
      "name": "PS Vita",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/vita",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/vita",
      "paths": [
       "handhelds/vita/PS Vita Benchmark.vpk",
       "handhelds/vita/README.md",
@@ -1440,7 +1440,7 @@
      "kind": "game",
      "name": "PocketStation",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pocketstation",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/pocketstation",
      "paths": [
       "handhelds/pocketstation/PocketStation Benchmark.zip",
       "handhelds/pocketstation/README.md"
@@ -1453,7 +1453,7 @@
      "kind": "game",
      "name": "Game Gear",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gg",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gg",
      "paths": [
       "handhelds/gg/Game Gear Benchmark.gg",
       "handhelds/gg/README.md"
@@ -1466,7 +1466,7 @@
      "kind": "game",
      "name": "Dreamcast VMU",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dreamcast-vmu",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/dreamcast-vmu",
      "paths": [
       "handhelds/dreamcast-vmu/VMU Benchmark.vms",
       "handhelds/dreamcast-vmu/README.md"
@@ -1479,7 +1479,7 @@
      "kind": "game",
      "name": "Neo Geo Pocket",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/neo-geo-pocket",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/neo-geo-pocket",
      "paths": [
       "handhelds/neo-geo-pocket/Neo Geo Pocket Benchmark.ngp",
       "handhelds/neo-geo-pocket/README.md"
@@ -1492,7 +1492,7 @@
      "kind": "game",
      "name": "Neo Geo Pocket Color",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/neo-geo-pocket-color",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/neo-geo-pocket-color",
      "paths": [
       "handhelds/neo-geo-pocket-color/Neo Geo Pocket Color Benchmark.ngc",
       "handhelds/neo-geo-pocket-color/README.md"
@@ -1505,7 +1505,7 @@
      "kind": "game",
      "name": "WonderSwan",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/wonderswan",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/wonderswan",
      "paths": [
       "handhelds/wonderswan/WonderSwan Benchmark.ws",
       "handhelds/wonderswan/README.md"
@@ -1518,7 +1518,7 @@
      "kind": "game",
      "name": "WonderSwan Color",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/wonderswan-color",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/wonderswan-color",
      "paths": [
       "handhelds/wonderswan-color/WonderSwan Color Benchmark.wsc",
       "handhelds/wonderswan-color/README.md"
@@ -1531,7 +1531,7 @@
      "kind": "game",
      "name": "Tamagotchi (1996)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/tamagotchi",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/tamagotchi",
      "paths": [
       "handhelds/tamagotchi/Tamagotchi Benchmark.b",
       "handhelds/tamagotchi/README.md"
@@ -1544,7 +1544,7 @@
      "kind": "game",
      "name": "Atari Lynx",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/atari-lynx",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/atari-lynx",
      "paths": [
       "handhelds/atari-lynx/Atari Lynx Benchmark.lnx",
       "handhelds/atari-lynx/README.md"
@@ -1557,7 +1557,7 @@
      "kind": "game",
      "name": "Android phones, tablets and TV boxes",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/android",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/android",
      "paths": [
       "handhelds/android/android-benchmark.apk",
       "handhelds/android/README.md"
@@ -1570,7 +1570,7 @@
      "kind": "game",
      "name": "iPhone and iPod touch",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/iphone",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/iphone",
      "paths": [
       "handhelds/iphone/iPhone Benchmark.ipa",
       "handhelds/iphone/README.md"
@@ -1583,7 +1583,7 @@
      "kind": "game",
      "name": "iPod (2004)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/ipod",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/ipod",
      "paths": [
       "handhelds/ipod/ipod-benchmark.bin",
       "handhelds/ipod/README.md",
@@ -1597,7 +1597,7 @@
      "kind": "game",
      "name": "Phones with Java (J2ME)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/java-phone",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/java-phone",
      "paths": [
       "handhelds/java-phone/Java Phone Benchmark.jar",
       "handhelds/java-phone/Java Phone Benchmark.jad",
@@ -1611,7 +1611,7 @@
      "kind": "game",
      "name": "Japanese i-mode phones (DoJa)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/doja",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/doja",
      "paths": [
       "handhelds/doja/DoJa Benchmark.zip",
       "handhelds/doja/README.md"
@@ -1624,7 +1624,7 @@
      "kind": "game",
      "name": "Phones with Qualcomm BREW",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/brew",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/brew",
      "paths": [
       "handhelds/brew/brew-benchmark.zip",
       "handhelds/brew/README.md",
@@ -1638,7 +1638,7 @@
      "kind": "game",
      "name": "European phones (ExEn)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/exen",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/exen",
      "paths": [
       "handhelds/exen/exen-benchmark.exn",
       "handhelds/exen/README.md"
@@ -1651,7 +1651,7 @@
      "kind": "game",
      "name": "Phones with Mophun",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/mophun",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/mophun",
      "paths": [
       "handhelds/mophun/load.mpn",
       "handhelds/mophun/README.md"
@@ -1664,7 +1664,7 @@
      "kind": "game",
      "name": "Korean phones (GNEX)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gnex",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gnex",
      "paths": [
       "handhelds/gnex/gnex-benchmark.sgs",
       "handhelds/gnex/README.md"
@@ -1677,7 +1677,7 @@
      "kind": "game",
      "name": "Korean phones (GVM)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gvm",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gvm",
      "paths": [
       "handhelds/gvm/gvm-benchmark.sgs",
       "handhelds/gvm/README.md"
@@ -1690,7 +1690,7 @@
      "kind": "game",
      "name": "Korean phones (SK-VM)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/skvm",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/skvm",
      "paths": [
       "handhelds/skvm/Korean Phone Benchmark.jar",
       "handhelds/skvm/README.md"
@@ -1703,7 +1703,7 @@
      "kind": "game",
      "name": "Korean phones (WIPI)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/wipi",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/wipi",
      "paths": [
       "handhelds/wipi/wipi-benchmark.zip",
       "handhelds/wipi/README.md",
@@ -1717,7 +1717,7 @@
      "kind": "game",
      "name": "Simple phones (MediaTek MRE)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/mre",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/mre",
      "paths": [
       "handhelds/mre/mre-phone-benchmark.vxp",
       "handhelds/mre/README.md"
@@ -1730,7 +1730,7 @@
      "kind": "game",
      "name": "Apple Newton",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/newton",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/newton",
      "paths": [
       "handhelds/newton/Apple Newton Benchmark.zip",
       "handhelds/newton/README.md"
@@ -1743,7 +1743,7 @@
      "kind": "game",
      "name": "Palm",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/palm",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/palm",
      "paths": [
       "handhelds/palm/Palm Benchmark.prc",
       "handhelds/palm/README.md"
@@ -1756,7 +1756,7 @@
      "kind": "game",
      "name": "Pocket PC (Windows Mobile)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pocket-pc",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/pocket-pc",
      "paths": [
       "handhelds/pocket-pc/pocket-pc-benchmark.bin",
       "handhelds/pocket-pc/README.md",
@@ -1770,7 +1770,7 @@
      "kind": "game",
      "name": "Sharp Zaurus",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/zaurus",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/zaurus",
      "paths": [
       "handhelds/zaurus/zsl5600.zip",
       "handhelds/zaurus/README.md",
@@ -1784,7 +1784,7 @@
      "kind": "game",
      "name": "Pebble (watch)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pebble",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/pebble",
      "paths": [
       "handhelds/pebble/pebble-benchmark.bin",
       "handhelds/pebble/README.md",
@@ -1798,7 +1798,7 @@
      "kind": "game",
      "name": "TI-83 Plus calculator",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/ti-83-plus",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/ti-83-plus",
      "paths": [
       "handhelds/ti-83-plus/ti83p.zip",
       "handhelds/ti-83-plus/README.md"
@@ -1811,7 +1811,7 @@
      "kind": "game",
      "name": "TI-85 calculator",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/ti-85",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/ti-85",
      "paths": [
       "handhelds/ti-85/TI-85 Benchmark.zip",
       "handhelds/ti-85/README.md"
@@ -1824,7 +1824,7 @@
      "kind": "game",
      "name": "TI-89 calculator",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/ti-89",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/ti-89",
      "paths": [
       "handhelds/ti-89/ti89.zip",
       "handhelds/ti-89/README.md"
@@ -1837,7 +1837,7 @@
      "kind": "game",
      "name": "HP 48 calculator",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/hp48",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/hp48",
      "paths": [
       "handhelds/hp48/hp48gx.zip",
       "handhelds/hp48/README.md"
@@ -1850,7 +1850,7 @@
      "kind": "game",
      "name": "Casio CFX-9850G calculator",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/casio-cfx9850",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/casio-cfx9850",
      "paths": [
       "handhelds/casio-cfx9850/cfx9850.zip",
       "handhelds/casio-cfx9850/README.md"
@@ -1863,7 +1863,7 @@
      "kind": "game",
      "name": "Sharp PC-1500 pocket computer",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/sharp-pc1500",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/sharp-pc1500",
      "paths": [
       "handhelds/sharp-pc1500/pc1500.zip",
       "handhelds/sharp-pc1500/README.md"
@@ -1876,7 +1876,7 @@
      "kind": "game",
      "name": "Arduboy",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/arduboy",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/arduboy",
      "paths": [
       "handhelds/arduboy/Arduboy Benchmark.zip",
       "handhelds/arduboy/README.md",
@@ -1890,7 +1890,7 @@
      "kind": "game",
      "name": "Bit Corporation Gamate",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gamate",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gamate",
      "paths": [
       "handhelds/gamate/Gamate Benchmark.zip",
       "handhelds/gamate/README.md"
@@ -1903,7 +1903,7 @@
      "kind": "game",
      "name": "Dingoo A320",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dingoo-a320",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/dingoo-a320",
      "paths": [
       "handhelds/dingoo-a320/Dingoo A320 Benchmark.app",
       "handhelds/dingoo-a320/README.md"
@@ -1916,7 +1916,7 @@
      "kind": "game",
      "name": "Epoch Game Pocket Computer",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/game-pocket",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/game-pocket",
      "paths": [
       "handhelds/game-pocket/Game Pocket Benchmark.zip",
       "handhelds/game-pocket/README.md"
@@ -1929,7 +1929,7 @@
      "kind": "game",
      "name": "Game.com",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/game-com",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/game-com",
      "paths": [
       "handhelds/game-com/Game.com Benchmark.zip",
       "handhelds/game-com/README.md"
@@ -1942,7 +1942,7 @@
      "kind": "game",
      "name": "GamePark GP32",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gamepark-gp32",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gamepark-gp32",
      "paths": [
       "handhelds/gamepark-gp32/gp32.zip",
       "handhelds/gamepark-gp32/README.md",
@@ -1956,7 +1956,7 @@
      "kind": "game",
      "name": "Mega Duck",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/mega-duck",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/mega-duck",
      "paths": [
       "handhelds/mega-duck/Mega Duck Benchmark.bin",
       "handhelds/mega-duck/README.md"
@@ -1969,7 +1969,7 @@
      "kind": "game",
      "name": "Milton Bradley Microvision",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/microvision",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/microvision",
      "paths": [
       "handhelds/microvision/Microvision Benchmark.bin",
       "handhelds/microvision/README.md"
@@ -1982,7 +1982,7 @@
      "kind": "game",
      "name": "P/ECE",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/p-ece",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/p-ece",
      "paths": [
       "handhelds/p-ece/P-ECE Benchmark.pfi",
       "handhelds/p-ece/README.md"
@@ -1995,7 +1995,7 @@
      "kind": "game",
      "name": "Playdate",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/playdate",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/playdate",
      "paths": [
       "handhelds/playdate/playdate-benchmark.pdx.zip",
       "handhelds/playdate/README.md",
@@ -2009,7 +2009,7 @@
      "kind": "game",
      "name": "Pokitto",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pokitto",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/pokitto",
      "paths": [
       "handhelds/pokitto/pokitto-benchmark.bin",
       "handhelds/pokitto/README.md",
@@ -2023,7 +2023,7 @@
      "kind": "game",
      "name": "Sunplus SPMP8000",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/spmp8000",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/spmp8000",
      "paths": [
       "handhelds/spmp8000/SPMP8000 Benchmark.bin",
       "handhelds/spmp8000/README.md"
@@ -2036,7 +2036,7 @@
      "kind": "game",
      "name": "Supervision",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/supervision",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/supervision",
      "paths": [
       "handhelds/supervision/Supervision Benchmark.sv",
       "handhelds/supervision/README.md"
@@ -2049,7 +2049,7 @@
      "kind": "game",
      "name": "TimeTop GameKing",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gameking",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gameking",
      "paths": [
       "handhelds/gameking/GameKing Benchmark.zip",
       "handhelds/gameking/README.md"
@@ -2068,7 +2068,7 @@
      "kind": "game",
      "name": "Commodore PET",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pet",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pet",
      "paths": [
       "computers/pet/Commodore PET Benchmark.prg",
       "computers/pet/README.md",
@@ -2082,7 +2082,7 @@
      "kind": "game",
      "name": "Commodore VIC-20",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/vic20",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/vic20",
      "paths": [
       "computers/vic20/Commodore VIC-20 Benchmark (35k).prg",
       "computers/vic20/README.md",
@@ -2096,7 +2096,7 @@
      "kind": "game",
      "name": "Commodore 128",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/c64-c128",
      "paths": [
       "computers/c64-c128/C128 Benchmark.prg",
       "computers/c64-c128/README.md",
@@ -2110,7 +2110,7 @@
      "kind": "game",
      "name": "Commodore 64",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/c64-c128",
      "paths": [
       "computers/c64-c128/C64 Benchmark.prg",
       "computers/c64-c128/README.md",
@@ -2124,7 +2124,7 @@
      "kind": "game",
      "name": "Commodore 64 with SuperCPU",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-supercpu",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/c64-supercpu",
      "paths": [
       "computers/c64-supercpu/SuperCPU Benchmark.prg",
       "computers/c64-supercpu/README.md",
@@ -2138,7 +2138,7 @@
      "kind": "game",
      "name": "Commodore Plus/4",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/plus4",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/plus4",
      "paths": [
       "computers/plus4/Commodore Plus4 Benchmark.prg",
       "computers/plus4/README.md",
@@ -2152,7 +2152,7 @@
      "kind": "game",
      "name": "Commodore 65",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c65",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/c65",
      "paths": [
       "computers/c65/C65 Benchmark.prg",
       "computers/c65/README.md",
@@ -2166,7 +2166,7 @@
      "kind": "game",
      "name": "Commander X16",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/x16",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/x16",
      "paths": [
       "computers/x16/X16 Benchmark.prg",
       "computers/x16/README.md",
@@ -2180,7 +2180,7 @@
      "kind": "game",
      "name": "Commodore Amiga",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/amiga",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/amiga",
      "paths": [
       "computers/amiga/Amiga Benchmark.adf",
       "computers/amiga/README.md"
@@ -2193,7 +2193,7 @@
      "kind": "game",
      "name": "Amiga with a 68060",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/amiga-68060",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/amiga-68060",
      "paths": [
       "computers/amiga-68060/Amiga 68060 Benchmark.adf",
       "computers/amiga-68060/README.md"
@@ -2206,7 +2206,7 @@
      "kind": "game",
      "name": "AmigaOne (PowerPC)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/amiga-powerpc",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/amiga-powerpc",
      "paths": [
       "computers/amiga-powerpc/Amiga PowerPC Benchmark.elf",
       "computers/amiga-powerpc/README.md"
@@ -2219,7 +2219,7 @@
      "kind": "game",
      "name": "DOS (PC)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/dos",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/dos",
      "paths": [
       "computers/dos/DOSBENCH.COM",
       "computers/dos/README.md"
@@ -2232,7 +2232,7 @@
      "kind": "game",
      "name": "PC with a 3D card (Windows, DOS)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/windows-pc-3d",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/windows-pc-3d",
      "paths": [
       "computers/windows-pc-3d/PC3D.EXE",
       "computers/windows-pc-3d/README.md"
@@ -2245,7 +2245,7 @@
      "kind": "game",
      "name": "Apple I",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/apple1",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/apple1",
      "paths": [
       "computers/apple1/Apple I Benchmark.snp",
       "computers/apple1/README.md",
@@ -2260,7 +2260,7 @@
      "kind": "game",
      "name": "Apple II",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/apple2",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/apple2",
      "paths": [
       "computers/apple2/Apple II Benchmark.do",
       "computers/apple2/README.md",
@@ -2274,7 +2274,7 @@
      "kind": "game",
      "name": "Apple IIGS",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/iigs",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/iigs",
      "paths": [
       "computers/iigs/Apple IIGS Benchmark.po",
       "computers/iigs/README.md",
@@ -2288,7 +2288,7 @@
      "kind": "game",
      "name": "Apple III",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/apple3",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/apple3",
      "paths": [
       "computers/apple3/Apple III Benchmark.po",
       "computers/apple3/README.md",
@@ -2302,7 +2302,7 @@
      "kind": "game",
      "name": "Apple Lisa",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/lisa",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/lisa",
      "paths": [
       "computers/lisa/Apple Lisa Benchmark.dc42",
       "computers/lisa/README.md"
@@ -2315,7 +2315,7 @@
      "kind": "game",
      "name": "Apple Macintosh",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/macintosh",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/macintosh",
      "paths": [
       "computers/macintosh/Macintosh Benchmark.dsk",
       "computers/macintosh/README.md"
@@ -2328,7 +2328,7 @@
      "kind": "game",
      "name": "Power Macintosh",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/power-macintosh",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/power-macintosh",
      "paths": [
       "computers/power-macintosh/Power Macintosh Benchmark.iso",
       "computers/power-macintosh/README.md"
@@ -2341,7 +2341,7 @@
      "kind": "game",
      "name": "NeXT Computer, NeXTcube, NeXTstation",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/nextcube",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/nextcube",
      "paths": [
       "computers/nextcube/NeXT Benchmark.img",
       "computers/nextcube/README.md"
@@ -2354,7 +2354,7 @@
      "kind": "game",
      "name": "Atari 800 / XL / XE",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/atari800",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/atari800",
      "paths": [
       "computers/atari800/Atari 800 Benchmark.xex",
       "computers/atari800/README.md"
@@ -2367,7 +2367,7 @@
      "kind": "game",
      "name": "Atari ST",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/atarist",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/atarist",
      "paths": [
       "computers/atarist/Atari ST Benchmark.st",
       "computers/atarist/README.md"
@@ -2380,7 +2380,7 @@
      "kind": "game",
      "name": "Science of Cambridge MK14",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mk14",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/mk14",
      "paths": [
       "computers/mk14/MK14 Benchmark.zip",
       "computers/mk14/README.md"
@@ -2393,7 +2393,7 @@
      "kind": "game",
      "name": "Sinclair ZX80",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/zx80",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/zx80",
      "paths": [
       "computers/zx80/ZX80 Benchmark.o",
       "computers/zx80/README.md",
@@ -2407,7 +2407,7 @@
      "kind": "game",
      "name": "ZX81",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/zx81",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/zx81",
      "paths": [
       "computers/zx81/ZX81 Benchmark.p",
       "computers/zx81/README.md"
@@ -2420,7 +2420,7 @@
      "kind": "game",
      "name": "ZX Spectrum",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/spectrum",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/spectrum",
      "paths": [
       "computers/spectrum/ZX Spectrum Benchmark.tap",
       "computers/spectrum/README.md"
@@ -2433,7 +2433,7 @@
      "kind": "game",
      "name": "Sinclair QL",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ql",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/ql",
      "paths": [
       "computers/ql/Sinclair QL Benchmark.rom",
       "computers/ql/README.md",
@@ -2447,7 +2447,7 @@
      "kind": "game",
      "name": "ZX Spectrum Next",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/next",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/next",
      "paths": [
       "computers/next/Spectrum Next Benchmark.nex",
       "computers/next/README.md"
@@ -2460,7 +2460,7 @@
      "kind": "game",
      "name": "Timex Sinclair 2068",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ts2068",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/ts2068",
      "paths": [
       "computers/ts2068/Timex Sinclair 2068 Benchmark.dck",
       "computers/ts2068/README.md"
@@ -2473,7 +2473,7 @@
      "kind": "game",
      "name": "SAM Coupé",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/sam",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/sam",
      "paths": [
       "computers/sam/SAM Coupe Benchmark.mgt",
       "computers/sam/README.md"
@@ -2486,7 +2486,7 @@
      "kind": "game",
      "name": "Acorn Atom",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/atom",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/atom",
      "paths": [
       "computers/atom/Acorn Atom Benchmark.atm",
       "computers/atom/README.md",
@@ -2500,7 +2500,7 @@
      "kind": "game",
      "name": "Acorn Electron",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/electron",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/electron",
      "paths": [
       "computers/electron/Acorn Electron Benchmark.rom",
       "computers/electron/README.md",
@@ -2514,7 +2514,7 @@
      "kind": "game",
      "name": "BBC Micro",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bbc",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/bbc",
      "paths": [
       "computers/bbc/BBC Micro Benchmark.ssd",
       "computers/bbc/README.md",
@@ -2528,7 +2528,7 @@
      "kind": "game",
      "name": "Acorn Archimedes",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/archimedes",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/archimedes",
      "paths": [
       "computers/archimedes/Archimedes Benchmark.adf",
       "computers/archimedes/Benchmark,ff8",
@@ -2542,7 +2542,7 @@
      "kind": "game",
      "name": "Amstrad CPC",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/cpc",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/cpc",
      "paths": [
       "computers/cpc/Amstrad CPC Benchmark.dsk",
       "computers/cpc/README.md"
@@ -2555,7 +2555,7 @@
      "kind": "game",
      "name": "Amstrad PCW",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pcw",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pcw",
      "paths": [
       "computers/pcw/Amstrad PCW Benchmark.dsk",
       "computers/pcw/README.md"
@@ -2568,7 +2568,7 @@
      "kind": "game",
      "name": "MSX",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/msx",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/msx",
      "paths": [
       "computers/msx/MSX Benchmark.rom",
       "computers/msx/README.md"
@@ -2581,7 +2581,7 @@
      "kind": "game",
      "name": "MSX turbo R",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/turbor",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/turbor",
      "paths": [
       "computers/turbor/MSX turbo R Benchmark.rom",
       "computers/turbor/README.md"
@@ -2594,7 +2594,7 @@
      "kind": "game",
      "name": "FM Towns",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/fm-towns",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/fm-towns",
      "paths": [
       "computers/fm-towns/FM Towns Benchmark.zip",
       "computers/fm-towns/README.md"
@@ -2607,7 +2607,7 @@
      "kind": "game",
      "name": "Fujitsu FM-7",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/fm7",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/fm7",
      "paths": [
       "computers/fm7/Fujitsu FM-7 Benchmark.d77",
       "computers/fm7/README.md"
@@ -2620,7 +2620,7 @@
      "kind": "game",
      "name": "NEC PC-6001",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pc6001",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pc6001",
      "paths": [
       "computers/pc6001/NEC PC-6001 Benchmark.bin",
       "computers/pc6001/README.md"
@@ -2633,7 +2633,7 @@
      "kind": "game",
      "name": "NEC PC-8001",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pc8001",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pc8001",
      "paths": [
       "computers/pc8001/NEC PC-8001 Benchmark.cmt",
       "computers/pc8001/README.md"
@@ -2646,7 +2646,7 @@
      "kind": "game",
      "name": "NEC PC-88",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pc88",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pc88",
      "paths": [
       "computers/pc88/PC-88 Benchmark.d88",
       "computers/pc88/README.md"
@@ -2659,7 +2659,7 @@
      "kind": "game",
      "name": "NEC PC-88 VA",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pc88va",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pc88va",
      "paths": [
       "computers/pc88va/PC-88 VA Benchmark.zip",
       "computers/pc88va/README.md"
@@ -2672,7 +2672,7 @@
      "kind": "game",
      "name": "NEC PC-98",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pc98",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pc98",
      "paths": [
       "computers/pc98/PC-98 Benchmark.hdm",
       "computers/pc98/README.md"
@@ -2685,7 +2685,7 @@
      "kind": "game",
      "name": "NEC PC-9821",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pc9821",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pc9821",
      "paths": [
       "computers/pc9821/PC-9821 Benchmark.hdm",
       "computers/pc9821/README.md"
@@ -2698,7 +2698,7 @@
      "kind": "game",
      "name": "NEC TK-80",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/tk80",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/tk80",
      "paths": [
       "computers/tk80/NEC TK-80 Benchmark.bin",
       "computers/tk80/README.md",
@@ -2712,7 +2712,7 @@
      "kind": "game",
      "name": "Sharp MZ-80K",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz80k",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/mz80k",
      "paths": [
       "computers/mz80k/Sharp MZ-80K Benchmark.mzf",
       "computers/mz80k/README.md"
@@ -2725,7 +2725,7 @@
      "kind": "game",
      "name": "Sharp MZ-700",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz700",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/mz700",
      "paths": [
       "computers/mz700/Sharp MZ-700 Benchmark.mzf",
       "computers/mz700/README.md"
@@ -2738,7 +2738,7 @@
      "kind": "game",
      "name": "Sharp MZ-2000, MZ-2200, MZ-80B",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz2000",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/mz2000",
      "paths": [
       "computers/mz2000/MZ-2000 Benchmark.d88",
       "computers/mz2000/README.md"
@@ -2751,7 +2751,7 @@
      "kind": "game",
      "name": "Sharp MZ-2500",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz2500",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/mz2500",
      "paths": [
       "computers/mz2500/MZ-2500 Benchmark.d88",
       "computers/mz2500/README.md"
@@ -2764,7 +2764,7 @@
      "kind": "game",
      "name": "Sharp X1",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/x1",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/x1",
      "paths": [
       "computers/x1/Sharp X1 Benchmark.2d",
       "computers/x1/README.md"
@@ -2777,7 +2777,7 @@
      "kind": "game",
      "name": "Sharp X68000",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/x68000",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/x68000",
      "paths": [
       "computers/x68000/X68000 Benchmark.xdf",
       "computers/x68000/README.md"
@@ -2790,7 +2790,7 @@
      "kind": "game",
      "name": "Sony SMC-777",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/smc777",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/smc777",
      "paths": [
       "computers/smc777/SMCBENCH.COM",
       "computers/smc777/README.md"
@@ -2803,7 +2803,7 @@
      "kind": "game",
      "name": "Sord M5",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/m5",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/m5",
      "paths": [
       "computers/m5/Sord M5 Benchmark.bin",
       "computers/m5/README.md"
@@ -2816,7 +2816,7 @@
      "kind": "game",
      "name": "National JR-100",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/jr100",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/jr100",
      "paths": [
       "computers/jr100/JR-100 Benchmark.prg",
       "computers/jr100/README.md"
@@ -2829,7 +2829,7 @@
      "kind": "game",
      "name": "Hitachi Basic Master Jr.",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bmjr",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/bmjr",
      "paths": [
       "computers/bmjr/Basic Master Jr Benchmark.mot",
       "computers/bmjr/README.md",
@@ -2843,7 +2843,7 @@
      "kind": "game",
      "name": "Hitachi Basic Master Level 3",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bml3",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/bml3",
      "paths": [
       "computers/bml3/Basic Master Level 3 Benchmark.mot",
       "computers/bml3/README.md",
@@ -2857,7 +2857,7 @@
      "kind": "game",
      "name": "Mitsubishi Multi 8",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/multi8",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/multi8",
      "paths": [
       "computers/multi8/Multi 8 Benchmark.bin",
       "computers/multi8/README.md",
@@ -2871,7 +2871,7 @@
      "kind": "game",
      "name": "Toshiba Pasopia",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pasopia",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pasopia",
      "paths": [
       "computers/pasopia/Pasopia Benchmark.bin",
       "computers/pasopia/README.md",
@@ -2885,7 +2885,7 @@
      "kind": "game",
      "name": "Bandai RX-78",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/rx78",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/rx78",
      "paths": [
       "computers/rx78/Bandai RX-78 Benchmark.bin",
       "computers/rx78/README.md"
@@ -2898,7 +2898,7 @@
      "kind": "game",
      "name": "Tomy Tutor",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/tutor",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/tutor",
      "paths": [
       "computers/tutor/Tomy Tutor Benchmark.bin",
       "computers/tutor/README.md"
@@ -2911,7 +2911,7 @@
      "kind": "game",
      "name": "TRS-80",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/trs80",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/trs80",
      "paths": [
       "computers/trs80/TRS-80 Benchmark.cmd",
       "computers/trs80/README.md"
@@ -2924,7 +2924,7 @@
      "kind": "game",
      "name": "Tandy Color Computer",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/coco",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/coco",
      "paths": [
       "computers/coco/Tandy CoCo Benchmark.ccc",
       "computers/coco/README.md"
@@ -2937,7 +2937,7 @@
      "kind": "game",
      "name": "TRS-80 MC-10, Matra Alice",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mc10",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/mc10",
      "paths": [
       "computers/mc10/MC-10 Benchmark.c10",
       "computers/mc10/README.md"
@@ -2950,7 +2950,7 @@
      "kind": "game",
      "name": "TRS-80 Model 100",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/m100",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/m100",
      "paths": [
       "computers/m100/TRS-80 Model 100 Benchmark.co",
       "computers/m100/README.md"
@@ -2963,7 +2963,7 @@
      "kind": "game",
      "name": "TI-99/4A",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ti99",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/ti99",
      "paths": [
       "computers/ti99/TI-99 4A Benchmark.rpk",
       "computers/ti99/README.md",
@@ -2977,7 +2977,7 @@
      "kind": "game",
      "name": "Altair 8800",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/altair",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/altair",
      "paths": [
       "computers/altair/Altair 8800 Benchmark.bin",
       "computers/altair/README.md"
@@ -2990,7 +2990,7 @@
      "kind": "game",
      "name": "Heathkit H8",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/h8",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/h8",
      "paths": [
       "computers/h8/Heathkit H8 Benchmark.bin",
       "computers/h8/README.md",
@@ -3004,7 +3004,7 @@
      "kind": "game",
      "name": "Heathkit H11, PDP-11/03",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/h11",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/h11",
      "paths": [
       "computers/h11/Heathkit H11 Benchmark.zip",
       "computers/h11/README.md"
@@ -3017,7 +3017,7 @@
      "kind": "game",
      "name": "Heathkit H89, Zenith Z-89",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/h89",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/h89",
      "paths": [
       "computers/h89/Heathkit H89 Benchmark.bin",
       "computers/h89/README.md",
@@ -3031,7 +3031,7 @@
      "kind": "game",
      "name": "KIM-1",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/kim1",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/kim1",
      "paths": [
       "computers/kim1/KIM-1 Benchmark.kim",
       "computers/kim1/README.md",
@@ -3046,7 +3046,7 @@
      "kind": "game",
      "name": "RCA COSMAC VIP",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/vip",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/vip",
      "paths": [
       "computers/vip/VIP Benchmark.bin",
       "computers/vip/README.md"
@@ -3059,7 +3059,7 @@
      "kind": "game",
      "name": "SWTPC 6800",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/swtpc",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/swtpc",
      "paths": [
       "computers/swtpc/SWTPC 6800 Benchmark.s19",
       "computers/swtpc/README.md",
@@ -3073,7 +3073,7 @@
      "kind": "game",
      "name": "PolyMorphic Poly-88",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/poly88",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/poly88",
      "paths": [
       "computers/poly88/Poly-88 Benchmark.img",
       "computers/poly88/README.md"
@@ -3086,7 +3086,7 @@
      "kind": "game",
      "name": "Sol-20",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/sol20",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/sol20",
      "paths": [
       "computers/sol20/Sol-20 Benchmark.bin",
       "computers/sol20/README.md",
@@ -3100,7 +3100,7 @@
      "kind": "game",
      "name": "Central Data 2650 (Signetics 2650)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/cd2650",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/cd2650",
      "paths": [
       "computers/cd2650/Signetics 2650 Benchmark.pgm",
       "computers/cd2650/README.md"
@@ -3113,7 +3113,7 @@
      "kind": "game",
      "name": "DEC PDP-1",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pdp1",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pdp1",
      "paths": [
       "computers/pdp1/PDP-1 Benchmark.zip",
       "computers/pdp1/README.md"
@@ -3126,7 +3126,7 @@
      "kind": "game",
      "name": "Xerox Alto",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/alto",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/alto",
      "paths": [
       "computers/alto/Xerox Alto Benchmark.zip",
       "computers/alto/README.md"
@@ -3139,7 +3139,7 @@
      "kind": "game",
      "name": "Ohio Scientific Challenger 1P",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/osi",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/osi",
      "paths": [
       "computers/osi/Challenger 1P Benchmark.bin",
       "computers/osi/README.md",
@@ -3154,7 +3154,7 @@
      "kind": "game",
      "name": "Tangerine Microtan 65",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/microtan",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/microtan",
      "paths": [
       "computers/microtan/Microtan 65 Benchmark.m65",
       "computers/microtan/README.md",
@@ -3168,7 +3168,7 @@
      "kind": "game",
      "name": "Nascom 2",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/nascom",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/nascom",
      "paths": [
       "computers/nascom/Nascom 2 Benchmark.nas",
       "computers/nascom/README.md"
@@ -3181,7 +3181,7 @@
      "kind": "game",
      "name": "Osborne 1",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/osborne",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/osborne",
      "paths": [
       "computers/osborne/OSBENCH.COM",
       "computers/osborne/README.md",
@@ -3195,7 +3195,7 @@
      "kind": "game",
      "name": "Kaypro II",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/kaypro",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/kaypro",
      "paths": [
       "computers/kaypro/KPBENCH.COM",
       "computers/kaypro/README.md"
@@ -3208,7 +3208,7 @@
      "kind": "game",
      "name": "Transam Triton",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/triton",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/triton",
      "paths": [
       "computers/triton/Triton Benchmark.bin",
       "computers/triton/README.md",
@@ -3222,7 +3222,7 @@
      "kind": "game",
      "name": "Camputers Lynx",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/camplynx",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/camplynx",
      "paths": [
       "computers/camplynx/Camputers Lynx 96K Benchmark.tap",
       "computers/camplynx/README.md"
@@ -3235,7 +3235,7 @@
      "kind": "game",
      "name": "Coleco Adam",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/adam",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/adam",
      "paths": [
       "computers/adam/Coleco Adam Benchmark.col",
       "computers/adam/README.md"
@@ -3248,7 +3248,7 @@
      "kind": "game",
      "name": "Compucolor II",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ccii",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/ccii",
      "paths": [
       "computers/ccii/Compucolor II Benchmark.bin",
       "computers/ccii/README.md",
@@ -3262,7 +3262,7 @@
      "kind": "game",
      "name": "DAI Personal Computer",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/dai",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/dai",
      "paths": [
       "computers/dai/DAI Benchmark.bin",
       "computers/dai/README.md",
@@ -3276,7 +3276,7 @@
      "kind": "game",
      "name": "Dragon 64",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/dragon",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/dragon",
      "paths": [
       "computers/dragon/Dragon Benchmark.rom",
       "computers/dragon/README.md"
@@ -3289,7 +3289,7 @@
      "kind": "game",
      "name": "EACA Colour Genie",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/genie",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/genie",
      "paths": [
       "computers/genie/Colour Genie Benchmark.cas",
       "computers/genie/README.md"
@@ -3302,7 +3302,7 @@
      "kind": "game",
      "name": "Elektronika BK-0010",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bk0010",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/bk0010",
      "paths": [
       "computers/bk0010/BK-0010 Benchmark.bin",
       "computers/bk0010/README.md"
@@ -3315,7 +3315,7 @@
      "kind": "game",
      "name": "Enterprise 64/128",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/enterprise",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/enterprise",
      "paths": [
       "computers/enterprise/Enterprise Benchmark.rom",
       "computers/enterprise/README.md"
@@ -3328,7 +3328,7 @@
      "kind": "game",
      "name": "Exelvision EXL 100",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/exl",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/exl",
      "paths": [
       "computers/exl/EXL100 Benchmark.rom",
       "computers/exl/README.md"
@@ -3341,7 +3341,7 @@
      "kind": "game",
      "name": "Exidy Sorcerer",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/sorcerer",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/sorcerer",
      "paths": [
       "computers/sorcerer/Exidy Sorcerer Benchmark.bin",
       "computers/sorcerer/README.md"
@@ -3354,7 +3354,7 @@
      "kind": "game",
      "name": "Galaksija",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/galaksija",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/galaksija",
      "paths": [
       "computers/galaksija/Galaksija Benchmark.gal",
       "computers/galaksija/README.md"
@@ -3367,7 +3367,7 @@
      "kind": "game",
      "name": "Grundy NewBrain",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/newbrain",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/newbrain",
      "paths": [
       "computers/newbrain/NewBrain Benchmark.bin",
       "computers/newbrain/README.md",
@@ -3381,7 +3381,7 @@
      "kind": "game",
      "name": "Hector 2HR, 2HR+, HRX",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/hector",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/hector",
      "paths": [
       "computers/hector/Hector Benchmark.bin",
       "computers/hector/README.md",
@@ -3395,7 +3395,7 @@
      "kind": "game",
      "name": "HP 9845C (HP 9800 family)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/hp9845",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/hp9845",
      "paths": [
       "computers/hp9845/HP 9845C Benchmark.zip",
       "computers/hp9845/README.md"
@@ -3408,7 +3408,7 @@
      "kind": "game",
      "name": "HP-85",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/hp85",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/hp85",
      "paths": [
       "computers/hp85/HP-85 Benchmark.zip",
       "computers/hp85/README.md"
@@ -3421,7 +3421,7 @@
      "kind": "game",
      "name": "Interact Family Computer, Hector 1",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/interact",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/interact",
      "paths": [
       "computers/interact/Interact Benchmark.bin",
       "computers/interact/README.md",
@@ -3435,7 +3435,7 @@
      "kind": "game",
      "name": "Jupiter Ace",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/jupace",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/jupace",
      "paths": [
       "computers/jupace/Jupiter Ace Benchmark.ace",
       "computers/jupace/README.md"
@@ -3448,7 +3448,7 @@
      "kind": "game",
      "name": "Luxor ABC 80",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/abc80",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/abc80",
      "paths": [
       "computers/abc80/ABC 80 Benchmark.bac",
       "computers/abc80/README.md"
@@ -3461,7 +3461,7 @@
      "kind": "game",
      "name": "Matra Alice 32, Alice 90",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/alice90",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/alice90",
      "paths": [
       "computers/alice90/Alice 90 Benchmark.k7",
       "computers/alice90/README.md"
@@ -3474,7 +3474,7 @@
      "kind": "game",
      "name": "Mattel Aquarius",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/aquarius",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/aquarius",
      "paths": [
       "computers/aquarius/Mattel Aquarius Benchmark.bin",
       "computers/aquarius/README.md"
@@ -3487,7 +3487,7 @@
      "kind": "game",
      "name": "Memotech MTX",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mtx",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/mtx",
      "paths": [
       "computers/mtx/Memotech MTX Benchmark.run",
       "computers/mtx/README.md"
@@ -3500,7 +3500,7 @@
      "kind": "game",
      "name": "Meritum I",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/meritum",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/meritum",
      "paths": [
       "computers/meritum/Meritum I Benchmark.cmd",
       "computers/meritum/README.md"
@@ -3513,7 +3513,7 @@
      "kind": "game",
      "name": "Microbee",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mbee",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/mbee",
      "paths": [
       "computers/mbee/Microbee Benchmark.bee",
       "computers/mbee/README.md"
@@ -3526,7 +3526,7 @@
      "kind": "game",
      "name": "Oric",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/oric",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/oric",
      "paths": [
       "computers/oric/Oric Benchmark.tap",
       "computers/oric/README.md",
@@ -3540,7 +3540,7 @@
      "kind": "game",
      "name": "PEL Orao",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/orao",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/orao",
      "paths": [
       "computers/orao/Orao Benchmark.bin",
       "computers/orao/README.md",
@@ -3555,7 +3555,7 @@
      "kind": "game",
      "name": "Philips P2000T",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/p2000t",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/p2000t",
      "paths": [
       "computers/p2000t/Philips P2000T Benchmark.cas",
       "computers/p2000t/README.md",
@@ -3569,7 +3569,7 @@
      "kind": "game",
      "name": "Philips VG 5000",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/vg5000",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/vg5000",
      "paths": [
       "computers/vg5000/VG 5000 Benchmark.bin",
       "computers/vg5000/README.md",
@@ -3583,7 +3583,7 @@
      "kind": "game",
      "name": "PMD 85",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pmd85",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pmd85",
      "paths": [
       "computers/pmd85/PMD 85 Benchmark.ptp",
       "computers/pmd85/README.md"
@@ -3596,7 +3596,7 @@
      "kind": "game",
      "name": "Research Machines 380Z",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/rm380z",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/rm380z",
      "paths": [
       "computers/rm380z/RMBENCH.COM",
       "computers/rm380z/README.md",
@@ -3610,7 +3610,7 @@
      "kind": "game",
      "name": "Samsung SPC-1000",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/spc1000",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/spc1000",
      "paths": [
       "computers/spc1000/SPC-1000 Benchmark.tap",
       "computers/spc1000/README.md",
@@ -3624,7 +3624,7 @@
      "kind": "game",
      "name": "Spectravideo SV-318/328",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/sv328",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/sv328",
      "paths": [
       "computers/sv328/Spectravideo Benchmark.rom",
       "computers/sv328/README.md"
@@ -3637,7 +3637,7 @@
      "kind": "game",
      "name": "Tatung Einstein",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/einstein",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/einstein",
      "paths": [
       "computers/einstein/Einstein Benchmark.com",
       "computers/einstein/README.md"
@@ -3650,7 +3650,7 @@
      "kind": "game",
      "name": "Thomson MO5",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/thomson",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/thomson",
      "paths": [
       "computers/thomson/Thomson MO5 Benchmark.m5",
       "computers/thomson/README.md"
@@ -3663,7 +3663,7 @@
      "kind": "game",
      "name": "Tiki 100, Kontiki 100",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/tiki100",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/tiki100",
      "paths": [
       "computers/tiki100/TIKIBEN.COM",
       "computers/tiki100/README.md",
@@ -3677,7 +3677,7 @@
      "kind": "game",
      "name": "Vector-06C",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/vector06",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/vector06",
      "paths": [
       "computers/vector06/Vector-06C Benchmark.rom",
       "computers/vector06/README.md"
@@ -3690,7 +3690,7 @@
      "kind": "game",
      "name": "Videoton TVC",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/tvc",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/tvc",
      "paths": [
       "computers/tvc/Videoton TVC Benchmark.cas",
       "computers/tvc/README.md"
@@ -3703,7 +3703,7 @@
      "kind": "game",
      "name": "VTech Laser 200/310, VZ200/300",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/vz",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/vz",
      "paths": [
       "computers/vz/VTech Laser Benchmark.vz",
       "computers/vz/README.md"
@@ -3716,7 +3716,7 @@
      "kind": "game",
      "name": "Wang 2200",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/wang2200",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/wang2200",
      "paths": [
       "computers/wang2200/Wang 2200 Benchmark.wvd",
       "computers/wang2200/README.md"
@@ -3735,7 +3735,7 @@
      "kind": "game",
      "name": "Arcade (CPS-1)",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/arcade",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/arcade",
      "paths": [
       "arcade/arcade/Arcade Benchmark.zip",
       "arcade/arcade/README.md"
@@ -3748,7 +3748,7 @@
      "kind": "game",
      "name": "Sega Model 1",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/sega-model-1",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/sega-model-1",
      "paths": [
       "arcade/sega-model-1/Sega Model 1 Benchmark.zip",
       "arcade/sega-model-1/README.md"
@@ -3761,7 +3761,7 @@
      "kind": "game",
      "name": "Sega Model 2",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/sega-model-2",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/sega-model-2",
      "paths": [
       "arcade/sega-model-2/Sega Model 2 Benchmark.zip",
       "arcade/sega-model-2/README.md"
@@ -3774,7 +3774,7 @@
      "kind": "game",
      "name": "Sega Model 3",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/sega-model-3",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/sega-model-3",
      "paths": [
       "arcade/sega-model-3/Sega Model 3 Benchmark.zip",
       "arcade/sega-model-3/README.md"
@@ -3787,7 +3787,7 @@
      "kind": "game",
      "name": "ST-V",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/st-v",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/st-v",
      "paths": [
       "arcade/st-v/ST-V Benchmark.zip",
       "arcade/st-v/README.md"
@@ -3800,7 +3800,7 @@
      "kind": "game",
      "name": "Naomi",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/naomi",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/naomi",
      "paths": [
       "arcade/naomi/Naomi Benchmark.zip",
       "arcade/naomi/README.md"
@@ -3813,7 +3813,7 @@
      "kind": "game",
      "name": "Naomi 2",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/naomi2",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/naomi2",
      "paths": [
       "arcade/naomi2/Naomi 2 Benchmark.zip",
       "arcade/naomi2/README.md"
@@ -3826,7 +3826,7 @@
      "kind": "game",
      "name": "Atomiswave",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/atomiswave",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/atomiswave",
      "paths": [
       "arcade/atomiswave/Atomiswave Benchmark.zip",
       "arcade/atomiswave/README.md"
@@ -3839,7 +3839,7 @@
      "kind": "game",
      "name": "Triforce",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/triforce",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/triforce",
      "paths": [
       "arcade/triforce/Triforce Benchmark.zip",
       "arcade/triforce/LICENSES-LIBRARIES.txt",
@@ -3853,7 +3853,7 @@
      "kind": "game",
      "name": "Sega Lindbergh",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/lindbergh",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/lindbergh",
      "paths": [
       "arcade/lindbergh/Lindbergh Benchmark.zip",
       "arcade/lindbergh/README.md"
@@ -3866,7 +3866,7 @@
      "kind": "game",
      "name": "Namco System 11",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/namco-system-11",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/namco-system-11",
      "paths": [
       "arcade/namco-system-11/Namco System 11 Benchmark.zip",
       "arcade/namco-system-11/README.md"
@@ -3879,7 +3879,7 @@
      "kind": "game",
      "name": "Namco System 12",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/namco-system-12",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/namco-system-12",
      "paths": [
       "arcade/namco-system-12/Namco System 12 Benchmark.zip",
       "arcade/namco-system-12/README.md"
@@ -3892,7 +3892,7 @@
      "kind": "game",
      "name": "Namco System 22",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/namco-system-22",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/namco-system-22",
      "paths": [
       "arcade/namco-system-22/Namco System 22 Benchmark.zip",
       "arcade/namco-system-22/README.md"
@@ -3905,7 +3905,7 @@
      "kind": "game",
      "name": "Namco System 23",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/namco-system-23",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/namco-system-23",
      "paths": [
       "arcade/namco-system-23/Namco System 23 Benchmark.zip",
       "arcade/namco-system-23/README.md"
@@ -3918,7 +3918,7 @@
      "kind": "game",
      "name": "Namco System 246",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/namco-system-246",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/namco-system-246",
      "paths": [
       "arcade/namco-system-246/System 246 Benchmark.zip",
       "arcade/namco-system-246/README.md",
@@ -3933,7 +3933,7 @@
      "kind": "game",
      "name": "Konami Hornet",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/konami-hornet",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/konami-hornet",
      "paths": [
       "arcade/konami-hornet/Konami Hornet Benchmark.zip",
       "arcade/konami-hornet/README.md"
@@ -3946,7 +3946,7 @@
      "kind": "game",
      "name": "Konami Viper",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/konami-viper",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/konami-viper",
      "paths": [
       "arcade/konami-viper/Konami Viper Benchmark.zip",
       "arcade/konami-viper/README.md"
@@ -3959,7 +3959,7 @@
      "kind": "game",
      "name": "Laserdisc games",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/laserdisc",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/laserdisc",
      "paths": [
       "arcade/laserdisc/Laserdisc Benchmark.zip",
       "arcade/laserdisc/README.md"
@@ -3972,7 +3972,7 @@
      "kind": "game",
      "name": "Midway Seattle",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/midway-seattle",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/midway-seattle",
      "paths": [
       "arcade/midway-seattle/Midway Seattle Benchmark.zip",
       "arcade/midway-seattle/README.md"
@@ -3985,7 +3985,7 @@
      "kind": "game",
      "name": "Midway Vegas",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/midway-vegas",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/midway-vegas",
      "paths": [
       "arcade/midway-vegas/Midway Vegas Benchmark.zip",
       "arcade/midway-vegas/README.md"
@@ -4004,7 +4004,7 @@
      "kind": "game",
      "name": "Doom engine",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/doom",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/doom",
      "paths": [
       "engines/doom/Doom Engine Benchmark.wad",
       "engines/doom/README.md"
@@ -4017,7 +4017,7 @@
      "kind": "game",
      "name": "Quake engine",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/quake",
      "paths": [
       "engines/quake/Quake Engine Benchmark.zip",
       "engines/quake/README.md"
@@ -4030,7 +4030,7 @@
      "kind": "game",
      "name": "Quake II engine",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake2",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/quake2",
      "paths": [
       "engines/quake2/Quake II Engine Benchmark.zip",
       "engines/quake2/README.md"
@@ -4043,7 +4043,7 @@
      "kind": "game",
      "name": "Wolfenstein 3D engine",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/wolf3d",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/wolf3d",
      "paths": [
       "engines/wolf3d/Wolf Engine Benchmark.zip",
       "engines/wolf3d/README.md"
@@ -4056,7 +4056,7 @@
      "kind": "game",
      "name": "Cave Story engine",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/cavestory",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/cavestory",
      "paths": [
       "engines/cavestory/Cave Story Engine Benchmark.zip",
       "engines/cavestory/README.md"
@@ -4069,7 +4069,7 @@
      "kind": "game",
      "name": "Flashback engine",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/flashback",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/flashback",
      "paths": [
       "engines/flashback/Flashback Engine Benchmark.zip",
       "engines/flashback/README.md"
@@ -4082,7 +4082,7 @@
      "kind": "game",
      "name": "ScummVM",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/scummvm",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/scummvm",
      "paths": [
       "engines/scummvm/ScummVM Engine Benchmark.zip",
       "engines/scummvm/README.md"
@@ -4095,7 +4095,7 @@
      "kind": "game",
      "name": "PICO-8",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/pico8",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/pico8",
      "paths": [
       "engines/pico8/PICO-8 Benchmark.p8",
       "engines/pico8/README.md"
@@ -4108,7 +4108,7 @@
      "kind": "game",
      "name": "TIC-80",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/tic80",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/tic80",
      "paths": [
       "engines/tic80/TIC-80 Engine Benchmark.tic",
       "engines/tic80/README.md"
@@ -4121,7 +4121,7 @@
      "kind": "game",
      "name": "WASM-4",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/wasm4",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/wasm4",
      "paths": [
       "engines/wasm4/WASM-4 Engine Benchmark.wasm",
       "engines/wasm4/README.md"
@@ -4134,7 +4134,7 @@
      "kind": "game",
      "name": "MicroW8",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/microw8",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/microw8",
      "paths": [
       "engines/microw8/MicroW8 Engine Benchmark.uw8",
       "engines/microw8/README.md"
@@ -4147,7 +4147,7 @@
      "kind": "game",
      "name": "LowRes NX",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/lowresnx",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/lowresnx",
      "paths": [
       "engines/lowresnx/LowRes NX Engine Benchmark.nx",
       "engines/lowresnx/README.md"
@@ -4160,7 +4160,7 @@
      "kind": "game",
      "name": "Vircon32",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/vircon32",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/vircon32",
      "paths": [
       "engines/vircon32/Vircon32 Benchmark.v32",
       "engines/vircon32/README.md",
@@ -4174,7 +4174,7 @@
      "kind": "game",
      "name": "CHIP-8 (XO-CHIP)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/chip8",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/chip8",
      "paths": [
       "engines/chip8/CHIP-8 Engine Benchmark.xo8",
       "engines/chip8/README.md"
@@ -4187,7 +4187,7 @@
      "kind": "game",
      "name": "Glulx",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/glulx",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/glulx",
      "paths": [
       "engines/glulx/glulx-benchmark.gblorb",
       "engines/glulx/README.md"
@@ -4200,7 +4200,7 @@
      "kind": "game",
      "name": "TADS 3",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/tads",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/tads",
      "paths": [
       "engines/tads/tads-benchmark.t3",
       "engines/tads/README.md"
@@ -4213,7 +4213,7 @@
      "kind": "game",
      "name": "Z-machine",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/z-machine",
+     "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/z-machine",
      "paths": [
       "engines/z-machine/z-machine-benchmark.zblorb",
       "engines/z-machine/README.md",
@@ -4245,6 +4245,51 @@
    "system": "BBC Micro",
    "core": "b2",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/bbc-b2"
+  },
+  {
+   "system": "Commodore Amiga",
+   "core": "PUAE 2021",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/amiga-puae2021"
+  },
+  {
+   "system": "Commodore 64",
+   "core": "VICE x64",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/c64-vice-x64"
+  },
+  {
+   "system": "MSX",
+   "core": "blueMSX",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/msx-bluemsx"
+  },
+  {
+   "system": "Vectrex",
+   "core": "VecX",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/vectrex-vecx"
+  },
+  {
+   "system": "Neo Geo Pocket and Neo Geo Pocket Color",
+   "core": "RACE",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/neo-geo-pocket-race"
+  },
+  {
+   "system": "Amstrad CPC",
+   "core": "Caprice32",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/cpc-caprice32"
+  },
+  {
+   "system": "Commodore VIC-20",
+   "core": "VICE xvic",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/vic20-vice-xvic"
+  },
+  {
+   "system": "Commodore Plus/4",
+   "core": "VICE xplus4",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/plus4-vice-xplus4"
+  },
+  {
+   "system": "Commodore PET",
+   "core": "VICE xpet",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pet-vice-xpet"
   }
  ]
 }

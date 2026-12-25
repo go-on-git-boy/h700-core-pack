@@ -31,7 +31,7 @@ Still to gain: Processor use. No other program tried. [How the points are given]
 
 ## Results
 
-Everything here is for the [X16 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/x16), version 1.
+Everything here is for the [X16 Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/x16), version 1.
 
 ### This version, on an RG35XX SP
 

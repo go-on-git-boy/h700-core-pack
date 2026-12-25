@@ -17,6 +17,7 @@ A version of a core ("before", "after", "rg35xxsp") in scores.json has
   scene   measured speed of the slowest scene in %, if known
   faults  list of [points, text]
   proof   [check number 0-5, same as the original 0-5, other programs 0 or 3, played by a person 0 or 3, real machine 0 or 4]
+  A core with "usual": true isn't changed by us, so it only has rg35xxsp.
   missing list of categories without a number. They get no points, and the total is shown with "at least".
 """
 import json, os, re
@@ -61,6 +62,8 @@ Every core gets up to 100 points, three times:
 - **After (PC):** the core with our changes, tested on a computer. No number from the handheld is in it.
 - **RG35XX SP:** the core with our changes, tested on the handheld itself. No calculated load or speed is in it.
 
+The usual cores, which we didn't change, only have the last one.
+
 On a computer, the load and speed are calculated for the handheld's processor. 100 would be perfect, and nearly no core can reach it.
 Points are only given for what was calculated, measured or tested.
 
@@ -88,7 +91,7 @@ a check against the real machine. No core here has the last 4 yet, so none can g
 - ᴴ: the original was only measured on the handheld, there is no PC number for it. It isn't in the average.
 - The display shows 59.5 pictures a second, so 99 % is full speed for a game with 60.
 - A calculation can't see the graphics chip. It comes out lower than the load on the handheld, so "After (PC)" is often higher than "RG35XX SP".
-- For 3DO, Jaguar, Apple II, BBC Micro and Arduboy only the highest load was noted on the handheld. It counts as the average for "Battery" too,
+- For most usual cores, and for 3DO, Jaguar, Apple II, BBC Micro and Arduboy, only the highest load was noted on the handheld. It counts as the average for "Battery" too,
   so their real score there is a little higher.
 - The numbers are for our benchmarks, which are heavy on purpose. They don't say how every game runs.
 - "Not measured" means that there is no fair number yet. We don't guess one.
@@ -110,19 +113,24 @@ def column(t, C):
             k = re.search(r'\]\(cores/([^/)]+)/README\.md\) \| ', l); c = by[k.group(1)]; seen.add(c['core'])
             rest = l[k.end():]
             if not new: rest = rest.split(' | ', 1)[1]
-            l = l[:k.end()] + '%s / %s / **%s** | ' % tuple(re.sub(r'at least (\d+)', r'\1+', cell(c[x])) for x in ('before', 'after', 'rg35xxsp')) + rest
+            if c.get('usual'): l = l[:k.end()] + '**%s** | ' % re.sub(r'at least (\d+)', r'\1+', cell(c['rg35xxsp'])) + rest
+            else: l = l[:k.end()] + '%s / %s / **%s** | ' % tuple(re.sub(r'at least (\d+)', r'\1+', cell(c[x])) for x in ('before', 'after', 'rg35xxsp')) + rest
         out.append(l)
     assert seen == set(by), 'cores without a line in README.md: %s' % (set(by) - seen)
     return '\n'.join(out)
 
 def page(c):
     """The core's own page: a way back, what it brings in one sentence (from RESULTS.md), the table of points, and older parts folded."""
-    p = ROOT + '/cores/%s/README.md' % c['core']; t = open(p).read(); A, Z = '<!-- score -->', '<!-- /score -->'
+    p = ROOT + '/cores/%s/README.md' % c['core']; t = open(p).read()
     vs = [c['before'], c['after'], c['rg35xxsp']]
     val = lambda v, n: '–' if not v or n in v.get('missing', []) else str(grade(v)[0][n])
     short = re.search(r'^- \*\*[^\n]*?\]\(cores/%s/README\.md\): (.*)$' % re.escape(c['core']), open(ROOT + '/RESULTS.md').read(), re.M)
     assert short, 'no line for %s in RESULTS.md, "In short"' % c['core']
     b = '**In short:** %s\n\n## Score\n\n| Points' % short[1].replace('](cores/', '](../')
+    if c.get('usual'):
+        b += ' | RG35XX SP |\n|---|---|\n| **Out of 100** | **%s** |\n' % cell(vs[2]) + ''.join('| %s, up to %d | %s |\n' % (n, k, val(vs[2], n)) for n, k in CATS)
+        b += '\nThis core was only measured on the handheld, not on a computer.' + (' "At least": a part wasn\'t measured and got no points.' if vs[2].get('missing') else '')
+        return put(p, t, b + '\n\nStill to gain: %s [How the points are given](../../SCORES.md).' % c['next'])
     b += ' | Before (PC) | After (PC) | RG35XX SP |\n|---|---|---|---|\n| **Out of 100** | %s | **%s** | **%s** |\n' % tuple(cell(v) for v in vs)
     b += ''.join('| %s, up to %d | %s |\n' % (n, k, ' | '.join(val(v, n) for v in vs)) for n, k in CATS)
     b += '\n"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.'
@@ -131,7 +139,10 @@ def page(c):
     if not c['before']: b += ' The original has no fair number yet.'
     elif c['before'].get('handheld'): b += ' ᴴ: the original was only measured on the handheld.'
     if any(v and v.get('missing') for v in vs): b += ' "At least": a part wasn\'t measured and got no points.'
-    b += '\n\nStill to gain: %s [How the points are given](../../SCORES.md).' % c['next']
+    put(p, t, b + '\n\nStill to gain: %s [How the points are given](../../SCORES.md).' % c['next'])
+
+def put(p, t, b):
+    A, Z = '<!-- score -->', '<!-- /score -->'
     if A in t: t = t[:t.index(A)] + A + '\n' + b + '\n' + t[t.index(Z):]
     else:
         m = re.search(r'^\*\*Tested on: .*\n', t, re.M); assert m, p
@@ -166,10 +177,12 @@ def main():
         assert not c['rg35xxsp'] or c['rg35xxsp'].get('measured'), 'RG35XX SP score without a handheld run: ' + c['core']
     nm = 'not measured'
     show = lambda v: nm if not v else cell(v)
-    key = lambda c: (-(grade(c['rg35xxsp'])[1] if c['rg35xxsp'] and not grade(c['rg35xxsp'])[2] else -1), -grade(c['after'])[1])
+    key = lambda c: (-(grade(c['rg35xxsp'])[1] if c['rg35xxsp'] and not grade(c['rg35xxsp'])[2] else -1), -(grade(c['after'])[1] if c['after'] else 0))
     o = INTRO + '| Core | Before | After | RG35XX SP |\n|---|---|---|---|\n'
-    for c in sorted(C, key=key):
+    for c in sorted((c for c in C if not c.get('usual')), key=key):
         o += '| [%s](cores/%s/README.md)<br>%s | %s | **%s** | %s |\n' % (c['name'].split(', ', 1)[0], c['core'], c['name'].split(', ', 1)[1], show(c['before']), show(c['after']), '**%s**' % show(c['rg35xxsp']) if c['rg35xxsp'] else 'not run yet')
+    us = sorted((c for c in C if c.get('usual')), key=key)
+    if us: o += '\n## Usual cores, not changed by us\n\nOnly measured on the RG35XX SP.\n\n| Core | RG35XX SP |\n|---|---|\n' + ''.join('| [%s](cores/%s/README.md)<br>%s | **%s** |\n' % (c['name'].split(', ', 1)[0], c['core'], c['name'].split(', ', 1)[1], cell(c['rg35xxsp'])) for c in us)
     if any((c['rg35xxsp'] or {}).get('older') for c in C): o += '\n° the version before, the newest one hasn\'t run there yet.\n'
     o += '\n"At least": a part wasn\'t measured and got no points.\n' + RULES
     fold = lambda title: '\n<details>\n<summary><b>%s</b></summary>\n\n' % title
@@ -182,6 +195,8 @@ def main():
     o += '\n</details>\n' + fold('Known faults, and where the numbers come from')
     for c in C:
         o += '**%s**\n\n' % c['name']
+        if c.get('usual'):
+            v = c['rg35xxsp']; o += '- RG35XX SP: %s. Faults: %s.\n\n' % (v['from'], '; '.join('%s (%d)' % (f[1], f[0]) for f in v['faults']) or 'none known'); continue
         for k, n in (('before', 'Before (on the handheld)' if (c['before'] or {}).get('handheld') else 'Before (PC)'), ('after', 'After (PC)'), ('rg35xxsp', 'RG35XX SP')):
             v = c[k]
             if v: o += '- %s: %s. Faults: %s.\n' % (n, v['from'], '; '.join('%s (%d)' % (f[1], f[0]) for f in v['faults']) or 'none known')
@@ -194,10 +209,10 @@ def main():
     open(ROOT + '/SCORES.md', 'w').write(o)
     both = [c for c in C if c['before'] and not c['before'].get('handheld') and not grade(c['before'])[2] and not grade(c['after'])[2]]
     b, a = (sum(grade(c[k])[1] for c in both) / len(both) for k in ('before', 'after'))
-    rg = [c for c in C if c['rg35xxsp'] and not grade(c['rg35xxsp'])[2]]
+    rg = [c for c in C if not c.get('usual') and c['rg35xxsp'] and not grade(c['rg35xxsp'])[2]]
     top = max(rg, key=lambda c: grade(c['rg35xxsp'])[1])
     s = ('**[Score](SCORES.md)** out of 100: the original core on a PC / with our changes on a PC / **with our changes on the RG35XX SP**.\n\n'
-         'On a PC the average of %d cores went from %.0f to %.0f. The best one on the handheld is the %s core with %d. '
+         'On a PC the average of %d cores went from %.0f to %.0f. The best one of these on the handheld is the %s core with %d. A usual core only has the score from the handheld. '
          '"–": no number yet, "+": at least, "ᴴ": the original was only measured on the handheld.'
          % (len(both), b, a, top['name'].split(',')[0], grade(top['rg35xxsp'])[1]))
     p = ROOT + '/README.md'; t = open(p).read(); A, Z = '<!-- scores -->', '<!-- /scores -->'

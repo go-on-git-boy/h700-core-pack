@@ -31,7 +31,7 @@ Still to gain: Speed: 94 % on the handheld. The main part waits for its helpers 
 
 ## Results
 
-Everything here is for the [Doom Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/doom), version 2, at 320 x 200.
+Everything here is for the [Doom Engine Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/doom), version 2, at 320 x 200.
 
 ### This version, on an RG35XX SP
 

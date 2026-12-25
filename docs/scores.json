@@ -1,142 +1,2624 @@
 {
  "date": "2026-12-25",
  "cores": [
-  {"core": "dreamcast-flycast", "name": "Dreamcast, Flycast",
-   "before": {"from": "handheld run in our player, version 2: 738 of 1000", "handheld": true, "runs": 7, "measured": true, "speed": 73.8, "scene": 66, "loads": [134.5], "slow": 77, "faults": [], "proof": [5, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 2. STAGE counts twice, on the high box and while riding", "runs": 7, "loads": [207, 149, 136, 136, 108, 108, 90, 90], "busy": [113, 72, 72, 72, 55, 55, 52, 52], "slow": 117, "faults": [], "proof": [5, 4, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 982 of 1000 on battery (989 in an earlier run)", "runs": 7, "measured": true, "speed": 98.2, "scene": 96, "loads": [156.3], "slow": 88, "faults": [], "proof": [5, 4, 0, 0, 0]},
-   "next": "Processor use: one and a half cores. Slowest scene 96 %. Same picture as the original not proven."},
-  {"core": "n64-mupen64plus-next", "name": "Nintendo 64, Mupen64Plus-Next",
-   "before": {"from": "handheld run in our player, version 3: 442 of 1000", "handheld": true, "runs": 7, "measured": true, "speed": 44.2, "scene": 39, "missing": ["Battery"], "faults": [[5, "a saved state couldn't be loaded after a fresh start"], [2, "registers not kept when it switches programs"]], "proof": [5, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 3", "runs": 7, "loads": [56, 55, 59, 87], "busy": [41, 41, 44, 63], "slow": 63, "faults": [], "proof": [5, 4, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 3: 994 and 993 of 1000", "runs": 7, "measured": true, "speed": 99.4, "scene": 99, "loads": [112, 103, 106, 144], "slow": 81, "faults": [], "proof": [5, 4, 0, 0, 0]},
-   "next": "Processor use: more than one whole core. Needs our own player for part of the speed."},
-  {"core": "psp-ppsspp", "name": "PlayStation Portable, PPSSPP", "before_why": "The original was only run with the much easier version 1 (995 of 1000), which can't be compared.",
+  {
+   "core": "dreamcast-flycast",
+   "name": "Dreamcast, Flycast",
+   "before": {
+    "from": "handheld run in our player, version 2: 738 of 1000",
+    "handheld": true,
+    "runs": 7,
+    "measured": true,
+    "speed": 73.8,
+    "scene": 66,
+    "loads": [
+     134.5
+    ],
+    "slow": 77,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2. STAGE counts twice, on the high box and while riding",
+    "runs": 7,
+    "loads": [
+     207,
+     149,
+     136,
+     136,
+     108,
+     108,
+     90,
+     90
+    ],
+    "busy": [
+     113,
+     72,
+     72,
+     72,
+     55,
+     55,
+     52,
+     52
+    ],
+    "slow": 117,
+    "faults": [],
+    "proof": [
+     5,
+     4,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 982 of 1000 on battery (989 in an earlier run)",
+    "runs": 7,
+    "measured": true,
+    "speed": 98.2,
+    "scene": 96,
+    "loads": [
+     156.3
+    ],
+    "slow": 88,
+    "faults": [],
+    "proof": [
+     5,
+     4,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use: one and a half cores. Slowest scene 96 %. Same picture as the original not proven."
+  },
+  {
+   "core": "n64-mupen64plus-next",
+   "name": "Nintendo 64, Mupen64Plus-Next",
+   "before": {
+    "from": "handheld run in our player, version 3: 442 of 1000",
+    "handheld": true,
+    "runs": 7,
+    "measured": true,
+    "speed": 44.2,
+    "scene": 39,
+    "missing": [
+     "Battery"
+    ],
+    "faults": [
+     [
+      5,
+      "a saved state couldn't be loaded after a fresh start"
+     ],
+     [
+      2,
+      "registers not kept when it switches programs"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 3",
+    "runs": 7,
+    "loads": [
+     56,
+     55,
+     59,
+     87
+    ],
+    "busy": [
+     41,
+     41,
+     44,
+     63
+    ],
+    "slow": 63,
+    "faults": [],
+    "proof": [
+     5,
+     4,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 3: 994 and 993 of 1000",
+    "runs": 7,
+    "measured": true,
+    "speed": 99.4,
+    "scene": 99,
+    "loads": [
+     112,
+     103,
+     106,
+     144
+    ],
+    "slow": 81,
+    "faults": [],
+    "proof": [
+     5,
+     4,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use: more than one whole core. Needs our own player for part of the speed."
+  },
+  {
+   "core": "psp-ppsspp",
+   "name": "PlayStation Portable, PPSSPP",
+   "before_why": "The original was only run with the much easier version 1 (995 of 1000), which can't be compared.",
    "before": null,
-   "after": {"from": "calculated, version 2", "runs": 7, "loads": [88, 96, 86, 104], "busy": [73, 74, 65, 73], "slow": 74, "faults": [], "proof": [5, 4, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 983 of 1000", "runs": 7, "measured": true, "speed": 98.3, "scene": 98, "loads": [124, 141, 127, 164], "slow": 98, "faults": [], "proof": [5, 4, 0, 0, 0]},
-   "next": "Processor use, and no room in the heaviest moments (98 % of a core)."},
-  {"core": "snes-snes9x", "name": "Super Nintendo, Snes9x",
-   "before": {"from": "calculated, version 3", "runs": 10, "loads": [74, 64, 75, 67], "slow": 75, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 3", "runs": 10, "loads": [59, 50, 60, 50], "slow": 60, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 42.2 s instead of 42", "runs": 10, "measured": true, "speed": 99.5, "loads": [48.2], "slow": 64, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "next": "Processor use. Saved states not tried on the handheld, and no bought game."},
-  {"core": "gba-gpsp", "name": "Game Boy Advance, gpSP",
-   "before": {"from": "calculated, version 2, libretro's build", "runs": 10, "loads": [35, 29, 35, 30], "slow": 85, "faults": [[2, "Battle Picross crashes"], [2, "three more free games crash"]], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 2", "runs": 10, "loads": [12, 6, 12, 5], "slow": 12, "faults": [[2, "Factory Bots crashes"], [2, "three more free games crash"]], "proof": [5, 2, 3, 0, 0]},
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 7,
+    "loads": [
+     88,
+     96,
+     86,
+     104
+    ],
+    "busy": [
+     73,
+     74,
+     65,
+     73
+    ],
+    "slow": 74,
+    "faults": [],
+    "proof": [
+     5,
+     4,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 983 of 1000",
+    "runs": 7,
+    "measured": true,
+    "speed": 98.3,
+    "scene": 98,
+    "loads": [
+     124,
+     141,
+     127,
+     164
+    ],
+    "slow": 98,
+    "faults": [],
+    "proof": [
+     5,
+     4,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use, and no room in the heaviest moments (98 % of a core)."
+  },
+  {
+   "core": "snes-snes9x",
+   "name": "Super Nintendo, Snes9x",
+   "before": {
+    "from": "calculated, version 3",
+    "runs": 10,
+    "loads": [
+     74,
+     64,
+     75,
+     67
+    ],
+    "slow": 75,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 3",
+    "runs": 10,
+    "loads": [
+     59,
+     50,
+     60,
+     50
+    ],
+    "slow": 60,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 42.2 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     48.2
+    ],
+    "slow": 64,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states not tried on the handheld, and no bought game."
+  },
+  {
+   "core": "gba-gpsp",
+   "name": "Game Boy Advance, gpSP",
+   "before": {
+    "from": "calculated, version 2, libretro's build",
+    "runs": 10,
+    "loads": [
+     35,
+     29,
+     35,
+     30
+    ],
+    "slow": 85,
+    "faults": [
+     [
+      2,
+      "Battle Picross crashes"
+     ],
+     [
+      2,
+      "three more free games crash"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     12,
+     6,
+     12,
+     5
+    ],
+    "slow": 12,
+    "faults": [
+     [
+      2,
+      "Factory Bots crashes"
+     ],
+     [
+      2,
+      "three more free games crash"
+     ]
+    ],
+    "proof": [
+     5,
+     2,
+     3,
+     0,
+     0
+    ]
+   },
    "rg35xxsp": null,
-   "next": "Four free games crash. Timing a little off, so not every picture is the same."},
-  {"core": "gba-mgba", "name": "Game Boy Advance, mGBA",
-   "before": {"from": "calculated, version 3", "runs": 10, "loads": [64, 50, 67, 52], "slow": 67, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 3", "runs": 10, "loads": [53, 41, 54, 38], "slow": 54, "faults": [], "proof": [5, 5, 3, 0, 0]},
+   "next": "Four free games crash. Timing a little off, so not every picture is the same."
+  },
+  {
+   "core": "gba-mgba",
+   "name": "Game Boy Advance, mGBA",
+   "before": {
+    "from": "calculated, version 3",
+    "runs": 10,
+    "loads": [
+     64,
+     50,
+     67,
+     52
+    ],
+    "slow": 67,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 3",
+    "runs": 10,
+    "loads": [
+     53,
+     41,
+     54,
+     38
+    ],
+    "slow": 54,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
    "rg35xxsp": null,
-   "next": "Not run on the handheld yet."},
-  {"core": "neo-geo-cd-neocd", "name": "Neo Geo CD, NeoCD",
-   "before": {"from": "calculated, version 2", "runs": 10, "loads": [84, 63, 61, 27], "slow": 84, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 2", "runs": 10, "loads": [23, 20, 23, 20], "slow": 23, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 42.4 s instead of 42.3", "runs": 10, "measured": true, "speed": 99.8, "scene": 100, "loads": [25.3], "slow": 27, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "next": "No other game tried. Saved states not tried on the handheld."},
-  {"core": "3do-opera", "name": "3DO, Opera",
-   "before": {"from": "calculated, version 1", "runs": 10, "loads": [88, 186, 190, 171], "slow": 493, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 1", "runs": 10, "loads": [29, 74, 73, 62], "busy": [29, 52, 52, 47], "slow": 102, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "rg35xxsp": {"from": "version 1: 42.4 s instead of 42", "runs": 10, "measured": true, "speed": 99.1, "loads": [51], "slow": 51, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "next": "Slowest pictures in CROWD."},
-  {"core": "jaguar-virtualjaguar", "name": "Atari Jaguar, Virtual Jaguar",
-   "before": {"from": "calculated, version 2", "runs": 10, "loads": [423, 443, 181, 382], "slow": 790, "faults": [[2, "black strip at the right, ragged edge"]], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 2", "runs": 10, "loads": [81, 61, 62, 77], "slow": 112, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 42.4 s instead of 42", "runs": 10, "measured": true, "speed": 99.1, "loads": [89], "slow": 89, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "next": "Processor use and the slowest pictures in FLIGHT and BATTLE."},
-  {"core": "pcfx-beetle", "name": "NEC PC-FX, Beetle PC-FX",
-   "before": {"from": "calculated, version 2", "runs": 10, "loads": [121, 108, 132, 108], "slow": 137, "faults": [[5, "crashes without pcfx.rom"], [2, "characters wrong after a reset"]], "proof": [5, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 2", "runs": 10, "loads": [82, 72, 90, 68], "busy": [76, 65, 83, 61], "slow": 85, "faults": [], "proof": [5, 5, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 42.7 s instead of 42", "runs": 10, "measured": true, "speed": 98.4, "loads": [78], "slow": 89, "faults": [[2, "thin strips in some figures of CROWD, seen only on the handheld, cause open"]], "proof": [5, 5, 0, 0, 0]},
-   "next": "Processor use. The thin strips in CROWD."},
-  {"core": "cdi-mame2015", "name": "Philips CD-i, CDi 2015",
-   "before": {"from": "calculated, version 1", "runs": 0, "loads": [149, 150, 152, 152], "slow": 152, "faults": [[5, "a saved state could end the core"], [5, "Digital Video discs don't work"]], "proof": [5, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 1", "runs": 10, "loads": [52, 52, 54, 54], "slow": 54, "faults": [[5, "Digital Video discs don't work"]], "proof": [5, 5, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 1: 46.7 s instead of 45.7", "runs": 10, "measured": true, "speed": 97.9, "loads": [60], "slow": 61, "faults": [[5, "Digital Video discs don't work"]], "proof": [5, 5, 0, 0, 0]},
-   "next": "Digital Video discs. No other program tried."},
-  {"core": "cassette-vision-pd777", "name": "Cassette Vision, PD777",
-   "before": {"from": "calculated, version 1", "runs": 10, "loads": [71, 74, 74, 78], "slow": 78, "faults": [[5, "runs about four times too fast"], [5, "no sound in some players"], [5, "buttons not asked for"], [5, "no saved states"]], "proof": [5, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 1", "runs": 10, "loads": [15, 15, 16, 15], "slow": 16, "faults": [[5, "no saved states"]], "proof": [5, 5, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 1: 42.5 s instead of 42", "runs": 10, "measured": true, "speed": 98.8, "loads": [20], "slow": 21, "faults": [[5, "no saved states"]], "proof": [5, 5, 0, 0, 0]},
-   "next": "Saved states. No other program tried."},
-  {"core": "uzebox-uzem", "name": "Uzebox, Uzem",
-   "before": {"from": "calculated, version 1", "runs": 10, "loads": [148], "slow": 149, "faults": [], "proof": [5, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 1", "runs": 10, "loads": [34], "slow": 34, "faults": [], "proof": [5, 5, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 1: 42.7 s instead of 42", "runs": 10, "measured": true, "speed": 98.4, "loads": [46], "slow": 47, "faults": [], "proof": [5, 5, 0, 0, 0]},
-   "next": "No other game tried."},
-  {"core": "arduboy-arduous", "name": "Arduboy, Arduous",
-   "before": {"from": "calculated, version 1", "runs": 10, "loads": [155], "slow": 157, "faults": [[5, "only half of the sound is sent"]], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 1", "runs": 10, "loads": [19], "slow": 21, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "rg35xxsp": {"from": "version 1: 59.5 pictures a second", "runs": 10, "measured": true, "speed": 99, "loads": [24], "slow": 22, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "next": "No other game tried."},
-  {"core": "p-ece-piece-emu", "name": "P/ECE, piece-emu",
-   "before": {"from": "calculated, version 2", "runs": 0, "loads": [118], "slow": 119, "faults": [[5, "no saved states"]], "proof": [5, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 2", "runs": 10, "loads": [32, 23, 21], "slow": 32, "faults": [[5, "no saved states"]], "proof": [5, 5, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 42.3 s instead of 42", "runs": 10, "measured": true, "speed": 99.3, "loads": [18], "slow": 24, "faults": [[5, "no saved states"]], "proof": [5, 5, 0, 0, 0]},
-   "next": "Saved states. No other program tried."},
-  {"core": "dingoo-a320-dingooemu", "name": "Dingoo A320, DingooEmu",
-   "before": {"from": "calculated, easier version 1, two scenes", "runs": 10, "loads": [88, 58], "slow": 389, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 2", "runs": 10, "loads": [21, 22, 19, 26], "slow": 38, "faults": [[2, "a faulty program isn't always stopped with an error"]], "proof": [5, 5, 3, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 42.3 s instead of 42", "runs": 10, "measured": true, "speed": 99.3, "loads": [22], "slow": 30, "faults": [[2, "a faulty program isn't always stopped with an error"]], "proof": [5, 5, 3, 0, 0]},
-   "next": "The one known difference. No sold game tried."},
-  {"core": "x16-x16emu", "name": "Commander X16, x16emu",
-   "before": {"from": "calculated, version 1", "runs": 10, "loads": [376, 323, 312, 279], "slow": 431, "faults": [[2, "random points in sprites at the end of the video memory"]], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 1", "runs": 10, "loads": [65, 59, 52, 53], "slow": 83, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "rg35xxsp": {"from": "version 1: 42.9 s instead of 42", "runs": 10, "measured": true, "speed": 97.9, "loads": [72], "slow": 79, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "next": "Processor use. No other program tried."},
-  {"core": "c128-vice-x128", "name": "Commodore 128, VICE x128",
-   "before": {"from": "calculated, version 1", "runs": 10, "loads": [81, 82, 81, 80], "slow": 88, "faults": [[5, "Restart ends in garbled letters"], [2, "noise of the newer sound chip starts at random"]], "proof": [5, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 2", "runs": 10, "loads": [45, 45, 45, 45], "slow": 55, "faults": [[2, "old lines in the first 80 column picture"]], "proof": [5, 5, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 42.4 s instead of 42", "runs": 10, "measured": true, "speed": 99.1, "loads": [51], "slow": 53, "faults": [[2, "old lines in the first 80 column picture"]], "proof": [5, 5, 0, 0, 0]},
-   "next": "Disks, tapes, cartridges and CP/M not tried."},
-  {"core": "apple2-applewin", "name": "Apple II, AppleWin",
-   "before": {"from": "calculated, version 2", "runs": 10, "loads": [56], "slow": 57, "faults": [[5, "crashes when it is closed"], [2, "120 useless log lines a second"]], "proof": [5, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 2", "runs": 10, "loads": [22], "slow": 23, "faults": [], "proof": [5, 5, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 42.9 s instead of 42", "runs": 10, "measured": true, "speed": 97.9, "loads": [52], "slow": 48, "faults": [], "proof": [5, 5, 0, 0, 0]},
-   "next": "No other program tried."},
-  {"core": "bbc-b2", "name": "BBC Micro, b2",
-   "before": {"from": "calculated, version 2", "runs": 10, "loads": [91, 98, 97, 89], "slow": 99, "faults": [[5, "saved states don't work"]], "proof": [5, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 2", "runs": 10, "loads": [43, 49], "slow": 49, "faults": [[5, "no saved states"]], "proof": [5, 5, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 100 % speed", "runs": 10, "measured": true, "speed": 100, "loads": [58], "slow": 56, "faults": [[5, "no saved states"]], "proof": [5, 5, 0, 0, 0]},
-   "next": "Saved states."},
-  {"core": "microw8-uw8", "name": "MicroW8, uw8",
-   "before": {"from": "calculated, easier version 1, two places", "runs": 10, "loads": [86, 108], "slow": 111, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 2", "runs": 10, "loads": [43, 61, 69, 74], "slow": 94, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 42.2 s instead of 42", "runs": 10, "measured": true, "speed": 99.5, "loads": [57], "slow": 74, "faults": [], "proof": [5, 5, 3, 0, 0]},
-   "next": "Slowest pictures. No other game tried."},
-  {"core": "doom-prboom", "name": "Doom, PrBoom",
-   "before": {"from": "calculated, version 2, FLIGHT and RACE", "runs": 10, "loads": [207, 106], "slow": 207, "faults": [[5, "saved states lose the place after the game was closed"], [2, "sky missing in sky boxes with several threads"]], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 2, FLIGHT and RACE, with the time that the main part waits for its helpers", "runs": 10, "loads": [121, 89], "busy": [119, 53], "slow": 119, "faults": [[2, "a far wall can be black for a moment after loading"]], "proof": [5, 5, 3, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 48.1 s instead of 45.3", "runs": 10, "measured": true, "speed": 94.2, "loads": [74], "slow": 89, "faults": [[2, "a far wall can be black for a moment after loading"]], "proof": [5, 5, 3, 0, 0]},
-   "next": "Speed: 94 % on the handheld. The main part waits for its helpers in FLIGHT."},
-  {"core": "quake-tyrquake", "name": "Quake, TyrQuake",
-   "before": {"from": "calculated, version 1, FLIGHT and RACE", "runs": 0, "loads": [122, 89], "slow": 122, "faults": [[5, "no saved states"]], "proof": [5, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 1, FLIGHT and RACE", "runs": 10, "loads": [122, 84], "busy": [78, 51], "slow": 79, "faults": [[5, "no saved states"]], "proof": [5, 5, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 1: 42.7 s instead of 42", "runs": 10, "measured": true, "speed": 98.4, "loads": [97], "slow": 99, "faults": [[5, "no saved states"]], "proof": [5, 5, 0, 0, 0]},
-   "next": "Saved states. No room in FLIGHT."},
-  {"core": "quake2-vitaquake2", "name": "Quake II, vitaQuakeII",
-   "before": {"from": "calculated, version 1, FLIGHT and RACE", "runs": 0, "loads": [201, 93], "slow": 211, "faults": [[5, "no saved states"], [5, "Restart does nothing"], [2, "starts with a picture far too large for this screen"]], "proof": [3, 5, 0, 0, 0]},
-   "after": {"from": "calculated, version 1, FLIGHT and a later scene", "runs": 10, "loads": [114, 86], "busy": [66, 38], "slow": 75, "faults": [[5, "no saved states"], [5, "Restart does nothing"]], "proof": [3, 5, 0, 0, 0]},
-   "rg35xxsp": {"from": "version 1: 44.0 s instead of 42", "runs": 10, "measured": true, "speed": 95.5, "loads": [99], "slow": 83, "faults": [[5, "no saved states"], [5, "Restart does nothing"]], "proof": [3, 5, 0, 0, 0]},
-   "next": "Saved states, Restart, speed (95 %)."},
-  {"core": "pico8-fake08", "name": "PICO-8, FAKE-08",
-   "before": {"from": "calculated, version 2. All work of two screen pictures is done in one", "runs": 10, "loads": [73, 41, 45], "busy": [120, 41, 45], "slow": 141, "faults": [[5, "saved states hold no game"], [5, "Restart ends on the start page"], [2, "cos can be wrong"]], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 2. Slowest moment: twice the average, the most it can be", "runs": 10, "loads": [33, 20, 23], "slow": 66, "faults": [[2, "a game over 2 MB can't be saved"]], "proof": [5, 5, 3, 0, 0]},
-   "rg35xxsp": {"from": "version 2: 42.2 s instead of 42", "runs": 10, "measured": true, "speed": 99.5, "loads": [37], "slow": 46, "faults": [[2, "a game over 2 MB can't be saved"]], "proof": [5, 5, 3, 0, 0]},
-   "next": "Processor use. Other PICO-8 games not tried."},
-  {"core": "tic80-tic80", "name": "TIC-80, TIC-80",
-   "before": {"from": "calculated, version 2", "runs": 10, "loads": [116, 113, 85, 73], "slow": 140, "faults": [[5, "saved states don't bring the game back"]], "proof": [5, 5, 3, 0, 0]},
-   "after": {"from": "calculated, version 2", "runs": 10, "loads": [56, 50, 47, 46], "slow": 67, "faults": [[5, "saved states don't bring the game back"]], "proof": [5, 5, 3, 0, 0]},
+   "next": "Not run on the handheld yet."
+  },
+  {
+   "core": "neo-geo-cd-neocd",
+   "name": "Neo Geo CD, NeoCD",
+   "before": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     84,
+     63,
+     61,
+     27
+    ],
+    "slow": 84,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     23,
+     20,
+     23,
+     20
+    ],
+    "slow": 23,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 42.4 s instead of 42.3",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.8,
+    "scene": 100,
+    "loads": [
+     25.3
+    ],
+    "slow": 27,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "next": "No other game tried. Saved states not tried on the handheld."
+  },
+  {
+   "core": "3do-opera",
+   "name": "3DO, Opera",
+   "before": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     88,
+     186,
+     190,
+     171
+    ],
+    "slow": 493,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     29,
+     74,
+     73,
+     62
+    ],
+    "busy": [
+     29,
+     52,
+     52,
+     47
+    ],
+    "slow": 102,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 1: 42.4 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.1,
+    "loads": [
+     51
+    ],
+    "slow": 51,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "next": "Slowest pictures in CROWD."
+  },
+  {
+   "core": "jaguar-virtualjaguar",
+   "name": "Atari Jaguar, Virtual Jaguar",
+   "before": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     423,
+     443,
+     181,
+     382
+    ],
+    "slow": 790,
+    "faults": [
+     [
+      2,
+      "black strip at the right, ragged edge"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     81,
+     61,
+     62,
+     77
+    ],
+    "slow": 112,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 42.4 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.1,
+    "loads": [
+     89
+    ],
+    "slow": 89,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use and the slowest pictures in FLIGHT and BATTLE."
+  },
+  {
+   "core": "pcfx-beetle",
+   "name": "NEC PC-FX, Beetle PC-FX",
+   "before": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     121,
+     108,
+     132,
+     108
+    ],
+    "slow": 137,
+    "faults": [
+     [
+      5,
+      "crashes without pcfx.rom"
+     ],
+     [
+      2,
+      "characters wrong after a reset"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     82,
+     72,
+     90,
+     68
+    ],
+    "busy": [
+     76,
+     65,
+     83,
+     61
+    ],
+    "slow": 85,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 42.7 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.4,
+    "loads": [
+     78
+    ],
+    "slow": 89,
+    "faults": [
+     [
+      2,
+      "thin strips in some figures of CROWD, seen only on the handheld, cause open"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. The thin strips in CROWD."
+  },
+  {
+   "core": "cdi-mame2015",
+   "name": "Philips CD-i, CDi 2015",
+   "before": {
+    "from": "calculated, version 1",
+    "runs": 0,
+    "loads": [
+     149,
+     150,
+     152,
+     152
+    ],
+    "slow": 152,
+    "faults": [
+     [
+      5,
+      "a saved state could end the core"
+     ],
+     [
+      5,
+      "Digital Video discs don't work"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     52,
+     52,
+     54,
+     54
+    ],
+    "slow": 54,
+    "faults": [
+     [
+      5,
+      "Digital Video discs don't work"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 1: 46.7 s instead of 45.7",
+    "runs": 10,
+    "measured": true,
+    "speed": 97.9,
+    "loads": [
+     60
+    ],
+    "slow": 61,
+    "faults": [
+     [
+      5,
+      "Digital Video discs don't work"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Digital Video discs. No other program tried."
+  },
+  {
+   "core": "cassette-vision-pd777",
+   "name": "Cassette Vision, PD777",
+   "before": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     71,
+     74,
+     74,
+     78
+    ],
+    "slow": 78,
+    "faults": [
+     [
+      5,
+      "runs about four times too fast"
+     ],
+     [
+      5,
+      "no sound in some players"
+     ],
+     [
+      5,
+      "buttons not asked for"
+     ],
+     [
+      5,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     15,
+     15,
+     16,
+     15
+    ],
+    "slow": 16,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 1: 42.5 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.8,
+    "loads": [
+     20
+    ],
+    "slow": 21,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Saved states. No other program tried."
+  },
+  {
+   "core": "uzebox-uzem",
+   "name": "Uzebox, Uzem",
+   "before": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     148
+    ],
+    "slow": 149,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     34
+    ],
+    "slow": 34,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 1: 42.7 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.4,
+    "loads": [
+     46
+    ],
+    "slow": 47,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "No other game tried."
+  },
+  {
+   "core": "arduboy-arduous",
+   "name": "Arduboy, Arduous",
+   "before": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     155
+    ],
+    "slow": 157,
+    "faults": [
+     [
+      5,
+      "only half of the sound is sent"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     19
+    ],
+    "slow": 21,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 1: 59.5 pictures a second",
+    "runs": 10,
+    "measured": true,
+    "speed": 99,
+    "loads": [
+     24
+    ],
+    "slow": 22,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "next": "No other game tried."
+  },
+  {
+   "core": "p-ece-piece-emu",
+   "name": "P/ECE, piece-emu",
+   "before": {
+    "from": "calculated, version 2",
+    "runs": 0,
+    "loads": [
+     118
+    ],
+    "slow": 119,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     32,
+     23,
+     21
+    ],
+    "slow": 32,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 42.3 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.3,
+    "loads": [
+     18
+    ],
+    "slow": 24,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Saved states. No other program tried."
+  },
+  {
+   "core": "dingoo-a320-dingooemu",
+   "name": "Dingoo A320, DingooEmu",
+   "before": {
+    "from": "calculated, easier version 1, two scenes",
+    "runs": 10,
+    "loads": [
+     88,
+     58
+    ],
+    "slow": 389,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     21,
+     22,
+     19,
+     26
+    ],
+    "slow": 38,
+    "faults": [
+     [
+      2,
+      "a faulty program isn't always stopped with an error"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 42.3 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.3,
+    "loads": [
+     22
+    ],
+    "slow": 30,
+    "faults": [
+     [
+      2,
+      "a faulty program isn't always stopped with an error"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "next": "The one known difference. No sold game tried."
+  },
+  {
+   "core": "x16-x16emu",
+   "name": "Commander X16, x16emu",
+   "before": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     376,
+     323,
+     312,
+     279
+    ],
+    "slow": 431,
+    "faults": [
+     [
+      2,
+      "random points in sprites at the end of the video memory"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     65,
+     59,
+     52,
+     53
+    ],
+    "slow": 83,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 1: 42.9 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 97.9,
+    "loads": [
+     72
+    ],
+    "slow": 79,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. No other program tried."
+  },
+  {
+   "core": "c128-vice-x128",
+   "name": "Commodore 128, VICE x128",
+   "before": {
+    "from": "calculated, version 1",
+    "runs": 10,
+    "loads": [
+     81,
+     82,
+     81,
+     80
+    ],
+    "slow": 88,
+    "faults": [
+     [
+      5,
+      "Restart ends in garbled letters"
+     ],
+     [
+      2,
+      "noise of the newer sound chip starts at random"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     45,
+     45,
+     45,
+     45
+    ],
+    "slow": 55,
+    "faults": [
+     [
+      2,
+      "old lines in the first 80 column picture"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 42.4 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.1,
+    "loads": [
+     51
+    ],
+    "slow": 53,
+    "faults": [
+     [
+      2,
+      "old lines in the first 80 column picture"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Disks, tapes, cartridges and CP/M not tried."
+  },
+  {
+   "core": "apple2-applewin",
+   "name": "Apple II, AppleWin",
+   "before": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     56
+    ],
+    "slow": 57,
+    "faults": [
+     [
+      5,
+      "crashes when it is closed"
+     ],
+     [
+      2,
+      "120 useless log lines a second"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     22
+    ],
+    "slow": 23,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 42.9 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 97.9,
+    "loads": [
+     52
+    ],
+    "slow": 48,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "No other program tried."
+  },
+  {
+   "core": "bbc-b2",
+   "name": "BBC Micro, b2",
+   "before": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     91,
+     98,
+     97,
+     89
+    ],
+    "slow": 99,
+    "faults": [
+     [
+      5,
+      "saved states don't work"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     43,
+     49
+    ],
+    "slow": 49,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 100 % speed",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     58
+    ],
+    "slow": 56,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Saved states."
+  },
+  {
+   "core": "microw8-uw8",
+   "name": "MicroW8, uw8",
+   "before": {
+    "from": "calculated, easier version 1, two places",
+    "runs": 10,
+    "loads": [
+     86,
+     108
+    ],
+    "slow": 111,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     43,
+     61,
+     69,
+     74
+    ],
+    "slow": 94,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 42.2 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     57
+    ],
+    "slow": 74,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "next": "Slowest pictures. No other game tried."
+  },
+  {
+   "core": "doom-prboom",
+   "name": "Doom, PrBoom",
+   "before": {
+    "from": "calculated, version 2, FLIGHT and RACE",
+    "runs": 10,
+    "loads": [
+     207,
+     106
+    ],
+    "slow": 207,
+    "faults": [
+     [
+      5,
+      "saved states lose the place after the game was closed"
+     ],
+     [
+      2,
+      "sky missing in sky boxes with several threads"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2, FLIGHT and RACE, with the time that the main part waits for its helpers",
+    "runs": 10,
+    "loads": [
+     121,
+     89
+    ],
+    "busy": [
+     119,
+     53
+    ],
+    "slow": 119,
+    "faults": [
+     [
+      2,
+      "a far wall can be black for a moment after loading"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 48.1 s instead of 45.3",
+    "runs": 10,
+    "measured": true,
+    "speed": 94.2,
+    "loads": [
+     74
+    ],
+    "slow": 89,
+    "faults": [
+     [
+      2,
+      "a far wall can be black for a moment after loading"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "next": "Speed: 94 % on the handheld. The main part waits for its helpers in FLIGHT."
+  },
+  {
+   "core": "quake-tyrquake",
+   "name": "Quake, TyrQuake",
+   "before": {
+    "from": "calculated, version 1, FLIGHT and RACE",
+    "runs": 0,
+    "loads": [
+     122,
+     89
+    ],
+    "slow": 122,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 1, FLIGHT and RACE",
+    "runs": 10,
+    "loads": [
+     122,
+     84
+    ],
+    "busy": [
+     78,
+     51
+    ],
+    "slow": 79,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 1: 42.7 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.4,
+    "loads": [
+     97
+    ],
+    "slow": 99,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Saved states. No room in FLIGHT."
+  },
+  {
+   "core": "quake2-vitaquake2",
+   "name": "Quake II, vitaQuakeII",
+   "before": {
+    "from": "calculated, version 1, FLIGHT and RACE",
+    "runs": 0,
+    "loads": [
+     201,
+     93
+    ],
+    "slow": 211,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ],
+     [
+      5,
+      "Restart does nothing"
+     ],
+     [
+      2,
+      "starts with a picture far too large for this screen"
+     ]
+    ],
+    "proof": [
+     3,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 1, FLIGHT and a later scene",
+    "runs": 10,
+    "loads": [
+     114,
+     86
+    ],
+    "busy": [
+     66,
+     38
+    ],
+    "slow": 75,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ],
+     [
+      5,
+      "Restart does nothing"
+     ]
+    ],
+    "proof": [
+     3,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 1: 44.0 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 95.5,
+    "loads": [
+     99
+    ],
+    "slow": 83,
+    "faults": [
+     [
+      5,
+      "no saved states"
+     ],
+     [
+      5,
+      "Restart does nothing"
+     ]
+    ],
+    "proof": [
+     3,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Saved states, Restart, speed (95 %)."
+  },
+  {
+   "core": "pico8-fake08",
+   "name": "PICO-8, FAKE-08",
+   "before": {
+    "from": "calculated, version 2. All work of two screen pictures is done in one",
+    "runs": 10,
+    "loads": [
+     73,
+     41,
+     45
+    ],
+    "busy": [
+     120,
+     41,
+     45
+    ],
+    "slow": 141,
+    "faults": [
+     [
+      5,
+      "saved states hold no game"
+     ],
+     [
+      5,
+      "Restart ends on the start page"
+     ],
+     [
+      2,
+      "cos can be wrong"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2. Slowest moment: twice the average, the most it can be",
+    "runs": 10,
+    "loads": [
+     33,
+     20,
+     23
+    ],
+    "slow": 66,
+    "faults": [
+     [
+      2,
+      "a game over 2 MB can't be saved"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 2: 42.2 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     37
+    ],
+    "slow": 46,
+    "faults": [
+     [
+      2,
+      "a game over 2 MB can't be saved"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other PICO-8 games not tried."
+  },
+  {
+   "core": "tic80-tic80",
+   "name": "TIC-80, TIC-80",
+   "before": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     116,
+     113,
+     85,
+     73
+    ],
+    "slow": 140,
+    "faults": [
+     [
+      5,
+      "saved states don't bring the game back"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     56,
+     50,
+     47,
+     46
+    ],
+    "slow": 67,
+    "faults": [
+     [
+      5,
+      "saved states don't bring the game back"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ]
+   },
    "rg35xxsp": null,
-   "next": "Saved states. Not run on the handheld yet."}
+   "next": "Saved states. Not run on the handheld yet."
+  },
+  {
+   "core": "ps1-pcsx-rearmed",
+   "name": "PlayStation, PCSX ReARMed",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "PlayStation 42.6 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.6,
+    "loads": [
+     37
+    ],
+    "slow": 37,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "nes-fceumm",
+   "name": "Nintendo (NES), FCEUmm",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "NES 42.6 s instead of 41.9",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.4,
+    "loads": [
+     22
+    ],
+    "slow": 22,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "gb-gambatte",
+   "name": "Game Boy and Game Boy Color, Gambatte",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Game Boy 42.5 s instead of 42.2, Game Boy Color 42.6 s instead of 42.2",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.1,
+    "loads": [
+     19,
+     29
+    ],
+    "slow": 29,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "sega-picodrive",
+   "name": "Genesis · Sega CD · 32X · Master System · Game Gear · SG-1000 and Sega Pico, PicoDrive",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Genesis 42.4 s instead of 42.0, Sega CD 42.9 s instead of 42.1, 32X 42.5 s instead of 42.0, Master System 42.4 s instead of 42.2, Game Gear 42.6 s instead of 42.2, SG-1000 42.6 s instead of 42.2, Sega Pico 42.2 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.1,
+    "loads": [
+     37,
+     38,
+     47,
+     14,
+     10,
+     13,
+     31
+    ],
+    "slow": 47,
+    "faults": [
+     [
+      2,
+      "enlarged, turned pictures on the Sega CD have small notches"
+     ],
+     [
+      2,
+      "a few small pieces are missing in very crowded Genesis pictures"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "neo-geo-geolith",
+   "name": "Neo Geo AES, Geolith",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Neo Geo AES 42.6 s instead of 42.3",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.3,
+    "loads": [
+     71.3
+    ],
+    "slow": 77,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "atari2600-stella2014",
+   "name": "Atari 2600, Stella 2014",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Atari 2600 42.4 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.1,
+    "loads": [
+     22
+    ],
+    "slow": 22,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "amiga-puae2021",
+   "name": "Commodore Amiga, PUAE 2021",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Amiga 42.9 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 97.9,
+    "loads": [
+     49
+    ],
+    "slow": 49,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "c64-vice-x64",
+   "name": "Commodore 64, VICE x64",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Commodore 64 42.2 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     37
+    ],
+    "slow": 37,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "atari7800-prosystem",
+   "name": "Atari 7800, ProSystem",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Atari 7800 42.6 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.6,
+    "loads": [
+     32
+    ],
+    "slow": 32,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "turbografx-16-beetle-pce-fast",
+   "name": "TurboGrafx-16 and TurboGrafx-CD, Beetle PCE Fast",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "TurboGrafx-16 42.2 s instead of 42.2, TurboGrafx-CD 42.7 s instead of 42.2",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.8,
+    "loads": [
+     26,
+     41
+    ],
+    "slow": 41,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "colecovision-gearcoleco",
+   "name": "ColecoVision, Gearcoleco",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "ColecoVision 42.7 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.4,
+    "loads": [
+     29
+    ],
+    "slow": 29,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "intellivision-freeintv",
+   "name": "Intellivision, FreeIntv",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Intellivision 42.6 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.6,
+    "loads": [
+     12.1
+    ],
+    "slow": 13,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "msx-bluemsx",
+   "name": "MSX, blueMSX",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "MSX 42.9 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 97.9,
+    "loads": [
+     24
+    ],
+    "slow": 24,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "atari5200-a5200",
+   "name": "Atari 5200, a5200",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Atari 5200 42.3 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.3,
+    "loads": [
+     14
+    ],
+    "slow": 14,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "vectrex-vecx",
+   "name": "Vectrex, VecX",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Vectrex time not noted",
+    "runs": 10,
+    "measured": true,
+    "missing": [
+     "Speed"
+    ],
+    "loads": [
+     18.0
+    ],
+    "slow": 19,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "odyssey2-o2em",
+   "name": "Odyssey 2, O2EM",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Odyssey 2 42.1 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.8,
+    "loads": [
+     12.5
+    ],
+    "slow": 14,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "channelf-freechaf",
+   "name": "Channel F, FreeChaF",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Channel F 42.2 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     6.2
+    ],
+    "slow": 7,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "atari-lynx-handy",
+   "name": "Atari Lynx, Handy",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Atari Lynx 42.4 s instead of 42.2",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     26
+    ],
+    "slow": 26,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "neo-geo-pocket-race",
+   "name": "Neo Geo Pocket and Neo Geo Pocket Color, RACE",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Neo Geo Pocket 42.5 s instead of 42.2, Neo Geo Pocket Color 42.4 s instead of 42.2",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.3,
+    "loads": [
+     27,
+     27
+    ],
+    "slow": 27,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "virtual-boy-beetle",
+   "name": "Virtual Boy, Beetle VB",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Virtual Boy 41.8 s instead of 41.8",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     49
+    ],
+    "slow": 49,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "pokemon-mini-pokemini",
+   "name": "Pokemon mini, PokeMini",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Pokemon mini 42.3 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.3,
+    "loads": [
+     22
+    ],
+    "slow": 22,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "cpc-caprice32",
+   "name": "Amstrad CPC, Caprice32",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Amstrad CPC 42.3 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.3,
+    "loads": [
+     45
+    ],
+    "slow": 45,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "vic20-vice-xvic",
+   "name": "Commodore VIC-20, VICE xvic",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Commodore VIC-20 42.2 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     37
+    ],
+    "slow": 37,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "plus4-vice-xplus4",
+   "name": "Commodore Plus/4, VICE xplus4",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Commodore Plus/4 43.2 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 97.2,
+    "loads": [
+     34
+    ],
+    "slow": 34,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "pet-vice-xpet",
+   "name": "Commodore PET, VICE xpet",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Commodore PET 42.3 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.3,
+    "loads": [
+     34
+    ],
+    "slow": 34,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "creativision-jollycv",
+   "name": "CreatiVision, JollyCV",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "CreatiVision 41.8 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     36
+    ],
+    "slow": 36,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "arcade-fbneo",
+   "name": "Arcade, FBNeo",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Arcade 42.8 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.1,
+    "loads": [
+     51
+    ],
+    "slow": 51,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "wonderswan-beetle",
+   "name": "WonderSwan and WonderSwan Color, Beetle WonderSwan",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "WonderSwan 42.1 s instead of 41.7, WonderSwan Color 42.6 s instead of 41.7",
+    "runs": 10,
+    "measured": true,
+    "speed": 97.9,
+    "loads": [
+     40,
+     42
+    ],
+    "slow": 42,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  }
  ],
  "original_on_handheld": [
-  ["Nintendo 64, Mupen64Plus-Next", "version 3", "score 442 of 1000", "score 994 of 1000"],
-  ["Dreamcast, Flycast", "version 2", "score 738 of 1000, 134 % load", "score 982 of 1000, 156 % load"],
-  ["Doom, PrBoom", "version 2", "65 % speed", "94 % speed"],
-  ["PICO-8, FAKE-08", "version 2", "76 % speed", "99 % speed"],
-  ["Super Nintendo, Snes9x", "version 2", "98 % speed, 53 % load, at most 70 %", "99 % speed, 48 % load, at most 64 %"]
+  [
+   "Nintendo 64, Mupen64Plus-Next",
+   "version 3",
+   "score 442 of 1000",
+   "score 994 of 1000"
+  ],
+  [
+   "Dreamcast, Flycast",
+   "version 2",
+   "score 738 of 1000, 134 % load",
+   "score 982 of 1000, 156 % load"
+  ],
+  [
+   "Doom, PrBoom",
+   "version 2",
+   "65 % speed",
+   "94 % speed"
+  ],
+  [
+   "PICO-8, FAKE-08",
+   "version 2",
+   "76 % speed",
+   "99 % speed"
+  ],
+  [
+   "Super Nintendo, Snes9x",
+   "version 2",
+   "98 % speed, 53 % load, at most 70 %",
+   "99 % speed, 48 % load, at most 64 %"
+  ]
  ]
 }

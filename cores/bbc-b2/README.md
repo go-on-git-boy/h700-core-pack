@@ -31,7 +31,7 @@ Still to gain: Saved states. [How the points are given](../../SCORES.md).
 
 ## Results
 
-[BBC Micro Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bbc), on the handheld: **100 % speed** in version 2, with at most 56 % of one processor core, and the right check number (`DC1A3D20`). In version 1, which is easier, 100 % too, with 51 to 56 % (`CD85D415`).
+[BBC Micro Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/bbc), on the handheld: **100 % speed** in version 2, with at most 56 % of one processor core, and the right check number (`DC1A3D20`). In version 1, which is easier, 100 % too, with 51 to 56 % (`CD85D415`).
 
 Pictures of version 1:
 

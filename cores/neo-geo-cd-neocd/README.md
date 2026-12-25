@@ -31,7 +31,7 @@ Still to gain: No other game tried. Saved states not tried on the handheld. [How
 
 ## Results
 
-Everything here is for the [Neo Geo CD Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/neo-geo-cd), version 2.
+Everything here is for the [Neo Geo CD Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/neo-geo-cd), version 2.
 
 ### On an RG35XX SP
 

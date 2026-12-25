@@ -31,7 +31,7 @@ Still to gain: Processor use: one and a half cores. Slowest scene 96 %. Same pic
 
 ## Results on an RG35XX SP
 
-[Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 2, which is much harder than version 1: **score 989 of 1000**, and 988 in a second
+[Dreamcast Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/dreamcast), version 2, which is much harder than version 1: **score 989 of 1000**, and 988 in a second
 run. The check number was right (`AD7C3860`).
 
 | Scene | Speed | Pictures a second (lowest) |
@@ -60,7 +60,7 @@ No bought game was measured with this version yet. The numbers here are from the
 
 | Benchmark or game | Result of the version before |
 |---|---|
-| [Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 1, which is much easier | Score **993** of 1000. All four scenes at 99 % speed, 59.5 pictures a second (lowest 56). |
+| [Dreamcast Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/dreamcast), version 1, which is much easier | Score **993** of 1000. All four scenes at 99 % speed, 59.5 pictures a second (lowest 56). |
 | Mat Hoffman's Pro BMX | **Slowed down:** 21 to 28 pictures a second while riding, and 13 at 81 % speed in the heaviest spot |
 
 The numbers in the first table were measured on the handheld, on different days and in different scenes. The first test builds already had some of
@@ -75,7 +75,7 @@ Measured on a computer that was slowed down to about the speed of the handheld. 
 | 100 pictures that change all the time, as in Marvel vs. Capcom 2 | 61 % speed, 20 pictures a second | 67 %, 24 |
 | The same, slowed down less | 76 %, 24 | 93 %, 30 |
 | A scene of thousands of small pieces, as in Mat Hoffman's Pro BMX | 52 %, 9 | 70 %, 19 |
-| First scene of the [Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 2 | 57 %, 4.4 | 69 %, 9.9 |
+| First scene of the [Dreamcast Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/dreamcast), version 2 | 57 %, 4.4 | 69 %, 9.9 |
 | Fight Test | 93 %, 29 | 95 %, 32 |
 
 The whole Dreamcast Benchmark, version 2, ran right on a computer (check number `AD7C3860`). The file in the download also ran it from start to

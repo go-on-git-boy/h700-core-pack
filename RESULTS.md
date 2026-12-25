@@ -1,8 +1,8 @@
 # Results of every core
 
-[Back to the main page](README.md) · [Scores out of 100](SCORES.md) · [All games on the RG35XX SP](https://github.com/go-on-git-boy/emulator-benchmark-roms/blob/main/RG35XXSP.md)
+[Back to the main page](README.md) · [Scores out of 100](SCORES.md) · [All games on the RG35XX SP](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)
 
-All numbers come from our [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/emulator-benchmark-roms), free test games that play the same on
+All numbers come from our [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks), free test games that play the same on
 every run. Compare only numbers of the same game and version. Each core's page has the numbers of every scene.
 
 - [In short](#in-short)
@@ -37,6 +37,39 @@ every run. Compare only numbers of the same game and version. Each core's page h
 - **Quake**, [TyrQuake](cores/quake-tyrquake/README.md): About 98 % speed. In the heaviest scene one processor core is still full. Uses two processor cores. No saved states. Starts in NextUI's own player, where the original stops at its start text.
 - **Quake II**, [vitaQuakeII](cores/quake2-vitaquake2/README.md): About 95 % speed, not full speed yet. By calculation the original is far too heavy for the handheld. Uses three processor cores. No saved states, "Restart" does nothing. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero.
 - **Doom**, [PrBoom](cores/doom-prboom/README.md): 94 % speed in version 2 of our benchmark, the usual core 65 %. Uses up to four processor cores. Saved states repaired.
+
+<!-- usual -->
+### Usual cores, not changed by us
+
+- **PlayStation**, [PCSX ReARMed](cores/ps1-pcsx-rearmed/README.md): Full speed with at most 37 % of one processor core. The usual core, not changed by us.
+- **Nintendo (NES)**, [FCEUmm](cores/nes-fceumm/README.md): Full speed with at most 22 % of one processor core. The usual core, not changed by us.
+- **Game Boy and Game Boy Color**, [Gambatte](cores/gb-gambatte/README.md): Full speed with at most 29 % of one processor core. The usual core, not changed by us.
+- **Genesis, Sega CD, 32X, Master System, Game Gear, SG-1000 and Sega Pico**, [PicoDrive](cores/sega-picodrive/README.md): Full speed with at most 47 % of one processor core. The usual core, not changed by us. **No commercial use.**
+- **Arcade**, [FBNeo](cores/arcade-fbneo/README.md): Full speed with at most 51 % of one processor core. The usual core, not changed by us. **No commercial use.**
+- **Neo Geo AES**, [Geolith](cores/neo-geo-geolith/README.md): Full speed with at most 77 % of one processor core. The usual core, not changed by us.
+- **Atari 2600**, [Stella 2014](cores/atari2600-stella2014/README.md): Full speed with at most 22 % of one processor core. The usual core, not changed by us.
+- **Commodore Amiga**, [PUAE 2021](cores/amiga-puae2021/README.md): 97 % speed with at most 49 % of one processor core. The usual core, not changed by us.
+- **Commodore 64**, [VICE x64](cores/c64-vice-x64/README.md): Full speed with at most 37 % of one processor core. The usual core, not changed by us.
+- **Atari 7800**, [ProSystem](cores/atari7800-prosystem/README.md): Full speed with at most 32 % of one processor core. The usual core, not changed by us.
+- **TurboGrafx-16 and TurboGrafx-CD**, [Beetle PCE Fast](cores/turbografx-16-beetle-pce-fast/README.md): Full speed with at most 41 % of one processor core. The usual core, not changed by us.
+- **ColecoVision**, [Gearcoleco](cores/colecovision-gearcoleco/README.md): Full speed with at most 29 % of one processor core. The usual core, not changed by us.
+- **Intellivision**, [FreeIntv](cores/intellivision-freeintv/README.md): Full speed with at most 13 % of one processor core. The usual core, not changed by us.
+- **MSX**, [blueMSX](cores/msx-bluemsx/README.md): 97 % speed with at most 24 % of one processor core. The usual core, not changed by us.
+- **Atari 5200**, [a5200](cores/atari5200-a5200/README.md): Full speed with at most 14 % of one processor core. The usual core, not changed by us.
+- **Vectrex**, [VecX](cores/vectrex-vecx/README.md): Right result page, the time wasn't noted with at most 19 % of one processor core. The usual core, not changed by us.
+- **Odyssey 2**, [O2EM](cores/odyssey2-o2em/README.md): Full speed with at most 14 % of one processor core. The usual core, not changed by us.
+- **Channel F**, [FreeChaF](cores/channelf-freechaf/README.md): Full speed with at most 7 % of one processor core. The usual core, not changed by us.
+- **Atari Lynx**, [Handy](cores/atari-lynx-handy/README.md): Full speed with at most 26 % of one processor core. The usual core, not changed by us.
+- **Neo Geo Pocket and Neo Geo Pocket Color**, [RACE](cores/neo-geo-pocket-race/README.md): Full speed with at most 27 % of one processor core. The usual core, not changed by us.
+- **WonderSwan and WonderSwan Color**, [Beetle WonderSwan](cores/wonderswan-beetle/README.md): 97 % speed with at most 42 % of one processor core. The usual core, not changed by us.
+- **Virtual Boy**, [Beetle VB](cores/virtual-boy-beetle/README.md): Full speed with at most 49 % of one processor core. The usual core, not changed by us.
+- **Pokemon mini**, [PokeMini](cores/pokemon-mini-pokemini/README.md): Full speed with at most 22 % of one processor core. The usual core, not changed by us.
+- **Amstrad CPC**, [Caprice32](cores/cpc-caprice32/README.md): Full speed with at most 45 % of one processor core. The usual core, not changed by us.
+- **Commodore VIC-20**, [VICE xvic](cores/vic20-vice-xvic/README.md): Full speed with at most 37 % of one processor core. The usual core, not changed by us.
+- **Commodore Plus/4**, [VICE xplus4](cores/plus4-vice-xplus4/README.md): 97 % speed with at most 34 % of one processor core. The usual core, not changed by us.
+- **Commodore PET**, [VICE xpet](cores/pet-vice-xpet/README.md): Full speed with at most 34 % of one processor core. The usual core, not changed by us.
+- **CreatiVision**, [JollyCV](cores/creativision-jollycv/README.md): Full speed with at most 36 % of one processor core. Two small repairs of ours, not faster.
+<!-- /usual -->
 
 ## Measured on the RG35XX SP
 

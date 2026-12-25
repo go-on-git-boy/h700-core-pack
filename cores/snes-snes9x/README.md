@@ -31,7 +31,7 @@ Still to gain: Processor use. Saved states not tried on the handheld, and no bou
 
 ## Results
 
-Everything here is for the [SNES Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/snes), version 2. It uses the Super FX chip, a second processor in the cartridges of games such as Star Fox or Yoshi's Island.
+Everything here is for the [SNES Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/snes), version 2. It uses the Super FX chip, a second processor in the cartridges of games such as Star Fox or Yoshi's Island.
 
 ### On an RG35XX SP
 
