@@ -13,7 +13,7 @@ On the handheld it ran the whole [Quake Engine Benchmark](https://github.com/go-
 
 - The original core wasn't measured there.
 - The sound output was running, but nobody has listened to it yet.
-- **Known fault:** "Restart" in the pause menu of NextUI's player ends in Quake's text console when the benchmark is running. Quit and open it again instead.
+- "Restart" in the pause menu ended in Quake's text console with the first file of the benchmark. That was a fault of the file, not of the core. The file of December 24, 2026, evening, starts again as it should. We saw this on a computer.
 
 How much work it saves, by calculation, at 320 x 200, as a share of one processor core at 1512 MHz:
 
