@@ -2,7 +2,7 @@
 
 **Total: 61 cores** (58 tested on an RG35XX SP, 3 on a PC only). 28 are sped up or repaired by us, 33 are the usual cores.
 
-**Benchmarks run on the RG35XX SP: 80 of 295 (27 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
+**Benchmarks run on the RG35XX SP: 83 of 295 (28 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
 
 **[ZIP builder](https://go-on-git-boy.github.io/h700-core-pack/)**: pick the cores and [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks) you want and get them in one ZIP.
 
