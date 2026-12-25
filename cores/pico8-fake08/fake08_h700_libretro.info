@@ -5,7 +5,7 @@ corename = "FAKE-08"
 categories = "Emulator"
 license = "MIT"
 permissions = ""
-display_version = "h700-1"
+display_version = "h700-2"
 
 manufacturer = "Lexaloffle"
 systemname = "PICO-8"

@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 21 cores** (20 tested on an RG35XX SP, 1 on a PC only)
+**Total: 21 cores** (19 tested on an RG35XX SP, 2 on a PC only)
 
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus one patch, with a script that builds it.
@@ -34,15 +34,15 @@ Each core is here once, in its newest version.
 | **Cassette Vision**<br>[PD777](cores/cassette-vision-pd777/README.md) | Full speed with at most 21 % of one processor core. Speed, sound and buttons repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cassette-vision-pd777-1.zip) |
 | **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | Score 977 of 1000 in version 3 of our benchmark, 94 to 99 % speed. Uses two processor cores. Part of the speed needs our own player | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-4.zip) |
 | **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | 94 % speed in version 2 of our benchmark, **not full speed**. The usual core reaches 65 %. Saved states repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-1.zip) |
-| **PICO-8**<br>[FAKE-08](cores/pico8-fake08/README.md) | 98 % speed in version 2 of our benchmark, the usual core 76 %. "Restart" repaired. Saved states don't bring a game back yet, as in the usual core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pico8-fake08-1.zip) |
 
 ### Tested on a PC only
 
-The version before of this core ran on the RG35XX SP. The newest one hasn't yet.
+The versions before of these cores ran on the RG35XX SP. The newest ones haven't yet.
 
 | System and core | Result | Get it |
 |---|---|---|
 | **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | Version before, on the RG35XX SP: about 92 % speed. This one shares the drawing between three processor cores and needs 64 to 68 % of the busiest one in the heaviest scene instead of 91 to 96 %, by calculation. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-3.zip) |
+| **PICO-8**<br>[FAKE-08](cores/pico8-fake08/README.md) | Version before, on the RG35XX SP: 98 % speed in version 2 of our benchmark, the usual core 76 %. This one is as fast by calculation. New: saved states bring the game back, which they never do in the usual core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pico8-fake08-2.zip) |
 
 ## Untested
 
@@ -71,7 +71,7 @@ of every scene.
 | Atari Jaguar, Virtual Jaguar | version 2 | not measured | **99 %** speed | up to 89 % |
 | Quake, TyrQuake | version 1 | not measured | **about 98 %** speed | up to 99 % |
 | Doom, PrBoom | version 2 | 65 % speed (the usual core, an older version) | **94 %** speed | up to 99 % |
-| PICO-8, FAKE-08 | version 2 | 76 % speed (the usual core, an older version) | **98 %** speed | up to 47 % |
+| PICO-8, FAKE-08 (version before) | version 2 | 76 % speed (the usual core, an older version) | **98 %** speed | up to 47 % |
 | Nintendo 64, Mupen64Plus-Next (version before) | version 3 | not measured | score **929**, 82 to 99 % speed | up to 99 % |
 | Nintendo 64, Mupen64Plus-Next | version 3 | not measured | score **977**, 94 to 99 % speed | up to 82 % |
 | PlayStation Portable, PPSSPP | version 2 | score 995 in the easier version 1 | score **983**, 98 to 99 % speed | up to 98 % |

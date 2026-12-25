@@ -3,29 +3,17 @@
 [FAKE-08](https://github.com/jtothebell/fake-08) by jtothebell and contributors, with z8lua and zepto8 by Sam Hocevar, at commit
 `814991a2571ad3970e386cef48f3b148aa1c27b9`, plus [h700.patch](h700.patch).
 
-**[Download](../../downloads/h700-pico8-fake08-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+**[Download](../../downloads/h700-pico8-fake08-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: RG35XX SP**
+**Tested on: PC only. The version before ran on an RG35XX SP**
 
 ## Results
 
 Everything here is for the [PICO-8 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/pico8), version 2.
 
-### On an RG35XX SP
+### This version, on a computer
 
-| | Usual FAKE-08 core | This core |
-|---|---|---|
-| Time for the whole run (42 seconds is full speed) | 55.1 seconds | **42.7 seconds** |
-| Speed | 76 % | **98 %** |
-| Highest load of one processor core | 57 % | 47 % |
-
-- The check number was right (`E079A451`).
-- "Restart" started the same game again.
-- **Saved states don't bring a game back yet,** and neither do those of the usual core. The program's own memory is missing in them. So don't rely on them for your progress.
-
-The usual core used only about half of a processor core and was slow all the same: a game with 30 pictures a second does all its work in every second call, and that call took too long.
-
-### On a computer
+**Saved states work now.** It draws the same as the version before and needs as much of the processor.
 
 By calculation, average load at three places of the run, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
 
@@ -35,19 +23,31 @@ By calculation, average load at three places of the run, as a share of one proce
 | RACE, from picture 900 | 41 % | **20 %** |
 | CROWD, from picture 1,800 | 45 % | **23 %** |
 
-- On a computer, all 3,300 pictures and the sound of the benchmark were the same as from the original core.
+- All 3,300 pictures and the sound of the benchmark were the same as from the version before, and there the same as from the original core. For this comparison both were built so that they always wait for a step to finish.
+- States saved at two places of the benchmark (pictures 700 and 1,500) were loaded in a fresh start. Every picture after that was the same as without a stop. The noise in the sound can differ a little, because it is made of random numbers.
+- The core was also tested with states of 150 random programs, a program that uses many parts of the language, and a game of two carts. 39 damaged states were all refused.
+- **It hasn't run on the handheld yet.**
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `E079A451`, also after a restart in the middle.
 - 150 random test programs, with sums, loops, tables and texts, gave the same pictures and values as the original, apart from the repair of `cos` below.
 - **Not tried:** other PICO-8 games and the option for double size.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+### Version before, on an RG35XX SP
 
-The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
+| | Usual FAKE-08 core | Version before |
+|---|---|---|
+| Time for the whole run (42 seconds is full speed) | 55.1 seconds | **42.7 seconds** |
+| Speed | 76 % | **98 %** |
+| Highest load of one processor core | 57 % | 47 % |
+
+- The check number was right (`E079A451`). "Restart" started the same game again. Saved states didn't bring a game back there, which is repaired now.
+- The usual core used only about half of a processor core and was slow all the same: a game with 30 pictures a second does all its work in every second call, and that call took too long.
+- These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
 - **Program interpreter:** the original compiles it without any optimisation, because loops broke with it. The sums behind that are written safely now, and the optimisation is on. It also jumps from one instruction straight to the next.
 - **A thread of its own:** if a step of the game isn't finished in time, the picture before stays on the screen and the new one comes 1/60 of a second later. The sound goes on. While a step is fast, nothing comes later than before.
+- **Repair, saved states:** in the original they don't hold the game itself, so nothing comes back. Now they hold the whole game, its sound and the pause menu, and can be loaded in a fresh start. **States of other FAKE-08 versions are refused,** because there is no game in them. A game that needs more than 2 MB in a state can't be saved. The core reports that.
 - **Repair, "Restart":** it starts the same game again. In the original it ended on the start page of FAKE-08.
 - **Repair, `cos(0)` and `cos(1)`:** the original read past the end of a table, so the result could be wrong.
 
