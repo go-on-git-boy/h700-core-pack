@@ -1,0 +1,55 @@
+# Game Boy Advance: gpSP for the H700
+
+[gpSP](https://github.com/libretro/gpsp) by Exophase, notaz, David Guillen Fandos and contributors, at commit
+`b14830e37b4445ad28a07b40d317a6af9785a75f`, unchanged.
+
+**[Download](../../downloads/h700-gba-gpsp-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+
+**Tested on: PC**
+
+## Results
+
+**The source is unchanged.** gpSP has a translator that turns the program of a game into the processor's own instructions. The usual libretro build for 64-bit ARM is made without it and works through every instruction one by one. This build has the translator switched on.
+
+By calculation, load in the [GBA Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gba), version 2, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
+
+| Scene | Usual core, typical | This core, typical | Usual core, slowest pictures | This core, slowest pictures |
+|---|---|---|---|---|
+| FLIGHT | 35 % | **12 %** | 36 % | **12 %** |
+| RACE | 29 % | **6 %** | 30 % | **6 %** |
+| CROWD | 35 % | **12 %** | 36 % | **12 %** |
+| BATTLE | 30 % | **5 %** | 85 % | **8 %** |
+
+- **This core won't look faster in the benchmark.** The usual core already runs it at full speed on the RG35XX SP: 42.6 seconds instead of 42.2, with at most 64 % of one processor core. The gain is room for a lower clock and for the battery.
+- **It hasn't run on the handheld yet.**
+- A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `59E58809`.
+- **Not every picture is the same as in the usual core.** The translator counts the console's time a little differently. In the benchmark 3,023 of 3,061 pictures were the same, and the sound came 0.2 milliseconds later.
+- We tried 77 free games in both cores, 1,400 pictures each. 72 ran in both. Battle Picross crashed only the usual core, Factory Bots only this one. Moshpit, Shapes and Snake in the Grass crashed both.
+- Saved states of the benchmark work in a fresh start, also those of the usual core. Saves inside a game weren't tested.
+- **No bought game was tried.** If a game misbehaves, set the core option "Dynamic Recompiler" to "disabled" for it. Then the core works like the usual one.
+
+## What was changed
+
+- **Nothing in the source.** The build script switches gpSP's own translator to ARM code on (`platform=arm64`). The core option "Dynamic Recompiler" appears with it.
+
+## Install in RetroArch
+
+1. Unpack the download.
+2. Copy `gpsp_h700_libretro.so` to the folder of RetroArch's cores and `gpsp_h700_libretro.info` to its core info folder. RetroArch
+   shows both under Settings > Directory. The core that is already there stays as it is.
+3. Choose Load Core, then "Game Boy Advance (gpSP for H700)", then your game.
+
+These steps are untested on a handheld. Make a backup of your saves first.
+
+No BIOS file is needed. The core has a free replacement in it, which isn't Nintendo's. If `gba_bios.bin` lies in the system folder, the core can use that. It isn't included.
+
+## Build
+
+`./build.sh` gets the original source and the compiler, and builds `out/gpsp_libretro.so`.
+What it needs is on the [main page](../../README.md#build).
+
+## License
+
+The core and our changes to it: GPL-2.0 ([text](LICENSE)). Parts by others: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+
+This isn't a release by the makers of gpSP. Please don't report problems with it to them.
