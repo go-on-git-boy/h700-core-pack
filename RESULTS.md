@@ -14,7 +14,7 @@ every run. Compare only numbers of the same game and version. Each core's page h
 - **PlayStation Portable**, [PPSSPP](cores/psp-ppsspp/README.md): Score 983 of 1000 in version 2 of our benchmark, 98 to 99 % speed in every scene.
 - **Nintendo 64**, [Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md): Score 994 of 1000 in version 3 of our benchmark, 99 to 100 % speed in every scene. Uses two processor cores. Part of the speed needs our own player.
 - **Super Nintendo**, [Snes9x](cores/snes-snes9x/README.md): Full speed with at most 64 % of one processor core, the usual core 70 %. So this one only leaves more room, and only for games with the Super FX chip. **No commercial use.**
-- **Game Boy Advance**, also Game Boy and Game Boy Color, [mGBA](cores/gba-mgba/README.md): The more exact of the two emulators, gpSP is the lighter one. Needs 24 to 40 % of a processor core in our benchmark instead of 30 to 54 %, by calculation. The usual core is fast enough too, so this one only leaves more room.
+- **Game Boy Advance**, also Game Boy and Game Boy Color, [mGBA](cores/gba-mgba/README.md): Full speed with at most 55 % of one processor core, the usual core 59 %. So this one only leaves a little more room. It is the more exact of the two emulators, gpSP is the lighter one.
 - **Game Boy Advance**, [gpSP](cores/gba-gpsp/README.md): gpSP's own translator to ARM code switched on, the source is unchanged. Needs 5 to 12 % of a processor core in our benchmark, by calculation, libretro's own arm64 build without the translator 29 to 35 %. Both are fast enough, so this one only leaves more room. **A gpSP that comes with a firmware can already have the translator**, as on our RG35XX SP. Then this one brings nothing new.
 - **Dreamcast**, [Flycast](cores/dreamcast-flycast/README.md): Score 989 of 1000 in version 2 of our benchmark. With the version before, no slowdown was seen in Tony Hawk 2 and Marvel vs. Capcom 2, but a heavier game (Mat Hoffman's Pro BMX) slowed down.
 - **Neo Geo CD**, [NeoCD](cores/neo-geo-cd-neocd/README.md): Full speed with at most 27 % of one processor core. By calculation the usual core is fast enough too, so this one leaves more room, most of all for games that change sprites on every line. **No commercial use.**
@@ -80,6 +80,7 @@ Processor at 1512 MHz, our own system. "Load" is the load of one processor core.
 | **PlayStation Portable, PPSSPP**<br>version 2 | score 995 in the easier version 1 | score **983**, 98 to 99 % speed<br>Load: up to 98 % |
 | **Nintendo 64, Mupen64Plus-Next**<br>version 3 | score 442, 39 to 50 % speed (as the handheld had it before) | score **994**, 99 to 100 % speed<br>Load: up to 81 % |
 | **Super Nintendo, Snes9x**<br>version 2 | 98 % speed, up to 70 % load (the usual core) | **full** speed<br>Load: up to 64 % |
+| **Game Boy Advance, mGBA**<br>version 2 | full speed, up to 59 % load (the usual core) | **full** speed<br>Load: up to 55 % |
 | **Dreamcast, Flycast**<br>version 2 | score 738, 19.8 to 25.2 of 30 pictures a second | score **989** of 1000, 29.2 to 30 of 30 pictures a second<br>Load: up to 88 % |
 | **Neo Geo CD, NeoCD**<br>version 2 | not measured | **full** speed<br>Load: up to 27 % |
 | **3DO, Opera**<br>version 1 | not measured | **99 %** speed<br>Load: up to 51 % |

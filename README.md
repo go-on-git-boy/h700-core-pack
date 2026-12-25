@@ -1,8 +1,8 @@
 # H700 core pack
 
-**Total: 54 cores** (51 tested on an RG35XX SP, 3 on a PC only). 27 are sped up or repaired by us, 27 are the usual cores.
+**Total: 54 cores** (52 tested on an RG35XX SP, 2 on a PC only). 27 are sped up or repaired by us, 27 are the usual cores.
 
-**Benchmarks run on the RG35XX SP: 63 of 295 (21 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
+**Benchmarks run on the RG35XX SP: 80 of 295 (27 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
 
 **[ZIP builder](https://go-on-git-boy.github.io/h700-core-pack/)**: pick the cores and [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks) you want and get them in one ZIP.
 
@@ -30,6 +30,7 @@ Measured from start to end on the handheld.
 | **PlayStation Portable**<br>[PPSSPP](cores/psp-ppsspp/README.md) | – / 70 / **59** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-3.zip) |
 | **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | 25+ᴴ / 74 / **66** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-5.zip) |
 | **Super Nintendo**<br>[Snes9x](cores/snes-snes9x/README.md) | 79 / 83 / **82** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-snes-snes9x-1.zip)<br>no commercial use |
+| **Game Boy Advance**, also Game Boy and Game Boy Color<br>[mGBA](cores/gba-mgba/README.md) | 81 / 84 / **83** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-mgba-1.zip) |
 | **Dreamcast**<br>[Flycast](cores/dreamcast-flycast/README.md) | 34ᴴ / 58 / **58** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-2.zip) |
 | **Neo Geo CD**<br>[NeoCD](cores/neo-geo-cd-neocd/README.md) | 78 / 91 / **90** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-neo-geo-cd-neocd-1.zip)<br>no commercial use |
 | **3DO**<br>[Opera](cores/3do-opera/README.md) | 38 / 75 / **84** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-2.zip)<br>no commercial use |
@@ -94,7 +95,6 @@ A whole run on a computer. These haven't run on the handheld yet.
 
 | System and core | Score | Get it |
 |---|---|---|
-| **Game Boy Advance**, also Game Boy and Game Boy Color<br>[mGBA](cores/gba-mgba/README.md) | 81 / 84 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-mgba-1.zip) |
 | **Game Boy Advance**<br>[gpSP](cores/gba-gpsp/README.md) | 77 / 85 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-gpsp-1.zip) |
 | **TIC-80**<br>[TIC-80](cores/tic80-tic80/README.md) | 57 / 77 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-tic80-tic80-1.zip) |
 

@@ -26,7 +26,7 @@
 
 "Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
 
-Still to gain: Processor use. Saved states not tried on the handheld, and no bought game. [How the points are given](../../SCORES.md).
+Still to gain: Processor use. No bought game tried. [How the points are given](../../SCORES.md).
 <!-- /score -->
 
 ## Results
@@ -43,7 +43,7 @@ Everything here is for the [SNES Benchmark](https://github.com/go-on-git-boy/Pur
 
 - **You won't see it in the benchmark:** the usual core already runs at about full speed. This one does the same work with less of the processor. That leaves room for a lower clock, for the battery, or for heavier Super FX games.
 - The gain is smaller than calculated. The check number was right in both runs (`DB2A72D6`).
-- Saved states weren't tried there, and nobody has listened to the sound yet.
+- Saved states work, also from the usual core to this one and back. Nobody has listened to the sound yet.
 - These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ### On a computer

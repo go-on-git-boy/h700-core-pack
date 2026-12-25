@@ -20,6 +20,7 @@ Points are only given for what was calculated, measured or tested.
 | [Dingoo A320](cores/dingoo-a320-dingooemu/README.md)<br>DingooEmu | 71 | **87** | **88** |
 | [PICO-8](cores/pico8-fake08/README.md)<br>FAKE-08 | 56 | **82** | **84** |
 | [3DO](cores/3do-opera/README.md)<br>Opera | 38 | **75** | **84** |
+| [Game Boy Advance](cores/gba-mgba/README.md)<br>mGBA | 81 | **84** | **83** |
 | [Cassette Vision](cores/cassette-vision-pd777/README.md)<br>PD777 | 60 | **83** | **83** |
 | [P/ECE](cores/p-ece-piece-emu/README.md)<br>piece-emu | 34 | **81** | **83** |
 | [Super Nintendo](cores/snes-snes9x/README.md)<br>Snes9x | 79 | **83** | **82** |
@@ -39,7 +40,6 @@ Points are only given for what was calculated, measured or tested.
 | [Dreamcast](cores/dreamcast-flycast/README.md)<br>Flycast | 34ᴴ | **58** | **58** |
 | [Quake II](cores/quake2-vitaquake2/README.md)<br>vitaQuakeII | 11 | **61** | **53** |
 | [Game Boy Advance](cores/gba-gpsp/README.md)<br>gpSP | 77 | **85** | not run yet |
-| [Game Boy Advance](cores/gba-mgba/README.md)<br>mGBA | 81 | **84** | not run yet |
 | [TIC-80](cores/tic80-tic80/README.md)<br>TIC-80 | 57 | **77** | not run yet |
 
 ## Usual cores, not changed by us
@@ -115,9 +115,9 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | Dreamcast, Flycast | 7 / 7 / 7 | 15 / 15 / 15 | 0 / 24 / 24 | 0 / 1 / 3 | 2 / 2 / 0 | 10 / 9 / 9 | Processor use: one and a half cores. Slowest scene 96 %. Same picture as the original not proven. |
 | Nintendo 64, Mupen64Plus-Next | 7 / 7 / 7 | 8 / 15 / 15 | 0 / 25 / 25 | 0 / 9 / 7 | – / 9 / 3 | 10 / 9 / 9 | Processor use: more than one whole core. Needs our own player for part of the speed. |
 | PlayStation Portable, PPSSPP | – / 7 / 7 | – / 15 / 15 | – / 25 / 24 | – / 8 / 3 | – / 6 / 1 | – / 9 / 9 | Processor use, and no room in the heaviest moments (98 % of a core). |
-| Super Nintendo, Snes9x | 10 / 10 / 10 | 15 / 15 / 15 | 25 / 25 / 25 | 8 / 10 / 9 | 8 / 10 / 10 | 13 / 13 / 13 | Processor use. Saved states not tried on the handheld, and no bought game. |
+| Super Nintendo, Snes9x | 10 / 10 / 10 | 15 / 15 / 15 | 25 / 25 / 25 | 8 / 10 / 9 | 8 / 10 / 10 | 13 / 13 / 13 | Processor use. No bought game tried. |
 | Game Boy Advance, gpSP | 10 / 10 / – | 11 / 11 / – | 25 / 25 / – | 6 / 15 / – | 12 / 14 / – | 13 / 10 / – | Four free games crash. Timing a little off, so not every picture is the same. |
-| Game Boy Advance, mGBA | 10 / 10 / – | 15 / 15 / – | 25 / 25 / – | 9 / 11 / – | 9 / 10 / – | 13 / 13 / – | Not run on the handheld yet. |
+| Game Boy Advance, mGBA | 10 / 10 / 10 | 15 / 15 / 15 | 25 / 25 / 25 | 9 / 11 / 10 | 9 / 10 / 10 | 13 / 13 / 13 | Processor use. Saved states not tried on the handheld, and no bought game. |
 | Neo Geo CD, NeoCD | 10 / 10 / 10 | 15 / 15 / 15 | 25 / 25 / 25 | 6 / 15 / 15 | 9 / 13 / 12 | 13 / 13 / 13 | No other game tried. Saved states not tried on the handheld. |
 | 3DO, Opera | 10 / 10 / 10 | 15 / 15 / 15 | 0 / 25 / 25 | 0 / 3 / 11 | 0 / 9 / 10 | 13 / 13 / 13 | Slowest pictures in CROWD. |
 | Atari Jaguar, Virtual Jaguar | 10 / 10 / 10 | 13 / 15 / 15 | 0 / 25 / 25 | 0 / 2 / 5 | 0 / 8 / 6 | 13 / 13 / 13 | Processor use and the slowest pictures in FLIGHT and BATTLE. |
@@ -206,7 +206,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 
 - Before (PC): calculated, version 3. Faults: none known.
 - After (PC): calculated, version 3. Faults: none known.
-- RG35XX SP: not run yet.
+- RG35XX SP: version 2: 42.8 s instead of 42.2. Faults: none known.
 
 **Neo Geo CD, NeoCD**
 

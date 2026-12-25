@@ -7,33 +7,49 @@
 
 **[Download](../../downloads/h700-gba-mgba-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** The more exact of the two emulators, gpSP is the lighter one. Needs 24 to 40 % of a processor core in our benchmark instead of 30 to 54 %, by calculation. The usual core is fast enough too, so this one only leaves more room.
+**In short:** Full speed with at most 55 % of one processor core, the usual core 59 %. So this one only leaves a little more room. It is the more exact of the two emulators, gpSP is the lighter one.
 
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
 |---|---|---|---|
-| **Out of 100** | 81 | **84** | **–** |
-| Runs, up to 10 | 10 | 10 | – |
-| Faults, up to 15 | 15 | 15 | – |
-| Speed, up to 25 | 25 | 25 | – |
-| Stutter, up to 15 | 9 | 11 | – |
-| Battery, up to 15 | 9 | 10 | – |
-| Accuracy, up to 20 | 13 | 13 | – |
+| **Out of 100** | 81 | **84** | **83** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 15 | 15 | 15 |
+| Speed, up to 25 | 25 | 25 | 25 |
+| Stutter, up to 15 | 9 | 11 | 10 |
+| Battery, up to 15 | 9 | 10 | 10 |
+| Accuracy, up to 20 | 13 | 13 | 13 |
 
-"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. It hasn't run there yet.
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
 
-Still to gain: Not run on the handheld yet. [How the points are given](../../SCORES.md).
+Still to gain: Processor use. Saved states not tried on the handheld, and no bought game. [How the points are given](../../SCORES.md).
 <!-- /score -->
 
 ## Results
 
 **Two cores for the Game Boy Advance are in this pack for a reason:** they are different emulators. [gpSP](../gba-gpsp/README.md) is much lighter, mGBA is the more exact one. mGBA also runs games of the Game Boy and Game Boy Color.
 
-By calculation, load in the [GBA Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gba), version 2, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
+Everything here is for the [GBA Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/gba), version 2.
+
+### On an RG35XX SP
+
+| | Usual mGBA core | This core |
+|---|---|---|
+| Time for the whole run (42.2 seconds is full speed) | 42.2 seconds | 42.8 seconds |
+| Load of one processor core, average | 47 % | **46 %** |
+| The same, highest | 59 % | **55 %** |
+
+- **The gain is small, much smaller than calculated.** Both cores run at full speed. This is one run of each, and the times are taken from pictures, to about half a second.
+- The check number was right in both runs (`59E58809`).
+- Saved states weren't tried there, and nobody has listened to the sound yet.
+
+### On a computer
+
+By calculation, load as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
 
 | Place in the run | Usual core, typical | This core, typical | Usual core, slowest pictures | This core, slowest pictures |
 |---|---|---|---|---|
@@ -44,13 +60,16 @@ By calculation, load in the [GBA Benchmark](https://github.com/go-on-git-boy/Pur
 
 Some free games: Good Boy Advance 30 to 21 %, Holy Hell 35 to 28 %, Push It 31 to 25 %, Castle Master 25 to 22 %, Anguna 15 to 14 %.
 
-- **This core won't look faster.** By this calculation the usual core is fast enough for full speed too. The gain is room for a lower clock, for the battery, and for a faster fast-forward.
-- **It hasn't run on the handheld yet.**
+- **This core won't look faster.** The usual core is fast enough for full speed too. The gain is room for a lower clock, for the battery, and for a faster fast-forward.
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,400 pictures and the sound were exactly the same as from the original core, with the right check number `59E58809`.
 - Version 3 of the benchmark, which is heavier and newer than these numbers, showed its right check number `D1B6EF64` in this core too, on a computer.
 - 71 free Game Boy Advance games (1,461 pictures each), 9 free games for the Game Boy and Game Boy Color, and a test game that does random things also gave the same pictures and sound.
 - Saved states work in a fresh start, also those of the original core, and go on exactly as they do there.
 - **Not tried:** bought games, saves inside a game and the link cable. The program for saves is unchanged.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
