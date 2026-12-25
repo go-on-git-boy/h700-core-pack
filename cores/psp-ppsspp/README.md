@@ -5,18 +5,33 @@
 
 **[Download](../../downloads/h700-psp-ppsspp-3.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC only. The version before ran on an RG35XX SP**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp). Its version 2 is much harder than version 1, so compare only numbers of the same version.
 
+### This version, on an RG35XX SP
+
+**Score 983 of 1000** in version 2 of the benchmark, and 979 in a second run, in which the load was measured too. The check number was right (`CDA7AD13`).
+
+| Scene | Speed | Version before |
+|---|---|---|
+| WORLD | **99 %** | 58 % |
+| CROWD | 99 % | 99 % |
+| EFFECTS | 99 % | 99 % |
+| LOGIC | 98 % | 94 % |
+
+- The busiest part took up to 98 % of one processor core.
+- **WORLD may show fewer distant trees than with the version before.** That isn't confirmed, we are comparing the pictures. If something is missing in a game, turn off the option "Join Draws" and restart.
+- The sound output was running, but nobody has listened to it yet.
+
 ### This version, on a computer
 
-It is made for the scene WORLD, which was still far too heavy on the handheld. The version before sent about 1,900 drawing orders for each picture there, and the graphics driver needs time for every one. Drawing orders in the first 700 pictures of the benchmark (title page and start of WORLD): **424,752 before, 8,526 now.**
+It is made for the scene WORLD, which was far too heavy in the version before. The version before sent about 1,900 drawing orders for each picture there, and the graphics driver needs time for every one. Drawing orders in the first 700 pictures of the benchmark (title page and start of WORLD): **424,752 before, 8,526 now.**
 
 By calculation, load of the emulator in version 2 of the benchmark, as a share of one processor core at 1512 MHz.
-**These numbers are calculated, not measured,** and the graphics chip isn't counted. Whether that chip keeps up with WORLD isn't known yet.
+**These numbers are calculated, not measured,** and the graphics chip isn't counted.
 
 | Scene | Drawing part | Main part |
 |---|---|---|
@@ -32,7 +47,7 @@ By calculation, load of the emulator in version 2 of the benchmark, as a share o
 
 ### Version before, on an RG35XX SP
 
-It scored **851 of 1000** in version 2 of the benchmark. The check number was right.
+It scored **851 of 1000** in version 2 of the benchmark, and 838 in another run. The check number was right.
 
 | Scene | Speed | Pictures a second (lowest) |
 |---|---|---|
@@ -42,10 +57,12 @@ It scored **851 of 1000** in version 2 of the benchmark. The check number was ri
 | LOGIC | 94 % | 56.1 (52) |
 
 - The original core reached a score of 995 in the easier version 1. It wasn't measured with version 2, so we can't say how much faster ours is there.
-- The sound output was running, but nobody has listened to it yet.
-- This run was made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 The file in the download ran the whole benchmark (version 2) on a computer, as ARM code in a simulated processor (qemu), and had the right check number `CDA7AD13` in its memory. The drawing was left out in that run.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

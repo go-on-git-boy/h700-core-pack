@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 19 cores** (7 tested on an RG35XX SP, 12 on a PC only)
+**Total: 19 cores** (all tested on an RG35XX SP)
 
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus one patch, with a script that builds it.
@@ -16,31 +16,28 @@ Each core is here once, in its newest version.
 | System and core | Result there | Get it |
 |---|---|---|
 | **Dreamcast**<br>[Flycast](cores/dreamcast-flycast/README.md) | Score 989 of 1000 in version 2 of our benchmark. With the version before, no slowdown was seen in Tony Hawk 2 and Marvel vs. Capcom 2, but a heavier game (Mat Hoffman's Pro BMX) slowed down | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-2.zip) |
+| **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | Score 929 of 1000 in version 3 of our benchmark. Its split screen scene is still too heavy (82 % speed). Part of the speed needs our own player | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-3.zip) |
+| **PlayStation Portable**<br>[PPSSPP](cores/psp-ppsspp/README.md) | Score 983 of 1000 in version 2 of our benchmark, 98 to 99 % speed in every scene | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-3.zip) |
 | **3DO**<br>[Opera](cores/3do-opera/README.md) | 99 % speed. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-2.zip) |
+| **NEC PC-FX**<br>[Beetle PC-FX](cores/pcfx-beetle/README.md) | 98 % speed | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pcfx-beetle-2.zip) |
+| **Philips CD-i**<br>[CDi 2015](cores/cdi-mame2015/README.md) | 98 % speed with at most 61 % of one processor core. By calculation the original is too heavy for the handheld. Starts in NextUI's own player, where the original crashes. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cdi-mame2015-1.zip) |
 | **Arduboy**<br>[Arduous](cores/arduboy-arduous/README.md) | Full speed with at most 22 % of one processor core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-arduboy-arduous-1.zip) |
+| **Uzebox**<br>[Uzem](cores/uzebox-uzem/README.md) | Full speed with at most 47 % of one processor core. By calculation the original is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-uzebox-uzem-1.zip) |
+| **Commander X16**<br>[x16emu](cores/x16-x16emu/README.md) | 98 % speed | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x16-x16emu-2.zip) |
+| **Commodore 128**<br>[VICE x128](cores/c128-vice-x128/README.md) | Full speed with at most 53 % of one processor core. "Restart" repaired | [patch and build script only](cores/c128-vice-x128/README.md) |
 | **Apple II**<br>[AppleWin](cores/apple2-applewin/README.md) | 98 % speed in version 2 of our benchmark, 99 % in the easier version 1 | [patch and build script only](cores/apple2-applewin/README.md) |
 | **BBC Micro**<br>[b2](cores/bbc-b2/README.md) | 100 % speed | [patch and build script only](cores/bbc-b2/README.md) |
 | **Atari Jaguar**<br>[Virtual Jaguar](cores/jaguar-virtualjaguar/README.md) | 99 % speed | [patch and build script only](cores/jaguar-virtualjaguar/README.md) |
 | **Quake**<br>[TyrQuake](cores/quake-tyrquake/README.md) | About 98 % speed. Starts in NextUI's own player, where the original stops at its start text | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake-tyrquake-1.zip) |
+| **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | About 92 % speed, **not full speed**. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-2.zip) |
+| **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | Full speed with at most 33 % of one processor core in version 1 of our benchmark. By calculation the original is too heavy in two of its scenes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
+| **P/ECE**<br>[piece-emu](cores/p-ece-piece-emu/README.md) | Full speed with at most 24 % of one processor core. By calculation the original is too heavy for the handheld. Starts in NextUI's own player, where the original crashes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-p-ece-piece-emu-1.zip) |
+| **Dingoo A320**<br>[DingooEmu](cores/dingoo-a320-dingooemu/README.md) | Full speed with at most 30 % of one processor core. By calculation the original is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dingoo-a320-dingooemu-1.zip) |
+| **Cassette Vision**<br>[PD777](cores/cassette-vision-pd777/README.md) | Full speed with at most 21 % of one processor core. Speed, sound and buttons repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cassette-vision-pd777-1.zip) |
 
 ### Tested on a PC only
 
-Of the first five, an older version ran on the RG35XX SP. The newest one hasn't yet.
-
-| System and core | Result | Get it |
-|---|---|---|
-| **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | Version before, on the RG35XX SP: score 830 of 1000 in version 3 of our benchmark, its split screen scene still too heavy (68 % speed). This one is made for that scene: 94 drawing orders for half a picture instead of 772. Part of the speed needs our own player | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-3.zip) |
-| **PlayStation Portable**<br>[PPSSPP](cores/psp-ppsspp/README.md) | Version before, on the RG35XX SP: score 851 of 1000 in version 2 of our benchmark, one of four scenes still far too heavy (58 % speed). This one is made for that scene: 424,752 drawing orders became 8,526 | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-3.zip) |
-| **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | Version before, on the RG35XX SP: about 92 % speed, not full speed. This one needs 88 to 96 % of a processor core in the heaviest scene instead of 97 to 111 %, by calculation. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-2.zip) |
-| **NEC PC-FX**<br>[Beetle PC-FX](cores/pcfx-beetle/README.md) | Version before, on the RG35XX SP: 97 to 99 % speed. This one needs 61 to 83 % of a processor core instead of 74 to 92 %, by calculation | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pcfx-beetle-2.zip) |
-| **Commander X16**<br>[x16emu](cores/x16-x16emu/README.md) | Version before, on the RG35XX SP: 97 to 100 % speed. This one needs 52 to 65 % of a processor core instead of 56 to 88 %, by calculation | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x16-x16emu-2.zip) |
-| **Uzebox**<br>[Uzem](cores/uzebox-uzem/README.md) | By calculation 34 % of a processor core instead of 148 %, which is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-uzebox-uzem-1.zip) |
-| **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | By calculation 18 to 35 % of a processor core. The original needs 86 to 108 % in two of the scenes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
-| **P/ECE**<br>[piece-emu](cores/p-ece-piece-emu/README.md) | By calculation 21 to 32 % of a processor core instead of 118 %, which is too heavy for the handheld. Starts in NextUI's own player, where the original crashes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-p-ece-piece-emu-1.zip) |
-| **Philips CD-i**<br>[CDi 2015](cores/cdi-mame2015/README.md) | By calculation 52 to 54 % of a processor core instead of 149 to 152 %, which is too heavy for the handheld. Starts in NextUI's own player, where the original crashes. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cdi-mame2015-1.zip) |
-| **Dingoo A320**<br>[DingooEmu](cores/dingoo-a320-dingooemu/README.md) | By calculation the slowest pictures need 28 to 41 % of a processor core. The original needs 219 to 389 % for them, which is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dingoo-a320-dingooemu-1.zip) |
-| **Cassette Vision**<br>[PD777](cores/cassette-vision-pd777/README.md) | By calculation 15 to 16 % of a processor core instead of 71 to 78 %. Speed, sound and buttons repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cassette-vision-pd777-1.zip) |
-| **Commodore 128**<br>[VICE x128](cores/c128-vice-x128/README.md) | By calculation 43 to 45 % of a processor core instead of 80 to 82 %. "Restart" repaired | [patch and build script only](cores/c128-vice-x128/README.md) |
+None at the moment.
 
 ## Untested
 
@@ -51,7 +48,7 @@ None at the moment. A finished core that couldn't be run yet would be listed her
 All from our [Emulator benchmark ROMs](https://github.com/go-on-git-boy/emulator-benchmark-roms). Compare only numbers of the same game and version. Each core's page has the numbers
 of every scene.
 
-**Measured on the RG35XX SP** (processor at 1512 MHz, our own system). "Version before" and "first version" mean that the version in the download hasn't run there yet:
+**Measured on the RG35XX SP** (processor at 1512 MHz, our own system). "Version before" and "first version" are older than the version in the download:
 
 | Core | Benchmark | Original core | Our core | Load of one processor core |
 |---|---|---|---|---|
@@ -70,6 +67,18 @@ of every scene.
 | Atari Jaguar, Virtual Jaguar | version 2 | not measured | **99 %** speed | up to 89 % |
 | Quake, TyrQuake | version 1 | not measured | **about 98 %** speed | up to 99 % |
 | Quake II, vitaQuakeII (version before) | version 1 | not measured | **about 92 %** speed | up to 100 % |
+| Nintendo 64, Mupen64Plus-Next | version 3 | not measured | score **929**, 82 to 99 % speed | up to 99 % |
+| PlayStation Portable, PPSSPP | version 2 | score 995 in the easier version 1 | score **983**, 98 to 99 % speed | up to 98 % |
+| Quake II, vitaQuakeII | version 1 | not measured | **about 92 %** speed | 93 to 100 % |
+| NEC PC-FX, Beetle PC-FX | version 2 | not measured | **98 %** speed | up to 89 % |
+| Commander X16, x16emu | version 1 | not measured | **98 %** speed | up to 79 % |
+| Philips CD-i, CDi 2015 | version 1 | not measured | **98 %** speed | up to 61 % |
+| Commodore 128, VICE x128 | version 1 | full speed, up to 92 % load | **full** speed | up to 53 % |
+| Uzebox, Uzem | version 1 | not measured | **98 %** speed | up to 47 % |
+| MicroW8, uw8 | version 1 | not measured | **99 %** speed | up to 33 % |
+| Dingoo A320, DingooEmu | version 2 | not measured | **99 %** speed | up to 30 % |
+| P/ECE, piece-emu | version 2 | not measured | **99 %** speed | up to 24 % |
+| Cassette Vision, PD777 | version 1 | not measured | **99 %** speed | up to 21 % |
 
 **Only calculated,** with a model of the handheld's processor. The numbers are shares of one processor core at 1512 MHz, for the busiest core and without the graphics chip.
 Above 100 % the handheld can't keep up. Only a run on the handheld shows if a game reaches full speed.

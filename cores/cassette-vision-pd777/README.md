@@ -5,11 +5,13 @@
 
 **[Download](../../downloads/h700-cassette-vision-pd777-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [Cassette Vision Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/cassette-vision), as a share of one processor core at 1512 MHz:
+**On an RG35XX SP:** full speed in the whole benchmark, 42.5 seconds instead of 42.0, with at most 21 % of one processor core, and the right check number (`3A0D3344`). The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
+
+By calculation, not measured: load in the [Cassette Vision Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/cassette-vision), as a share of one processor core at 1512 MHz:
 
 | Scene | Original, for each picture of the console | This core |
 |---|---|---|
@@ -22,6 +24,10 @@
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,400 pictures were exactly the same as from the original core, and the check number was right.
 - The new drawing code also gave the same result as the old one for 400,000 random picture rows.
 - **No Cassette Vision game that was sold has been tried,** nor the light gun and the paddles. Nobody has listened to the sound. It is as quiet as in the original.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

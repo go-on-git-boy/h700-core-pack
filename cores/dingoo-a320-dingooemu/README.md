@@ -5,11 +5,13 @@
 
 **[Download](../../downloads/h700-dingoo-a320-dingooemu-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [Dingoo A320 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dingoo-a320), version 1, as a share of one processor core at 1512 MHz, with 20 pictures of each scene:
+**On an RG35XX SP:** full speed in version 2 of the benchmark, 42.3 seconds instead of 42.0, with at most 30 % of one processor core, and the right check number (`13BCAE70`). The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
+
+By calculation, not measured: load in the [Dingoo A320 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dingoo-a320), version 1, as a share of one processor core at 1512 MHz, with 20 pictures of each scene:
 
 | Scene | Original, average | Original, slowest picture | This core, average | This core, slowest picture |
 |---|---|---|---|---|
@@ -24,6 +26,10 @@ With version 2 of the benchmark, which is about twice as hard, this core needs 2
 - A clean build of what is here (the same file as in the download) ran version 1 of the benchmark whole on a computer, as ARM code in a simulated processor (qemu). All 3,000 pictures and the sound were exactly the same as from the original core, and the check number was right.
 - 1,800 random test programs ended exactly as in the emulator's own slow and exact mode. The test is part of the patch.
 - **No Dingoo game that was sold has been tried,** and no program for the Gemei X760+ or A330.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

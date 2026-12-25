@@ -5,11 +5,13 @@
 
 **There is no finished core to download.** The original source and every finished core of it contain system programs that belong to Commodore's successors. So we publish only our changes. If you build the core, the result contains those programs and may not be passed on.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the C128 game of our [C64 and C128 Benchmarks](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128), version 1, as a share of one processor core at 1512 MHz. The second number is the slowest of 20 pictures of the scene.
+**On an RG35XX SP:** full speed in version 1 of the benchmark, 41.8 seconds instead of 42, with at most 53 % of one processor core, and the right check number (`EF53E96C`). "Restart" in the middle of the run worked. Version 2 hasn't run there yet. The time was taken from pictures of the screen, to about half a second. The sound output was running, but nobody has listened to it yet.
+
+By calculation, not measured: load in the C128 game of our [C64 and C128 Benchmarks](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128), version 1, as a share of one processor core at 1512 MHz. The second number is the slowest of 20 pictures of the scene.
 
 | Scene | Original | This core |
 |---|---|---|
@@ -27,6 +29,8 @@ The original core reaches full speed in this game on the handheld, with up to 92
 - **Not tried:** disk and tape games, cartridges, CP/M and two sound chips. Nobody has listened to the sound. When you switch to the 80 column picture, the first picture may show old lines.
 
 A clean build of what is here ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `EF53E96C`.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

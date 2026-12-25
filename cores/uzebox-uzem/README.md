@@ -5,11 +5,13 @@
 
 **[Download](../../downloads/h700-uzebox-uzem-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [Uzebox Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/uzebox), as a share of one processor core at 1512 MHz:
+**On an RG35XX SP:** full speed in the whole benchmark, 42.7 seconds instead of 42.0, with at most 47 % of one processor core, and the right check number (`F5B428C4`). The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
+
+By calculation, not measured: load in the [Uzebox Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/uzebox), as a share of one processor core at 1512 MHz:
 
 | | Average | Slowest pictures |
 |---|---|---|
@@ -19,6 +21,10 @@
 - Above 100 % the handheld can't keep up. The emulated processor always has the same amount of work, so the load is about the same in every scene we calculated.
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,300 pictures and the sound were exactly the same as from the original core. Random test programs also ended the same way, but 7 of the processor's 86 kinds of instructions didn't come up in them. Other Uzebox games weren't tried.
 - **Saved states made with the original core weren't tried.** Saves inside a game are not affected.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

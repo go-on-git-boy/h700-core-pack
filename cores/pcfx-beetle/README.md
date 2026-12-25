@@ -5,11 +5,15 @@
 
 **[Download](../../downloads/h700-pcfx-beetle-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC only. The version before ran on an RG35XX SP**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [PC-FX Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pcfx), version 2.
+
+### This version, on an RG35XX SP
+
+**98 % speed:** 42.7 seconds instead of 42.0, with at most 89 % of one processor core, and the right check number (`969C429F`). The time was taken from pictures of the screen, to about half a second. The sound output was running, but nobody has listened to it yet.
 
 ### This version, on a computer
 
@@ -39,9 +43,12 @@ It ran at **97 to 99 % speed** in every scene, with 57 to 95 % of one processor 
 
 - Some figures in the scene CROWD showed thin horizontal strips on the handheld. We don't know yet if the emulator or the screenshot did that.
 - The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** for version 1 of the benchmark, it needs 87 to 100 % of a processor core, and the version before 63 to 77 %.
-- This run was made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `969C429F`.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

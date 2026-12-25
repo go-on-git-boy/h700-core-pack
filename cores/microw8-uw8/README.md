@@ -5,11 +5,13 @@
 
 **[Download](../../downloads/h700-microw8-uw8-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [MicroW8 Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/microw8), version 1, as a share of one processor core at 1512 MHz:
+**On an RG35XX SP:** full speed in version 1 of the benchmark, 42.2 seconds instead of 42.0, with at most 33 % of one processor core, and the right check number (`4C48F2C6`). Version 2 hasn't run there yet. The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
+
+By calculation, not measured: load in the [MicroW8 Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/microw8), version 1, as a share of one processor core at 1512 MHz:
 
 | Part of the run | Original, average | This core, average | Original, slowest pictures | This core, slowest pictures |
 |---|---|---|---|---|
@@ -22,6 +24,10 @@ With version 2 of the benchmark, which is about twice as hard, this core needs 4
 - Above 100 % the handheld can't keep up.
 - A clean build of what is here (the same file as in the download) ran version 1 of the benchmark whole on a computer, as ARM code in a simulated processor (qemu). All 3,300 pictures and the sound were exactly the same as from the original core.
 - 6,600 small random test programs ended with the same results, memory and errors as in the original. Other MicroW8 games weren't tried.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

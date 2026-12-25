@@ -5,11 +5,13 @@
 
 **[Download](../../downloads/h700-p-ece-piece-emu-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [P/ECE Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/p-ece), as a share of one processor core at 1512 MHz:
+**On an RG35XX SP:** full speed in the whole benchmark, 42.3 seconds instead of 42.0, with at most 24 % of one processor core, and the right check number (`54BA6B7B`). The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
+
+By calculation, not measured: load in the [P/ECE Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/p-ece), as a share of one processor core at 1512 MHz:
 
 | Part of the run | Average | Slowest pictures |
 |---|---|---|
@@ -21,6 +23,10 @@
 - Above 100 % the handheld can't keep up.
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,360 pictures and the sound were exactly the same as from the original core, and the check number was right. The console has a calendar clock, so both cores got the same fixed time for this.
 - Random test programs with 1.4 million instructions also ended the same way. The instruction `mac` and a few rare ones didn't come up in them. Other P/ECE programs weren't tried.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

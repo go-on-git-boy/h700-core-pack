@@ -5,11 +5,15 @@
 
 **[Download](../../downloads/h700-x16-x16emu-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC only. The version before ran on an RG35XX SP**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [X16 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/x16), version 1.
+
+### This version, on an RG35XX SP
+
+**98 % speed:** 42.9 seconds instead of 42.0, with at most 79 % of one processor core, and the right check number (`6B1C1CB6`). The version before took up to 99 %. The time was taken from pictures of the screen, to about half a second. The sound output was running, but nobody has listened to it yet.
 
 ### This version, on a computer
 
@@ -38,9 +42,12 @@ It took 42.3 seconds instead of 42, with at most 99 % of one processor core, and
 | BATTLE | 14.7 (14) |
 
 - The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** it needs 143 to 266 % of a processor core, and our first version 27 to 65 %.
-- These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `6B1C1CB6`.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
