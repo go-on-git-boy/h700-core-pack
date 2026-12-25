@@ -4,7 +4,7 @@ supported_extensions = "n64|v64|z64|ndd|bin|u1"
 corename = "Mupen64Plus-Next"
 license = "GPLv2"
 permissions = "dynarec_optional"
-display_version = "h700-4"
+display_version = "h700-5"
 categories = "Emulator"
 
 manufacturer = "Nintendo"

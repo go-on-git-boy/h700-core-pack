@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 21 cores** (19 tested on an RG35XX SP, 2 on a PC only)
+**Total: 21 cores** (18 tested on an RG35XX SP, 3 on a PC only)
 
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus one patch, with a script that builds it.
@@ -32,7 +32,6 @@ Each core is here once, in its newest version.
 | **P/ECE**<br>[piece-emu](cores/p-ece-piece-emu/README.md) | Full speed with at most 24 % of one processor core. By calculation the original is too heavy for the handheld. Starts in NextUI's own player, where the original crashes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-p-ece-piece-emu-1.zip) |
 | **Dingoo A320**<br>[DingooEmu](cores/dingoo-a320-dingooemu/README.md) | Full speed with at most 30 % of one processor core. By calculation the original is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dingoo-a320-dingooemu-1.zip) |
 | **Cassette Vision**<br>[PD777](cores/cassette-vision-pd777/README.md) | Full speed with at most 21 % of one processor core. Speed, sound and buttons repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cassette-vision-pd777-1.zip) |
-| **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | Score 977 of 1000 in version 3 of our benchmark, 94 to 99 % speed. Uses two processor cores. Part of the speed needs our own player | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-4.zip) |
 | **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | 94 % speed in version 2 of our benchmark, **not full speed**. The usual core reaches 65 %. Saved states repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-1.zip) |
 
 ### Tested on a PC only
@@ -41,6 +40,7 @@ The versions before of these cores ran on the RG35XX SP. The newest ones haven't
 
 | System and core | Result | Get it |
 |---|---|---|
+| **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | Version before, on the RG35XX SP: score 977 of 1000 in version 3 of our benchmark, 94 to 99 % speed. This one has a shorter program for the graphics chip, how much faster it gets isn't known yet. Uses two processor cores. Part of the speed needs our own player | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-5.zip) |
 | **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | Version before, on the RG35XX SP: about 92 % speed. This one shares the drawing between three processor cores and needs 64 to 68 % of the busiest one in the heaviest scene instead of 91 to 96 %, by calculation. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-3.zip) |
 | **PICO-8**<br>[FAKE-08](cores/pico8-fake08/README.md) | Version before, on the RG35XX SP: 98 % speed in version 2 of our benchmark, the usual core 76 %. This one is as fast by calculation. New: saved states bring the game back, which they never do in the usual core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pico8-fake08-2.zip) |
 
@@ -72,8 +72,7 @@ of every scene.
 | Quake, TyrQuake | version 1 | not measured | **about 98 %** speed | up to 99 % |
 | Doom, PrBoom | version 2 | 65 % speed (the usual core, an older version) | **94 %** speed | up to 99 % |
 | PICO-8, FAKE-08 (version before) | version 2 | 76 % speed (the usual core, an older version) | **98 %** speed | up to 47 % |
-| Nintendo 64, Mupen64Plus-Next (version before) | version 3 | not measured | score **929**, 82 to 99 % speed | up to 99 % |
-| Nintendo 64, Mupen64Plus-Next | version 3 | not measured | score **977**, 94 to 99 % speed | up to 82 % |
+| Nintendo 64, Mupen64Plus-Next (version before) | version 3 | not measured | score **977**, 94 to 99 % speed | up to 82 % |
 | PlayStation Portable, PPSSPP | version 2 | score 995 in the easier version 1 | score **983**, 98 to 99 % speed | up to 98 % |
 | Quake II, vitaQuakeII (version before) | version 1 | not measured | **about 92 %** speed | 93 to 100 % |
 | NEC PC-FX, Beetle PC-FX | version 2 | not measured | **98 %** speed | up to 89 % |
@@ -107,7 +106,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Cassette Vision, PD777 | version 1 | 71 to 78 % | 15 to 16 % |
 | Commodore 128, VICE x128 | version 1 | 80 to 82 % | 43 to 45 % |
 | Commodore 128, VICE x128 | version 2 | about 80 % | 45 %, slowest picture 55 % |
-| Nintendo 64, Mupen64Plus-Next | version 3 | 54 to 88 % (version before) | 41 to 63 %, and 14 to 24 % of another core |
+| Nintendo 64, Mupen64Plus-Next | version 3 | 54 to 88 % (release 3) | 41 to 63 %, and 14 to 24 % of another core |
 | Doom, PrBoom | version 2 | 36 to 207 % (the original core) | 36 to 108 % |
 | PICO-8, FAKE-08 | version 2 | 41 to 73 % (the original core, at three places) | 20 to 33 % |
 | PlayStation Portable, PPSSPP | version 2 | 86 to 99 % (without the new option, only WORLD) | 65 to 74 % |

@@ -1002,6 +1002,415 @@ index 2041bac..a576914 100644
  		std::unique_ptr<ContextImpl> m_impl;
  		std::unique_ptr<FramebufferTextureFormats> m_fbTexFormats;
  	};
+diff --git a/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramBuilderAccurate.cpp b/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramBuilderAccurate.cpp
+index 2f9d117..01b4cbb 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramBuilderAccurate.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramBuilderAccurate.cpp
+@@ -173,6 +173,13 @@ public:
+ 			"highp vec2 texCoord1;					\n"
+ 			"highp vec2 tcData0[5];					\n"
+ 			"highp vec2 tcData1[5];					\n"
++			// The same texels as whole numbers: xy the first one, zw the one across
++			"mediump ivec4 tcTexels0;				\n"
++			"mediump ivec4 tcTexels1;				\n"
++			"uniform lowp ivec2 uTexInside;			\n"
++			"uniform mediump ivec4 uTexLimits[2];	\n"
++			"uniform mediump ivec4 uTexMasks[2];	\n"
++			"uniform mediump ivec2 uTexCorner[2];	\n"
+ 			"uniform lowp int uCvgDest;				\n"
+ 			"uniform lowp int uBlendAlphaMode;		\n"
+ 			"lowp float cvg;		\n"
+@@ -324,9 +331,9 @@ public:
+ 
+ 			if (CombinerProgramBuilder::s_textureConvert.useTextureFiltering()) {
+ 				shaderPart += "uniform lowp int uTextureFilterMode;								\n";
+-				shaderPart += "#define TEX_NEAREST(name, tex, tcData)							\\\n"
++				shaderPart += "#define TEX_NEAREST(name, tex, tcData, tcTexels)							\\\n"
+ 					"{																			\\\n"
+-					" name = texelFetch(tex, ivec2(tcData[0]), 0); \\\n"
++					" name = texelFetch(tex, tcTexels.xy, 0); \\\n"
+ 					"}																			\n"
+ 					;
+ 				switch (config.texture.bilinearMode + config.texture.enableHalosRemoval * 2) {
+@@ -335,30 +342,32 @@ public:
+ 					// Original author: ArthurCarvalho
+ 					// GLSL implementation: twinaphex, mupen64plus-libretro project.
+ 					shaderPart +=
+-						"#define TEX_FILTER(name, tex, tcData)												\\\n"
++						"#define TEX_FILTER(name, tex, tcData, tcTexels)												\\\n"
+ 						"  {																					\\\n"
+-						"  lowp float bottomRightTri = step(1.0, tcData[4].s + tcData[4].t);					\\\n"
+-						"  lowp vec4 c00 = texelFetch(tex, ivec2(tcData[0]), 0); \\\n"
+-						"  lowp vec4 c01 = texelFetch(tex, ivec2(tcData[1]), 0); \\\n"
+-						"  lowp vec4 c10 = texelFetch(tex, ivec2(tcData[2]), 0); \\\n"
+-						"  lowp vec4 c11 = texelFetch(tex, ivec2(tcData[3]), 0); \\\n"
+-						"  lowp vec4 c0 = c00 + tcData[4].s*(c10-c00) + tcData[4].t*(c01-c00);			\\\n"
+-						"  lowp vec4 c1 = c11 + (1.0-tcData[4].s)*(c01-c11) + (1.0-tcData[4].t)*(c10-c11); \\\n"
++						"  mediump vec2 part = tcData[4];																			\\\n"
++						"  lowp float bottomRightTri = step(1.0, part.s + part.t);					\\\n"
++						"  lowp vec4 c00 = texelFetch(tex, tcTexels.xy, 0); \\\n"
++						"  lowp vec4 c01 = texelFetch(tex, tcTexels.xw, 0); \\\n"
++						"  lowp vec4 c10 = texelFetch(tex, tcTexels.zy, 0); \\\n"
++						"  lowp vec4 c11 = texelFetch(tex, tcTexels.zw, 0); \\\n"
++						"  lowp vec4 c0 = c00 + part.s*(c10-c00) + part.t*(c01-c00);			\\\n"
++						"  lowp vec4 c1 = c11 + (1.0-part.s)*(c01-c11) + (1.0-part.t)*(c10-c11); \\\n"
+ 						"  name = c0 + bottomRightTri * (c1-c0); \\\n"
+ 						"  }																					\n"
+ 						;
+ 				break;
+ 				case BILINEAR_STANDARD:
+ 					shaderPart +=
+-						"#define TEX_FILTER(name, tex, tcData)																		\\\n"
++						"#define TEX_FILTER(name, tex, tcData, tcTexels)																		\\\n"
+ 						"{																											\\\n"
+-						"  lowp vec4 c00 = texelFetch(tex, ivec2(tcData[0]), 0); \\\n"
+-						"  lowp vec4 c01 = texelFetch(tex, ivec2(tcData[1]), 0); \\\n"
+-						"  lowp vec4 c10 = texelFetch(tex, ivec2(tcData[2]), 0); \\\n"
+-						"  lowp vec4 c11 = texelFetch(tex, ivec2(tcData[3]), 0); \\\n"
+-						"  lowp vec4 c0 = c00 + tcData[4].s * (c10-c00);						\\\n"
+-						"  lowp vec4 c1 = c01 + tcData[4].s * (c11-c01);						\\\n"
+-						"  name = c0 + tcData[4].t * (c1-c0);									\\\n"
++						"  mediump vec2 part = tcData[4];																			\\\n"
++						"  lowp vec4 c00 = texelFetch(tex, tcTexels.xy, 0); \\\n"
++						"  lowp vec4 c01 = texelFetch(tex, tcTexels.xw, 0); \\\n"
++						"  lowp vec4 c10 = texelFetch(tex, tcTexels.zy, 0); \\\n"
++						"  lowp vec4 c11 = texelFetch(tex, tcTexels.zw, 0); \\\n"
++						"  lowp vec4 c0 = c00 + part.s * (c10-c00);						\\\n"
++						"  lowp vec4 c1 = c01 + part.s * (c11-c01);						\\\n"
++						"  name = c0 + part.t * (c1-c0);									\\\n"
+ 						"}																												\n"
+ 						;
+ 				break;
+@@ -367,21 +376,22 @@ public:
+ 					// Original author: ArthurCarvalho
+ 					// GLSL implementation: twinaphex, mupen64plus-libretro project.
+ 					shaderPart +=
+-						"#define TEX_FILTER(name, tex, tcData)												\\\n"
++						"#define TEX_FILTER(name, tex, tcData, tcTexels)												\\\n"
+ 						"{																						\\\n"
+-						"  lowp float bottomRightTri = step(1.0, tcData[4].s + tcData[4].t);					\\\n"
+-						"  lowp vec4 c00 = texelFetch(tex, ivec2(tcData[0]), 0);								\\\n"
+-						"  lowp vec4 c01 = texelFetch(tex, ivec2(tcData[1]), 0);								\\\n"
+-						"  lowp vec4 c10 = texelFetch(tex, ivec2(tcData[2]), 0);								\\\n"
+-						"  lowp vec4 c11 = texelFetch(tex, ivec2(tcData[3]), 0);								\\\n"
++						"  mediump vec2 part = tcData[4];																			\\\n"
++						"  lowp float bottomRightTri = step(1.0, part.s + part.t);					\\\n"
++						"  lowp vec4 c00 = texelFetch(tex, tcTexels.xy, 0);								\\\n"
++						"  lowp vec4 c01 = texelFetch(tex, tcTexels.xw, 0);								\\\n"
++						"  lowp vec4 c10 = texelFetch(tex, tcTexels.zy, 0);								\\\n"
++						"  lowp vec4 c11 = texelFetch(tex, tcTexels.zw, 0);								\\\n"
+ 						"  if(uEnableAlphaTest == 1 ){															\\\n" // Calculate premultiplied color values
+ 						"    c00.rgb *= c00.a;																	\\\n"
+ 						"    c01.rgb *= c01.a;																	\\\n"
+ 						"    c10.rgb *= c10.a;																	\\\n"
+ 						"    c11.rgb *= c11.a;																	\\\n"
+ 						"  }																					\\\n"
+-						"  lowp vec4 c0 = c00 + tcData[4].s*(c10-c00) + tcData[4].t*(c01-c00);				\\\n"
+-						"  lowp vec4 c1 = c11 + (1.0-tcData[4].s)*(c01-c11) + (1.0-tcData[4].t)*(c10-c11);	\\\n"
++						"  lowp vec4 c0 = c00 + part.s*(c10-c00) + part.t*(c01-c00);				\\\n"
++						"  lowp vec4 c1 = c11 + (1.0-part.s)*(c01-c11) + (1.0-part.t)*(c10-c11);	\\\n"
+ 						"  name = c0 + bottomRightTri * (c1-c0); \\\n"
+ 						"  if(uEnableAlphaTest == 1 ) name.rgb /= name.a;										\\\n" // Divide alpha to get actual color value
+ 						"}																						\n"
+@@ -389,39 +399,38 @@ public:
+ 				break;
+ 				case BILINEAR_STANDARD_WITH_COLOR_BLEEDING_AND_PREMULTIPLIED_ALPHA:
+ 					shaderPart +=
+-						"#define TEX_FILTER(name, tex, tcData)																	\\\n"
++						"#define TEX_FILTER(name, tex, tcData, tcTexels)																	\\\n"
+ 						"{																										\\\n"
+-						"  lowp vec4 c00 = texelFetch(tex, ivec2(tcData[0]), 0);												\\\n"
+-						"  lowp vec4 c01 = texelFetch(tex, ivec2(tcData[1]), 0);												\\\n"
+-						"  lowp vec4 c10 = texelFetch(tex, ivec2(tcData[2]), 0);												\\\n"
+-						"  lowp vec4 c11 = texelFetch(tex, ivec2(tcData[3]), 0);												\\\n"
++						"  mediump vec2 part = tcData[4];																			\\\n"
++						"  lowp vec4 c00 = texelFetch(tex, tcTexels.xy, 0);												\\\n"
++						"  lowp vec4 c01 = texelFetch(tex, tcTexels.xw, 0);												\\\n"
++						"  lowp vec4 c10 = texelFetch(tex, tcTexels.zy, 0);												\\\n"
++						"  lowp vec4 c11 = texelFetch(tex, tcTexels.zw, 0);												\\\n"
+ 						"  if(uEnableAlphaTest == 1){																			\\\n" // Calculate premultiplied color values
+ 						"    c00.rgb *= c00.a;																					\\\n"
+ 						"    c01.rgb *= c01.a;																					\\\n"
+ 						"    c10.rgb *= c10.a;																					\\\n"
+ 						"    c11.rgb *= c11.a;																					\\\n"
+ 						"  }																									\\\n"
+-						"  lowp vec4 c0 = c00 + tcData[4].s * (c10-c00);														\\\n"
+-						"  lowp vec4 c1 = c01 + tcData[4].s * (c11-c01);														\\\n"
+-						"  name = c0 + tcData[4].t * (c1-c0);																	\\\n"
++						"  lowp vec4 c0 = c00 + part.s * (c10-c00);														\\\n"
++						"  lowp vec4 c1 = c01 + part.s * (c11-c01);														\\\n"
++						"  name = c0 + part.t * (c1-c0);																	\\\n"
+ 						"  if(uEnableAlphaTest == 1)  name.rgb /= name.a;														\\\n"
+ 						"}																										\n"
+ 						;
+ 				break;
+ 				}
+ 				shaderPart +=
+-					"#define READ_TEX(name, tex, tcData, fbMonochrome, fbFixedAlpha)	\\\n"
++					"#define READ_TEX(name, tex, tcData, tcTexels, fbMonochrome, fbFixedAlpha)	\\\n"
+ 					"  {																\\\n"
+-					"  if (fbMonochrome == 3) {											\\\n"
++					"  if (uTextureFilterMode != 0 && fbMonochrome != 3)				\\\n"
++					"    TEX_FILTER(name, tex, tcData, tcTexels)						\\\n"
++					"  else if (fbMonochrome == 3) {									\\\n"
+ 					"    mediump ivec2 coord = ivec2(gl_FragCoord.xy);					\\\n"
+ 					"    name = texelFetch(tex, coord, 0);								\\\n"
+-					"  } else {															\\\n"
+-					"    if (uTextureFilterMode == 0)									\\\n"
+-					"  {																\\\n"
+-					"    TEX_NEAREST(name, tex, tcData);								\\\n"
+-					"  }																\\\n"
+-					"    else TEX_FILTER(name, tex, tcData);			 				\\\n"
+-					"  }																\\\n"
++					"  } else															\\\n"
++					"    TEX_NEAREST(name, tex, tcData, tcTexels)						\\\n"
++					"  if (fbMonochrome != 0 || fbFixedAlpha != 0) {					\\\n"
+ 					"  if (fbMonochrome == 1) name = vec4(name.r);						\\\n"
+ 					"  else if (fbMonochrome == 2) 										\\\n"
+ 					"    name.rgb = vec3(dot(vec3(0.2126, 0.7152, 0.0722), name.rgb));	\\\n"
+@@ -430,6 +439,7 @@ public:
+ 					"    name.a = 0.0;													\\\n"
+ 					"  }																\\\n"
+ 					"  if (fbFixedAlpha == 1) name.a = 0.825;							\\\n"
++					"  }																\\\n"
+ 					"  }																\n"
+ 					;
+ 			}
+@@ -579,11 +589,11 @@ public:
+ 					shaderPart =
+ 						"  lowp vec4 readtex0;																				\n"
+ 						"  if (uMSTexEnabled[0] == 0) {																		\n"
+-						"    READ_TEX(readtex0, uTex0, tcData0, uFbMonochrome[0], uFbFixedAlpha[0])						\n"
++						"    READ_TEX(readtex0, uTex0, tcData0, tcTexels0, uFbMonochrome[0], uFbFixedAlpha[0])						\n"
+ 						"  } else readtex0 = readTexMS(uMSTex0, tcData0, uFbMonochrome[0], uFbFixedAlpha[0]);			\n";
+ 				} else {
+ 					shaderPart = "  lowp vec4 readtex0;																		\n"
+-								" READ_TEX(readtex0, uTex0, tcData0, uFbMonochrome[0], uFbFixedAlpha[0])				\n";
++								" READ_TEX(readtex0, uTex0, tcData0, tcTexels0, uFbMonochrome[0], uFbFixedAlpha[0])				\n";
+ 				}
+ 			}
+ 
+@@ -628,11 +638,11 @@ public:
+ 					shaderPart =
+ 						"  lowp vec4 readtex1;																						\n"
+ 						"  if (uMSTexEnabled[1] == 0) {																				\n"
+-						"    READ_TEX(readtex1, uTex1, tcData1, uFbMonochrome[1], uFbFixedAlpha[1])								\n"
++						"    READ_TEX(readtex1, uTex1, tcData1, tcTexels1, uFbMonochrome[1], uFbFixedAlpha[1])								\n"
+ 						"  } else readtex1 = readTexMS(uMSTex1, tcData1, uFbMonochrome[1], uFbFixedAlpha[1]);					\n";
+ 				} else {
+ 					shaderPart = "  lowp vec4 readtex1;																				\n"
+-								"  READ_TEX(readtex1, uTex1, tcData1, uFbMonochrome[1], uFbFixedAlpha[1])						\n";
++								"  READ_TEX(readtex1, uTex1, tcData1, tcTexels1, uFbMonochrome[1], uFbFixedAlpha[1])						\n";
+ 
+ 				}
+ 			}
+@@ -1137,32 +1147,49 @@ public:
+ 			"  return vec2(tc.s - divs * size.s, tc.t + divs - divt*size.t);				\n"
+ 			"}																				\n"
+ 
++			// uTexInside: wrapping and clamping never leave the texture, and one texel is
++			// one texel. Then all of it is done with whole numbers, for both texels at once:
++			// limits are -32768 and 32767 without clamping, masks are -1 without wrapping
++			// and 0 without mirroring. It gives the same texels as clampWrapMirror
++			"#define TEXTURE_ENGINE(texCoord, tcData, tcTexels, idx)							\\\n"
++			"  highp vec2 tileCoord = (WRAP(texCoord * uShiftScale[idx] - uTexOffset[idx], -1024.0, 1024.0)); \\\n"
++			"  tileCoord = (tileCoord + uBilinearOffset) * uHDRatio[idx] - uBilinearOffset; \\\n"
++			;
++		// GLES2 has no operations on bits
++		m_part += _glinfo.isGLES2 ?
++			"  {																				\\\n"
++			:
++			"  if (uTexInside[idx] != 0) {														\\\n"
++			"    mediump vec2 intPart = floor(tileCoord);											\\\n"
++			"    mediump ivec4 texels = ivec2(intPart).xyxy + ivec4(0, 0, 1, 1);				\\\n"
++			"    texels = clamp(texels, uTexLimits[idx].xyxy, uTexLimits[idx].zwzw);			\\\n"
++			"    texels ^= -ivec4(notEqual(texels & uTexMasks[idx].zwzw, ivec4(0)));			\\\n"
++			"    tcTexels = (texels & uTexMasks[idx].xyxy) + uTexCorner[idx].xyxy;				\\\n"
++			"    tcData[0] = vec2(tcTexels.xy);													\\\n"
++			"    tcData[3] = vec2(tcTexels.zw);													\\\n"
++			"    tcData[4] = tileCoord - intPart;												\\\n"
++			"  } else {																			\\\n"
++			;
++		m_part +=
++			"    mediump vec2 intPart = floor(tileCoord);										\\\n"
++			"    highp vec2 tc00 = clampWrapMirror(intPart, uTexWrap[idx], uTexClamp[idx], uTexWrapEn[idx], uTexClampEn[idx], uTexMirrorEn[idx]); \\\n"
++			"    highp vec2 tc11 = clampWrapMirror(intPart + vec2(1.0,1.0), uTexWrap[idx], uTexClamp[idx], uTexWrapEn[idx], uTexClampEn[idx], uTexMirrorEn[idx]); \\\n"
++			"    tcData[0] = wrap2D(tc00, uTexSize[idx]) + uCacheOffset[idx];					\\\n"
++			"    tcData[3] = wrap2D(tc11, uTexSize[idx]) + uCacheOffset[idx];					\\\n"
++			"    tcData[4] = tileCoord - intPart;												\\\n"
++			"    tcTexels = ivec4(tcData[0], tcData[3]);										\\\n"
++			"  }																				\\\n"
++			"  tcData[1] = vec2(tcData[0].s, tcData[3].t);										\\\n"
++			"  tcData[2] = vec2(tcData[3].s, tcData[0].t);										\n"
++
+ 			"void textureEngine0(in highp vec2 texCoord, out highp vec2 tcData[5]) \n"
+ 			"{  \n"
+-			"  highp vec2 tileCoord = (WRAP(texCoord * uShiftScale[0] - uTexOffset[0], -1024.0, 1024.0));\n"
+-			"  tileCoord = (tileCoord + uBilinearOffset) * uHDRatio[0] - uBilinearOffset; \n"
+-			"  mediump vec2 intPart = floor(tileCoord); \n"
+-			"  highp vec2 tc00 = clampWrapMirror(intPart, uTexWrap[0], uTexClamp[0], uTexWrapEn[0], uTexClampEn[0], uTexMirrorEn[0]); \n"
+-			"  highp vec2 tc11 = clampWrapMirror(intPart + vec2(1.0,1.0), uTexWrap[0], uTexClamp[0], uTexWrapEn[0], uTexClampEn[0], uTexMirrorEn[0]); \n"
+-			"  tcData[0] = wrap2D(tc00, uTexSize[0]) + uCacheOffset[0]; \n"
+-			"  tcData[3] = wrap2D(tc11, uTexSize[0]) + uCacheOffset[0]; \n"
+-			"  tcData[1] = vec2(tcData[0].s, tcData[3].t); \n"
+-			"  tcData[2] = vec2(tcData[3].s, tcData[0].t); \n"
+-			"  tcData[4] = tileCoord - intPart; \n"
++			"  TEXTURE_ENGINE(texCoord, tcData, tcTexels0, 0) \n"
+ 			"}  \n"
+ 
+ 			"void textureEngine1(in highp vec2 texCoord, out highp vec2 tcData[5]) \n"
+ 			"{  \n"
+-			"  highp vec2 tileCoord = (WRAP(texCoord * uShiftScale[1] - uTexOffset[1], -1024.0, 1024.0)); \n"
+-			"  tileCoord = (tileCoord + uBilinearOffset) * uHDRatio[1] - uBilinearOffset; \n"
+-			"  mediump vec2 intPart = floor(tileCoord); \n"
+-			"  highp vec2 tc00 = clampWrapMirror(intPart, uTexWrap[1], uTexClamp[1], uTexWrapEn[1], uTexClampEn[1], uTexMirrorEn[1]); \n"
+-			"  highp vec2 tc11 = clampWrapMirror(intPart + vec2(1.0,1.0), uTexWrap[1], uTexClamp[1], uTexWrapEn[1], uTexClampEn[1], uTexMirrorEn[1]); \n"
+-			"  tcData[0] = wrap2D(tc00, uTexSize[1]) + uCacheOffset[1]; \n"
+-			"  tcData[3] = wrap2D(tc11, uTexSize[1]) + uCacheOffset[1]; \n"
+-			"  tcData[1] = vec2(tcData[0].s, tcData[3].t); \n"
+-			"  tcData[2] = vec2(tcData[3].s, tcData[0].t); \n"
+-			"  tcData[4] = tileCoord - intPart; \n"
++			"  TEXTURE_ENGINE(texCoord, tcData, tcTexels1, 1) \n"
+ 			"}  \n"
+ 
+ 			;
+diff --git a/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramBuilderCommon.cpp b/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramBuilderCommon.cpp
+index a4c52ed..e396de7 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramBuilderCommon.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramBuilderCommon.cpp
+@@ -519,11 +519,11 @@ public:
+ 
+ 		if (config.generalEmulation.enableDitheringPattern == 0) {
+ 			m_part =
+-				"  if (uColorDitherMode == 2) {											\n"
+-				"    colorDither(snoiseRGB(), clampedColor.rgb);						\n"
+-				"  }																	\n"
+-				"  if (uAlphaDitherMode == 2) {											\n"
+-				"    alphaDither(snoiseA(), clampedColor.a);							\n"
++				"  if (uColorDitherMode == 2 || uAlphaDitherMode == 2) {				\n"
++				"    if (uColorDitherMode == 2)											\n"
++				"      colorDither(snoiseRGB(), clampedColor.rgb);						\n"
++				"    if (uAlphaDitherMode == 2)											\n"
++				"      alphaDither(snoiseA(), clampedColor.a);							\n"
+ 				"  }																	\n"
+ 				;
+ 			return;
+diff --git a/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramUniformFactoryAccurate.cpp b/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramUniformFactoryAccurate.cpp
+index 462e703..8207e4d 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramUniformFactoryAccurate.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_CombinerProgramUniformFactoryAccurate.cpp
+@@ -222,6 +222,13 @@ public:
+ 		LocateUniform(uCacheOffset[0]);
+ 		LocateUniform(uCacheOffset[1]);
+ 		LocateUniform(uBilinearOffset);
++		LocateUniform(uTexInside);
++		LocateUniform(uTexLimits[0]);
++		LocateUniform(uTexLimits[1]);
++		LocateUniform(uTexMasks[0]);
++		LocateUniform(uTexMasks[1]);
++		LocateUniform(uTexCorner[0]);
++		LocateUniform(uTexCorner[1]);
+ 	}
+ 
+ 	void update(bool _force) override
+@@ -242,6 +249,8 @@ public:
+ 		const float bilinearOffset = gDP.otherMode.textureFilter != G_TF_POINT && gDP.otherMode.cycleType != G_CYC_COPY ? 0.5f : 0.0f;
+ 		uBilinearOffset.set(bilinearOffset, bilinearOffset, _force);
+ 
++		int aInside[2] = { 0, 0 };
++
+ 		TextureCache & cache = textureCache();
+ 		for (u32 t = 0; t < 2; ++t) {
+ 			if (!m_useTile[t])
+@@ -314,21 +323,60 @@ public:
+ 				aTexMirrorEn[t][1] = f32(pTile->maskt == 0 ? 0 : pTile->mirrort);
+ 			}
+ 
++			uShiftScale[t].set(aShiftScale[t][0], aShiftScale[t][1], _force);
++			uTexOffset[t].set(aTexOffset[t][0], aTexOffset[t][1], _force);
++
++			WholeAxis axis[2];
++			aInside[t] = 1;
++			for (u32 i = 0; i < 2; ++i) {
++				if (aHDRatio[t][i] != 1.0f ||
++					!axis[i].set(aTexWrapEn[t][i] != 0.0f, aTexWrap[t][i], aTexClampEn[t][i] != 0.0f, aTexClamp[t][i],
++						aTexMirrorEn[t][i] != 0.0f, aTexSize[t][i], aCacheOffset[t][i]))
++					aInside[t] = 0;
++			}
++			uHDRatio[t].set(aHDRatio[t][0], aHDRatio[t][1], _force);
++			if (aInside[t] != 0) {
++				uTexLimits[t].set(axis[0].low, axis[1].low, axis[0].high, axis[1].high, _force);
++				uTexMasks[t].set(axis[0].mask, axis[1].mask, axis[0].mirror, axis[1].mirror, _force);
++				uTexCorner[t].set(axis[0].corner, axis[1].corner, _force);
++				continue;
++			}
++
+ 			uTexWrap[t].set(aTexWrap[t][0], aTexWrap[t][1], _force);
+ 			uTexClamp[t].set(aTexClamp[t][0], aTexClamp[t][1], _force);
+ 			uTexWrapEn[t].set(aTexWrapEn[t][0], aTexWrapEn[t][1], _force);
+ 			uTexClampEn[t].set(aTexClampEn[t][0], aTexClampEn[t][1], _force);
+ 			uTexMirrorEn[t].set(aTexMirrorEn[t][0], aTexMirrorEn[t][1], _force);
+ 			uTexSize[t].set(aTexSize[t][0], aTexSize[t][1], _force);
+-			uShiftScale[t].set(aShiftScale[t][0], aShiftScale[t][1], _force);
+-			uTexOffset[t].set(aTexOffset[t][0], aTexOffset[t][1], _force);
+-			uHDRatio[t].set(aHDRatio[t][0], aHDRatio[t][1], _force);
+ 			uCacheOffset[t].set(aCacheOffset[t][0], aCacheOffset[t][1], _force);
+ 		}
+-
++		uTexInside.set(aInside[0], aInside[1], _force);
+ 	}
+ 
+ private:
++	// How one direction of a texture is wrapped and clamped, in whole numbers
++	struct WholeAxis {
++		int low, high, mask, mirror, corner;
++
++		// False if texels outside of the texture can be asked for, or if the numbers don't fit
++		bool set(bool _wrapEn, f32 _wrap, bool _clampEn, f32 _clamp, bool _mirrorEn, f32 _size, f32 _corner) {
++			low = _clampEn ? 0 : -32768;
++			high = _clampEn ? int(_clamp) : 32767;
++			mask = _wrapEn ? int(_wrap) - 1 : -1;
++			mirror = _mirrorEn ? int(_wrap) : 0;
++			corner = int(_corner);
++			if (!_wrapEn && (!_clampEn || _mirrorEn))
++				return false;
++			if (_wrapEn && (_wrap > 16384.0f || (int(_wrap) & mask) != 0))
++				return false;
++			if (_clampEn && (_clamp < 0.0f || _clamp > 16384.0f || f32(high) != _clamp))
++				return false;
++			const int last = !_wrapEn ? high : (_clampEn && high < mask ? high : mask);
++			// Mirroring comes after clamping and can reach the whole width again
++			return f32(_mirrorEn ? mask : last) < _size && f32(corner) == _corner && _corner >= 0.0f && _corner < 16384.0f;
++		}
++	};
++
+ 	bool m_useTile[2];
+ 	fv2Uniform uTexWrap[2];
+ 	fv2Uniform uTexClamp[2];
+@@ -341,6 +389,10 @@ private:
+ 	fv2Uniform uHDRatio[2];
+ 	fv2Uniform uCacheOffset[2];
+ 	fv2Uniform uBilinearOffset;
++	iv2Uniform uTexInside;
++	i4Uniform uTexLimits[2];
++	i4Uniform uTexMasks[2];
++	iv2Uniform uTexCorner[2];
+ };
+ 
+ } // nameless namespace
+diff --git a/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_ShaderStorage.h b/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_ShaderStorage.h
+index 56bd845..705dbee 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_ShaderStorage.h
++++ b/GLideN64/src/Graphics/OpenGLContext/GLSL/glsl_ShaderStorage.h
+@@ -20,7 +20,7 @@ namespace glsl {
+ 		bool _saveCombinerKeys(const graphics::Combiners & _combiners) const;
+ 		bool _loadFromCombinerKeys(graphics::Combiners & _combiners);
+ 
+-		const u32 m_formatVersion = 0x3BU;
++		const u32 m_formatVersion = 0x3CU;
+ 		const u32 m_keysFormatVersion = 0x05;
+ 		const opengl::GLInfo & m_glinfo;
+ 		opengl::CachedUseProgram * m_useProgram;
 diff --git a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Split.cpp b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Split.cpp
 new file mode 100644
 index 0000000..a33c071
