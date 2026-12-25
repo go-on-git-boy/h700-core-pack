@@ -9,7 +9,7 @@
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the C128 game of our [C64 and C128 Benchmarks](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128), as a share of one processor core at 1512 MHz. The second number is the slowest of 20 pictures of the scene.
+**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the C128 game of our [C64 and C128 Benchmarks](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128), version 1, as a share of one processor core at 1512 MHz. The second number is the slowest of 20 pictures of the scene.
 
 | Scene | Original | This core |
 |---|---|---|
@@ -18,9 +18,11 @@
 | CROWD | 81 / 87 % | **44 / 49 %** |
 | BATTLE | 80 / 83 % | **43 / 46 %** |
 
+With version 2 of the benchmark this core needs about the same: 45 % in every scene, and 55 % for the slowest picture. That is calculated too. Version 2 also ran whole in it on a computer, also after a restart in the middle, with the right check number `07DABD46`.
+
 The original core reaches full speed in this game on the handheld, with up to 92 % of one processor core. This one leaves more room.
 
-- All 2,800 pictures and the whole sound of the benchmark were the same as from the original core. For this test both got a fixed clock, and the noise fault below was repaired in both.
+- All 2,800 pictures and the whole sound of version 1 were the same as from the original core. For this test both got a fixed clock, and the noise fault below was repaired in both.
 - After a restart in the middle of a run, this core reached the result page with the right check number, and the original stopped at garbled letters.
 - **Not tried:** disk and tape games, cartridges, CP/M and two sound chips. Nobody has listened to the sound. When you switch to the 80 column picture, the first picture may show old lines.
 

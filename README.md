@@ -95,6 +95,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Dingoo A320, DingooEmu | version 2 | not calculated | 19 to 26 %, slowest picture 38 % |
 | Cassette Vision, PD777 | version 1 | 71 to 78 % | 15 to 16 % |
 | Commodore 128, VICE x128 | version 1 | 80 to 82 % | 43 to 45 % |
+| Commodore 128, VICE x128 | version 2 | about 80 % | 45 %, slowest picture 55 % |
 | Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not calculated | 57 to 91 % |
 | Nintendo 64, Mupen64Plus-Next, release 3 | version 3 | 57 to 97 % (release 2, in a newer calculation that gives higher loads) | 54 to 88 % |
 | PlayStation Portable, PPSSPP, release 2 | version 2 | not calculated | 66 to 93 % |
