@@ -26,7 +26,7 @@
 
 This core was only measured on the handheld, not on a computer.
 
-Still to gain: Processor use. Saved states and other games not tested by us. [How the points are given](../../SCORES.md).
+Still to gain: Processor use. Other games not tested by us. [How the points are given](../../SCORES.md).
 <!-- /score -->
 
 ## Results

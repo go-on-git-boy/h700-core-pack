@@ -31,7 +31,7 @@ Still to gain: Processor use. Saved states and other games not tested by us. [Ho
 
 ## Results
 
-**We didn't change this core.** It is the usual one, and it is here because it is fast enough for our benchmark on the handheld. If we make a faster one, that takes its place.
+**We didn't change this core.** It is the usual one, and it is here because it ran our benchmark on the handheld. If we make a faster one, that takes its place.
 
 | Benchmark | Time | Load |
 |---|---|---|

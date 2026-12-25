@@ -21,6 +21,7 @@ every run. Compare only numbers of the same game and version. Each core's page h
 - **3DO**, [Opera](cores/3do-opera/README.md): 99 % speed. **No commercial use.**
 - **Atari Jaguar**, [Virtual Jaguar](cores/jaguar-virtualjaguar/README.md): 99 % speed.
 - **NEC PC-FX**, [Beetle PC-FX](cores/pcfx-beetle/README.md): 98 % speed.
+- **Sega Saturn**, [YabaSanshiro](cores/saturn-yabasanshiro/README.md): **Still too slow:** 67 % speed in our benchmark, our first faster version had 57 %. "Continue" repaired.
 - **Philips CD-i**, [CDi 2015](cores/cdi-mame2015/README.md): 98 % speed with at most 61 % of one processor core. By calculation the original is too heavy for the handheld. Starts in NextUI's own player, where the original crashes. **No commercial use.**
 - **Cassette Vision**, [PD777](cores/cassette-vision-pd777/README.md): Full speed with at most 21 % of one processor core. Speed, sound and buttons repaired.
 - **Arduboy**, [Arduous](cores/arduboy-arduous/README.md): Full speed with at most 22 % of one processor core.
@@ -33,7 +34,7 @@ every run. Compare only numbers of the same game and version. Each core's page h
 - **Commander X16**, [x16emu](cores/x16-x16emu/README.md): 98 % speed.
 - **PICO-8**, [FAKE-08](cores/pico8-fake08/README.md): 99 % speed in version 2 of our benchmark, the usual core 76 %. Saved states bring the game back, which they never do in the usual core.
 - **TIC-80**, [TIC-80](cores/tic80-tic80/README.md): Needs 46 to 56 % of a processor core in our benchmark instead of 73 to 116 %, by calculation. So the usual core should be too slow for two of the four scenes, and this one fast enough for all. The gain is for games in Lua, Moonscript and Fennel.
-- **Philips P2000T**, [M2000](cores/p2000t-m2000/README.md): Not faster, but it calculates right: the original shows a wrong check number in our benchmark. It needs about 2 % of a processor core, by calculation.
+- **Philips P2000T**, [M2000](cores/p2000t-m2000/README.md): Full speed with at most 12 % of one processor core. Not faster than the original, but it calculates right: the original shows a wrong check number in our benchmark.
 - **MicroW8**, [uw8](cores/microw8-uw8/README.md): Full speed with at most 74 % of one processor core in version 2 of our benchmark. By calculation the original is too heavy already in version 1.
 - **Quake**, [TyrQuake](cores/quake-tyrquake/README.md): About 98 % speed. In the heaviest scene one processor core is still full. Uses two processor cores. No saved states. Starts in NextUI's own player, where the original stops at its start text.
 - **Quake II**, [vitaQuakeII](cores/quake2-vitaquake2/README.md): About 95 % speed, not full speed yet. By calculation the original is far too heavy for the handheld. Uses three processor cores. No saved states, "Restart" does nothing. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero.
@@ -76,6 +77,27 @@ every run. Compare only numbers of the same game and version. Each core's page h
 - **Arcadia 2001**, [AmiArcadia](cores/arcadia2001-amiarcadia/README.md): Full speed with at most 31 % of one processor core. The usual core, not changed by us. **No commercial use.**
 - **GameTank**, [GameTank](cores/gametank-gametank/README.md): Full speed with at most 28 % of one processor core. The usual core, not changed by us.
 - **CreatiVision and My Vision**, [JollyCV](cores/creativision-jollycv/README.md): 97 % speed with at most 36 % of one processor core. Two small repairs of ours, not faster.
+- **DOS**, [DOSBox Pure](cores/dos-dosbox-pure/README.md): **Too slow:** 84 % speed with at most 29 % of one processor core. The usual core, not changed by us.
+- **ZX Spectrum**, [Fuse](cores/spectrum-fuse/README.md): Full speed with at most 9 % of one processor core. The usual core, not changed by us.
+- **Atari 8-bit computers**, [Atari800](cores/atari800-atari800/README.md): Full speed with at most 11 % of one processor core. The usual core, not changed by us.
+- **Atari ST**, [hatariB](cores/atari-st-hatarib/README.md): 96 % speed with at most 57 % of one processor core. The usual core, not changed by us.
+- **Macintosh**, [Mini vMac](cores/macintosh-minivmac/README.md): Full speed with at most 33 % of one processor core. The usual core, not changed by us.
+- **ZX81**, [EightyOne](cores/zx81-eightyone/README.md): Full speed with at most 34 % of one processor core. The usual core, not changed by us.
+- **NEC PC-98**, [Neko Project II kai](cores/pc98-np2kai/README.md): Full speed with at most 32 % of one processor core. The usual core, not changed by us. **No commercial use.**
+- **NEC PC-88**, [QUASI88](cores/pc88-quasi88/README.md): Full speed with at most 14 % of one processor core. The usual core, not changed by us. **No commercial use.**
+- **Sharp X68000**, [PX68k](cores/x68000-px68k/README.md): 6 % too fast in NextUI's player with at most 29 % of one processor core. The usual core, not changed by us. **No commercial use.**
+- **Sharp X1**, [X Millennium](cores/x1-xmil/README.md): **Too slow:** 93 % speed with at most 8 % of one processor core. The usual core, not changed by us.
+- **Thomson MO and TO**, [Theodore](cores/thomson-theodore/README.md): 96 % speed with at most 14 % of one processor core. The usual core, not changed by us.
+- **Elektronika BK-0010 and BK-0011M**, [bk](cores/bk0010-bk/README.md): 96 % speed with at most 12 % of one processor core. The usual core, not changed by us.
+- **Galaksija**, [Galaksija](cores/galaksija-galaksija/README.md): Full speed with at most 15 % of one processor core. The usual core, not changed by us.
+- **Game & Watch**, [gw-libretro](cores/game-and-watch-gw/README.md): Full speed with at most 52 % of one processor core. The usual core, not changed by us.
+- **Palm**, [Mu](cores/palm-mu/README.md): Full speed with at most 20 % of one processor core. The usual core, not changed by us. **No commercial use.**
+- **PocketStation**, [Pokket](cores/pocketstation-pokket/README.md): Full speed with at most 34 % of one processor core. The usual core, not changed by us.
+- **Dreamcast VMU**, [VeMUlator](cores/dreamcast-vmu-vemulator/README.md): **Too slow:** 91 % speed with at most 7 % of one processor core. The usual core, not changed by us.
+- **Tamagotchi**, [TamaLIBretro](cores/tamagotchi-tamalibretro/README.md): Right result page, the time wasn't noted with at most 4 % of one processor core. The usual core, not changed by us.
+- **Game.com**, [Cub Spiele.Com](cores/game-com-cubspielecom/README.md): Full speed with at most 59 % of one processor core. The usual core, not changed by us.
+- **Watara Supervision**, [Potator](cores/supervision-potator/README.md): Full speed with at most 11 % of one processor core. The usual core, not changed by us.
+- **Mega Duck**, [SameDuck](cores/mega-duck-sameduck/README.md): Full speed with at most 60 % of one processor core. The usual core, not changed by us.
 <!-- /usual -->
 
 ## Measured on the RG35XX SP
@@ -92,6 +114,8 @@ Processor at 1512 MHz, our own system. "Load" is the load of one processor core.
 | **Neo Geo CD, NeoCD**<br>version 2 | not measured | **full** speed<br>Load: up to 27 % |
 | **3DO, Opera**<br>version 1 | not measured | **99 %** speed<br>Load: up to 51 % |
 | **Atari Jaguar, Virtual Jaguar**<br>version 2 | not measured | **99 %** speed<br>Load: up to 89 % |
+| **Sega Saturn, YabaSanshiro**<br>version 1 | not measured | **67 %** speed, still too slow<br>Load: up to 82 % |
+| **Philips P2000T, M2000**<br>version 2 | not measured | **full** speed<br>Load: up to 12 % |
 | **NEC PC-FX, Beetle PC-FX**<br>version 2 | not measured | **98 %** speed<br>Load: up to 89 % |
 | **Philips CD-i, CDi 2015**<br>version 1 | not measured | **98 %** speed<br>Load: up to 61 % |
 | **Cassette Vision, PD777**<br>version 1 | not measured | **99 %** speed<br>Load: up to 21 % |

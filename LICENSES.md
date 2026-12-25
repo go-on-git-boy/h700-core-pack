@@ -16,6 +16,8 @@ cores are the exceptions: their licenses, or the license of a part in them, forb
 - Super Nintendo (Snes9x)
 - Arcadia 2001 (AmiArcadia)
 - Amstrad CPC (Caprice32), which has a part for noncommercial use only
+- Palm (Mu)
+- NEC PC-88 (QUASI88), NEC PC-98 (Neko Project II kai) and Sharp X68000 (PX68k), which have parts for noncommercial use only
 
 The build scripts in `scripts/` belong to the source of the cores, so they stay under a license that fits all of them, the
 [MIT license](scripts/LICENSE). Our own test programs, such as the Fight Test, are free for any noncommercial use and not for
@@ -37,7 +39,10 @@ It covers only our own work. The licenses of the emulators have their own rules.
 
 A finished core would contain programs or data of others, which we may not pass on. You can build these yourself with the script on their pages.
 
-- **System programs of the makers:** Apple II, BBC Micro, Commodore 64, 128, VIC-20, Plus/4 and PET, Amstrad CPC, Philips P2000T, Jaguar, Vectrex.
+- **System programs of the makers:** Apple II, BBC Micro, Commodore 64, 128, VIC-20, Plus/4 and PET, Amstrad CPC, Philips P2000T, ZX Spectrum, ZX81,
+  Thomson MO and TO, Galaksija, Jaguar, Vectrex.
+- **Galaksija** also has no license in its source.
+- **NEC PC-98 and Sharp X68000:** their parts have licenses that don't all fit together.
 - **Arcadia 2001:** start programs of several old computers and consoles, which the emulator also plays.
 - **Neo Geo Pocket:** a copy of the console's memory, taken right after its start program ran.
 - **MSX:** recorded speech from two commercial cartridges.

@@ -1,0 +1,714 @@
+diff --git a/yabause/src/Counter.cpp b/yabause/src/Counter.cpp
+index d76ccbb..ff7f429 100755
+--- a/yabause/src/Counter.cpp
++++ b/yabause/src/Counter.cpp
+@@ -30,6 +30,12 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301  USA
+ #include "yabause.h"
+ 
+ #include <atomic>
++#if defined(__linux__)
++#include <time.h>
++#include <unistd.h>
++#include <sys/syscall.h>
++#include <linux/futex.h>
++#endif
+ 
+ using std::atomic;
+ 
+@@ -42,10 +48,45 @@ extern "C" {
+   void SyncCPUtoSCSP();
+   extern u64 g_m68K_dec_cycle;
+ 
++#if defined(__linux__)
++  /* The sound thread sleeps until the SH2 side is far enough, in place of asking all the time. The SH2 side wakes it
++     every WAKE_CYCLES of the 68000 (4 samples), or when the counter goes back at the end of a picture. */
++  static atomic<u64> wake_at(~0ull);
++  static atomic<int> wake_count(0);
++  static const u64 WAKE_CYCLES = 1024ull << SCSP_FRACTIONAL_BITS;
++
++  void wakeM68kCounter() {
++    if (wake_at.exchange(~0ull) != ~0ull) {
++      wake_count++;
++      syscall(SYS_futex, (int*)&wake_count, FUTEX_WAKE_PRIVATE, 1, NULL, NULL, 0);
++    }
++  }
++
++  void setM68kCounter(u64 counter) {
++    u64 before = m68k_counter.exchange(counter);
++    if (counter >= wake_at || counter < before || counter >= MAX_SCSP_COUNTER)
++      wakeM68kCounter();
++  }
++
++  /* seen: whole cycles this thread has done. Comes back after 2 ms at the latest. */
++  void waitM68kCounter(u64 seen) {
++    int count = wake_count;
++    wake_at = (seen << SCSP_FRACTIONAL_BITS) + WAKE_CYCLES;
++    if ((m68k_counter >> SCSP_FRACTIONAL_BITS) == seen) {
++      struct timespec t = { 0, 2000000 };
++      syscall(SYS_futex, (int*)&wake_count, FUTEX_WAIT_PRIVATE, count, &t, NULL, 0);
++    }
++    wake_at = ~0ull;
++  }
++#else
+   void setM68kCounter(u64 counter) {
+     m68k_counter = counter;
+   }
+ 
++  void waitM68kCounter(u64 seen) {
++  }
++#endif
++
+   void setM68kDoneCounter(u64 counter) {
+     m68k_counter_done = counter;
+   }
+diff --git a/yabause/src/frameprofile.h b/yabause/src/frameprofile.h
+index 310e042..5cf28b6 100644
+--- a/yabause/src/frameprofile.h
++++ b/yabause/src/frameprofile.h
+@@ -37,7 +37,9 @@ void FrameProfileAdd(char * p);
+ void FrameProfileShow();
+ #else
+ #define FrameProfileInit
+-#define FrameProfileAdd
++extern int ys_timing;
++void YsMark(const char * p);
++#define FrameProfileAdd(p) do { if (ys_timing) YsMark(p); } while (0)
+ #define FrameProfileShow
+ #endif
+ 
+diff --git a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
+index bf18f1f..399c5ea 100644
+--- a/yabause/src/libretro/libretro.c
++++ b/yabause/src/libretro/libretro.c
+@@ -573,6 +573,7 @@ void retro_set_resolution()
+    VIDCore->SetSettingValue(VDP_SETTING_RESOLUTION_MODE, resolution_mode);
+ }
+ 
++void YsMark(const char * p);
+ void YuiSwapBuffers(void)
+ {
+    int prev_game_width = game_width;
+@@ -581,7 +582,9 @@ void YuiSwapBuffers(void)
+    if ((prev_game_width != game_width) || (prev_game_height != game_height))
+       retro_set_resolution();
+    audio_size = soundlen;
++   YsMark("swap start");
+    video_cb(RETRO_HW_FRAME_BUFFER_VALID, current_width, current_height, 0);
++   YsMark("swap end");
+    one_frame_rendered = true;
+ }
+ 
+@@ -870,11 +873,16 @@ void retro_set_controller_port_device(unsigned port, unsigned device)
+    }
+ }
+ 
++// A state that the player loads before the first picture (Continue) waits here until the console runs.
++static void *waiting_state = NULL;
++static size_t waiting_size = 0;
++#define STATE_BEFORE_START (16 * 1024 * 1024)
++
+ size_t retro_serialize_size(void)
+ {
+-   // Disabling savestates until they are safe
++   // Savestates aren't safe before the console runs: until then only room for one that is waiting
+    if (!rendering_started)
+-      return 0;
++      return STATE_BEFORE_START;
+    void *buffer;
+    size_t size;
+ 
+@@ -891,7 +899,7 @@ bool retro_serialize(void *data, size_t size)
+ {
+    // Disabling savestates until they are safe
+    if (!rendering_started)
+-      return true;
++      return false;
+    void *buffer;
+    size_t out_size;
+ 
+@@ -907,7 +915,21 @@ bool retro_unserialize(const void *data, size_t size)
+ {
+    // Disabling savestates until they are safe
+    if (!rendering_started)
+-      return true;
++   {
++      free(waiting_state);
++      waiting_state = malloc(size);
++      waiting_size = waiting_state ? size : 0;
++      // the player's room is larger than the state: its header (YSS, version 2) says how long it really is
++      if (size > 0x14 && !memcmp(data, "YSS", 3))
++      {
++         int version, length;
++         memcpy(&version, (const char *)data + 4, 4);
++         memcpy(&length, (const char *)data + 8, 4);
++         if (version == 2 && length > 0 && (size_t)length + 0x14 <= size) waiting_size = (size_t)length + 0x14;
++      }
++      if (waiting_state) memcpy(waiting_state, data, size);
++      return waiting_state != NULL;
++   }
+    int error = YabLoadStateBuffer(data, size);
+    retro_set_resolution();
+ 
+@@ -1430,6 +1452,13 @@ void retro_run(void)
+    if(!one_frame_rendered)
+       video_cb(NULL, current_width, current_height, 0);
+ 
++   if (waiting_state && one_frame_rendered)
++   {
++      retro_unserialize(waiting_state, waiting_size);
++      free(waiting_state);
++      waiting_state = NULL;
++   }
++
+    //reset_global_gl_state();
+ }
+ 
+diff --git a/yabause/src/scsp.c b/yabause/src/scsp.c
+index 552bed6..c2294b1 100644
+--- a/yabause/src/scsp.c
++++ b/yabause/src/scsp.c
+@@ -178,6 +178,7 @@ extern volatile u64 saved_m68k_cycles;
+ extern YabEventQueue * q_scsp_frame_start;
+ extern YabEventQueue * q_scsp_finish;
+ void setM68kCounter(u64 counter);
++void waitM68kCounter(u64 seen);
+ u64 getM68KCounter();
+ 
+ 
+@@ -5509,7 +5510,7 @@ void ScspAsynMainCpuTime( void * p ){
+ 
+ #if defined(ARCH_IS_LINUX)
+   struct timespec tm;
+-  setpriority( PRIO_PROCESS, 0, -20);
++  setpriority( PRIO_PROCESS, 0, -5); /* -20 starved the other threads */
+ #endif
+   YabThreadSetCurrentThreadAffinityMask( 0x03 );
+   before = YabauseGetTicks() * 1000000000 / yabsys.tickfreq;
+@@ -5531,6 +5532,7 @@ void ScspAsynMainCpuTime( void * p ){
+       m68k_integer_part = getM68KCounter() >> SCSP_FRACTIONAL_BITS;
+       m68k_cycle = m68k_integer_part - pre_m68k_cycle;
+       if (thread_running == 0) break;
++      if (m68k_cycle == 0) waitM68kCounter(pre_m68k_cycle);
+     } while (m68k_cycle == 0);
+ 
+     m68k_inc += m68k_cycle;
+diff --git a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.cpp b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.cpp
+index e96078e..46d475f 100755
+--- a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.cpp
++++ b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.cpp
+@@ -763,6 +763,8 @@ void CompileBlocks::BuildInstructionList()
+   }
+ }
+ 
++u8 g_code_map[(0x100000 >> CODE_MAP_SHIFT) + 1];
++
+ Block * CompileBlocks::CompileBlock(u32 pc, addrs * ParentT = NULL)
+ {
+   compile_count_++;
+@@ -946,6 +948,7 @@ int CompileBlocks::EmmitCode(Block *page, addrs * ParentT )
+ #ifdef SET_DIRTY
+     if (ParentT) {
+       u32 keepaddr = adress_mask(addr);
++      g_code_map[(addr & 0x000FFFFF) >> CODE_MAP_SHIFT] = 1;
+       ParentT[keepaddr].push_back(adress_mask(start_addr));
+       ParentT[keepaddr].unique();
+     }
+@@ -1124,7 +1127,8 @@ int CompileBlocks::EmmitCode(Block *page, addrs * ParentT )
+ #ifdef SET_DIRTY
+       if (ParentT) {
+         u32 keepaddr = adress_mask(addr);
+-        ParentT[keepaddr].push_back(adress_mask(start_addr));
++        g_code_map[(addr & 0x000FFFFF) >> CODE_MAP_SHIFT] = 1;
++      ParentT[keepaddr].push_back(adress_mask(start_addr));
+         ParentT[keepaddr].unique();
+       }
+ #endif
+@@ -1406,7 +1410,11 @@ inline int DynarecSh2::Execute(){
+ #endif
+ //#endif
+ 
+-  if ((GET_PC() & 0xFF000000) == 0xC0000000)
++  // Nearly always: code in the high memory that is translated already
++  if ((GET_PC() & 0x0FF00000) == 0x06000000 && (pBlock = m_pCompiler->LookupTable[(GET_PC() & 0x000FFFFF) >> 1]) != NULL)
++  {
++  }
++  else if ((GET_PC() & 0xFF000000) == 0xC0000000)
+   {
+     pBlock = m_pCompiler->LookupTableC[(GET_PC() & 0x000FFFFF) >> 1];
+     if (pBlock == NULL)
+diff --git a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.h b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.h
+index 2f48955..0422767 100755
+--- a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.h
++++ b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2.h
+@@ -189,6 +189,11 @@ extern "C" {
+   void DebugLog(const char * format, ...);
+ }
+ 
++// Not 0: there is or was translated code in these 128 bytes of the high memory. Most writes go where none is,
++// and then neither the lists of blocks nor their many separate pieces of memory need to be looked at.
++#define CODE_MAP_SHIFT 7
++extern u8 g_code_map[(0x100000 >> CODE_MAP_SHIFT) + 1];
++
+ class CompileBlocks {
+ private:
+   CompileBlocks(){
+@@ -235,6 +240,7 @@ public:
+   std::unordered_map<u32, int> self_modify_block;
+ 
+   inline void setDirty(u32 addr) {
++    if (g_code_map[(addr & 0x000FFFFF) >> CODE_MAP_SHIFT] == 0) return;
+     addr = adress_mask(addr);
+     if (LookupParentTable[addr].size() == 0) return;
+     for (auto it = LookupParentTable[addr].begin(); it != LookupParentTable[addr].end(); it++) {
+diff --git a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2CInterface.cpp b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2CInterface.cpp
+index 4c3aa02..4bd3714 100755
+--- a/yabause/src/sh2_dynarec_devmiyax/DynarecSh2CInterface.cpp
++++ b/yabause/src/sh2_dynarec_devmiyax/DynarecSh2CInterface.cpp
+@@ -402,6 +402,12 @@ void memSetByte(u32 addr , u8 data )
+   dynaLock();
+   u32 cycle = 0;
+   //LOG("memSetWord %08X, %08X\n", addr, data);
++  if ((addr & 0xDFF00000) == 0x06000000 && !g_code_map[(addr & 0x000FFFFF) >> CODE_MAP_SHIFT]) {
++    T2WriteByte(HighWram, addr & 0xFFFFF, data);
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 2;
++    dynaFree();
++    return;
++  }
+   CompileBlocks * block = CompileBlocks::getInstance();
+   switch (addr & 0xDFF00000)
+   {
+@@ -444,6 +450,12 @@ void memSetWord(u32 addr, u16 data )
+   u32 cycle = 0;
+   //LOG("memSetWord %08X, %08X\n", addr, data);
+ 
++  if ((addr & 0xDFF00000) == 0x06000000 && !g_code_map[(addr & 0x000FFFFF) >> CODE_MAP_SHIFT]) {
++    T2WriteWord(HighWram, addr & 0xFFFFF, data);
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 2;
++    dynaFree();
++    return;
++  }
+   CompileBlocks * block = CompileBlocks::getInstance();
+   switch (addr & 0xDFF00000)
+   {
+@@ -486,6 +498,12 @@ void memSetLong(u32 addr , u32 data )
+   //LOG("memSetLong %08X, %08X\n", addr, data);
+   u32 cycle = 0;
+ 
++  if ((addr & 0xDFF00000) == 0x06000000 && !g_code_map[(addr & 0x000FFFFF) >> CODE_MAP_SHIFT] && !g_code_map[((addr & 0x000FFFFF) + 2) >> CODE_MAP_SHIFT]) {
++    T2WriteLong(HighWram, addr & 0xFFFFF, data);
++    if (addr & 0x20000000) DynarecSh2::CurrentContext->memcycle_ += 2;
++    dynaFree();
++    return;
++  }
+   CompileBlocks * block = CompileBlocks::getInstance();
+   switch (addr & 0xDFF00000)
+   {  
+diff --git a/yabause/src/vidogl.c b/yabause/src/vidogl.c
+index cf450a0..d7f19c9 100644
+--- a/yabause/src/vidogl.c
++++ b/yabause/src/vidogl.c
+@@ -2487,7 +2487,23 @@ static void FASTCALL Vdp2DrawBitmapCoordinateInc(vdp2draw_struct *info, YglTextu
+ 
+       // Shining force 3 battle sciene
+       u32 maxaddr = (info->cellw * info->cellh) + info->cellw;
+-      for (j = 0; j < vdp2width; j++)
++      const u32 row = baseaddr + sv * info->cellw;
++      j = 0;
++      if (row + info->cellw <= 0x80000 && (info->specialcolormode == 0 || (info->specialcolormode < 3 && info->specialcolorfunction == 0))) {
++        /* the same transparency for all dots, and the row lies whole in the memory */
++        const u32 alpha = (u32)(info->specialcolormode == 0 ? info->alpha : 0xFF) << 24;
++        const u32 offset = info->coloroffset, pal = info->paladdr << 4, clear = info->transparencyenable ? 0 : 1, mask = info->cellw - 1;
++        const int width = vdp2width;
++        const u8 * dots = Vdp2Ram + row;
++        u32 * out = texture->textdata;
++        for (; j < width; j++) {
++          const u32 dot = dots[(sh + ((j*inch) >> 8)) & mask];
++          const u32 c = (offset + (pal | dot)) | alpha;
++          *out++ = (dot | clear) ? c : 0;
++        }
++        texture->textdata = out;
++      }
++      for (; j < vdp2width; j++)
+       {
+         int h = ((j*inch) >> 8);
+         u32 alpha = info->alpha;
+@@ -3517,6 +3533,26 @@ static INLINE void ReadVdp2ColorOffset(Vdp2 * regs, vdp2draw_struct *info, int m
+ 
+ #define RBG_PROFILE 0
+ 
++/* Waiting for the other thread asleep, in place of keeping a processor core busy with asking */
++#if defined(__linux__)
++#include <time.h>
++#include <unistd.h>
++#include <sys/syscall.h>
++#include <linux/futex.h>
++static void RbgWaitWhile(volatile int * flg, int value) {
++  struct timespec t = { 0, 2000000 }; /* the end of the thread is not announced */
++  if (__atomic_load_n(flg, __ATOMIC_ACQUIRE) == value)
++    syscall(SYS_futex, flg, FUTEX_WAIT_PRIVATE, value, &t, NULL, 0);
++}
++static void RbgSetFlag(volatile int * flg, int value) {
++  __atomic_store_n(flg, value, __ATOMIC_RELEASE);
++  syscall(SYS_futex, flg, FUTEX_WAKE_PRIVATE, 8, NULL, NULL, 0);
++}
++#else
++#define RbgWaitWhile(flg, value) YabThreadYield()
++#define RbgSetFlag(flg, value) (*(flg) = (value))
++#endif
++
+ /*------------------------------------------------------------------------------
+  Rotate Screen drawing
+  ------------------------------------------------------------------------------*/
+@@ -3553,10 +3589,10 @@ void Vdp2DrawRotationThread(void * p) {
+     DisplayMessage(str);
+ #endif
+     FrameProfileAdd("Vdp2DrawRotation_in end");
+-    curret_rbg->vdp2_sync_flg = RBG_FINIESED;
++    RbgSetFlag(&curret_rbg->vdp2_sync_flg, RBG_FINIESED);
+     YGL_THREAD_DEBUG("Vdp2DrawRotationThread end %d,%08X\n", curret_rbg->vdp2_sync_flg, curret_rbg->texture.textdata);
+     YabThreadUnLock(g_rotate_mtx);
+-    while (curret_rbg->vdp2_sync_flg == RBG_FINIESED && Vdp2DrawRotationThread_running) YabThreadYield();
++    while (curret_rbg->vdp2_sync_flg == RBG_FINIESED && Vdp2DrawRotationThread_running) RbgWaitWhile(&curret_rbg->vdp2_sync_flg, RBG_FINIESED);
+     YGL_THREAD_DEBUG("Vdp2DrawRotationThread out %d\n", curret_rbg->vdp2_sync_flg);
+ 
+   }
+@@ -3776,15 +3812,15 @@ void Vdp2RgbTextureSync() {
+ 
+       // Render Reqested But not finied
+       YGL_THREAD_DEBUG("Vdp2RgbTextureSync in %d\n", curret_rbg->vdp2_sync_flg);
+-      while (curret_rbg->vdp2_sync_flg == RBG_REQ_RENDER) YabThreadYield();
++      while (curret_rbg->vdp2_sync_flg == RBG_REQ_RENDER) RbgWaitWhile(&curret_rbg->vdp2_sync_flg, RBG_REQ_RENDER);
+       YabThreadLock(g_rotate_mtx);
+-      curret_rbg->vdp2_sync_flg = RBG_TEXTURE_SYNCED;
++      RbgSetFlag(&curret_rbg->vdp2_sync_flg, RBG_TEXTURE_SYNCED);
+       YGL_THREAD_DEBUG("Vdp2RgbTextureSync out %d\n", curret_rbg->vdp2_sync_flg);
+     }
+     else if (curret_rbg->vdp2_sync_flg == RBG_FINIESED) {
+       YGL_THREAD_DEBUG("Vdp2RgbTextureSync in %d\n", curret_rbg->vdp2_sync_flg);
+       YabThreadLock(g_rotate_mtx);
+-      curret_rbg->vdp2_sync_flg = RBG_TEXTURE_SYNCED;
++      RbgSetFlag(&curret_rbg->vdp2_sync_flg, RBG_TEXTURE_SYNCED);
+       YGL_THREAD_DEBUG("Vdp2RgbTextureSync out %d\n", curret_rbg->vdp2_sync_flg);
+     }
+   }
+diff --git a/yabause/src/ygl.h b/yabause/src/ygl.h
+index fc28530..a61875f 100644
+--- a/yabause/src/ygl.h
++++ b/yabause/src/ygl.h
+@@ -277,9 +277,9 @@ typedef struct {
+ 	//GLuint pixelBufferID;
+ 
+   int current;
+-  GLuint textureID_in[2];
+-  GLuint pixelBufferID_in[2];
+-  unsigned int * texture_in[2];
++  GLuint textureID_in[4];
++  unsigned int * pixels;
++  unsigned int sentY; // rows above this one are already in the texture
+ 
+ } YglTextureManager;
+ 
+diff --git a/yabause/src/ygles.c b/yabause/src/ygles.c
+index 6126f29..7567938 100644
+--- a/yabause/src/ygles.c
++++ b/yabause/src/ygles.c
+@@ -25,8 +25,37 @@
+ #include "vidshared.h"
+ #include "debug.h"
+ #include "frameprofile.h"
++#include <time.h>
++#include <pthread.h>
++/* Where does a picture's time go? With YS_TIME=/a/file every 300 pictures a table is added to that file: time that passed and time that
++   the processor worked, from one mark to the next, for the thread that draws. */
++int ys_timing = -1; static unsigned ys_rows; /* rows sent to the picture store */
++void YsMark(const char * p) {
++  static struct { const char *a, *b; double wall, work; u32 n; } t[160];
++  static const char * was; static double w0, c0, all; static pthread_t me; static u32 pictures;
++  if (ys_timing < 0) { ys_timing = getenv("YS_TIME") != NULL; me = pthread_self(); }
++  if (!ys_timing) return;
++  if (!strcmp(p, "swap start")) me = pthread_self();
++  if (!pthread_equal(me, pthread_self())) return;
++  struct timespec x; clock_gettime(CLOCK_MONOTONIC, &x); double w = x.tv_sec * 1e3 + x.tv_nsec * 1e-6;
++  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &x); double c = x.tv_sec * 1e3 + x.tv_nsec * 1e-6;
++  if (was) for (int i = 0; i < 160; i++) {
++    if (!t[i].a) { t[i].a = was; t[i].b = p; }
++    if (t[i].a == was && t[i].b == p) { t[i].wall += w - w0; t[i].work += c - c0; t[i].n++; break; }
++  }
++  all += was ? w - w0 : 0;
++  if (!strcmp(p, "swap end") && ++pictures % 300 == 0) {
++    FILE * f = fopen(getenv("YS_TIME"), "a");
++    if (f) { fprintf(f, "pictures %u, %.2f ms each, %u rows of %u sent for each\n", pictures, all / 300, ys_rows / 300, YglTM ? YglTM->width : 0); ys_rows = 0;
++      for (int i = 0; i < 160 && t[i].a; i++) if (t[i].wall > 15) fprintf(f, "%8.2f ms, working %8.2f, %5.1f times: %s -> %s\n", t[i].wall / 300, t[i].work / 300, t[i].n / 300.0, t[i].a, t[i].b);
++      fclose(f); }
++    memset(t, 0, sizeof t); all = 0;
++  }
++  clock_gettime(CLOCK_MONOTONIC, &x); w0 = x.tv_sec * 1e3 + x.tv_nsec * 1e-6; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &x); c0 = x.tv_sec * 1e3 + x.tv_nsec * 1e-6; was = p;
++}
+ 
+-#define NUM_TEXTURE_BUFFER 1
++// A ring: a new picture never writes into memory that the graphics chip still reads, so nobody waits.
++#define NUM_TEXTURE_BUFFER 4
+ 
+ #define YGLDEBUG
+ //#define YGLDEBUG printf
+@@ -487,28 +516,15 @@ int YglCalcTextureQ(
+ 
+ //////////////////////////////////////////////////////////////////////////////
+ 
+-YglTextureManager * YglTMInit(unsigned int w, unsigned int h) {
+-
++/* The pictures are put together in ordinary memory and copied from there into the texture. Before, they were written into a buffer of the
++   graphics driver; that isn't cached on the handheld, so the driver's own copy out of it took 12 to 14 ms of every picture. */
++static void YglTMTextures(YglTextureManager * tm) {
+   GLuint error;
+-  YglTextureManager * tm;
+-  tm = (YglTextureManager *)malloc(sizeof(YglTextureManager));
+-  memset(tm, 0, sizeof(YglTextureManager));
+-  tm->width = w;
+-  tm->height = h;
+-  tm->current = 0;
+-
+-  YglTMReset(tm);
+-
++  glGetError();
+   for (int i = 0; i < NUM_TEXTURE_BUFFER; i++) {
+-
+-    glGenBuffers(1, &tm->pixelBufferID_in[i]);
+-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, tm->pixelBufferID_in[i]);
+-    glBufferData(GL_PIXEL_UNPACK_BUFFER, tm->width * tm->height * 4, NULL, GL_DYNAMIC_DRAW);
+-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+-
+-    glGetError();
+     glGenTextures(1, &tm->textureID_in[i]);
+     glBindTexture(GL_TEXTURE_2D, tm->textureID_in[i]);
++    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, tm->width, tm->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+     if ((error = glGetError()) != GL_NO_ERROR)
+     {
+@@ -519,19 +535,24 @@ YglTextureManager * YglTMInit(unsigned int w, unsigned int h) {
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+-  
+-    glBindTexture(GL_TEXTURE_2D, tm->textureID_in[i]);
+-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, tm->pixelBufferID_in[i]);
+-    tm->texture_in[i] = (unsigned int *)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, tm->width * tm->height * 4, GL_MAP_WRITE_BIT );
+-    if ((error = glGetError()) != GL_NO_ERROR)
+-    {
+-      YGLDEBUG("Fail to init YglTM->texture %04X", error);
+-      abort();
+-    }
+-   
+   }
+-  tm->texture = tm->texture_in[tm->current];
+-  glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
++}
++
++YglTextureManager * YglTMInit(unsigned int w, unsigned int h) {
++
++  YglTextureManager * tm;
++  tm = (YglTextureManager *)malloc(sizeof(YglTextureManager));
++  memset(tm, 0, sizeof(YglTextureManager));
++  tm->width = w;
++  tm->height = h;
++  tm->current = 0;
++
++  YglTMReset(tm);
++  YglCacheReset(tm);
++  YglTMTextures(tm);
++  tm->pixels = (unsigned int *)calloc((size_t)w * h, 4);
++  if (tm->pixels == NULL) abort();
++  tm->texture = tm->pixels;
+   YglGetColorRamPointer();
+ 
+   return tm;
+@@ -541,18 +562,9 @@ YglTextureManager * YglTMInit(unsigned int w, unsigned int h) {
+ 
+ void YglTMDeInit(YglTextureManager * tm) {
+ 
+-  for (int i = 0; i < NUM_TEXTURE_BUFFER; i++) {
+-    glBindTexture(GL_TEXTURE_2D, tm->textureID_in[i]);
+-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+-    glBindTexture(GL_TEXTURE_2D, 0);
+-    glFinish();
+-
+-    glDeleteTextures(1, &tm->textureID_in[i]);
+-    tm->textureID_in[i] = 0;
+-    glDeleteBuffers(1, &tm->pixelBufferID_in[i]);
+-    tm->pixelBufferID_in[i] = 0;
+-  }
+-
++  glBindTexture(GL_TEXTURE_2D, 0);
++  glDeleteTextures(NUM_TEXTURE_BUFFER, tm->textureID_in);
++  free(tm->pixels);
+   free(tm);
+ }
+ 
+@@ -562,148 +574,53 @@ void YglTMReset(YglTextureManager * tm  ) {
+   tm->currentX = 0;
+   tm->currentY = 0;
+   tm->yMax = 0;
++  tm->sentY = 0;
+ }
+ 
+-#if 0
+-void YglTMReserve(YglTextureManager * tm, unsigned int w, unsigned int h){
+-
+-  if (tm->width < w){
+-    YGLDEBUG("can't allocate texture: %dx%d\n", w, h);
+-    YglTMRealloc(tm, w, tm->height);
+-  }
+-  if ((tm->height - tm->currentY) < h) {
+-    YGLDEBUG("can't allocate texture: %dx%d\n", w, h);
+-    YglTMRealloc(tm, tm->width, tm->height + (h * 2));
+-    return;
+-  }
+-}
+-#endif
+-
+ void YglTmPush(YglTextureManager * tm){
+   glActiveTexture(GL_TEXTURE0);
+   glBindTexture(GL_TEXTURE_2D, tm->textureID_in[tm->current] );
+   if (tm->texture != NULL ) {
+-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, tm->pixelBufferID_in[tm->current] );
+-    glUnmapBuffer(GL_PIXEL_UNPACK_BUFFER);
+-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, tm->width, tm->yMax, GL_RGBA, GL_UNSIGNED_BYTE, 0);
++    FrameProfileAdd("TmPush start");
+     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
++    if (tm->yMax > tm->sentY)
++      glTexSubImage2D(GL_TEXTURE_2D, 0, 0, tm->sentY, tm->width, tm->yMax - tm->sentY, GL_RGBA, GL_UNSIGNED_BYTE, tm->pixels + (size_t)tm->width * tm->sentY);
++    ys_rows += tm->yMax - tm->sentY;
++    tm->sentY = tm->currentY; // the last row of pictures may still get more
+     tm->texture = NULL;
++    FrameProfileAdd("TmPush texsubimage");
+   }
+ }
+ 
+ void YglTmPull(YglTextureManager * tm, u32 flg){
+   if (tm->texture == NULL) {
+-
++    if (!flg) { tm->current = (tm->current + 1) % NUM_TEXTURE_BUFFER; tm->sentY = 0; }
+     glActiveTexture(GL_TEXTURE0);
+     glBindTexture(GL_TEXTURE_2D, tm->textureID_in[tm->current]);
+-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, tm->pixelBufferID_in[tm->current]);
+-
+-    if (flg) {
+-      tm->texture_in[tm->current] = (int*)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, tm->width * tm->height * 4, GL_MAP_WRITE_BIT /*| GL_MAP_INVALIDATE_BUFFER_BIT*/ );
+-    }
+-    else {
+-      tm->texture_in[tm->current] = (int*)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, tm->width * tm->height * 4, GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT);
+-    }
+-    if (tm->texture_in[tm->current] == NULL) {
+-      abort();
+-    }
+-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+-/*    
+-    if (flg == 0) {
+-      if (tm->current == 0) {
+-        tm->current = 1;
+-      }
+-      else {
+-        tm->current = 0;
+-      }
+-    }
+-*/    
+-    tm->texture = tm->texture_in[tm->current];
++    tm->texture = tm->pixels;
+   }
+ }
+ 
+ 
+ void YglTMRealloc(YglTextureManager * tm, unsigned int width, unsigned int height ){
+ 
+-  GLuint new_textureID[2];
+-  GLuint new_pixelBufferID[2];
+-  unsigned int * new_texture[2];
+-  GLuint error;
++  unsigned int * pixels;
+ 
+   Vdp2RgbTextureSync();
+ 
+-  if (tm->texture_in[tm->current] != NULL) {
+-    glActiveTexture(GL_TEXTURE0);
+-    glBindTexture(GL_TEXTURE_2D, tm->textureID_in[tm->current] );
+-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, tm->pixelBufferID_in[tm->current]);
+-    glUnmapBuffer(GL_PIXEL_UNPACK_BUFFER);
+-    tm->texture_in[tm->current] = NULL;
+-  }
+-
+-  glGetError();
+-
+-  for (int i = 0; i < NUM_TEXTURE_BUFFER; i++) {
+-    glGenTextures(1, &new_textureID[i]);
+-    glBindTexture(GL_TEXTURE_2D, new_textureID[i]);
+-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+-    if ((error = glGetError()) != GL_NO_ERROR) {
+-      YGLDEBUG("Fail to init new_textureID %d, %04X(%d,%d)\n", new_textureID, error, width, height);
+-      abort();
+-    }
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+-
+-
+-    glGenBuffers(1, &new_pixelBufferID[i]);
+-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, new_pixelBufferID[i]);
+-    glBufferData(GL_PIXEL_UNPACK_BUFFER, width * height * 4, NULL, GL_DYNAMIC_DRAW);
+-
+-    int dh = tm->height;
+-    if (dh > height) dh = height;
+-
+-    glBindBuffer(GL_COPY_READ_BUFFER, tm->pixelBufferID_in[tm->current]);
+-    glBindBuffer(GL_COPY_WRITE_BUFFER, new_pixelBufferID[i]);
+-    glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, 0, 0, tm->width * dh * 4);
+-    if ((error = glGetError()) != GL_NO_ERROR) {
+-      YGLDEBUG("Fail to init new_texture %04X", error);
+-      abort();
+-    }
+-  }
+-
+-  glBindBuffer(GL_COPY_READ_BUFFER, 0);
+-  glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
+-
+-  for (int i = 0; i < NUM_TEXTURE_BUFFER; i++) {
+-
+-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, new_pixelBufferID[i]);
+-    new_texture[i] = (unsigned int *)glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, 0, width * height * 4, GL_MAP_WRITE_BIT );
+-    if ((error = glGetError()) != GL_NO_ERROR) {
+-      YGLDEBUG("Fail to init new_texture %04X", error);
+-      abort();
+-    }
+-
+-    // Free textures
+-    glDeleteTextures(1, &tm->textureID_in[i]);
+-    glDeleteBuffers(1, &tm->pixelBufferID_in[i]);
+-    
+-    tm->texture_in[i] = new_texture[i];
+-    tm->textureID_in[i] = new_textureID[i];
+-    tm->pixelBufferID_in[i] = new_pixelBufferID[i];
+-
+-  }
++  pixels = (unsigned int *)calloc((size_t)width * height, 4);
++  if (pixels == NULL) abort();
++  memcpy(pixels, tm->pixels, (size_t)tm->width * (tm->height < height ? tm->height : height) * 4);
++  free(tm->pixels);
++  tm->pixels = pixels;
++  glDeleteTextures(NUM_TEXTURE_BUFFER, tm->textureID_in);
+ 
+   // user new texture
+   tm->width = width;
+   tm->height = height;
+-  tm->texture = tm->texture_in[tm->current];
+-  //tm->textureID = new_textureID;
+-  //tm->pixelBufferID = new_pixelBufferID;
+-
+-  return;
+-
++  tm->sentY = 0;
++  tm->texture = tm->pixels;
++  YglTMTextures(tm);
+ }
+ 
+ //////////////////////////////////////////////////////////////////////////////

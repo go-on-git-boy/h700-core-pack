@@ -7,35 +7,37 @@
 
 **There is no finished core to download.** The source and every finished core of it contain the start program and the BASIC of the P2000T, which belong to others. So we publish only our changes. If you build the core, the result contains those programs and may not be passed on.
 
-**Tested on: PC only**
+**Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** Not faster, but it calculates right: the original shows a wrong check number in our benchmark. It needs about 2 % of a processor core, by calculation.
+**In short:** Full speed with at most 12 % of one processor core. Not faster than the original, but it calculates right: the original shows a wrong check number in our benchmark.
 
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
 |---|---|---|---|
-| **Out of 100** | 80 | **85** | **–** |
-| Runs, up to 10 | 10 | 10 | – |
-| Faults, up to 15 | 10 | 15 | – |
-| Speed, up to 25 | 25 | 25 | – |
-| Stutter, up to 15 | 15 | 15 | – |
-| Battery, up to 15 | 15 | 15 | – |
-| Accuracy, up to 20 | 5 | 5 | – |
+| **Out of 100** | 80 | **85** | **84** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 10 | 15 | 15 |
+| Speed, up to 25 | 25 | 25 | 25 |
+| Stutter, up to 15 | 15 | 15 | 15 |
+| Battery, up to 15 | 15 | 15 | 14 |
+| Accuracy, up to 20 | 5 | 5 | 5 |
 
-"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. It hasn't run there yet.
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
 
-Still to gain: Not run on the handheld yet. No other program tried. [How the points are given](../../SCORES.md).
+Still to gain: No other program tried. Saved states not tried. [How the points are given](../../SCORES.md).
 <!-- /score -->
 
 ## Results
 
 **This core isn't faster than the original, it calculates right.** In the [P2000T Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/p2000t), version 2, the original shows `88A5B68E` and "NOT AS IT SHOULD BE". This one shows `7A478053`, "as it should be".
 
-- Both ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), built with the script here. The pictures a second are the same.
-- It needs about 2 % of one processor core. That is calculated, not measured.
+- **On an RG35XX SP it ran at full speed:** 41.7 seconds instead of 42.0, with the right check number and at most 12 % of one processor core, 9 % on average. That was another build with the same fix, not one from the script here. The original wasn't run there.
+- Original and repaired core both ran the whole benchmark on a computer too, as ARM code in a simulated processor (qemu), built with the script here. The pictures a second are the same.
 - No other P2000T program was tried, and nobody has listened to the sound.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

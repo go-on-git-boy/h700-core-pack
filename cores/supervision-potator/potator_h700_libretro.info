@@ -1,0 +1,17 @@
+display_name = "Watara Supervision (Potator for H700)"
+authors = "Normmatt|Cal2|infval|Alekmaul"
+supported_extensions = "bin|sv"
+corename = "Potator"
+license = "Public Domain"
+permissions = ""
+display_version = "h700-1"
+categories = "Emulator"
+
+manufacturer = "Watara"
+systemname = "Supervision"
+systemid = "supervision"
+
+supports_no_game = "false"
+database = "Watara - Supervision"
+savestate = "true"
+savestate_features = "deterministic"

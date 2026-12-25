@@ -1,8 +1,8 @@
 # H700 core pack
 
-**Total: 61 cores** (58 tested on an RG35XX SP, 3 on a PC only). 28 are sped up or repaired by us, 33 are the usual cores.
+**Total: 83 cores** (81 tested on an RG35XX SP, 2 on a PC only). 29 are sped up or repaired by us, 54 are the usual cores.
 
-**Benchmarks run on the RG35XX SP: 83 of 295 (28 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
+**Benchmarks run on the RG35XX SP: 169 of 295 (57 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
 
 **[ZIP builder](https://go-on-git-boy.github.io/h700-core-pack/)**: pick the cores and [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks) you want and get them in one ZIP.
 
@@ -36,6 +36,7 @@ Measured from start to end on the handheld.
 | **3DO**<br>[Opera](cores/3do-opera/README.md) | 38 / 75 / **84** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-2.zip)<br>no commercial use |
 | **Atari Jaguar**<br>[Virtual Jaguar](cores/jaguar-virtualjaguar/README.md) | 36 / 73 / **74** | [build it yourself](cores/jaguar-virtualjaguar/README.md) |
 | **NEC PC-FX**<br>[Beetle PC-FX](cores/pcfx-beetle/README.md) | 42 / 73 / **69** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pcfx-beetle-2.zip) |
+| **Sega Saturn, still too slow (67 % speed)**<br>[YabaSanshiro](cores/saturn-yabasanshiro/README.md) | – / – / **40** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-saturn-yabasanshiro-1.zip) |
 | **Philips CD-i**<br>[CDi 2015](cores/cdi-mame2015/README.md) | 15 / 76 / **72** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cdi-mame2015-1.zip)<br>no commercial use |
 | **Cassette Vision**<br>[PD777](cores/cassette-vision-pd777/README.md) | 60 / 83 / **83** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cassette-vision-pd777-1.zip) |
 | **Arduboy**<br>[Arduous](cores/arduboy-arduous/README.md) | 33 / 91 / **91** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-arduboy-arduous-1.zip) |
@@ -46,6 +47,7 @@ Measured from start to end on the handheld.
 | **Apple II**<br>[AppleWin](cores/apple2-applewin/README.md) | 72 / 88 / **79** | [build it yourself](cores/apple2-applewin/README.md) |
 | **BBC Micro**<br>[b2](cores/bbc-b2/README.md) | 65 / 76 / **74** | [build it yourself](cores/bbc-b2/README.md) |
 | **Commander X16**<br>[x16emu](cores/x16-x16emu/README.md) | 36 / 78 / **76** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x16-x16emu-2.zip) |
+| **Philips P2000T**<br>[M2000](cores/p2000t-m2000/README.md) | 80 / 85 / **84** | [build it yourself](cores/p2000t-m2000/README.md) |
 | **PICO-8**<br>[FAKE-08](cores/pico8-fake08/README.md) | 56 / 82 / **84** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pico8-fake08-2.zip) |
 | **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | 65 / 77 / **80** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
 | **Quake**<br>[TyrQuake](cores/quake-tyrquake/README.md) | 40 / 67 / **62** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake-tyrquake-2.zip) |
@@ -55,7 +57,7 @@ Measured from start to end on the handheld.
 <!-- usual -->
 ### Usual cores that ran on an RG35XX SP
 
-**These are the usual cores, not changed by us** (only JollyCV has two small repairs). They ran our benchmarks on the handheld, nearly all at full speed. If we make a faster one, it takes their place.
+**These are the usual cores, not changed by us** (only JollyCV has two small repairs). They ran our benchmarks on the handheld, most of them at full speed. The [results](RESULTS.md) name the slow ones. If we make a faster one, it takes their place.
 
 | System and core | Score | Get it |
 |---|---|---|
@@ -93,11 +95,31 @@ Measured from start to end on the handheld.
 | **Arcadia 2001**<br>[AmiArcadia](cores/arcadia2001-amiarcadia/README.md) | **86** | [build it yourself](cores/arcadia2001-amiarcadia/README.md) |
 | **GameTank**<br>[GameTank](cores/gametank-gametank/README.md) | **87** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gametank-gametank-1.zip) |
 | **CreatiVision and My Vision**<br>[JollyCV](cores/creativision-jollycv/README.md) | **83** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-creativision-jollycv-1.zip) |
+| **DOS**, too slow (84 % speed)<br>[DOSBox Pure](cores/dos-dosbox-pure/README.md) | **56** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dos-dosbox-pure-1.zip) |
+| **ZX Spectrum**<br>[Fuse](cores/spectrum-fuse/README.md) | **89** | [build it yourself](cores/spectrum-fuse/README.md) |
+| **Atari 8-bit computers**<br>[Atari800](cores/atari800-atari800/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-atari800-atari800-1.zip) |
+| **Atari ST**<br>[hatariB](cores/atari-st-hatarib/README.md) | **76** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-atari-st-hatarib-1.zip) |
+| **Macintosh**<br>[Mini vMac](cores/macintosh-minivmac/README.md) | **80** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-macintosh-minivmac-1.zip) |
+| **ZX81**<br>[EightyOne](cores/zx81-eightyone/README.md) | **87** | [build it yourself](cores/zx81-eightyone/README.md) |
+| **NEC PC-98**<br>[Neko Project II kai](cores/pc98-np2kai/README.md) | **84** | [build it yourself](cores/pc98-np2kai/README.md) |
+| **NEC PC-88**<br>[QUASI88](cores/pc88-quasi88/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pc88-quasi88-1.zip)<br>no commercial use |
+| **Sharp X68000**, 6 % too fast<br>[PX68k](cores/x68000-px68k/README.md) | **85** | [build it yourself](cores/x68000-px68k/README.md) |
+| **Sharp X1**, too slow (93 % speed)<br>[X Millennium](cores/x1-xmil/README.md) | **75** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x1-xmil-1.zip) |
+| **Thomson MO and TO**<br>[Theodore](cores/thomson-theodore/README.md) | **85** | [build it yourself](cores/thomson-theodore/README.md) |
+| **Elektronika BK-0010 and BK-0011M**<br>[bk](cores/bk0010-bk/README.md) | **83** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-bk0010-bk-1.zip) |
+| **Galaksija**<br>[Galaksija](cores/galaksija-galaksija/README.md) | **87** | [build it yourself](cores/galaksija-galaksija/README.md) |
+| **Game & Watch**<br>[gw-libretro](cores/game-and-watch-gw/README.md) | **80** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-game-and-watch-gw-1.zip) |
+| **Palm**<br>[Mu](cores/palm-mu/README.md) | **88** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-palm-mu-1.zip)<br>no commercial use |
+| **PocketStation**<br>[Pokket](cores/pocketstation-pokket/README.md) | **86** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pocketstation-pokket-1.zip) |
+| **Dreamcast VMU**, too slow (91 % speed)<br>[VeMUlator](cores/dreamcast-vmu-vemulator/README.md) | **74** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-vmu-vemulator-1.zip) |
+| **Tamagotchi**<br>[TamaLIBretro](cores/tamagotchi-tamalibretro/README.md) | **50+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-tamagotchi-tamalibretro-1.zip) |
+| **Game.com**<br>[Cub Spiele.Com](cores/game-com-cubspielecom/README.md) | **77** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-game-com-cubspielecom-1.zip) |
+| **Watara Supervision**<br>[Potator](cores/supervision-potator/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-supervision-potator-1.zip) |
+| **Mega Duck**<br>[SameDuck](cores/mega-duck-sameduck/README.md) | **79** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-mega-duck-sameduck-1.zip) |
 <!-- /usual -->
 
-**Not in this pack, though they ran on the handheld:** MAME, which played Bally Astrocade, RCA Studio II, APF MP1000, Casio PV-1000, VideoBrain, TV Boy, VC 4000,
-Adventure Vision and VideoArt at full speed (VideoArt starts only two times in three). Its file has 321 MB, too much for this place, so get it [from libretro](https://buildbot.libretro.com/nightly/linux/aarch64/latest/). And the Sega Saturn core YabaSanshiro, which
-is still too slow (57 % speed).
+**Not in this pack, though they ran on the handheld:** MAME, which ran our benchmarks of about 70 other systems. 19 of them were too slow. Our [list of tested benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md) has every one of them.
+Its file has 321 MB, too much for this place, so get it [from libretro](https://buildbot.libretro.com/nightly/linux/aarch64/latest/). And DraStic for the Nintendo DS, which isn't free software.
 
 ### Tested on a PC only
 
@@ -107,7 +129,6 @@ A whole run on a computer. These haven't run on the handheld yet.
 |---|---|---|
 | **Game Boy Advance**<br>[gpSP](cores/gba-gpsp/README.md) | 77 / 85 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-gpsp-1.zip) |
 | **TIC-80**<br>[TIC-80](cores/tic80-tic80/README.md) | 57 / 77 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-tic80-tic80-1.zip) |
-| **Philips P2000T**<br>[M2000](cores/p2000t-m2000/README.md) | 80 / 85 / **–** | [build it yourself](cores/p2000t-m2000/README.md) |
 
 ## Benchmark numbers
 
@@ -130,7 +151,7 @@ RG40XX V, RG CubeXX and RG SP. Only the **RG35XX SP** has been tested so far. Th
 
 - **Tested:** our own system, made of [BaseOS 2](https://github.com/pvaibhav/BaseOS/tree/feature/mainline-kernel) and a changed NextUI (not released).
 - **Should work, but nobody has reported it yet:** Knulli, muOS and ROCKNIX, with RetroArch.
-- **NextUI for H700:** its own player can't run Dreamcast, Nintendo 64 and PSP. [minarch-gl](https://github.com/zhangmq/minarch-gl) adds that. Not tested yet.
+- **NextUI for H700:** its own player can't run Dreamcast, Nintendo 64, PSP and Saturn. [minarch-gl](https://github.com/zhangmq/minarch-gl) adds the first three. Not tested yet.
 
 The speed can differ, because most firmwares use another graphics driver than ours. If you try one, please [open an issue](../../issues)
 with the handheld, the firmware and how it runs.
@@ -138,7 +159,7 @@ with the handheld, the firmware and how it runs.
 <details>
 <summary><b>What a core needs</b></summary>
 
-They are ordinary 64-bit libretro cores. They need glibc 2.27 or newer and, for Dreamcast, Nintendo 64 and PSP, OpenGL ES 3 through
+They are ordinary 64-bit libretro cores. They need glibc 2.27 or newer and, for Dreamcast, Nintendo 64, PSP and Saturn, OpenGL ES 3 through
 the program that runs them. The first version of our Dreamcast core did start and draw in RetroArch 1.22.2 on a simulated 64-bit ARM computer.
 
 </details>

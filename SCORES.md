@@ -18,6 +18,7 @@ Points are only given for what was calculated, measured or tested.
 | [Arduboy](cores/arduboy-arduous/README.md)<br>Arduous | 33 | **91** | **91** |
 | [Neo Geo CD](cores/neo-geo-cd-neocd/README.md)<br>NeoCD | 78 | **91** | **90** |
 | [Dingoo A320](cores/dingoo-a320-dingooemu/README.md)<br>DingooEmu | 71 | **87** | **88** |
+| [Philips P2000T](cores/p2000t-m2000/README.md)<br>M2000 | 80 | **85** | **84** |
 | [PICO-8](cores/pico8-fake08/README.md)<br>FAKE-08 | 56 | **82** | **84** |
 | [3DO](cores/3do-opera/README.md)<br>Opera | 38 | **75** | **84** |
 | [Game Boy Advance](cores/gba-mgba/README.md)<br>mGBA | 81 | **84** | **83** |
@@ -39,8 +40,8 @@ Points are only given for what was calculated, measured or tested.
 | [PlayStation Portable](cores/psp-ppsspp/README.md)<br>PPSSPP | not measured | **70** | **59** |
 | [Dreamcast](cores/dreamcast-flycast/README.md)<br>Flycast | 34ᴴ | **58** | **58** |
 | [Quake II](cores/quake2-vitaquake2/README.md)<br>vitaQuakeII | 11 | **61** | **53** |
+| [Sega Saturn](cores/saturn-yabasanshiro/README.md)<br>YabaSanshiro | not measured | **not measured** | **40** |
 | [Game Boy Advance](cores/gba-gpsp/README.md)<br>gpSP | 77 | **85** | not run yet |
-| [Philips P2000T](cores/p2000t-m2000/README.md)<br>M2000 | 80 | **85** | not run yet |
 | [TIC-80](cores/tic80-tic80/README.md)<br>TIC-80 | 57 | **77** | not run yet |
 
 ## Usual cores, not changed by us
@@ -53,36 +54,57 @@ Only measured on the RG35XX SP.
 | [Atari 5200](cores/atari5200-a5200/README.md)<br>a5200 | **89** |
 | [Odyssey 2 and Videopac+](cores/odyssey2-o2em/README.md)<br>O2EM | **89** |
 | [Channel F](cores/channelf-freechaf/README.md)<br>FreeChaF | **89** |
+| [ZX Spectrum](cores/spectrum-fuse/README.md)<br>Fuse | **89** |
+| [Atari 8-bit computers](cores/atari800-atari800/README.md)<br>Atari800 | **89** |
+| [NEC PC-88](cores/pc88-quasi88/README.md)<br>QUASI88 | **89** |
+| [Watara Supervision](cores/supervision-potator/README.md)<br>Potator | **89** |
 | [Atari 2600](cores/atari2600-stella2014/README.md)<br>Stella 2014 | **88** |
 | [Pokemon mini](cores/pokemon-mini-pokemini/README.md)<br>PokeMini | **88** |
 | [SuperGrafx](cores/supergrafx-beetle/README.md)<br>Beetle SuperGrafx | **88** |
+| [Palm](cores/palm-mu/README.md)<br>Mu | **88** |
 | [Game Boy and Game Boy Color](cores/gb-gambatte/README.md)<br>Gambatte | **87** |
 | [Atari Lynx](cores/atari-lynx-handy/README.md)<br>Handy | **87** |
 | [Neo Geo Pocket and Neo Geo Pocket Color](cores/neo-geo-pocket-race/README.md)<br>RACE | **87** |
 | [Playdia](cores/playdia-playdiaemu/README.md)<br>PlaydiaEmu | **87** |
 | [GameTank](cores/gametank-gametank/README.md)<br>GameTank | **87** |
+| [ZX81](cores/zx81-eightyone/README.md)<br>EightyOne | **87** |
+| [Galaksija](cores/galaksija-galaksija/README.md)<br>Galaksija | **87** |
 | [Nintendo (NES)](cores/nes-fceumm/README.md)<br>FCEUmm | **86** |
 | [Atari 7800](cores/atari7800-prosystem/README.md)<br>ProSystem | **86** |
 | [MSX](cores/msx-bluemsx/README.md)<br>blueMSX | **86** |
 | [Commodore PET](cores/pet-vice-xpet/README.md)<br>VICE xpet | **86** |
 | [Arcadia 2001](cores/arcadia2001-amiarcadia/README.md)<br>AmiArcadia | **86** |
+| [PocketStation](cores/pocketstation-pokket/README.md)<br>Pokket | **86** |
 | [ColecoVision](cores/colecovision-gearcoleco/README.md)<br>Gearcoleco | **85** |
+| [Sharp X68000](cores/x68000-px68k/README.md)<br>PX68k | **85** |
+| [Thomson MO and TO](cores/thomson-theodore/README.md)<br>Theodore | **85** |
 | [PlayStation](cores/ps1-pcsx-rearmed/README.md)<br>PCSX ReARMed | **84** |
 | [Commodore 64](cores/c64-vice-x64/README.md)<br>VICE x64 | **84** |
 | [TurboGrafx-16 and TurboGrafx-CD](cores/turbografx-16-beetle-pce-fast/README.md)<br>Beetle PCE Fast | **84** |
 | [Commodore VIC-20](cores/vic20-vice-xvic/README.md)<br>VICE xvic | **84** |
+| [NEC PC-98](cores/pc98-np2kai/README.md)<br>Neko Project II kai | **84** |
 | [Amstrad CPC](cores/cpc-caprice32/README.md)<br>Caprice32 | **83** |
 | [CreatiVision and My Vision](cores/creativision-jollycv/README.md)<br>JollyCV | **83** |
+| [Elektronika BK-0010 and BK-0011M](cores/bk0010-bk/README.md)<br>bk | **83** |
 | [Commodore Plus/4](cores/plus4-vice-xplus4/README.md)<br>VICE xplus4 | **82** |
 | [Virtual Boy](cores/virtual-boy-beetle/README.md)<br>Beetle VB | **81** |
 | [WonderSwan and WonderSwan Color](cores/wonderswan-beetle/README.md)<br>Beetle WonderSwan | **81** |
+| [Macintosh](cores/macintosh-minivmac/README.md)<br>Mini vMac | **80** |
+| [Game & Watch](cores/game-and-watch-gw/README.md)<br>gw-libretro | **80** |
 | [Arcade](cores/arcade-fbneo/README.md)<br>FBNeo | **79** |
+| [Mega Duck](cores/mega-duck-sameduck/README.md)<br>SameDuck | **79** |
 | [Genesis · Sega CD · 32X · Master System · Game Gear · SG-1000 and Sega Pico](cores/sega-picodrive/README.md)<br>PicoDrive | **78** |
 | [Casio Loopy](cores/casio-loopy-gloopy/README.md)<br>Gloopy | **78** |
+| [Game.com](cores/game-com-cubspielecom/README.md)<br>Cub Spiele.Com | **77** |
+| [Atari ST](cores/atari-st-hatarib/README.md)<br>hatariB | **76** |
 | [Neo Geo AES](cores/neo-geo-geolith/README.md)<br>Geolith | **75** |
+| [Sharp X1](cores/x1-xmil/README.md)<br>X Millennium | **75** |
+| [Dreamcast VMU](cores/dreamcast-vmu-vemulator/README.md)<br>VeMUlator | **74** |
 | [Commodore Amiga · CD32 and CDTV](cores/amiga-puae2021/README.md)<br>PUAE 2021 | **71** |
+| [DOS](cores/dos-dosbox-pure/README.md)<br>DOSBox Pure | **56** |
 | [Vectrex](cores/vectrex-vecx/README.md)<br>VecX | **at least 48** |
 | [Super Cassette Vision](cores/super-cassette-vision-emuscv/README.md)<br>EmuSCV | **at least 46** |
+| [Tamagotchi](cores/tamagotchi-tamalibretro/README.md)<br>TamaLIBretro | **at least 50** |
 
 "At least": a part wasn't measured and got no points.
 
@@ -107,7 +129,7 @@ a check against the real machine. No core here has the last 4 yet, so none can g
 - ᴴ: the original was only measured on the handheld, there is no PC number for it. It isn't in the average.
 - The display shows 59.5 pictures a second, so 99 % is full speed for a game with 60.
 - A calculation can't see the graphics chip. It comes out lower than the load on the handheld, so "After (PC)" is often higher than "RG35XX SP".
-- For most usual cores, and for 3DO, Jaguar, Apple II, BBC Micro and Arduboy, only the highest load was noted on the handheld. It counts as the average for "Battery" too,
+- For many usual cores, and for 3DO, Jaguar, Apple II, BBC Micro and Arduboy, only the highest load was noted on the handheld. It counts as the average for "Battery" too,
   so their real score there is a little higher.
 - The numbers are for our benchmarks, which are heavy on purpose. They don't say how every game runs.
 - "Not measured" means that there is no fair number yet. We don't guess one.
@@ -129,6 +151,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | 3DO, Opera | 10 / 10 / 10 | 15 / 15 / 15 | 0 / 25 / 25 | 0 / 3 / 11 | 0 / 9 / 10 | 13 / 13 / 13 | Slowest pictures in CROWD. |
 | Atari Jaguar, Virtual Jaguar | 10 / 10 / 10 | 13 / 15 / 15 | 0 / 25 / 25 | 0 / 2 / 5 | 0 / 8 / 6 | 13 / 13 / 13 | Processor use and the slowest pictures in FLIGHT and BATTLE. |
 | NEC PC-FX, Beetle PC-FX | 10 / 10 / 10 | 8 / 15 / 13 | 11 / 25 / 24 | 0 / 6 / 5 | 3 / 7 / 7 | 10 / 10 / 10 | Processor use. The thin strips in CROWD. |
+| Sega Saturn, YabaSanshiro | – / – / 7 | – / – / 15 | – / – / 0 | – / – / 0 | – / – / 8 | – / – / 10 | Speed: a third is missing. No other game tried. |
 | Philips CD-i, CDi 2015 | 0 / 10 / 10 | 5 / 10 / 10 | 0 / 25 / 24 | 0 / 11 / 9 | 0 / 10 / 9 | 10 / 10 / 10 | Digital Video discs. No other program tried. |
 | Cassette Vision, PD777 | 10 / 10 / 10 | 0 / 10 / 10 | 25 / 25 / 25 | 7 / 15 / 15 | 8 / 13 / 13 | 10 / 10 / 10 | Saved states. No other program tried. |
 | Uzebox, Uzem | 10 / 10 / 10 | 15 / 15 / 15 | 0 / 25 / 24 | 0 / 14 / 11 | 0 / 12 / 10 | 10 / 10 / 10 | No other game tried. |
@@ -176,10 +199,31 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | SuperGrafx, Beetle SuperGrafx | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
 | Casio Loopy, Gloopy | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 9 | – / – / 9 | – / – / 10 | Processor use. Other games not tested by us. |
 | Super Cassette Vision, EmuSCV | – / – / 10 | – / – / 13 | – / – / – | – / – / 0 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
-| Playdia, PlaydiaEmu | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Playdia, PlaydiaEmu | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
 | Arcadia 2001, AmiArcadia | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Other games not tested by us. |
 | GameTank, GameTank | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 12 | – / – / 10 | Processor use. Other games not tested by us. |
-| Philips P2000T, M2000 | 10 / 10 / – | 10 / 15 / – | 25 / 25 / – | 15 / 15 / – | 15 / 15 / – | 5 / 5 / – | Not run on the handheld yet. No other program tried. |
+| Philips P2000T, M2000 | 10 / 10 / 10 | 10 / 15 / 15 | 25 / 25 / 25 | 15 / 15 / 15 | 15 / 15 / 14 | 5 / 5 / 5 | No other program tried. Saved states not tried. |
+| DOS, DOSBox Pure | – / – / 10 | – / – / 13 | – / – / 10 | – / – / 0 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
+| ZX Spectrum, Fuse | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Atari 8-bit computers, Atari800 | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Atari ST, hatariB | – / – / 10 | – / – / 15 | – / – / 23 | – / – / 8 | – / – / 10 | – / – / 10 | Processor use. Other games not tested by us. |
+| Macintosh, Mini vMac | – / – / 10 | – / – / 11 | – / – / 24 | – / – / 13 | – / – / 12 | – / – / 10 | Processor use. Other games not tested by us. |
+| ZX81, EightyOne | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 14 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
+| NEC PC-98, Neko Project II kai | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Other games not tested by us. |
+| NEC PC-88, QUASI88 | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Sharp X68000, PX68k | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 14 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
+| Sharp X1, X Millennium | – / – / 10 | – / – / 13 | – / – / 19 | – / – / 9 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Thomson MO and TO, Theodore | – / – / 10 | – / – / 15 | – / – / 23 | – / – / 13 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Elektronika BK-0010 and BK-0011M, bk | – / – / 10 | – / – / 13 | – / – / 23 | – / – / 13 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Galaksija, Galaksija | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Game & Watch, gw-libretro | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 11 | – / – / 11 | – / – / 10 | Processor use. Other games not tested by us. |
+| Palm, Mu | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
+| PocketStation, Pokket | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Other games not tested by us. |
+| Dreamcast VMU, VeMUlator | – / – / 10 | – / – / 13 | – / – / 18 | – / – / 8 | – / – / 15 | – / – / 10 | Processor use. Other games not tested by us. |
+| Tamagotchi, TamaLIBretro | – / – / 10 | – / – / 15 | – / – / – | – / – / 0 | – / – / 15 | – / – / 10 | Processor use. Other games not tested by us. |
+| Game.com, Cub Spiele.Com | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 9 | – / – / 9 | – / – / 10 | Processor use. Other games not tested by us. |
+| Watara Supervision, Potator | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Mega Duck, SameDuck | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 10 | – / – / 9 | – / – / 10 | Processor use. Other games not tested by us. |
 
 </details>
 
@@ -245,6 +289,12 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 - Before (PC): calculated, version 2. Faults: crashes without pcfx.rom (5); characters wrong after a reset (2).
 - After (PC): calculated, version 2. Faults: none known.
 - RG35XX SP: version 2: 42.7 s instead of 42. Faults: thin strips in some figures of CROWD, seen only on the handheld, cause open (2).
+
+**Sega Saturn, YabaSanshiro**
+
+- Before (PC): not measured over the whole benchmark.
+- After (PC): not calculated for this version.
+- RG35XX SP: version 1: 62.9 s instead of 42. Load only of the busiest part. Faults: none known.
 
 **Philips CD-i, CDi 2015**
 
@@ -482,7 +532,91 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 
 - Before (PC): calculated, version 2. Faults: calculates wrong when it compares numbers with a sign (5).
 - After (PC): calculated, version 2. Faults: none known.
-- RG35XX SP: not run yet.
+- RG35XX SP: version 2: 41.7 s instead of 42. Faults: none known.
+
+**DOS, DOSBox Pure**
+
+- RG35XX SP: DOS 49.9 s instead of 42.0. Faults: "Continue" after leaving a game doesn't work in NextUI's player (2).
+
+**ZX Spectrum, Fuse**
+
+- RG35XX SP: ZX Spectrum 42.0 s instead of 42.0. Faults: none known.
+
+**Atari 8-bit computers, Atari800**
+
+- RG35XX SP: Atari 800 42.2 s instead of 42.0. Faults: none known.
+
+**Atari ST, hatariB**
+
+- RG35XX SP: Atari ST 43.4 s instead of 42.0. Faults: none known.
+
+**Macintosh, Mini vMac**
+
+- RG35XX SP: Macintosh 42.8 s instead of 42.0. Faults: no saved states (2); "Restart" in NextUI's player does nothing (2).
+
+**ZX81, EightyOne**
+
+- RG35XX SP: ZX81 41.0 s instead of 42.0. Faults: none known.
+
+**NEC PC-98, Neko Project II kai**
+
+- RG35XX SP: NEC PC-98 42.5 s instead of 42.0. Faults: no saved states in NextUI's player (2).
+
+**NEC PC-88, QUASI88**
+
+- RG35XX SP: NEC PC-88 42.5 s instead of 42.0. Faults: none known.
+
+**Sharp X68000, PX68k**
+
+- RG35XX SP: Sharp X68000 39.5 s instead of 42.0. Faults: our benchmark ran 6 % too fast in NextUI's player. The core says 60 pictures a second, the computer shows about 55 (2).
+
+**Sharp X1, X Millennium**
+
+- RG35XX SP: Sharp X1 45.1 s instead of 42.0. Faults: "Continue" after leaving a game and "Restart" don't work in NextUI's player (2).
+
+**Thomson MO and TO, Theodore**
+
+- RG35XX SP: Thomson MO5 43.3 s instead of 42.0. Faults: none known.
+
+**Elektronika BK-0010 and BK-0011M, bk**
+
+- RG35XX SP: Elektronika BK-0010 43.5 s instead of 42.0. Faults: "Continue" after leaving a game doesn't work in NextUI's player (2).
+
+**Galaksija, Galaksija**
+
+- RG35XX SP: Galaksija 41.9 s instead of 42.0. Faults: the pause menu of NextUI's player doesn't open (2).
+
+**Game & Watch, gw-libretro**
+
+- RG35XX SP: Game & Watch 42.2 s instead of 42.0. Faults: loading a saved state and "Restart" don't work with our benchmark (2).
+
+**Palm, Mu**
+
+- RG35XX SP: Palm 42.3 s instead of 42.0. Faults: none known.
+
+**PocketStation, Pokket**
+
+- RG35XX SP: PocketStation 42.2 s instead of 42.0. Faults: none known.
+
+**Dreamcast VMU, VeMUlator**
+
+- RG35XX SP: Dreamcast VMU 45.9 s instead of 42.0. Faults: loading a saved state and "Restart" don't work (2).
+
+**Tamagotchi, TamaLIBretro**
+
+- RG35XX SP: Tamagotchi time not noted. Faults: none known.
+
+**Game.com, Cub Spiele.Com**
+
+- RG35XX SP: Game.com 42.8 s instead of 42.0. Faults: none known.
+
+**Watara Supervision, Potator**
+
+- RG35XX SP: Supervision 42.8 s instead of 42.2. Faults: none known.
+
+**Mega Duck, SameDuck**
+
+- RG35XX SP: Mega Duck 42.5 s instead of 42.2. Faults: none known.
 
 </details>
 

@@ -48,6 +48,20 @@ run. The check number was right (`AD7C3860`).
 
 The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
 
+### Arcade: Naomi and Atomiswave
+
+This core also runs these two arcade boards. Both ran the first version of their benchmarks (the Dreamcast one on a cartridge, 30 pictures a second) at **full speed**, with the right check number (`AD7C3860`):
+
+| Benchmark | Time | Load of the busiest processor core |
+|---|---|---|
+| [Naomi](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/naomi) | 43.6 seconds instead of 42.8 | 82 %, at most 87 % |
+| [Atomiswave](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/atomiswave) | 43.4 seconds instead of 42.8 | 81 %, at most 86 % |
+
+- Saving, loading, "Restart" and going on later worked on the Naomi. A saved state has 60 MB, and saving takes more than 20 seconds.
+- They ran with a small start file of our own. Real games need `naomi.zip` or `awbios.zip`, which aren't included.
+- **Naomi 2 is far too slow:** the first scene alone took 86 seconds.
+- Version 3 of these benchmarks is out and hasn't run on the handheld yet.
+
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ### Games, with the version before

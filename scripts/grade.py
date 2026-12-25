@@ -91,7 +91,7 @@ a check against the real machine. No core here has the last 4 yet, so none can g
 - ᴴ: the original was only measured on the handheld, there is no PC number for it. It isn't in the average.
 - The display shows 59.5 pictures a second, so 99 % is full speed for a game with 60.
 - A calculation can't see the graphics chip. It comes out lower than the load on the handheld, so "After (PC)" is often higher than "RG35XX SP".
-- For most usual cores, and for 3DO, Jaguar, Apple II, BBC Micro and Arduboy, only the highest load was noted on the handheld. It counts as the average for "Battery" too,
+- For many usual cores, and for 3DO, Jaguar, Apple II, BBC Micro and Arduboy, only the highest load was noted on the handheld. It counts as the average for "Battery" too,
   so their real score there is a little higher.
 - The numbers are for our benchmarks, which are heavy on purpose. They don't say how every game runs.
 - "Not measured" means that there is no fair number yet. We don't guess one.
@@ -138,6 +138,7 @@ def page(c):
     elif c['rg35xxsp'].get('older'): b += ' °: the version before, this one hasn\'t run there yet.'
     if not c['before']: b += ' The original has no fair number yet.'
     elif c['before'].get('handheld'): b += ' ᴴ: the original was only measured on the handheld.'
+    if not c['after']: b += ' This version has no number from a computer.'
     if any(v and v.get('missing') for v in vs): b += ' "At least": a part wasn\'t measured and got no points.'
     put(p, t, b + '\n\nStill to gain: %s [How the points are given](../../SCORES.md).' % c['next'])
 
@@ -200,7 +201,7 @@ def main():
         for k, n in (('before', 'Before (on the handheld)' if (c['before'] or {}).get('handheld') else 'Before (PC)'), ('after', 'After (PC)'), ('rg35xxsp', 'RG35XX SP')):
             v = c[k]
             if v: o += '- %s: %s. Faults: %s.\n' % (n, v['from'], '; '.join('%s (%d)' % (f[1], f[0]) for f in v['faults']) or 'none known')
-            else: o += '- %s: %s\n' % (n, c.get('before_why', '') if k == 'before' else 'not run yet.')
+            else: o += '- %s: %s\n' % (n, c.get(k + '_why', 'not run yet.'))
         o += '\n'
     o += '</details>\n'
     o += '\n## Original cores on the RG35XX SP\n\nWhere both ran on the handheld with the same benchmark. "Load" is all processor cores together, "at most" is the busiest one.\n\n'
@@ -220,7 +221,7 @@ def main():
     else:
         m = '## Tested\n'; assert t.count(m) == 1
         t = t.replace(m, A + '\n' + s + '\n' + Z + '\n\n' + m)
-    open(p, 'w').write(column(t, C))
+    t = column(t, C); open(p, 'w').write(t)
     for c in C: page(c)
     print(s)
 

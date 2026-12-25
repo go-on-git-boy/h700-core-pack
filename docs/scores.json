@@ -673,6 +673,33 @@
    "next": "Processor use. The thin strips in CROWD."
   },
   {
+   "core": "saturn-yabasanshiro",
+   "name": "Sega Saturn, YabaSanshiro",
+   "before": null,
+   "before_why": "not measured over the whole benchmark.",
+   "after": null,
+   "after_why": "not calculated for this version.",
+   "rg35xxsp": {
+    "from": "version 1: 62.9 s instead of 42. Load only of the busiest part",
+    "runs": 7,
+    "measured": true,
+    "speed": 66.8,
+    "loads": [
+     74
+    ],
+    "slow": 82,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Speed: a third is missing. No other game tried."
+  },
+  {
    "core": "cdi-mame2015",
    "name": "Philips CD-i, CDi 2015",
    "before": {
@@ -2727,7 +2754,7 @@
      0
     ]
    },
-   "next": "Processor use. Saved states and other games not tested by us."
+   "next": "Processor use. Other games not tested by us."
   },
   {
    "core": "arcadia2001-amiarcadia",
@@ -2823,8 +2850,643 @@
      0
     ]
    },
-   "rg35xxsp": null,
-   "next": "Not run on the handheld yet. No other program tried."
+   "rg35xxsp": {
+    "from": "version 2: 41.7 s instead of 42",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     9
+    ],
+    "slow": 12,
+    "faults": [],
+    "proof": [
+     5,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "No other program tried. Saved states not tried."
+  },
+  {
+   "core": "dos-dosbox-pure",
+   "name": "DOS, DOSBox Pure",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "DOS 49.9 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 84.2,
+    "loads": [
+     24
+    ],
+    "slow": 29,
+    "faults": [
+     [
+      2,
+      "\"Continue\" after leaving a game doesn't work in NextUI's player"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "spectrum-fuse",
+   "name": "ZX Spectrum, Fuse",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "ZX Spectrum 42.0 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     7
+    ],
+    "slow": 9,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "atari800-atari800",
+   "name": "Atari 8-bit computers, Atari800",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Atari 800 42.2 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     10
+    ],
+    "slow": 11,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "atari-st-hatarib",
+   "name": "Atari ST, hatariB",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Atari ST 43.4 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 96.8,
+    "loads": [
+     54
+    ],
+    "slow": 57,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "macintosh-minivmac",
+   "name": "Macintosh, Mini vMac",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Macintosh 42.8 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.1,
+    "loads": [
+     29
+    ],
+    "slow": 33,
+    "faults": [
+     [
+      2,
+      "no saved states"
+     ],
+     [
+      2,
+      "\"Restart\" in NextUI's player does nothing"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "zx81-eightyone",
+   "name": "ZX81, EightyOne",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "ZX81 41.0 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     25
+    ],
+    "slow": 34,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "pc98-np2kai",
+   "name": "NEC PC-98, Neko Project II kai",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "NEC PC-98 42.5 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.8,
+    "loads": [
+     26
+    ],
+    "slow": 32,
+    "faults": [
+     [
+      2,
+      "no saved states in NextUI's player"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "pc88-quasi88",
+   "name": "NEC PC-88, QUASI88",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "NEC PC-88 42.5 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.8,
+    "loads": [
+     11
+    ],
+    "slow": 14,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "x68000-px68k",
+   "name": "Sharp X68000, PX68k",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Sharp X68000 39.5 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     21
+    ],
+    "slow": 29,
+    "faults": [
+     [
+      2,
+      "our benchmark ran 6 % too fast in NextUI's player. The core says 60 pictures a second, the computer shows about 55"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "x1-xmil",
+   "name": "Sharp X1, X Millennium",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Sharp X1 45.1 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 93.1,
+    "loads": [
+     7
+    ],
+    "slow": 8,
+    "faults": [
+     [
+      2,
+      "\"Continue\" after leaving a game and \"Restart\" don't work in NextUI's player"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "thomson-theodore",
+   "name": "Thomson MO and TO, Theodore",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Thomson MO5 43.3 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 97.0,
+    "loads": [
+     11
+    ],
+    "slow": 14,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "bk0010-bk",
+   "name": "Elektronika BK-0010 and BK-0011M, bk",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Elektronika BK-0010 43.5 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 96.6,
+    "loads": [
+     8
+    ],
+    "slow": 12,
+    "faults": [
+     [
+      2,
+      "\"Continue\" after leaving a game doesn't work in NextUI's player"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "galaksija-galaksija",
+   "name": "Galaksija, Galaksija",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Galaksija 41.9 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     11
+    ],
+    "slow": 15,
+    "faults": [
+     [
+      2,
+      "the pause menu of NextUI's player doesn't open"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "game-and-watch-gw",
+   "name": "Game & Watch, gw-libretro",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Game & Watch 42.2 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     36
+    ],
+    "slow": 52,
+    "faults": [
+     [
+      2,
+      "loading a saved state and \"Restart\" don't work with our benchmark"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "palm-mu",
+   "name": "Palm, Mu",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Palm 42.3 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.3,
+    "loads": [
+     19
+    ],
+    "slow": 20,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "pocketstation-pokket",
+   "name": "PocketStation, Pokket",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "PocketStation 42.2 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     28
+    ],
+    "slow": 34,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "dreamcast-vmu-vemulator",
+   "name": "Dreamcast VMU, VeMUlator",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Dreamcast VMU 45.9 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 91.5,
+    "loads": [
+     5
+    ],
+    "slow": 7,
+    "faults": [
+     [
+      2,
+      "loading a saved state and \"Restart\" don't work"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "tamagotchi-tamalibretro",
+   "name": "Tamagotchi, TamaLIBretro",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Tamagotchi time not noted",
+    "runs": 10,
+    "measured": true,
+    "missing": [
+     "Speed"
+    ],
+    "loads": [
+     3
+    ],
+    "slow": 4,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "game-com-cubspielecom",
+   "name": "Game.com, Cub Spiele.Com",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Game.com 42.8 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.1,
+    "loads": [
+     56
+    ],
+    "slow": 59,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "supervision-potator",
+   "name": "Watara Supervision, Potator",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Supervision 42.8 s instead of 42.2",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.6,
+    "loads": [
+     8
+    ],
+    "slow": 11,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "mega-duck-sameduck",
+   "name": "Mega Duck, SameDuck",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Mega Duck 42.5 s instead of 42.2",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.3,
+    "loads": [
+     56
+    ],
+    "slow": 60,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
   }
  ],
  "original_on_handheld": [
