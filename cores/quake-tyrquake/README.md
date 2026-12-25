@@ -5,11 +5,20 @@
 
 **[Download](../../downloads/h700-quake-tyrquake-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC only. The version before ran on an RG35XX SP**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [Quake Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake), version 1, at 320 x 200.
+
+### This version, on an RG35XX SP
+
+It ran the whole benchmark at **about 98 % speed:** 42.6 and 42.8 seconds instead of 42.0. The version before needed 43.0. The check number was right.
+
+- The busiest part took 68 % of one processor core on average. **In FLIGHT it still reached 98 to 99 %,** much more than calculated, so there is no room left there. The second core was busy to 29 %.
+- "Restart" works. **Saving and loading a state doesn't:** nothing happens, and continuing later starts from the beginning.
+- The times were taken from pictures of the screen, to about half a second. The sound output was running, but nobody has listened to it yet.
+- These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ### This version, on a computer
 
@@ -21,7 +30,6 @@ A second processor core now fills the picture while the first one goes on with t
 | RACE | 89 % | 78 % | **50 to 52 %** | 33 % |
 
 - For the version before, CROWD was 87 % and BATTLE 32 %. They weren't calculated again.
-- **It hasn't run on the handheld yet.**
 - As ARM code in a simulated processor (qemu), all 3,500 pictures and the sound were exactly the same as from the version before, in two runs with the file in the download.
 - Pictures were also the same with other settings: 640 x 480, smooth shading, translucent water, coloured light and shadows, and under water.
 - The game Quake itself wasn't tried.
@@ -36,6 +44,10 @@ It ran the whole benchmark at **about 98 % speed:** 43.0 seconds instead of 42.0
 - This run was made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `40E6B0A5`.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

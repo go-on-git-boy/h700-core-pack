@@ -149,13 +149,7 @@
      ],
      "noSale": false,
      "size": 178182
-    }
-   ]
-  },
-  {
-   "kind": "core",
-   "name": "Tested on a PC only",
-   "items": [
+    },
     {
      "id": "downloads/h700-n64-mupen64plus-next-5.zip",
      "kind": "core",
@@ -215,6 +209,24 @@
      ],
      "noSale": false,
      "size": 613317
+    }
+   ]
+  },
+  {
+   "kind": "core",
+   "name": "Tested on a PC only",
+   "items": [
+    {
+     "id": "downloads/h700-tic80-tic80-1.zip",
+     "kind": "core",
+     "name": "TIC-80",
+     "detail": "TIC-80",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/tic80-tic80",
+     "paths": [
+      "downloads/h700-tic80-tic80-1.zip"
+     ],
+     "noSale": false,
+     "size": 2323627
     },
     {
      "id": "downloads/h700-snes-snes9x-1.zip",
@@ -838,14 +850,29 @@
      "id": "consoles/ps1/PlayStation Benchmark.zip",
      "kind": "game",
      "name": "PlayStation 1",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 3)",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/ps1",
      "paths": [
       "consoles/ps1/PlayStation Benchmark.zip",
       "consoles/ps1/README.md"
      ],
      "noSale": false,
-     "size": 407700
+     "size": 409657
+    },
+    {
+     "id": "consoles/ps2/PlayStation 2 Benchmark.elf",
+     "kind": "game",
+     "name": "PlayStation 2",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/ps2",
+     "paths": [
+      "consoles/ps2/PlayStation 2 Benchmark.elf",
+      "consoles/ps2/README.md",
+      "consoles/ps2/newlib-LICENSE.txt",
+      "consoles/ps2/ps2sdk-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 410343
     },
     {
      "id": "consoles/ps3/PS3 Benchmark.zip",
@@ -1007,14 +1034,14 @@
      "id": "consoles/snes/SNES Benchmark.sfc",
      "kind": "game",
      "name": "Super Nintendo",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/snes",
      "paths": [
       "consoles/snes/SNES Benchmark.sfc",
       "consoles/snes/README.md"
      ],
      "noSale": false,
-     "size": 529806
+     "size": 1054630
     },
     {
      "id": "consoles/supergrafx/SuperGrafx Benchmark.sgx",
@@ -1409,14 +1436,14 @@
      "id": "handhelds/gba/GBA Benchmark.gba",
      "kind": "game",
      "name": "Game Boy Advance",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gba",
      "paths": [
       "handhelds/gba/GBA Benchmark.gba",
       "handhelds/gba/README.md"
      ],
      "noSale": false,
-     "size": 201456
+     "size": 267593
     },
     {
      "id": "handhelds/gbc/Game Boy Color Benchmark.gbc",
@@ -2103,6 +2130,19 @@
      ],
      "noSale": false,
      "size": 904843
+    },
+    {
+     "id": "computers/amiga-powerpc/Amiga PowerPC Benchmark.elf",
+     "kind": "game",
+     "name": "AmigaOne (PowerPC)",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/amiga-powerpc",
+     "paths": [
+      "computers/amiga-powerpc/Amiga PowerPC Benchmark.elf",
+      "computers/amiga-powerpc/README.md"
+     ],
+     "noSale": false,
+     "size": 1892513
     },
     {
      "id": "computers/cpc/Amstrad CPC Benchmark.dsk",
@@ -4126,7 +4166,7 @@
       "engines/tic80/README.md"
      ],
      "noSale": false,
-     "size": 69268
+     "size": 69474
     },
     {
      "id": "engines/vircon32/Vircon32 Benchmark.v32",

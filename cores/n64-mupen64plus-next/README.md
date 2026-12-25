@@ -5,17 +5,32 @@
 
 **[Download](../../downloads/h700-n64-mupen64plus-next-5.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC only. The version before ran on an RG35XX SP**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [N64 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64). Its version 3 is much harder than versions 1 and 2, so compare only numbers of the same version.
 
+### This version, on an RG35XX SP
+
+It scored **994 of 1000**, and 993 in a second run. The version before had 977 and 976. The check number was right each time (`EA819064`).
+
+| Scene | This version | Version before |
+|---|---|---|
+| WORLD | **99 % speed** | 99 % |
+| CROWD | **99 %** | 99 % |
+| EFFECTS | **99 %** | 94 % |
+| SPLIT | **100 %** | 98 % |
+
+- The slowest second of every scene still had 29 of 30 pictures.
+- The busiest part took 64 % of one processor core on average, and at most 81 %.
+- Saving and loading a state, continuing later and "Restart" worked. The sound output was running, but nobody has listened to it yet.
+
 ### This version, on a computer
 
 It is made for the scene EFFECTS, where the graphics chip is the limit and not the processor. The program that the chip runs for every textured point of the picture is shorter now. By calculation a typical one takes 3.5 cycles instead of 6.5, for this chip (Mali-G31) but with another driver than the handheld's.
 
-- **It hasn't run on the handheld yet, so we don't know how much faster EFFECTS gets.** Preparing these programs takes about 20 % longer, so a scene could start slightly later the first time.
+- Preparing these programs takes about 20 % longer, so a scene could start slightly later the first time.
 - The picture is almost the same as before: about 2.3 % of the points differ by the smallest step (1 of 255). In each picture up to three points differ more, at the edges of textures. In 2 pictures that we compared with the file in the download, it was one point.
 - With that rounding taken out, all pictures of the benchmark were exactly the same as from the version before.
 - A saved state of the version before can be loaded.
@@ -65,6 +80,10 @@ The first version was compared with the original core. Versions 1 and 2 of the b
 - The runs on the handheld were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 The file in the download ran the whole benchmark (version 3) on a computer, as ARM code in a simulated processor (qemu), and had the right check number `EA819064` in its memory. The drawing was left out in that run.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

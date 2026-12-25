@@ -5,11 +5,23 @@
 
 **[Download](../../downloads/h700-pico8-fake08-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC only. The version before ran on an RG35XX SP**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [PICO-8 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/pico8), version 2.
+
+### This version, on an RG35XX SP
+
+| | Usual FAKE-08 core | Version before | This version |
+|---|---|---|---|
+| Time for the whole run (42 seconds is full speed) | 55.1 seconds | 42.7 seconds | **42.2 seconds** |
+| Speed | 76 % | 98 % | **99 %** |
+| Highest load of one processor core | 57 % | 47 % | **46 %**, 37 % on average |
+
+- Saving and loading a state, continuing after the game had been closed completely, and "Restart" work now.
+- The check number was right (`E079A451`), and no scene lost a picture.
+- These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ### This version, on a computer
 
@@ -26,7 +38,6 @@ By calculation, average load at three places of the run, as a share of one proce
 - All 3,300 pictures and the sound of the benchmark were the same as from the version before, and there the same as from the original core. For this comparison both were built so that they always wait for a step to finish.
 - States saved at two places of the benchmark (pictures 700 and 1,500) were loaded in a fresh start. Every picture after that was the same as without a stop. The noise in the sound can differ a little, because it is made of random numbers.
 - The core was also tested with states of 150 random programs, a program that uses many parts of the language, and a game of two carts. 39 damaged states were all refused.
-- **It hasn't run on the handheld yet.**
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `E079A451`, also after a restart in the middle.
 - 150 random test programs, with sums, loops, tables and texts, gave the same pictures and values as the original, apart from the repair of `cos` below.
 - **Not tried:** other PICO-8 games and the option for double size.
@@ -42,6 +53,10 @@ By calculation, average load at three places of the run, as a share of one proce
 - The check number was right (`E079A451`). "Restart" started the same game again. Saved states didn't bring a game back there, which is repaired now.
 - The usual core used only about half of a processor core and was slow all the same: a game with 30 pictures a second does all its work in every second call, and that call took too long.
 - These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

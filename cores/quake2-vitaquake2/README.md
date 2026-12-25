@@ -5,11 +5,20 @@
 
 **[Download](../../downloads/h700-quake2-vitaquake2-3.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC only. The version before ran on an RG35XX SP**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [Quake II Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake2). It shows no check number.
+
+### This version, on an RG35XX SP
+
+It ran at **about 95 % speed. That isn't full speed yet.** It took 44.0 seconds instead of 42.0, the version before 45.7.
+
+- The busiest part took 53 % of one processor core on average, and at most 83 %. Two helpers took 23 % each.
+- **"Restart" in the pause menu does nothing, and there are no saved states.** The original core has neither.
+- The time was taken from pictures of the screen, to about half a second. The sound output was running, but nobody has listened to it yet.
+- These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ### This version, on a computer
 
@@ -23,7 +32,6 @@ It is made for the scene FLIGHT, which was still too heavy on the handheld. The 
 
 - Each number comes from 8 or 12 pictures. The slowest single picture needs 75 % instead of 102 %.
 - Two other cores need 17 to 31 % each.
-- **It hasn't run on the handheld yet.** The gain that was calculated for the version before didn't show there, so wait for a measurement.
 - The file in the download ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,820 pictures and the sound were exactly the same as from the version before.
 - Pictures were also the same with other settings: 640 x 480 and 800 x 600, coloured light off, true colour sky off, dithering on, and the weapon in the left hand.
 - The game Quake II itself and its mission packs weren't tried.
@@ -43,6 +51,10 @@ It ran at **about 92 % speed. That isn't full speed.** It took 45.7 seconds inst
 - The sound output was running, but nobody has listened to it yet.
 - The original core wasn't measured there. By calculation it needs 201 % of a processor core in FLIGHT and 93 % in RACE.
 - This run was made with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

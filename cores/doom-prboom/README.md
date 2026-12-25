@@ -5,11 +5,23 @@
 
 **[Download](../../downloads/h700-doom-prboom-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC only. The version before ran on an RG35XX SP**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [Doom Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/doom), version 2, at 320 x 200.
+
+### This version, on an RG35XX SP
+
+| | Usual PrBoom core | Version before | This version |
+|---|---|---|---|
+| Time for the four scenes (45.3 seconds is full speed) | 70.2 seconds | 48.1 seconds | **48.1 seconds**, twice |
+| Speed | 65 % | 94 % | **94 %** |
+| Highest load of one processor core | not measured | up to 99 % | **89 %** |
+
+- **It isn't faster than the version before.** Only the busiest processor core has more room now, 56 % on average. Why it still isn't full speed isn't known yet.
+- Continuing after the game had been closed completely worked.
+- These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ### This version, on a computer
 
@@ -23,7 +35,6 @@ Up to three more processor cores now help with the walls, floors and ceilings, a
 | BATTLE | 36 % | 36 % | not calculated |
 
 - The slowest pictures of FLIGHT still need 101 % (126 % before), and above 100 % the handheld can't keep up. The helpers need 7 to 18 % each.
-- **It hasn't run on the handheld yet.**
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,600 pictures and the sound were exactly the same as from the version before, with the right numbers: HITS 18, CRYSTALS 38, PLACES 50, GAME TIME 45.
 - The title pages of the free games Freedoom 1 and 2, with their recorded runs, also gave the same pictures and sound.
 - Saved states can be loaded in a fresh start, also those of the version before. In the middle of the run, a wall far away can be black for a moment, and later the pictures are the same again.
@@ -40,6 +51,10 @@ Up to three more processor cores now help with the walls, floors and ceilings, a
 - The numbers on the result page were right.
 - Saving and loading a state worked, also after the game had been closed completely.
 - These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
