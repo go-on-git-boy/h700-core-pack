@@ -11,6 +11,8 @@ games, and pass them on together, **also when the console or the game is sold**,
 2. everyone who gets it also gets the license and this permission, or these links to them:
    <https://polyformproject.org/licenses/noncommercial/1.0.0> and <https://github.com/go-on-git-boy/h700-core-pack>
 
+**You don't need to ask us.** This permission is already given to everyone who keeps to these rules, makers and sellers of handhelds included.
+
 Whoever gets the software this way may use it as it came, and has the same license and this permission.
 
 Everything else in the license stays as it is. This permission doesn't cover work by others.

@@ -238,7 +238,8 @@ sale: [PolyForm Noncommercial 1.0.0](cores/dreamcast-flycast/benchmark/LICENSE).
 ### Bundling with consoles and games
 
 We are happy to see our work come along with a console or a game, also with one that is sold, as long as nobody is charged extra
-for our work. What that means for each part:
+for our work. **You don't need to ask us:** whoever keeps to the rules below, makers and sellers of handhelds included, already has our permission.
+It covers only our own work. The licenses of the emulators have their own rules. What that means for each part:
 
 - **Cores:** each core's own license decides, and we can't change it. The cores under the GPL may be bundled, if the
   license text and the source, with our changes, come along or are offered as the GPL asks. mGBA (MPL) and TIC-80 (a part of it is under the LGPL) ask for the same. The X16 core (BSD) needs only its
