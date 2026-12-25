@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 65 | **77** | **80** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 15 | 15 | 15 |
+| Speed, up to 25 | 22 | 25 | 25 |
+| Stutter, up to 15 | 0 | 5 | 8 |
+| Battery, up to 15 | 5 | 9 | 9 |
+| Accuracy, up to 20 | 13 | 13 | 13 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
+
+Still to gain: Slowest pictures. No other game tried. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 **On an RG35XX SP:** full speed in version 1 of the benchmark, 42.2 seconds instead of 42.0, with at most 33 % of one processor core, and the right check number (`4C48F2C6`). Version 2, which is about twice as hard, ran at full speed too: 42.2 seconds, with at most 74 % and the right check number (`411AF5F0`). The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.

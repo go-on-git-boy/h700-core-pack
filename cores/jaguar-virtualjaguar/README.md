@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 36 | **73** | **74** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 13 | 15 | 15 |
+| Speed, up to 25 | 0 | 25 | 25 |
+| Stutter, up to 15 | 0 | 2 | 5 |
+| Battery, up to 15 | 0 | 8 | 6 |
+| Accuracy, up to 20 | 13 | 13 | 13 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
+
+Still to gain: Processor use and the slowest pictures in FLIGHT and BATTLE. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 [Jaguar Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/jaguar), version 2, on the handheld: **99 % speed.** It took 42.4 seconds instead of 42.0. The check number was right (`8E2DBFA8`).

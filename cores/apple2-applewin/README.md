@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 72 | **88** | **79** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 8 | 15 | 15 |
+| Speed, up to 25 | 25 | 25 | 24 |
+| Stutter, up to 15 | 10 | 15 | 10 |
+| Battery, up to 15 | 9 | 13 | 10 |
+| Accuracy, up to 20 | 10 | 10 | 10 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
+
+Still to gain: No other program tried. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 [Apple II Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/apple2), version 2, on the handheld: **98 % speed** (42.9 seconds instead of 42), with at most 48 % of one processor core, and the right check number (`46D6DE63`). That was our own earlier build of exactly this patch.

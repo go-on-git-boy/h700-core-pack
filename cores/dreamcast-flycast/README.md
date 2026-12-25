@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP.**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 34ᴴ | **58** | **58** |
+| Runs, up to 10 | 7 | 7 | 7 |
+| Faults, up to 15 | 15 | 15 | 15 |
+| Speed, up to 25 | 0 | 24 | 24 |
+| Stutter, up to 15 | 0 | 1 | 3 |
+| Battery, up to 15 | 2 | 2 | 0 |
+| Accuracy, up to 20 | 10 | 9 | 9 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. ᴴ: the original was only measured on the handheld.
+
+Still to gain: Processor use: one and a half cores. Slowest scene 96 %. Same picture as the original not proven. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results on an RG35XX SP
 
 [Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 2, which is much harder than version 1: **score 989 of 1000**, and 988 in a second

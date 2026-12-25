@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 40 | **67** | **62** |
+| Runs, up to 10 | 0 | 10 | 10 |
+| Faults, up to 15 | 10 | 10 | 10 |
+| Speed, up to 25 | 16 | 25 | 24 |
+| Stutter, up to 15 | 0 | 7 | 3 |
+| Battery, up to 15 | 4 | 5 | 5 |
+| Accuracy, up to 20 | 10 | 10 | 10 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
+
+Still to gain: Saved states. No room in FLIGHT. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 Everything here is for the [Quake Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake), version 1, at 320 x 200.

@@ -7,6 +7,24 @@
 
 **Tested on: PC**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 81 | **84** | **–** |
+| Runs, up to 10 | 10 | 10 | – |
+| Faults, up to 15 | 15 | 15 | – |
+| Speed, up to 25 | 25 | 25 | – |
+| Stutter, up to 15 | 9 | 11 | – |
+| Battery, up to 15 | 9 | 10 | – |
+| Accuracy, up to 20 | 13 | 13 | – |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. It hasn't run there yet.
+
+Still to gain: Not run on the handheld yet. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 **Two cores for the Game Boy Advance are in this pack for a reason:** they are different emulators. [gpSP](../gba-gpsp/README.md) is much lighter, mGBA is the more exact one. mGBA also runs games of the Game Boy and Game Boy Color.

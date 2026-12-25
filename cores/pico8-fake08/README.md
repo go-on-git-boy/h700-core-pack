@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 56 | **82** | **84** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 3 | 13 | 13 |
+| Speed, up to 25 | 20 | 25 | 25 |
+| Stutter, up to 15 | 0 | 9 | 12 |
+| Battery, up to 15 | 10 | 12 | 11 |
+| Accuracy, up to 20 | 13 | 13 | 13 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
+
+Still to gain: Processor use. Other PICO-8 games not tried. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 Everything here is for the [PICO-8 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/pico8), version 2.

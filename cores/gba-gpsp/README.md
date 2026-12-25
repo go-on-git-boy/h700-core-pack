@@ -7,6 +7,24 @@
 
 **Tested on: PC**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 77 | **85** | **–** |
+| Runs, up to 10 | 10 | 10 | – |
+| Faults, up to 15 | 11 | 11 | – |
+| Speed, up to 25 | 25 | 25 | – |
+| Stutter, up to 15 | 6 | 15 | – |
+| Battery, up to 15 | 12 | 14 | – |
+| Accuracy, up to 20 | 13 | 10 | – |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. It hasn't run there yet.
+
+Still to gain: Four free games crash. Timing a little off, so not every picture is the same. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 **The source is unchanged.** gpSP has a translator that turns the program of a game into the processor's own instructions. The arm64 build that we got from libretro (v1.1.0, 6d362f6) is made without it and works through every instruction one by one. This build has the translator switched on.

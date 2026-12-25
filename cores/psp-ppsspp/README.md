@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | – | **70** | **59** |
+| Runs, up to 10 | – | 7 | 7 |
+| Faults, up to 15 | – | 15 | 15 |
+| Speed, up to 25 | – | 25 | 24 |
+| Stutter, up to 15 | – | 8 | 3 |
+| Battery, up to 15 | – | 6 | 1 |
+| Accuracy, up to 20 | – | 9 | 9 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. The original has no fair number yet.
+
+Still to gain: Processor use, and no room in the heaviest moments (98 % of a core). [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 Everything here is for the [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp). Its version 2 is much harder than version 1, so compare only numbers of the same version.

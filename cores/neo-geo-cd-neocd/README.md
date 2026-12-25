@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 78 | **91** | **90** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 15 | 15 | 15 |
+| Speed, up to 25 | 25 | 25 | 25 |
+| Stutter, up to 15 | 6 | 15 | 15 |
+| Battery, up to 15 | 9 | 13 | 12 |
+| Accuracy, up to 20 | 13 | 13 | 13 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
+
+Still to gain: No other game tried. Saved states not tried on the handheld. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 Everything here is for the [Neo Geo CD Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/neo-geo-cd), version 2.

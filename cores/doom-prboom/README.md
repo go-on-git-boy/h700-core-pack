@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 31 | **58** | **65** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 8 | 13 | 13 |
+| Speed, up to 25 | 0 | 17 | 20 |
+| Stutter, up to 15 | 0 | 0 | 1 |
+| Battery, up to 15 | 0 | 5 | 8 |
+| Accuracy, up to 20 | 13 | 13 | 13 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
+
+Still to gain: Speed: 94 % on the handheld. The main part waits for its helpers in FLIGHT. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 Everything here is for the [Doom Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/doom), version 2, at 320 x 200.

@@ -7,6 +7,24 @@
 
 **Tested on: PC**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 57 | **77** | **–** |
+| Runs, up to 10 | 10 | 10 | – |
+| Faults, up to 15 | 10 | 10 | – |
+| Speed, up to 25 | 19 | 25 | – |
+| Stutter, up to 15 | 0 | 9 | – |
+| Battery, up to 15 | 5 | 10 | – |
+| Accuracy, up to 20 | 13 | 13 | – |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. It hasn't run there yet.
+
+Still to gain: Saved states. Not run on the handheld yet. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 Everything here is for the [TIC-80 Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/tic80), version 2.

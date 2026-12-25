@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | at least 25ᴴ | **74** | **66** |
+| Runs, up to 10 | 7 | 7 | 7 |
+| Faults, up to 15 | 8 | 15 | 15 |
+| Speed, up to 25 | 0 | 25 | 25 |
+| Stutter, up to 15 | 0 | 9 | 7 |
+| Battery, up to 15 | – | 9 | 3 |
+| Accuracy, up to 20 | 10 | 9 | 9 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. ᴴ: the original was only measured on the handheld. "At least": a part wasn't measured and got no points.
+
+Still to gain: Processor use: more than one whole core. Needs our own player for part of the speed. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 Everything here is for the [N64 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64). Its version 3 is much harder than versions 1 and 2, so compare only numbers of the same version.

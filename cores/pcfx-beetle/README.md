@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 42 | **73** | **69** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 8 | 15 | 13 |
+| Speed, up to 25 | 11 | 25 | 24 |
+| Stutter, up to 15 | 0 | 6 | 5 |
+| Battery, up to 15 | 3 | 7 | 7 |
+| Accuracy, up to 20 | 10 | 10 | 10 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
+
+Still to gain: Processor use. The thin strips in CROWD. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 Everything here is for the [PC-FX Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pcfx), version 2.

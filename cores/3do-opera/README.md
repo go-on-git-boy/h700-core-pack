@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 38 | **75** | **84** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 15 | 15 | 15 |
+| Speed, up to 25 | 0 | 25 | 25 |
+| Stutter, up to 15 | 0 | 3 | 11 |
+| Battery, up to 15 | 0 | 9 | 10 |
+| Accuracy, up to 20 | 13 | 13 | 13 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
+
+Still to gain: Slowest pictures in CROWD. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 **On the handheld it ran the whole [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do) at 99 % speed:** 42.4 seconds instead of 42.0, with 15 pictures a second in the console's own time in every scene, as it should be. The check number was right. The busiest part of the emulator took up to 51 % of one processor core. The time was taken from pictures of the screen, to about half a second.

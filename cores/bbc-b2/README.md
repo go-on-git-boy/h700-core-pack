@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 65 | **76** | **74** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 10 | 10 | 10 |
+| Speed, up to 25 | 25 | 25 | 25 |
+| Stutter, up to 15 | 4 | 11 | 10 |
+| Battery, up to 15 | 6 | 10 | 9 |
+| Accuracy, up to 20 | 10 | 10 | 10 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
+
+Still to gain: Saved states. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 [BBC Micro Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bbc), on the handheld: **100 % speed** in version 2, with at most 56 % of one processor core, and the right check number (`DC1A3D20`). In version 1, which is easier, 100 % too, with 51 to 56 % (`CD85D415`).

@@ -7,6 +7,24 @@
 
 **Tested on: RG35XX SP**
 
+<!-- score -->
+## Score
+
+| Points | Before (PC) | After (PC) | RG35XX SP |
+|---|---|---|---|
+| **Out of 100** | 33 | **91** | **91** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 10 | 15 | 15 |
+| Speed, up to 25 | 0 | 25 | 25 |
+| Stutter, up to 15 | 0 | 15 | 15 |
+| Battery, up to 15 | 0 | 13 | 13 |
+| Accuracy, up to 20 | 13 | 13 | 13 |
+
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.
+
+Still to gain: No other game tried. [How the points are given](../../SCORES.md).
+<!-- /score -->
+
 ## Results
 
 [Arduboy Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/arduboy) on the handheld: **full speed**, 59.5 pictures a second (99 %), with at most 22 % of one processor core, and the right check number (`58CD3FE7`).
