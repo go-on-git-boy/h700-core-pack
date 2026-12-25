@@ -30,6 +30,7 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 | **Nintendo 64**<br>[Mupen64Plus-Next, release 2](cores/n64-mupen64plus-next/release-2/README.md) | Less work in one of four scenes, the others as before. By calculation 57 to 91 % of a processor core. Until it has run on the handheld, release 1 above is the one we recommend | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-2.zip) |
 | **Atari Jaguar**<br>[Virtual Jaguar, release 2](cores/jaguar-virtualjaguar/release-2/README.md) | By calculation 77 and 80 % of a processor core in the two scenes that were too slow, instead of 107 and 102 %. Until it has run on the handheld, release 1 above is the one we recommend | [patch and build script only](cores/jaguar-virtualjaguar/release-2/README.md) |
 | **Quake**<br>[TyrQuake](cores/quake-tyrquake/README.md) | By calculation 77 to 103 % of a processor core in the three heavy scenes instead of 89 to 122 %. Starts in NextUI's own player, where the original stops at its start text | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake-tyrquake-1.zip) |
+| **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | By calculation 82 to 97 % of a processor core in the two heavy scenes instead of 93 to 201 %. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-1.zip) |
 | **PlayStation Portable**<br>[PPSSPP, release 2](cores/psp-ppsspp/README.md) | By calculation 66 to 93 % of a processor core, with 14 to 27 % less work in its main part than release 1 | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-2.zip) |
 
 ## Untested
@@ -61,6 +62,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Core | Benchmark | Before | This release |
 |---|---|---|---|
 | Quake, TyrQuake | version 1 | 89 to 122 % (the original core, without BATTLE) | 32 to 103 % |
+| Quake II, vitaQuakeII | version 1 | 93 to 201 % (the original core, FLIGHT and RACE) | 39 to 97 % (without BATTLE) |
 | Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not calculated | 57 to 91 % |
 | PlayStation Portable, PPSSPP, release 2 | version 2 | not calculated | 66 to 93 % |
 | 3DO, Opera, release 2 | version 1 | 32 to 74 %, slowest pictures 32 to 170 % | 29 to 52 %, slowest pictures 30 to 102 % |
@@ -95,6 +97,7 @@ Dreamcast update 7 was measured in another way, see [its page](cores/dreamcast-f
 | Atari Jaguar, Virtual Jaguar | [972d654](https://github.com/libretro/virtualjaguar-libretro) | GPL-3.0 | inside | no | build it yourself |
 | 3DO, Opera | [ad9d717](https://github.com/libretro/opera-libretro) | FreeDO license, no commercial use | not needed for our benchmark | no | 0.4 MB |
 | Quake, TyrQuake | [cb8e54f](https://github.com/libretro/tyrquake) | GPL-2.0-or-later | not needed | no | 0.7 MB |
+| Quake II, vitaQuakeII | [dcacaf5](https://github.com/libretro/vitaquake2) | GPL-2.0-or-later | not needed | no | 1.6 MB |
 | PlayStation Portable, PPSSPP | [facf1f4](https://github.com/hrydgard/ppsspp) | GPL-2.0-or-later, with a part under GPL-3.0-or-later (libkirk) | not needed, but PPSSPP's data files | 2 or 3 | 8.2 MB |
 
 ---

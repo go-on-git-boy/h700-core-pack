@@ -1,0 +1,18 @@
+display_name = "Quake II (vitaQuakeII for H700)"
+authors = "Rinnegatamante|go-on-git-boy"
+supported_extensions = "pak"
+corename = "vitaQuake 2"
+categories = "Game"
+license = "GPLv2"
+permissions = ""
+display_version = "h700-1"
+
+manufacturer = "Id Software"
+systemname = "Quake II Game Engine"
+systemid = "quake_2"
+
+database = "Quake II"
+supports_no_game = "false"
+savestate = "false"
+
+description = "vitaQuakeII with changes that make it faster on handhelds with the Allwinner H700 chip."
