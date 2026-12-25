@@ -1,0 +1,59 @@
+# Game Boy Advance: mGBA for the H700
+
+[mGBA](https://github.com/libretro/mgba) by Jeffrey Pfau (endrift), contributors and the libretro team, at commit
+`0756cfb071bf1031b60777cfa02efa360a015c32`, plus [h700.patch](h700.patch).
+
+**[Download](../../downloads/h700-gba-mgba-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+
+**Tested on: PC**
+
+## Results
+
+**Two cores for the Game Boy Advance are in this pack for a reason:** they are different emulators. [gpSP](../gba-gpsp/README.md) is much lighter, mGBA is the more exact one. mGBA also runs games of the Game Boy and Game Boy Color.
+
+By calculation, load in the [GBA Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gba), version 2, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
+
+| Place in the run | Usual core, typical | This core, typical | Usual core, slowest pictures | This core, slowest pictures |
+|---|---|---|---|---|
+| Picture 700, FLIGHT | 39 % | **32 %** | 40 % | **33 %** |
+| Picture 1,300, RACE | 30 % | **24 %** | 31 % | **25 %** |
+| Picture 1,900, CROWD | 45 % | **36 %** | 46 % | **37 %** |
+| Picture 2,500, BATTLE | 54 % | **40 %** | 58 % | **43 %** |
+
+Some free games: Good Boy Advance 30 to 21 %, Holy Hell 35 to 28 %, Push It 31 to 25 %, Castle Master 25 to 22 %, Anguna 15 to 14 %.
+
+- **This core won't look faster.** By this calculation the usual core is fast enough for full speed too. The gain is room for a lower clock, for the battery, and for a faster fast-forward.
+- **It hasn't run on the handheld yet.**
+- A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,400 pictures and the sound were exactly the same as from the original core, with the right check number `59E58809`.
+- 71 free Game Boy Advance games (1,461 pictures each), 9 free games for the Game Boy and Game Boy Color, and a test game that does random things also gave the same pictures and sound.
+- Saved states work in a fresh start, also those of the original core, and go on exactly as they do there.
+- **Not tried:** bought games, saves inside a game and the link cable. The program for saves is unchanged.
+
+## What was changed
+
+- **Drawing:** backgrounds, sprites, blending and fading work on 8 points at once.
+- **Processor:** every instruction goes straight on to the next one instead of back to a loop. The two work memories and the cartridge are read in a shorter way.
+- **Copying (DMA):** plain memory is copied in one go up to the next event.
+- **Order of the program:** [profile.txt](profile.txt) tells the compiler which lines run most. It changes no result.
+
+## Install in RetroArch
+
+1. Unpack the download.
+2. Copy `mgba_h700_libretro.so` to the folder of RetroArch's cores and `mgba_h700_libretro.info` to its core info folder. RetroArch
+   shows both under Settings > Directory. The core that is already there stays as it is.
+3. Choose Load Core, then "Game Boy Advance (mGBA for H700)", then your game.
+
+These steps are untested on a handheld. Make a backup of your saves first.
+
+No BIOS file is needed. If `gba_bios.bin` lies in the system folder, the core can use it. It isn't included.
+
+## Build
+
+`./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/mgba_libretro.so`.
+What it needs is on the [main page](../../README.md#build).
+
+## License
+
+The core and our changes to it: MPL-2.0 ([text](LICENSE)). Parts by others: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+
+This isn't a release by the makers of mGBA. Please don't report problems with it to them.

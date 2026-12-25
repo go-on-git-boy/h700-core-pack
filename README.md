@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 23 cores** (16 tested on an RG35XX SP, 7 on a PC only)
+**Total: 24 cores** (16 tested on an RG35XX SP, 8 on a PC only)
 
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus one patch, with a script that builds it. Only gpSP needs no patch.
@@ -9,7 +9,7 @@ Each core is the original emulator plus one patch, with a script that builds it.
 
 "RG35XX SP" means: played or measured from start to end on that handheld. "PC" means: a whole run on a computer only, never on
 the handheld. Nothing here has been tested on another handheld or another firmware.
-Each core is here once, in its newest version.
+Each core is here once, in its newest version. The Game Boy Advance has two different emulators.
 
 ### Tested on an RG35XX SP
 
@@ -45,6 +45,7 @@ The versions before of these cores ran on the RG35XX SP, except for the Super Ni
 | **PICO-8**<br>[FAKE-08](cores/pico8-fake08/README.md) | Version before, on the RG35XX SP: 98 % speed in version 2 of our benchmark, the usual core 76 %. This one is as fast by calculation. New: saved states bring the game back, which they never do in the usual core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pico8-fake08-2.zip) |
 | **Super Nintendo**<br>[Snes9x](cores/snes-snes9x/README.md) | For games with the Super FX chip: needs 26 to 58 % of a processor core in our benchmark instead of 26 to 74 %, by calculation. The usual core already runs it at about full speed on the RG35XX SP, so this one only leaves more room. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-snes-snes9x-1.zip) |
 | **Game Boy Advance**<br>[gpSP](cores/gba-gpsp/README.md) | gpSP's own translator to ARM code switched on, the source is unchanged. Needs 5 to 12 % of a processor core in our benchmark instead of 29 to 35 %, by calculation. The usual core already runs it at full speed on the RG35XX SP, so this one only leaves more room | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-gpsp-1.zip) |
+| **Game Boy Advance**, also Game Boy and Game Boy Color<br>[mGBA](cores/gba-mgba/README.md) | The more exact of the two emulators, gpSP is the lighter one. Needs 24 to 40 % of a processor core in our benchmark instead of 30 to 54 %, by calculation. The usual core is fast enough too, so this one only leaves more room | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-mgba-1.zip) |
 
 ## Untested
 
@@ -114,6 +115,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | PlayStation Portable, PPSSPP | version 2 | 86 to 99 % (without the new option, only WORLD) | 65 to 74 % |
 | Super Nintendo, Snes9x | version 2 | 26 to 74 % (the original core) | 26 to 58 % |
 | Game Boy Advance, gpSP | version 2 | 29 to 35 %, slowest pictures 30 to 85 % (the usual core) | 5 to 12 %, slowest pictures 6 to 12 % |
+| Game Boy Advance, mGBA | version 2 | 30 to 54 % (the original core) | 24 to 40 % |
 | 3DO, Opera | version 1 | 32 to 74 %, slowest pictures 32 to 170 % | 29 to 52 %, slowest pictures 30 to 102 % |
 | Atari Jaguar, Virtual Jaguar | version 2 | 68 to 107 % (version before) | 61 to 80 % |
 
@@ -145,6 +147,7 @@ The Dreamcast core was measured in another way, see [its page](cores/dreamcast-f
 | BBC Micro, b2 | [13a9eb9](https://github.com/zoltanvb/b2-libretro) | GPL-3.0 | inside | no | build it yourself |
 | Atari Jaguar, Virtual Jaguar | [972d654](https://github.com/libretro/virtualjaguar-libretro) | GPL-3.0 | inside | no | build it yourself |
 | Game Boy Advance, gpSP | [b14830e](https://github.com/libretro/gpsp) | GPL-2.0 | not needed | no | 0.3 MB |
+| Game Boy Advance, mGBA | [0756cfb](https://github.com/libretro/mgba) | MPL-2.0 | not needed | no | 0.5 MB |
 | Super Nintendo, Snes9x | [af870e0](https://github.com/libretro/snes9x) | Snes9x license, no commercial use | not needed | no | 1.2 MB |
 | 3DO, Opera | [ad9d717](https://github.com/libretro/opera-libretro) | FreeDO license, no commercial use | not needed for our benchmark | no | 0.4 MB |
 | Doom, PrBoom | [c444e6e](https://github.com/libretro/libretro-prboom) | GPL-2.0-or-later | not needed, but the free file `prboom.wad` | no | 1.6 MB |
@@ -225,7 +228,7 @@ We are happy to see our work come along with a console or a game, also with one 
 for our work. What that means for each part:
 
 - **Cores:** each core's own license decides, and we can't change it. The cores under the GPL may be bundled, if the
-  license text and the source, with our changes, come along or are offered as the GPL asks. The X16 core (BSD) needs only its
+  license text and the source, with our changes, come along or are offered as the GPL asks. mGBA (MPL) asks for the same. The X16 core (BSD) needs only its
   license text. **The 3DO core, the CD-i core and the Super Nintendo core may not be bundled with anything that is sold.** For Apple II, BBC Micro and Jaguar, a core that
   you build contains system programs of others, and we can't allow you to pass those on.
 - **Our test programs:** allowed by an [extra permission](cores/dreamcast-flycast/benchmark/BUNDLING.md).
