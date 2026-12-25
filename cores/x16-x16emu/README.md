@@ -22,6 +22,8 @@ The original core wasn't measured on the handheld. **By an older calculation, wh
 
 These numbers are from the version before this one, which also showed a small red mark at the edge of the picture. Our own earlier build of this patch ran on the handheld too: 42.3 seconds instead of 42, with at most 99 % of one processor core, and the right check number. The download is a fresh, clean build and hasn't run on the handheld itself.
 
+The newest version, [release 2](release-2/README.md), needs 4 to 23 % of a processor core less by calculation, but it has only been tested on a PC.
+
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `6B1C1CB6`.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).

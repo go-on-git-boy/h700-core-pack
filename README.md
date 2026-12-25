@@ -20,7 +20,7 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 | **3DO**<br>[Opera, release 2](cores/3do-opera/README.md) | 99 % speed. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-2.zip) |
 | **NEC PC-FX**<br>[Beetle PC-FX, release 1](cores/pcfx-beetle/README.md) | 97 to 99 % speed in every scene | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pcfx-beetle-1.zip) |
 | **Arduboy**<br>[Arduous](cores/arduboy-arduous/README.md) | Full speed with at most 22 % of one processor core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-arduboy-arduous-1.zip) |
-| **Commander X16**<br>[x16emu](cores/x16-x16emu/README.md) | 97 to 100 % speed | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x16-x16emu-1.zip) |
+| **Commander X16**<br>[x16emu, release 1](cores/x16-x16emu/README.md) | 97 to 100 % speed | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x16-x16emu-1.zip) |
 | **Apple II**<br>[AppleWin](cores/apple2-applewin/README.md) | 98 % speed in version 2 of our benchmark, 99 % in the easier version 1 | [patch and build script only](cores/apple2-applewin/README.md) |
 | **BBC Micro**<br>[b2](cores/bbc-b2/README.md) | 100 % speed | [patch and build script only](cores/bbc-b2/README.md) |
 | **Atari Jaguar**<br>[Virtual Jaguar, release 2](cores/jaguar-virtualjaguar/release-2/README.md) | 99 % speed. **Recommended** | [patch and build script only](cores/jaguar-virtualjaguar/release-2/README.md) |
@@ -36,6 +36,7 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 | **PlayStation Portable**<br>[PPSSPP, release 3](cores/psp-ppsspp/release-3/README.md) | Made for the scene that was still too heavy: 424,752 drawing orders became 8,526. By calculation its drawing part needs 15 % of a processor core there instead of 99 % | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-3.zip) |
 | **Quake II**<br>[vitaQuakeII, release 2](cores/quake2-vitaquake2/release-2/README.md) | By calculation 88 to 96 % of a processor core in the heaviest scene instead of 97 to 111 %. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-2.zip) |
 | **NEC PC-FX**<br>[Beetle PC-FX, release 2](cores/pcfx-beetle/release-2/README.md) | By calculation 61 to 83 % of a processor core instead of 74 to 92 % | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pcfx-beetle-2.zip) |
+| **Commander X16**<br>[x16emu, release 2](cores/x16-x16emu/release-2/README.md) | By calculation 52 to 65 % of a processor core instead of 56 to 88 % | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x16-x16emu-2.zip) |
 | **Uzebox**<br>[Uzem](cores/uzebox-uzem/README.md) | By calculation 34 % of a processor core instead of 148 %, which is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-uzebox-uzem-1.zip) |
 | **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | By calculation 18 to 35 % of a processor core. The original needs 86 to 108 % in two of the scenes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
 | **P/ECE**<br>[piece-emu](cores/p-ece-piece-emu/README.md) | By calculation 21 to 32 % of a processor core instead of 118 %, which is too heavy for the handheld. Starts in NextUI's own player, where the original crashes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-p-ece-piece-emu-1.zip) |
@@ -84,6 +85,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Quake II, vitaQuakeII | version 1 | 93 to 201 % (the original core, FLIGHT and RACE) | 39 to 97 % (without BATTLE) |
 | Quake II, vitaQuakeII, release 2 | version 1 | 97 to 111 % (release 1, only FLIGHT) | 88 to 96 % (only FLIGHT) |
 | NEC PC-FX, Beetle PC-FX, release 2 | version 2 | 74 to 92 %, slowest pictures 75 to 105 % (release 1) | 61 to 83 %, slowest pictures 67 to 85 % |
+| Commander X16, x16emu, release 2 | version 1 | 56 to 88 %, slowest pictures 58 to 111 % (release 1) | 52 to 65 %, slowest pictures 54 to 83 % |
 | Uzebox, Uzem | version 1 | 148 % | 34 % |
 | MicroW8, uw8 | version 1 | 86 to 108 % (the original core, in two scenes) | 18 to 35 % |
 | P/ECE, piece-emu | version 2 | 118 % | 21 to 32 % |
