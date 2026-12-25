@@ -7,6 +7,10 @@
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus one patch, with a script that builds it. Only gpSP needs no patch.
 
+<!-- scores -->
+**[Scores](SCORES.md)**: every core graded out of 100, before our changes, after them, and after them on the RG35XX SP. On average the 24 cores with both numbers went from 50 to 78. The best one on the handheld is the Arduboy core with 91.
+<!-- /scores -->
+
 ## Tested
 
 "RG35XX SP" means: played or measured from start to end on that handheld. "PC" means: a whole run on a computer only, never on
