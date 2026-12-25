@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 21 cores** (16 tested on an RG35XX SP, 5 on a PC only)
+**Total: 22 cores** (16 tested on an RG35XX SP, 6 on a PC only)
 
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus one patch, with a script that builds it.
@@ -34,7 +34,7 @@ Each core is here once, in its newest version.
 
 ### Tested on a PC only
 
-The versions before of these cores ran on the RG35XX SP. The newest ones haven't yet.
+The versions before of these cores ran on the RG35XX SP, except for the Super Nintendo, which is new here. The newest ones haven't yet.
 
 | System and core | Result | Get it |
 |---|---|---|
@@ -43,6 +43,7 @@ The versions before of these cores ran on the RG35XX SP. The newest ones haven't
 | **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | Version before, on the RG35XX SP: about 92 % speed. This one shares the drawing between three processor cores and needs 64 to 68 % of the busiest one in the heaviest scene instead of 91 to 96 %, by calculation. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-3.zip) |
 | **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | Version before, on the RG35XX SP: 94 % speed in version 2 of our benchmark, the usual core 65 %. This one uses up to four processor cores and needs 85 % of the busiest one in the heaviest scene instead of 107 %, by calculation. Saved states repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-2.zip) |
 | **PICO-8**<br>[FAKE-08](cores/pico8-fake08/README.md) | Version before, on the RG35XX SP: 98 % speed in version 2 of our benchmark, the usual core 76 %. This one is as fast by calculation. New: saved states bring the game back, which they never do in the usual core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pico8-fake08-2.zip) |
+| **Super Nintendo**<br>[Snes9x](cores/snes-snes9x/README.md) | For games with the Super FX chip: needs 26 to 58 % of a processor core in our benchmark instead of 26 to 74 %, by calculation. The usual core already runs it at about full speed on the RG35XX SP, so this one only leaves more room. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-snes-snes9x-1.zip) |
 
 ## Untested
 
@@ -110,6 +111,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Doom, PrBoom | version 2 | 106 to 207 % (the original core), 71 to 107 % (version before), only FLIGHT and RACE | 53 to 85 % (only FLIGHT and RACE), and 7 to 18 % of three other cores |
 | PICO-8, FAKE-08 | version 2 | 41 to 73 % (the original core, at three places) | 20 to 33 % |
 | PlayStation Portable, PPSSPP | version 2 | 86 to 99 % (without the new option, only WORLD) | 65 to 74 % |
+| Super Nintendo, Snes9x | version 2 | 26 to 74 % (the original core) | 26 to 58 % |
 | 3DO, Opera | version 1 | 32 to 74 %, slowest pictures 32 to 170 % | 29 to 52 %, slowest pictures 30 to 102 % |
 | Atari Jaguar, Virtual Jaguar | version 2 | 68 to 107 % (version before) | 61 to 80 % |
 
@@ -140,6 +142,7 @@ The Dreamcast core was measured in another way, see [its page](cores/dreamcast-f
 | Apple II, AppleWin | [21727fe](https://github.com/audetto/AppleWin) | GPL-2.0-or-later | inside | no | build it yourself |
 | BBC Micro, b2 | [13a9eb9](https://github.com/zoltanvb/b2-libretro) | GPL-3.0 | inside | no | build it yourself |
 | Atari Jaguar, Virtual Jaguar | [972d654](https://github.com/libretro/virtualjaguar-libretro) | GPL-3.0 | inside | no | build it yourself |
+| Super Nintendo, Snes9x | [af870e0](https://github.com/libretro/snes9x) | Snes9x license, no commercial use | not needed | no | 1.2 MB |
 | 3DO, Opera | [ad9d717](https://github.com/libretro/opera-libretro) | FreeDO license, no commercial use | not needed for our benchmark | no | 0.4 MB |
 | Doom, PrBoom | [c444e6e](https://github.com/libretro/libretro-prboom) | GPL-2.0-or-later | not needed, but the free file `prboom.wad` | no | 1.6 MB |
 | PICO-8, FAKE-08 | [814991a](https://github.com/jtothebell/fake-08) | MIT, a small part CC BY-SA 3.0 | not needed | no | 0.6 MB |
@@ -208,7 +211,7 @@ This pack is free. We make no money with it, and nobody should.
 
 Every core keeps the license of the original emulator, and our changes to it are under the same license. The text is in
 each core's folder. Most of them (GPL and BSD) let anyone pass copies on, even for money, and don't allow us to forbid that. **The
-3DO core and the CD-i core are the exceptions: their licenses forbid every commercial use.**
+3DO core, the CD-i core and the Super Nintendo core are the exceptions: their licenses forbid every commercial use.**
 The build scripts in `scripts/` belong to the source of the cores, so they stay under a license that fits all of them, the
 [MIT license](scripts/LICENSE). Our own test programs, such as the Fight Test, are free for any noncommercial use and not for
 sale: [PolyForm Noncommercial 1.0.0](cores/dreamcast-flycast/benchmark/LICENSE).
@@ -220,7 +223,7 @@ for our work. What that means for each part:
 
 - **Cores:** each core's own license decides, and we can't change it. The cores under the GPL may be bundled, if the
   license text and the source, with our changes, come along or are offered as the GPL asks. The X16 core (BSD) needs only its
-  license text. **The 3DO core and the CD-i core may not be bundled with anything that is sold.** For Apple II, BBC Micro and Jaguar, a core that
+  license text. **The 3DO core, the CD-i core and the Super Nintendo core may not be bundled with anything that is sold.** For Apple II, BBC Micro and Jaguar, a core that
   you build contains system programs of others, and we can't allow you to pass those on.
 - **Our test programs:** allowed by an [extra permission](cores/dreamcast-flycast/benchmark/BUNDLING.md).
 

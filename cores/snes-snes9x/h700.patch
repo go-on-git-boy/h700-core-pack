@@ -1,0 +1,762 @@
+diff --git a/fxemu.c b/fxemu.c
+index 2f27a115..2d13c93c 100644
+--- a/fxemu.c
++++ b/fxemu.c
+@@ -4835,6 +4835,738 @@ static void fx_initCycleTable (void)
+ 	fx_cycleTableReady = 1;
+ }
+ 
++#if defined(__clang__) && defined(__has_attribute)
++#if __has_attribute(musttail)
++#define FX_FAST_LOOP
++
++/* The per-opcode-cost executor below, with what it needs all the time (program
++ * counter, pipe, status register, source and destination register, budget) in
++ * processor registers instead of GSU.  Each opcode is a function that ends by
++ * jumping to the function of the next one ("musttail": a jump, not a call), with
++ * all of that as its arguments.
++ *
++ * It does exactly what the opcode functions above do.  What it has no code for
++ * goes through fx_OpcodeTable (ff_slow), with the state written back to GSU
++ * before and read again after.  That includes everything where R15 is a
++ * register like any other: as a prefix (to, with, from) or as an operand.  So
++ * in the code here neither dreg nor sreg ever points to R15, and R15 can live
++ * in pc. */
++
++/* pp: the pipe, and above it the opcode at work */
++#define FF_ARGS		struct FxRegs_s *g, int32_t left, uint32_t st, uint32_t *dreg, uint32_t *sreg, uint32_t pc, uint32_t pp, const uint8_t *prg
++#define FF_GO(f)	__attribute__((musttail)) return f(g, left, st, dreg, sreg, pc, pp, prg);
++
++typedef void (*fx_fastOp) (FF_ARGS);
++static struct
++{
++	fx_fastOp	run;
++	size_t		cost;	/* fx_OpcodeCycles, beside it */
++}	fx_fastTable[1024];
++static int	fx_fastReady = 0;
++
++#define reg		(g->avReg)
++#define FF_CLR		{ st &= ~(uint32_t) (FLG_ALT1 | FLG_ALT2 | FLG_B); dreg = sreg = reg; }
++#define FF_NEXT \
++	{ \
++		uint32_t	idx_; \
++		if (left <= 0) \
++			FF_GO(ff_out) \
++		idx_ = (st & 0x300) | (pp & 0xff); \
++		pp   = ((pp & 0xff) << 8) | prg[(uint16_t) pc]; \
++		left -= (int32_t) fx_fastTable[idx_].cost; \
++		FF_GO(fx_fastTable[idx_].run) \
++	}
++#define FF_N		((pp >> 8) & 15)
++#define FF_RN		reg[(pp >> 8) & 15]
++#define FF_ROM		(g->pvRomBank[USEX16(reg[14])])
++#define FF_RAM(adr)	g->pvRamBank[USEX16(adr)]
++#define FF_T_S		(g->vSign & 0x8000)
++#define FF_T_Z		(USEX16(g->vZero) == 0)
++#define FF_T_CY		(g->vCarry & 1)
++#define FF_R14		{ g->vRomBuffer = FF_ROM; }
++/* the result goes to dreg; a new R14 reads the ROM */
++#define FF_PUT(v)	{ *dreg = (v); if (dreg == &reg[14]) FF_R14 }
++#define FF_SZ(v)	{ g->vSign = (v); g->vZero = (v); }
++#define FF_DONE		{ pc++; FF_CLR FF_NEXT }
++#define FF_LOGIC(e)	{ uint32_t v = (e); FF_SZ(v) FF_PUT(v) FF_DONE }
++#define FF_ADDS(b, c) \
++	{ \
++		uint32_t	a_ = *sreg, b_ = (b); \
++		int32_t	s = SUSEX16(a_) + SUSEX16(b_) + (c); \
++		g->vCarry = s >= 0x10000; \
++		g->vOverflow = ~(a_ ^ b_) & (b_ ^ s) & 0x8000; \
++		FF_SZ(s) FF_PUT(s) FF_DONE \
++	}
++#define FF_SUBS(b, c, put) \
++	{ \
++		uint32_t	a_ = *sreg, b_ = (b); \
++		int32_t	s = SUSEX16(a_) - SUSEX16(b_) - (c); \
++		g->vCarry = s >= 0; \
++		g->vOverflow = (a_ ^ b_) & (a_ ^ s) & 0x8000; \
++		FF_SZ(s) put FF_DONE \
++	}
++#define FF_FETCH	{ pc++; pp = (pp & 0xff00) | prg[(uint16_t) pc]; }
++#define FF_PIPE		(pp & 0xff)
++#define FF_BRA(cond)	{ uint32_t v = FF_PIPE; FF_FETCH if (cond) pc += SEX8(v); else pc++; FF_NEXT }
++#define FF_COLOR(col) \
++	{ \
++		uint8_t c = (col); \
++		if (g->vPlotOptionReg & 0x04) \
++			c = (c & 0xf0) | (c >> 4); \
++		if (g->vPlotOptionReg & 0x08) \
++			g->vColorReg = (g->vColorReg & 0xf0) | (c & 0x0f); \
++		else \
++			g->vColorReg = c; \
++		FF_DONE \
++	}
++
++static void ff_out (FF_ARGS)
++{
++	g->vStatusReg = st;
++	g->pvDreg     = dreg;
++	g->pvSreg     = sreg;
++	g->vPipe      = (uint8_t) pp;
++	reg[15]       = pc;
++	g->vCounter   = 0;
++}
++
++static void ff_slow (FF_ARGS)
++{
++	uint32_t	op = (pp >> 8) & 0xff;
++
++	for (;;)
++	{
++		if ((op & 0xf0) == 0x80)
++			left -= (int32_t) fx_multWait;
++		g->vStatusReg = st;
++		g->pvDreg     = dreg;
++		g->pvSreg     = sreg;
++		g->vPipe      = (uint8_t) pp;
++		reg[15]       = pc;
++		(*fx_OpcodeTable[(st & 0x300) | op])();
++		if (!TF(G))
++		{
++			g->vCounter = 0;
++			return;
++		}
++		st   = g->vStatusReg;
++		dreg = g->pvDreg;
++		sreg = g->pvSreg;
++		pc   = reg[15];
++		pp   = g->vPipe;
++		prg  = g->pvPrgBank;
++		if (dreg != &reg[15] && sreg != &reg[15])
++			FF_NEXT
++
++		/* a prefix with R15: the opcode it belongs to */
++		if (left <= 0)
++			FF_GO(ff_out)
++		op    = pp;
++		pp    = prg[(uint16_t) pc];
++		left -= fx_OpcodeCycles[(st & 0x300) | op];
++	}
++}
++
++static void ff_nop (FF_ARGS)
++{
++	FF_DONE
++}
++
++static void ff_lsr (FF_ARGS)
++{
++	uint32_t a = *sreg, v = USEX16(a) >> 1; g->vCarry = a & 1; FF_SZ(v) FF_PUT(v) FF_DONE
++}
++
++static void ff_rol (FF_ARGS)
++{
++	uint32_t a = *sreg, v = USEX16((a << 1) + g->vCarry); g->vCarry = (a >> 15) & 1; FF_SZ(v) FF_PUT(v) FF_DONE
++}
++
++static void ff_bra (FF_ARGS)
++{
++	uint32_t v = FF_PIPE; FF_FETCH pc += SEX8(v); FF_NEXT
++}
++
++static void ff_bne (FF_ARGS)
++{
++	FF_BRA(!FF_T_Z)
++}
++
++static void ff_beq (FF_ARGS)
++{
++	FF_BRA(FF_T_Z)
++}
++
++static void ff_bpl (FF_ARGS)
++{
++	FF_BRA(!FF_T_S)
++}
++
++static void ff_bmi (FF_ARGS)
++{
++	FF_BRA(FF_T_S)
++}
++
++static void ff_bcc (FF_ARGS)
++{
++	FF_BRA(!FF_T_CY)
++}
++
++static void ff_bcs (FF_ARGS)
++{
++	FF_BRA(FF_T_CY)
++}
++
++static void ff_to (FF_ARGS)
++{
++	pc++;
++	if (st & FLG_B)
++	{
++		FF_RN = *sreg;
++		FF_CLR
++	}
++	else
++		dreg = &FF_RN;
++	FF_NEXT
++}
++
++static void ff_to14 (FF_ARGS)
++{
++	pc++;
++	if (st & FLG_B)
++	{
++		reg[14] = *sreg;
++		FF_CLR
++		FF_R14
++	}
++	else
++		dreg = &reg[14];
++	FF_NEXT
++}
++
++static void ff_with (FF_ARGS)
++{
++	pc++; st |= FLG_B; dreg = sreg = &FF_RN; FF_NEXT
++}
++
++static void ff_stw (FF_ARGS)
++{
++		uint32_t a = FF_RN, v = *sreg;
++		g->vLastRamAdr = a;
++		FF_RAM(a)     = (uint8_t) v;
++		FF_RAM(a ^ 1) = (uint8_t) (v >> 8);
++		FF_DONE
++	}
++
++static void ff_stb (FF_ARGS)
++{
++	uint32_t a = FF_RN; g->vLastRamAdr = a; FF_RAM(a) = (uint8_t) *sreg; FF_DONE
++}
++
++static void ff_loop (FF_ARGS)
++{
++		uint32_t v = --reg[12];
++		FF_SZ(v)
++		if ((uint16_t) v != 0)
++			pc = reg[13];
++		else
++			pc++;
++		FF_CLR
++		FF_NEXT
++	}
++
++static void ff_alt1 (FF_ARGS)
++{
++	pc++; st = (st | FLG_ALT1) & ~(uint32_t) FLG_B; FF_NEXT
++}
++
++static void ff_alt2 (FF_ARGS)
++{
++	pc++; st = (st | FLG_ALT2) & ~(uint32_t) FLG_B; FF_NEXT
++}
++
++static void ff_alt3 (FF_ARGS)
++{
++	pc++; st = (st | FLG_ALT1 | FLG_ALT2) & ~(uint32_t) FLG_B; FF_NEXT
++}
++
++static void ff_ldw (FF_ARGS)
++{
++		uint32_t a = FF_RN, v;
++		g->vLastRamAdr = a;
++		v  = (uint32_t) FF_RAM(a);
++		v |= ((uint32_t) FF_RAM(a ^ 1)) << 8;
++		FF_PUT(v)
++		FF_DONE
++	}
++
++static void ff_ldb (FF_ARGS)
++{
++	uint32_t a = FF_RN, v = (uint32_t) FF_RAM(a); g->vLastRamAdr = a; FF_PUT(v) FF_DONE
++}
++
++static void ff_plot (FF_ARGS)
++{
++	if (fx_OpcodeTable[0x4c] != &fx_plot_4bit)
++		FF_GO(ff_slow)
++	{
++		uint32_t	x = USEX8(reg[1]), y = USEX8(reg[2]), c = USEX8(g->vColorReg), opt = g->vPlotOptionReg;
++
++		reg[1]++;
++		/* see fx_plot_opaque */
++		if (!(opt & 0x01) && !((g->vMode < 2 || (opt & 0x08)) ? (c & 0x0f) : c))
++			FF_DONE
++		if ((opt & 0x02) && ((x ^ y) & 1))
++			c >>= 4;
++		{
++			uint8_t		*a = g->apvScreen[y >> 3] + g->x[x >> 3] + ((y & 7) << 1);
++			uint32_t	sh = 7 - (x & 7), k = ~(1u << sh);
++
++			a[0x00] = (uint8_t) ((a[0x00] & k) | ((c & 1) << sh));
++			a[0x01] = (uint8_t) ((a[0x01] & k) | (((c >> 1) & 1) << sh));
++			a[0x10] = (uint8_t) ((a[0x10] & k) | (((c >> 2) & 1) << sh));
++			a[0x11] = (uint8_t) ((a[0x11] & k) | (((c >> 3) & 1) << sh));
++		}
++		FF_DONE
++	}
++}
++
++static void ff_swap (FF_ARGS)
++{
++	uint32_t a = *sreg; FF_LOGIC(((a & 0xff) << 8) | ((a >> 8) & 0xff))
++}
++
++static void ff_color (FF_ARGS)
++{
++	FF_COLOR((uint8_t) *sreg)
++}
++
++static void ff_not (FF_ARGS)
++{
++	FF_LOGIC(~*sreg)
++}
++
++static void ff_add (FF_ARGS)
++{
++	FF_ADDS(FF_RN, 0)
++}
++
++static void ff_adc (FF_ARGS)
++{
++	FF_ADDS(FF_RN, FX_SEX16(g->vCarry))
++}
++
++static void ff_addi (FF_ARGS)
++{
++	FF_ADDS(FF_N, 0)
++}
++
++static void ff_adci (FF_ARGS)
++{
++	FF_ADDS(FF_N, SUSEX16(g->vCarry))
++}
++
++static void ff_sub (FF_ARGS)
++{
++	FF_SUBS(FF_RN, 0, FF_PUT(s))
++}
++
++static void ff_sbc (FF_ARGS)
++{
++	FF_SUBS(FF_RN, SUSEX16(g->vCarry ^ 1), FF_PUT(s))
++}
++
++static void ff_subi (FF_ARGS)
++{
++	FF_SUBS(FF_N, 0, FF_PUT(s))
++}
++
++static void ff_cmp (FF_ARGS)
++{
++	FF_SUBS(FF_RN, 0, )
++}
++
++static void ff_merge (FF_ARGS)
++{
++		uint32_t v = (reg[7] & 0xff00) | ((reg[8] & 0xff00) >> 8);
++		FF_PUT(v)
++		g->vOverflow = (v & 0xc0c0) << 16;
++		g->vZero     = !(v & 0xf0f0);
++		g->vSign     = (v | (v << 8)) & 0x8000;
++		g->vCarry    = (v & 0xe0e0) != 0;
++		FF_DONE
++	}
++
++static void ff_and (FF_ARGS)
++{
++	FF_LOGIC(*sreg & FF_RN)
++}
++
++static void ff_bic (FF_ARGS)
++{
++	FF_LOGIC(*sreg & ~FF_RN)
++}
++
++static void ff_andi (FF_ARGS)
++{
++	FF_LOGIC(*sreg & FF_N)
++}
++
++static void ff_bici (FF_ARGS)
++{
++	FF_LOGIC(*sreg & ~FF_N)
++}
++
++static void ff_mult (FF_ARGS)
++{
++	left -= (int32_t) fx_multWait; FF_LOGIC((uint32_t) (SEX8(*sreg) * SEX8(FF_RN)))
++}
++
++static void ff_umult (FF_ARGS)
++{
++	left -= (int32_t) fx_multWait; FF_LOGIC(USEX8(*sreg) * USEX8(FF_RN))
++}
++
++static void ff_multi (FF_ARGS)
++{
++	left -= (int32_t) fx_multWait; FF_LOGIC((uint32_t) (SEX8(*sreg) * (int32_t) FF_N))
++}
++
++static void ff_umulti (FF_ARGS)
++{
++	left -= (int32_t) fx_multWait; FF_LOGIC(USEX8(*sreg) * FF_N)
++}
++
++static void ff_sbk (FF_ARGS)
++{
++		uint32_t a = g->vLastRamAdr, v = *sreg;
++		FF_RAM(a)     = (uint8_t) v;
++		FF_RAM(a ^ 1) = (uint8_t) (v >> 8);
++		FF_DONE
++	}
++
++static void ff_link (FF_ARGS)
++{
++	reg[11] = pc + FF_N; FF_DONE
++}
++
++static void ff_sex (FF_ARGS)
++{
++	FF_LOGIC((uint32_t) SEX8(*sreg))
++}
++
++static void ff_asr (FF_ARGS)
++{
++	uint32_t a = *sreg, v = (uint32_t) (FX_SEX16(a) >> 1); g->vCarry = a & 1; FF_SZ(v) FF_PUT(v) FF_DONE
++}
++
++static void ff_ror (FF_ARGS)
++{
++	uint32_t a = *sreg, v = (USEX16(a) >> 1) | (g->vCarry << 15); g->vCarry = a & 1; FF_SZ(v) FF_PUT(v) FF_DONE
++}
++
++static void ff_jmp (FF_ARGS)
++{
++	pc = FF_RN; FF_CLR FF_NEXT
++}
++
++static void ff_lob (FF_ARGS)
++{
++	uint32_t v = USEX8(*sreg); FF_SZ(v << 8) FF_PUT(v) FF_DONE
++}
++
++static void ff_fmult (FF_ARGS)
++{
++		uint32_t c = (uint32_t) (FX_SEX16(*sreg) * FX_SEX16(reg[6])), v = c >> 16;
++		g->vCarry = (c >> 15) & 1;
++		FF_SZ(v) FF_PUT(v) FF_DONE
++	}
++
++static void ff_lmult (FF_ARGS)
++{
++		uint32_t c = (uint32_t) (FX_SEX16(*sreg) * FX_SEX16(reg[6])), v = c >> 16;
++		reg[4] = c;
++		FF_PUT(v)
++		g->vCarry = (reg[4] >> 15) & 1;	/* after the result, which may be R4 */
++		FF_SZ(v) FF_DONE
++	}
++
++static void ff_ibt (FF_ARGS)
++{
++		uint32_t v = FF_PIPE;
++		FF_FETCH
++		FF_RN = (uint32_t) SEX8(v);
++		if (FF_N == 14)
++			FF_R14
++		FF_DONE
++	}
++
++static void ff_lms (FF_ARGS)
++{
++		uint32_t a = FF_PIPE << 1;
++		g->vLastRamAdr = a;
++		FF_FETCH
++		FF_RN = (uint32_t) FF_RAM(a) | (((uint32_t) FF_RAM(a + 1)) << 8);
++		if (FF_N == 14)
++			FF_R14
++		FF_DONE
++	}
++
++static void ff_sms (FF_ARGS)
++{
++		uint32_t a = FF_PIPE << 1, v = FF_RN;
++		g->vLastRamAdr = a;
++		FF_FETCH
++		FF_RAM(a)     = (uint8_t) v;
++		FF_RAM(a + 1) = (uint8_t) (v >> 8);
++		FF_DONE
++	}
++
++static void ff_from (FF_ARGS)
++{
++	if (st & FLG_B)
++	{
++		uint32_t v = FF_RN;
++		g->vOverflow = (v & 0x80) << 16;
++		FF_SZ(v) FF_PUT(v) FF_DONE
++	}
++	pc++;
++	sreg = &FF_RN;
++	FF_NEXT
++}
++
++static void ff_hib (FF_ARGS)
++{
++	uint32_t v = USEX8(*sreg >> 8); FF_SZ(v << 8) FF_PUT(v) FF_DONE
++}
++
++static void ff_or (FF_ARGS)
++{
++	FF_LOGIC(*sreg | FF_RN)
++}
++
++static void ff_xor (FF_ARGS)
++{
++	FF_LOGIC(*sreg ^ FF_RN)
++}
++
++static void ff_ori (FF_ARGS)
++{
++	FF_LOGIC(*sreg | FF_N)
++}
++
++static void ff_xori (FF_ARGS)
++{
++	FF_LOGIC(*sreg ^ FF_N)
++}
++
++static void ff_inc (FF_ARGS)
++{
++		uint32_t v = FF_RN + 1;
++		FF_RN = v;
++		FF_SZ(v)
++		if (FF_N == 14)
++			FF_R14
++		FF_DONE
++	}
++
++static void ff_dec (FF_ARGS)
++{
++		uint32_t v = FF_RN - 1;
++		FF_RN = v;
++		FF_SZ(v)
++		if (FF_N == 14)
++			FF_R14
++		FF_DONE
++	}
++
++static void ff_getc (FF_ARGS)
++{
++	FF_COLOR(g->vRomBuffer)
++}
++
++static void ff_getb (FF_ARGS)
++{
++	uint32_t v = g->vRomBuffer; FF_PUT(v) FF_DONE
++}
++
++static void ff_getbh (FF_ARGS)
++{
++	uint32_t v = USEX8(*sreg) | ((uint32_t) g->vRomBuffer << 8); FF_PUT(v) FF_DONE
++}
++
++static void ff_getbl (FF_ARGS)
++{
++	uint32_t v = (*sreg & 0xff00) | g->vRomBuffer; FF_PUT(v) FF_DONE
++}
++
++static void ff_getbs (FF_ARGS)
++{
++	uint32_t v = (uint32_t) SEX8(g->vRomBuffer); FF_PUT(v) FF_DONE
++}
++
++static void ff_iwt (FF_ARGS)
++{
++		uint32_t v = FF_PIPE;
++		FF_FETCH
++		v |= FF_PIPE << 8;
++		FF_FETCH
++		FF_RN = v;
++		if (FF_N == 14)
++			FF_R14
++		FF_DONE
++	}
++
++static void ff_iwt15 (FF_ARGS)
++{
++		uint32_t v = FF_PIPE;
++		FF_FETCH
++		v |= FF_PIPE << 8;
++		FF_FETCH
++		pc = v;
++		FF_CLR
++		FF_NEXT
++	}
++
++static void ff_lm (FF_ARGS)
++{
++		uint32_t a = FF_PIPE;
++		FF_FETCH
++		a |= FF_PIPE << 8;
++		FF_FETCH
++		g->vLastRamAdr = a;
++		FF_RN = (uint32_t) FF_RAM(a) | (((uint32_t) FF_RAM(a ^ 1)) << 8);
++		if (FF_N == 14)
++			FF_R14
++		FF_DONE
++	}
++
++static void ff_sm (FF_ARGS)
++{
++		uint32_t a = FF_PIPE, v = FF_RN;
++		FF_FETCH
++		a |= FF_PIPE << 8;
++		FF_FETCH
++		g->vLastRamAdr = a;
++		FF_RAM(a)     = (uint8_t) v;
++		FF_RAM(a ^ 1) = (uint8_t) (v >> 8);
++		FF_DONE
++	}
++
++#define FF_SET(a, b, f)	for (i = (a); i <= (b); i++) fx_fastTable[i].run = &f
++#define FF_SET4(a, b, f) \
++	{ FF_SET(a, b, f); FF_SET(0x100 + (a), 0x100 + (b), f); FF_SET(0x200 + (a), 0x200 + (b), f); FF_SET(0x300 + (a), 0x300 + (b), f); }
++
++static void fx_initFastTable (void)
++{
++	int	i;
++
++	FF_SET(0, 1023, ff_slow);
++	for (i = 0; i < 1024; i++)
++		fx_fastTable[i].cost = fx_OpcodeCycles[i];
++	FF_SET4(0x01, 0x01, ff_nop);
++	FF_SET4(0x03, 0x03, ff_lsr);
++	FF_SET4(0x04, 0x04, ff_rol);
++	FF_SET4(0x05, 0x05, ff_bra);
++	FF_SET4(0x08, 0x08, ff_bne);
++	FF_SET4(0x09, 0x09, ff_beq);
++	FF_SET4(0x0a, 0x0a, ff_bpl);
++	FF_SET4(0x0b, 0x0b, ff_bmi);
++	FF_SET4(0x0c, 0x0c, ff_bcc);
++	FF_SET4(0x0d, 0x0d, ff_bcs);
++	FF_SET4(0x10, 0x1d, ff_to);
++	FF_SET4(0x1e, 0x1e, ff_to14);
++	FF_SET4(0x20, 0x2e, ff_with);
++	FF_SET4(0x30, 0x3b, ff_stw);
++	FF_SET(0x130, 0x13b, ff_stb);
++	FF_SET(0x330, 0x33b, ff_stb);
++	FF_SET4(0x3c, 0x3c, ff_loop);
++	FF_SET4(0x3d, 0x3d, ff_alt1);
++	FF_SET4(0x3e, 0x3e, ff_alt2);
++	FF_SET4(0x3f, 0x3f, ff_alt3);
++	FF_SET4(0x40, 0x4b, ff_ldw);
++	FF_SET(0x140, 0x14b, ff_ldb);
++	FF_SET(0x340, 0x34b, ff_ldb);
++	FF_SET(0x04c, 0x04c, ff_plot);
++	FF_SET(0x24c, 0x24c, ff_plot);
++	FF_SET4(0x4d, 0x4d, ff_swap);
++	FF_SET(0x04e, 0x04e, ff_color);
++	FF_SET(0x24e, 0x24e, ff_color);
++	FF_SET4(0x4f, 0x4f, ff_not);
++	FF_SET(0x050, 0x05e, ff_add);
++	FF_SET(0x150, 0x15e, ff_adc);
++	FF_SET(0x250, 0x25f, ff_addi);
++	FF_SET(0x350, 0x35f, ff_adci);
++	FF_SET(0x060, 0x06e, ff_sub);
++	FF_SET(0x160, 0x16e, ff_sbc);
++	FF_SET(0x260, 0x26f, ff_subi);
++	FF_SET(0x360, 0x36e, ff_cmp);
++	FF_SET4(0x70, 0x70, ff_merge);
++	FF_SET(0x071, 0x07e, ff_and);
++	FF_SET(0x171, 0x17e, ff_bic);
++	FF_SET(0x271, 0x27f, ff_andi);
++	FF_SET(0x371, 0x37f, ff_bici);
++	FF_SET(0x080, 0x08e, ff_mult);
++	FF_SET(0x180, 0x18e, ff_umult);
++	FF_SET(0x280, 0x28f, ff_multi);
++	FF_SET(0x380, 0x38f, ff_umulti);
++	FF_SET4(0x90, 0x90, ff_sbk);
++	FF_SET4(0x91, 0x94, ff_link);
++	FF_SET4(0x95, 0x95, ff_sex);
++	FF_SET(0x096, 0x096, ff_asr);
++	FF_SET(0x296, 0x296, ff_asr);
++	FF_SET4(0x97, 0x97, ff_ror);
++	FF_SET(0x098, 0x09d, ff_jmp);
++	FF_SET(0x298, 0x29d, ff_jmp);
++	FF_SET4(0x9e, 0x9e, ff_lob);
++	FF_SET(0x09f, 0x09f, ff_fmult);
++	FF_SET(0x29f, 0x29f, ff_fmult);
++	FF_SET(0x19f, 0x19f, ff_lmult);
++	FF_SET(0x39f, 0x39f, ff_lmult);
++	FF_SET(0x0a0, 0x0ae, ff_ibt);
++	FF_SET(0x1a0, 0x1ae, ff_lms);
++	FF_SET(0x3a0, 0x3ae, ff_lms);
++	FF_SET(0x2a0, 0x2ae, ff_sms);
++	FF_SET4(0xb0, 0xbe, ff_from);
++	FF_SET4(0xc0, 0xc0, ff_hib);
++	FF_SET(0x0c1, 0x0ce, ff_or);
++	FF_SET(0x1c1, 0x1ce, ff_xor);
++	FF_SET(0x2c1, 0x2cf, ff_ori);
++	FF_SET(0x3c1, 0x3cf, ff_xori);
++	FF_SET4(0xd0, 0xde, ff_inc);
++	FF_SET(0x0df, 0x0df, ff_getc);
++	FF_SET(0x1df, 0x1df, ff_getc);
++	FF_SET4(0xe0, 0xee, ff_dec);
++	FF_SET(0x0ef, 0x0ef, ff_getb);
++	FF_SET(0x1ef, 0x1ef, ff_getbh);
++	FF_SET(0x2ef, 0x2ef, ff_getbl);
++	FF_SET(0x3ef, 0x3ef, ff_getbs);
++	FF_SET(0x0f0, 0x0fe, ff_iwt);
++	FF_SET(0x0ff, 0x0ff, ff_iwt15);
++	FF_SET(0x1f0, 0x1fe, ff_lm);
++	FF_SET(0x3f0, 0x3fe, ff_lm);
++	FF_SET(0x2f0, 0x2fe, ff_sm);
++	fx_fastReady = 1;
++}
++
++/* Runs until the budget is used up or the program stops.  The caller has made
++ * sure that the chip is on and the budget isn't zero. */
++static void fx_fastLoop (int32_t left)
++{
++	struct FxRegs_s	*g = &GSU;
++	uint32_t	pc = R15, pp = (uint32_t) PIPE, st = GSU.vStatusReg;
++
++	if (!fx_fastReady)
++		fx_initFastTable();
++	/* one opcode the usual way, whatever dreg and sreg point to */
++	pp    = (pp << 8) | PRGBANK(pc);
++	left -= fx_OpcodeCycles[(st & 0x300) | (pp >> 8)];
++	ff_slow(g, left, st, GSU.pvDreg, GSU.pvSreg, pc, pp, GSU.pvPrgBank);
++}
++#undef reg
++#endif
++#endif
++
+ void S9xSuperFXExec (void)
+ {
+ 	uint8_t address_valid;
+@@ -4948,6 +5680,10 @@ void S9xSuperFXExec (void)
+ 		{
+ 			/* Per-opcode cycle budget (see fx_initCycleTable above). */
+ 			GSU.vCounter = (uint32_t)((uint64_t)nInstructions * FX_CYC_AVG_NUM / FX_CYC_AVG_DEN);
++#ifdef FX_FAST_LOOP
++			if (TF(G) && GSU.vCounter > 0)
++				fx_fastLoop((int32_t) GSU.vCounter);
++#else
+ 			while (TF(G) && GSU.vCounter > 0)
+ 			{
+ 				uint32_t	vOpcode = (uint32_t) PIPE;
+@@ -4959,6 +5695,7 @@ void S9xSuperFXExec (void)
+ 				if ((vOpcode & 0xf0) == 0x80) cost += fx_multWait;	/* MS0=0 slow multiply */
+ 				GSU.vCounter = (GSU.vCounter > cost) ? (GSU.vCounter - cost) : 0;
+ 			}
++#endif
+ 		}
+ 	}
+ 	else
