@@ -23,7 +23,7 @@ Everything here is for the [PSP Benchmark](https://github.com/go-on-git-boy/emul
 | LOGIC | 98 % | 94 % |
 
 - The busiest part took up to 98 % of one processor core.
-- **WORLD may show fewer distant trees than with the version before.** That isn't confirmed, we are comparing the pictures. If something is missing in a game, turn off the option "Join Draws" and restart.
+- Pictures of WORLD from the handheld were compared with those of the version before at the same moments. Nothing is missing.
 - The sound output was running, but nobody has listened to it yet.
 
 ### This version, on a computer
