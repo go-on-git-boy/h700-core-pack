@@ -1,0 +1,571 @@
+diff --git a/platform/libretro/Makefile b/platform/libretro/Makefile
+index 1033395..a5ea05c 100644
+--- a/platform/libretro/Makefile
++++ b/platform/libretro/Makefile
+@@ -152,14 +152,14 @@ ifneq ($(DEBUG), 1)
+ endif
+ endif
+ 
+-LDFLAGS += $(LIBM)
++LDFLAGS += $(LIBM) -lpthread
+ 
+ ifeq ($(DEBUG), 1)
+    CFLAGS += -O0 -g -DDEBUG
+    CXXFLAGS += -O0 -g -DDEBUG
+ else
+-   CFLAGS += -O2
+-   CXXFLAGS += -O2
++   CFLAGS += -O3 -flto -fvisibility=hidden
++   CXXFLAGS += -O3 -flto -fvisibility=hidden
+ endif
+ 
+ include Makefile.common
+@@ -168,8 +168,8 @@ CC = $(CXX)
+ 
+ OBJECTS := $(SOURCES_C:.c=.o) $(SOURCES_CXX:.cpp=.o)
+ 
+-CFLAGS   += $(fpic) -Wall -D__LIBRETRO__ -DMINIZ_NO_TIME -ffunction-sections -MMD -MP -std=gnu++17 -fno-rtti $(INCFLAGS)
+-CXXFLAGS += $(fpic) -Wall -D__LIBRETRO__ -DMINIZ_NO_TIME -ffunction-sections -MMD -MP -std=gnu++17 -fno-rtti $(INCFLAGS)
++CFLAGS   += $(fpic) -Wall -D__LIBRETRO__ -DMINIZ_NO_TIME -fwrapv -ffunction-sections -MMD -MP -std=gnu++17 -fno-rtti $(INCFLAGS)
++CXXFLAGS += $(fpic) -Wall -D__LIBRETRO__ -DMINIZ_NO_TIME -fwrapv -ffunction-sections -MMD -MP -std=gnu++17 -fno-rtti $(INCFLAGS)
+ 
+ all: $(TARGET)
+ 
+@@ -183,7 +183,7 @@ endif
+ 
+ %.o: %.c
+ 	@$(if $(Q), $(shell echo echo CC $<),)
+-	$(Q)$(CXX) $(CFLAGS) $(fpic) -c -o $@ $<
++	$(Q)$(CXX) -x c++ $(CFLAGS) $(fpic) -c -o $@ $<
+ 
+ %.o: %.cpp
+ 	@$(if $(Q), $(shell echo echo CXX $<),)
+diff --git a/platform/libretro/libretro.cpp b/platform/libretro/libretro.cpp
+index 589d4f2..8812edd 100644
+--- a/platform/libretro/libretro.cpp
++++ b/platform/libretro/libretro.cpp
+@@ -1,6 +1,11 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <array>
++#include <vector>
++#include <chrono>
++#include <condition_variable>
++#include <mutex>
++#include <pthread.h>
+ 
+ #include "libretro.h"
+ #include "libretro_core_options.h"
+@@ -34,7 +39,6 @@ static retro_log_printf_t log_cb;
+ #define NUM_BUFFERS 2
+ const size_t audioBufferSize = SAMPLESPERFRAME * NUM_BUFFERS;
+ 
+-int16_t audioBuffer[audioBufferSize];
+ 
+ const int PicoScreenWidth = 128;
+ const int PicoScreenHeight = 128;
+@@ -45,11 +49,8 @@ static int crop_h_right = 0;
+ static int crop_v_top = 0;
+ static int crop_v_bottom = 0;
+ 
+-const size_t screenBufferSize = PicoScreenWidth*PicoScreenHeight;
+-uint16_t screenBuffer[screenBufferSize];
++const size_t screenBufferSize = PicoScreenWidth*PicoScreenHeight*4; // up to scale 2
+ 
+-const size_t screenBufferSize2x = PicoScreenWidth*PicoScreenHeight*4;
+-uint16_t screenBuffer2x[screenBufferSize2x];
+ 
+ uint16_t _rgb565Colors[144];
+ 
+@@ -58,6 +59,118 @@ PicoRam* _memory;
+ Audio* _audio;
+ Host* _host;
+ 
++// The game runs on a thread of its own, one step for each retro_run. A step
++// that takes too long is finished while the frontend shows the picture before
++// and waits for the screen, and what it made is handed over one call later.
++// That way a game with 30 pictures a second, which does all its work in every
++// second step, has two calls' time for it.
++struct Step {
++    uint8_t kDown, kHeld, mouseButtons;
++    int16_t mouseX, mouseY;
++    bool sound;     // this step makes sound, too
++    // what it made
++    unsigned width, height;
++    uint16_t screen[screenBufferSize];
++    int16_t audio[audioBufferSize];
++};
++
++#ifndef STEP_MILLISECONDS
++#define STEP_MILLISECONDS 10
++#endif
++const unsigned stepsLate = 120; // so long the late rhythm is kept after a slow step
++
++static Step steps[2];
++static int stepIndex = 0;          // the one that is made or was made last
++static int shownIndex = -1;        // the one whose picture was handed over last
++static bool stepRunning = false;   // started and not known to be finished
++static bool stepDelivered = true;  // its picture and sound were handed over
++static unsigned lateFor = 0;
++
++static pthread_t stepThread;
++static bool stepThreadExists = false;
++static std::mutex stepMutex;
++static std::condition_variable stepWake, stepDone;
++static Step* stepOrder = nullptr;  // under the mutex: what to do, null when done
++static bool stepQuit = false;
++
++static void doStep(Step& step);
++
++static void* stepLoop(void*)
++{
++    std::unique_lock<std::mutex> lock(stepMutex);
++    while (true) {
++        stepWake.wait(lock, [] { return stepOrder || stepQuit; });
++        if (!stepOrder)
++            return nullptr;
++        Step* step = stepOrder;
++        lock.unlock();
++        doStep(*step);
++        lock.lock();
++        stepOrder = nullptr;
++        stepDone.notify_one();
++    }
++}
++
++static void startStep()
++{
++    if (!stepThreadExists) {
++        pthread_attr_t attributes;
++        pthread_attr_init(&attributes);
++        pthread_attr_setstacksize(&attributes, 8 * 1024 * 1024);
++        stepThreadExists = pthread_create(&stepThread, &attributes, stepLoop, nullptr) == 0;
++        pthread_attr_destroy(&attributes);
++        if (!stepThreadExists) {
++            doStep(steps[stepIndex]);
++            return;
++        }
++    }
++    {
++        std::lock_guard<std::mutex> lock(stepMutex);
++        stepOrder = &steps[stepIndex];
++    }
++    stepRunning = true;
++    stepWake.notify_one();
++}
++
++// Everything that touches the game outside of a step calls this first
++static void finishStep()
++{
++    if (!stepRunning)
++        return;
++    std::unique_lock<std::mutex> lock(stepMutex);
++    stepDone.wait(lock, [] { return !stepOrder; });
++    stepRunning = false;
++}
++
++static bool finishStepUntil(std::chrono::steady_clock::time_point end)
++{
++    if (!stepRunning)
++        return true;
++    std::unique_lock<std::mutex> lock(stepMutex);
++    if (stepDone.wait_until(lock, end, [] { return !stepOrder; }))
++        stepRunning = false;
++    return !stepRunning;
++}
++
++static void endStepThread()
++{
++    finishStep();
++    if (!stepThreadExists)
++        return;
++    {
++        std::lock_guard<std::mutex> lock(stepMutex);
++        stepQuit = true;
++    }
++    stepWake.notify_one();
++    pthread_join(stepThread, nullptr);
++    stepThreadExists = false;
++    stepQuit = false;
++}
++
++// The game as it was handed over: the frontend may free its copy after loading,
++// and a restart needs it again
++static std::vector<unsigned char> gameData;
++
+ double prev_frame_time = 0;
+ double frame_time = 0;
+ 
+@@ -238,6 +351,12 @@ EXPORT void retro_deinit()
+     if (log_cb) {
+         log_cb(RETRO_LOG_INFO, "Retro deinit called. tearing down\n");
+     }
++    endStepThread();
++    gameData.clear();
++    stepDelivered = true;
++    shownIndex = -1;
++    lateFor = 0;
++    memset(steps, 0, sizeof(steps));
+     //delete things created in init
+     _vm->CloseCart();
+     _host->oneTimeCleanup();
+@@ -286,7 +405,11 @@ EXPORT void retro_set_controller_port_device(unsigned port, unsigned device)
+ 
+ EXPORT void retro_reset()
+ {
+-    _vm->QueueCartChange(_vm->CurrentCartFilename());
++    finishStep();
++    if (!gameData.empty())
++        _vm->QueueCartChange(gameData.data(), gameData.size());
++    else
++        _vm->QueueCartChange(_vm->CurrentCartFilename());
+ }
+ 
+ static std::array<int, 7> buttons
+@@ -315,10 +438,36 @@ int drawModeScaleY = 1;
+ int textureAngle = 0;
+ int flip = 0;
+ 
++static void deliverPicture()
++{
++    // Nothing was made yet: the second one is still black
++    Step& step = steps[shownIndex >= 0 ? shownIndex : 1];
++    if (shownIndex < 0) {
++        step.width = (PicoScreenWidth - crop_h_left - crop_h_right) * scale;
++        step.height = (PicoScreenHeight - crop_v_top - crop_v_bottom) * scale;
++    }
++    video_cb(step.screen, step.width, step.height, step.width * sizeof(uint16_t));
++}
++
++static void deliverStep()
++{
++    if (stepDelivered)
++        return;
++    stepDelivered = true;
++    shownIndex = stepIndex;
++    if (steps[stepIndex].sound)
++        audio_batch_cb(steps[stepIndex].audio, SAMPLESPERFRAME);
++}
++
+ EXPORT void retro_run()
+ {
+  bool updated  = false;
+ 
++    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(STEP_MILLISECONDS);
++    // The step of the call before, if it was too slow
++    finishStep();
++    deliverStep();
++
+    if (enviro_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated)
+       check_variables(false);
+ 
+@@ -398,18 +547,43 @@ EXPORT void retro_run()
+         }
+     }
+     
+-    setInputState(currKDown, currKHeld, picoMouseX, picoMouseY, mouseBtnState);
+-
+-    _vm->Step();
+-    //_vm->UpdateAndDraw();
++    // The picture that was handed over last stays as it is, it may be shown again
++    stepIndex = shownIndex == 0 ? 1 : 0;
++    Step& step = steps[stepIndex];
++    step.kDown = currKDown;
++    step.kHeld = currKHeld;
++    step.mouseX = picoMouseX;
++    step.mouseY = picoMouseY;
++    step.mouseButtons = mouseBtnState;
++    step.sound = frame % 2 == 0;
++    stepDelivered = false;
++    startStep();
+     kHeld = currKHeld;
+     kDown = currKDown;
+ 
+-    if (frame % 2 == 0) {
+-        _audio->FillAudioBuffer(&audioBuffer, 0, SAMPLESPERFRAME);
+-        audio_batch_cb(audioBuffer, SAMPLESPERFRAME);
++    if (lateFor > 0)
++        lateFor--;
++    if (lateFor == 0) {
++        if (finishStepUntil(end))
++            deliverStep();
++        else
++            lateFor = stepsLate;
+     }
++    deliverPicture();
+ 
++    frame++;
++}
++
++// On the game's thread
++static void doStep(Step& step)
++{
++    setInputState(step.kDown, step.kHeld, step.mouseX, step.mouseY, step.mouseButtons);
++
++    _vm->Step();
++    //_vm->UpdateAndDraw();
++
++    if (step.sound)
++        _audio->FillAudioBuffer(step.audio, 0, SAMPLESPERFRAME);
+ 
+     uint8_t* picoFb = _vm->GetPicoInteralFb();
+     uint8_t* screenPaletteMap = _vm->GetScreenPaletteMap();
+@@ -470,11 +644,9 @@ EXPORT void retro_run()
+ 
+     unsigned width  = PicoScreenWidth;
+     unsigned height = PicoScreenHeight;
+-    unsigned pitch  = width * sizeof(uint16_t);
+ 
+     width  -= (crop_h_left + crop_h_right);
+     height -= (crop_v_top + crop_v_bottom);
+-    pitch  -= (crop_h_left + crop_h_right) * sizeof(uint16_t);
+ 
+     if (scale > 1) {
+         for(unsigned scry = 0; scry < height; scry++) {
+@@ -485,27 +657,31 @@ EXPORT void retro_run()
+                 
+                 for (int y = 0; y < scale; y++) {
+                     for (int x = 0; x < scale; x++) {
+-                        screenBuffer2x[(scry*scale+y)*width*scale+scrx*scale+x] = color;
++                        step.screen[(scry*scale+y)*width*scale+scrx*scale+x] = color;
+                     }
+                 }
+             }
+         }
+ 
+-        video_cb(&screenBuffer2x, width * scale, height * scale, pitch * scale);
++        step.width = width * scale;
++        step.height = height * scale;
+     }
+     else {
++        uint16_t colors[16];
++        for (int c = 0; c < 16; c++)
++            colors[c] = _rgb565Colors[screenPaletteMap[c] & 0x8f];
++
+         for(unsigned scry = 0; scry < height; scry++) {
+             for (unsigned scrx = 0; scrx < width; scrx++) {
+                 int picox = (scrx + crop_h_left) / drawModeScaleX;
+                 int picoy = (scry + crop_v_top) / drawModeScaleY;
+-                screenBuffer[scry*width+scrx] = _rgb565Colors[screenPaletteMap[getPixelNibble(picox, picoy, picoFb)] & 0x8f];
++                step.screen[scry*width+scrx] = colors[getPixelNibble(picox, picoy, picoFb) & 0x0f];
+             }
+         }
+ 
+-        video_cb(&screenBuffer, width, height, pitch);
++        step.width = width;
++        step.height = height;
+     }
+-
+-    frame++;
+ }
+ 
+ //lua memory is 2 MB in size. 1 MB enough for non-globals?
+@@ -531,6 +707,7 @@ EXPORT size_t retro_serialize_size()
+ 
+ EXPORT bool retro_serialize(void *data, size_t size)
+ {
++    finishStep();
+     if (log_cb) {
+         log_cb(RETRO_LOG_INFO, "retro_serialize. Checking size\n");
+     }
+@@ -657,6 +834,8 @@ bool deserialize_legacy(const void *data, size_t size) {
+ 
+ EXPORT bool retro_unserialize(const void *data, size_t size)
+ {
++    finishStep();
++    stepDelivered = true; // it belongs to the time before
+     if (log_cb) {
+         log_cb(RETRO_LOG_INFO, "lua deserialize\n");
+     }
+@@ -760,7 +939,8 @@ EXPORT bool retro_load_game(struct retro_game_info const *info)
+ 
+     if (info->size > 0) {
+         const unsigned char* data = reinterpret_cast<const unsigned char*>(info->data);
+-        _vm->QueueCartChange(data, info->size);
++        gameData.assign(data, data + info->size);
++        _vm->QueueCartChange(gameData.data(), gameData.size());
+     }
+     else {
+         _vm->QueueCartChange(info->path);
+@@ -777,6 +957,7 @@ EXPORT bool retro_load_game_special(unsigned game_type,
+ 
+ EXPORT void retro_unload_game()
+ {
++    finishStep();
+     _vm->CloseCart();
+ }
+ 
+diff --git a/libs/z8lua/fix32.h b/libs/z8lua/fix32.h
+index a221477..03ad229 100644
+--- a/libs/z8lua/fix32.h
++++ b/libs/z8lua/fix32.h
+@@ -106,11 +106,11 @@ struct fix32
+ 
+     // Math operations
+     inline fix32 const &operator +() const { return *this; }
+-    inline fix32 operator -() const { return frombits(-m_bits); }
++    inline fix32 operator -() const { return frombits(int32_t(0u - uint32_t(m_bits))); }
+     inline fix32 operator ~() const { return frombits(~m_bits); }
+ 
+-    inline fix32 operator +(fix32 x) const { return frombits(m_bits + x.m_bits); }
+-    inline fix32 operator -(fix32 x) const { return frombits(m_bits - x.m_bits); }
++    inline fix32 operator +(fix32 x) const { return frombits(int32_t(uint32_t(m_bits) + uint32_t(x.m_bits))); }
++    inline fix32 operator -(fix32 x) const { return frombits(int32_t(uint32_t(m_bits) - uint32_t(x.m_bits))); }
+     inline fix32 operator &(fix32 x) const { return frombits(m_bits & x.m_bits); }
+     inline fix32 operator |(fix32 x) const { return frombits(m_bits | x.m_bits); }
+     inline fix32 operator ^(fix32 x) const { return frombits(m_bits ^ x.m_bits); }
+diff --git a/libs/z8lua/lvm.c b/libs/z8lua/lvm.c
+index 7943ea0..4852cdb 100644
+--- a/libs/z8lua/lvm.c
++++ b/libs/z8lua/lvm.c
+@@ -571,24 +571,85 @@ void luaV_finishOp (lua_State *L) {
+         } \
+         else { Protect(luaV_arith(L, ra, rb, rb, tm)); } }
+ 
++/* get the next instruction; several calls may realloc the stack and
++ * invalidate `ra' */
++#define vmfetch()	{ \
++    i = *(ci->u.l.savedpc++); \
++    if (l_unlikely((L->hookmask & (LUA_MASKLINE | LUA_MASKCOUNT)) && \
++        (--L->hookcount == 0 || L->hookmask & LUA_MASKLINE))) { \
++      Protect(traceexec(L)); \
++    } \
++    ra = RA(i); \
++    lua_assert(base == ci->u.l.base); \
++    lua_assert(base <= L->top && L->top < L->stack + L->stacksize); }
++
++#if defined(__GNUC__)
++#define l_unlikely(x)	__builtin_expect((x) != 0, 0)
++/* every instruction jumps to the next one itself, which the processor can
++ * guess much better than one jump for all */
++#define vmdispatch(o)	goto *jumps[o];
++#define vmlabel(l)	L_##l
++#define vmbreak		vmfetch(); vmdispatch(GET_OPCODE(i))
++#else
++#define l_unlikely(x)	(x)
+ #define vmdispatch(o)	switch(o)
+-#define vmcase(l,b)	case l: {b}  break;
+-#define vmcasenb(l,b)	case l: {b}		/* nb = no break */
++#define vmlabel(l)	case l
++#define vmbreak		break
++#endif
++#define vmcase(l,b)	vmlabel(l): {b}  vmbreak;
++#define vmcasenb(l,b)	vmlabel(l): {b}		/* nb = no break */
++
++/* the usual cases of luaV_gettable: a table that has the field; NULL for
++ * everything else, also for a field that is nil */
++static inline const TValue *fastget (const TValue *t, const TValue *key) {
++  if (ttistable(t)) {
++    Table *h = hvalue(t);
++    if (ttisshrstring(key)) {
++      const TString *name = rawtsvalue(key);
++      Node *n = gnode(h, lmod(name->tsv.hash, sizenode(h)));
++      do {
++        if (ttisshrstring(gkey(n)) && eqshrstr(rawtsvalue(gkey(n)), name))
++          return ttisnil(gval(n)) ? NULL : gval(n);
++        n = gnext(n);
++      } while (n);
++    }
++    else if (ttisnumber(key)) {
++      int bits = nvalue(key).bits();
++      unsigned int index = cast(unsigned int, (bits >> 16) - 1);
++      if ((bits & 0xffff) == 0 && index < cast(unsigned int, h->sizearray))
++        return ttisnil(&h->array[index]) ? NULL : &h->array[index];
++    }
++  }
++  return NULL;
++}
+ 
+-//turn off optimizations for this method.
+-//OP_FORLOOP doesn't correctly detect wrapping in certain cases if optimization is on and aggressive
+-#if __clang__
+-[[clang::optnone]]
++/* An addition that wraps (fix32.h, and OP_FORLOOP looks for it) must not be
++ * undefined for the compiler: fix32 adds unsigned, and -fwrapv is set. */
+ void luaV_execute (lua_State *L) {
+-#elif __GNUC__
+-void __attribute__((optimize("O0"))) luaV_execute (lua_State *L) {
+-#else
+-void luaV_execute (lua_State *L) {
+-#endif
+   CallInfo *ci = L->ci;
+   LClosure *cl;
+   TValue *k;
+   StkId base;
++  Instruction i;
++  StkId ra;
++#if defined(__GNUC__)
++  static const void *const jumps[NUM_OPCODES] = {  /* order as in OpCode */
++    &&L_OP_MOVE, &&L_OP_LOADK, &&L_OP_LOADKX, &&L_OP_LOADBOOL,
++    &&L_OP_LOADNIL, &&L_OP_GETUPVAL, &&L_OP_GETTABUP, &&L_OP_GETTABLE,
++    &&L_OP_SETTABUP, &&L_OP_SETUPVAL, &&L_OP_SETTABLE, &&L_OP_NEWTABLE,
++    &&L_OP_SELF, &&L_OP_ADD, &&L_OP_SUB, &&L_OP_MUL,
++    &&L_OP_DIV, &&L_OP_MOD, &&L_OP_POW, &&L_OP_IDIV,
++    &&L_OP_BAND, &&L_OP_BOR, &&L_OP_BXOR, &&L_OP_SHL,
++    &&L_OP_SHR, &&L_OP_LSHR, &&L_OP_ROTL, &&L_OP_ROTR,
++    &&L_OP_UNM, &&L_OP_BNOT, &&L_OP_NOT, &&L_OP_PEEK,
++    &&L_OP_PEEK2, &&L_OP_PEEK4, &&L_OP_LEN, &&L_OP_CONCAT,
++    &&L_OP_JMP, &&L_OP_EQ, &&L_OP_LT, &&L_OP_LE,
++    &&L_OP_TEST, &&L_OP_TESTSET, &&L_OP_CALL, &&L_OP_TAILCALL,
++    &&L_OP_RETURN, &&L_OP_FORLOOP, &&L_OP_FORPREP, &&L_OP_TFORCALL,
++    &&L_OP_TFORLOOP, &&L_OP_SETLIST, &&L_OP_CLOSURE, &&L_OP_VARARG,
++    &&L_OP_EXTRAARG
++  };
++#endif
+  newframe:  /* reentry point when frame changes (call/return) */
+   lua_assert(ci == L->ci);
+   cl = clLvalue(ci->func);
+@@ -596,16 +657,7 @@ void luaV_execute (lua_State *L) {
+   base = ci->u.l.base;
+   /* main loop of interpreter */
+   for (;;) {
+-    Instruction i = *(ci->u.l.savedpc++);
+-    StkId ra;
+-    if ((L->hookmask & (LUA_MASKLINE | LUA_MASKCOUNT)) &&
+-        (--L->hookcount == 0 || L->hookmask & LUA_MASKLINE)) {
+-      Protect(traceexec(L));
+-    }
+-    /* WARNING: several calls may realloc the stack and invalidate `ra' */
+-    ra = RA(i);
+-    lua_assert(base == ci->u.l.base);
+-    lua_assert(base <= L->top && L->top < L->stack + L->stacksize);
++    vmfetch();
+     vmdispatch (GET_OPCODE(i)) {
+       vmcase(OP_MOVE,
+         setobjs2s(L, ra, RB(i));
+@@ -636,6 +688,11 @@ void luaV_execute (lua_State *L) {
+       )
+       vmcase(OP_GETTABUP,
+         int b = GETARG_B(i);
++        const TValue *res = fastget(cl->upvals[b]->v, RKC(i));
++        if (res) {
++          setobj2s(L, ra, res);
++          vmbreak;
++        }
+         Protect(luaV_gettable(L, cl->upvals[b]->v, RKC(i), ra));
+         // ATTN: I don't think this is actually what PICO-8 does, but I'm not sure
+         // what PICO-8 is actually doing, and this appears to make carts compatible.
+@@ -658,6 +715,11 @@ void luaV_execute (lua_State *L) {
+         }
+       )
+       vmcase(OP_GETTABLE,
++        const TValue *res = fastget(RB(i), RKC(i));
++        if (res) {
++          setobj2s(L, ra, res);
++          vmbreak;
++        }
+         Protect(luaV_gettable(L, RB(i), RKC(i), ra));
+         // When _ENV is overridden (e.g., in a for loop), lookups use OP_GETTABLE instead of OP_GETTABUP
+         // We need to check the sandbox fallback here as well
+diff --git a/libs/z8lua/trigtables.h b/libs/z8lua/trigtables.h
+index 6dd3e16..cc160a7 100644
+--- a/libs/z8lua/trigtables.h
++++ b/libs/z8lua/trigtables.h
+@@ -273,6 +273,7 @@ static uint16_t sintable[] =
+     0x02f5, 0x02e5, 0x02d6, 0x02c6, 0x02b7, 0x02a7, 0x0297, 0x0288, 0x0278, 0x0269, 0x0259, 0x0249, 0x023a, 0x022a, 0x021a, 0x020b,
+     0x01fb, 0x01eb, 0x01dc, 0x01cc, 0x01bc, 0x01ac, 0x019d, 0x018d, 0x017d, 0x016d, 0x015e, 0x014e, 0x013e, 0x012e, 0x011e, 0x010f,
+     0x00ff, 0x00ef, 0x00df, 0x00cf, 0x00bf, 0x00af, 0x00a0, 0x0090, 0x0080, 0x0070, 0x0060, 0x0050, 0x0040, 0x0030, 0x0020, 0x0010,
++    0x0000, // for a quarter turn: cos(0) is 1
+ };
+ 
+ // This table was generated using the following PICO-8 code:

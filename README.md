@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 20 cores** (18 tested on an RG35XX SP, 2 on a PC only)
+**Total: 21 cores** (18 tested on an RG35XX SP, 3 on a PC only)
 
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus one patch, with a script that builds it.
@@ -36,12 +36,13 @@ Each core is here once, in its newest version.
 
 ### Tested on a PC only
 
-Older versions or test builds of these cores ran on the RG35XX SP. The newest ones haven't yet.
+Older versions or test builds of the Nintendo 64 and Doom cores ran on the RG35XX SP. The newest ones haven't yet.
 
 | System and core | Result | Get it |
 |---|---|---|
 | **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | Version before, on the RG35XX SP: score 929 of 1000 in version 3 of our benchmark, its split screen scene still too heavy (82 % speed). This one uses two processor cores and needs 63 % of the busiest one there instead of 88 %, by calculation. Part of the speed needs our own player | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-4.zip) |
 | **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | Test build, on the RG35XX SP: 93 % speed in version 2 of our benchmark, the usual core 65 %. Saved states repaired in this version | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-1.zip) |
+| **PICO-8**<br>[FAKE-08](cores/pico8-fake08/README.md) | Needs less than half as much of the processor as the original, by calculation. The original reaches about 76 % speed on the RG35XX SP in version 2 of our benchmark. "Restart" repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pico8-fake08-1.zip) |
 
 ## Untested
 
@@ -108,6 +109,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Commodore 128, VICE x128 | version 2 | about 80 % | 45 %, slowest picture 55 % |
 | Nintendo 64, Mupen64Plus-Next | version 3 | 54 to 88 % (version before) | 41 to 63 %, and 14 to 24 % of another core |
 | Doom, PrBoom | version 2 | 36 to 207 % (the original core) | 36 to 108 % |
+| PICO-8, FAKE-08 | version 2 | 41 to 73 % (the original core, at three places) | 20 to 33 % |
 | PlayStation Portable, PPSSPP | version 2 | 86 to 99 % (without the new option, only WORLD) | 65 to 74 % |
 | 3DO, Opera | version 1 | 32 to 74 %, slowest pictures 32 to 170 % | 29 to 52 %, slowest pictures 30 to 102 % |
 | Atari Jaguar, Virtual Jaguar | version 2 | 68 to 107 % (version before) | 61 to 80 % |
@@ -141,6 +143,7 @@ The Dreamcast core was measured in another way, see [its page](cores/dreamcast-f
 | Atari Jaguar, Virtual Jaguar | [972d654](https://github.com/libretro/virtualjaguar-libretro) | GPL-3.0 | inside | no | build it yourself |
 | 3DO, Opera | [ad9d717](https://github.com/libretro/opera-libretro) | FreeDO license, no commercial use | not needed for our benchmark | no | 0.4 MB |
 | Doom, PrBoom | [c444e6e](https://github.com/libretro/libretro-prboom) | GPL-2.0-or-later | not needed, but the free file `prboom.wad` | no | 1.6 MB |
+| PICO-8, FAKE-08 | [814991a](https://github.com/jtothebell/fake-08) | MIT, a small part CC BY-SA 3.0 | not needed | no | 0.6 MB |
 | Quake, TyrQuake | [cb8e54f](https://github.com/libretro/tyrquake) | GPL-2.0-or-later | not needed | no | 0.7 MB |
 | Quake II, vitaQuakeII | [dcacaf5](https://github.com/libretro/vitaquake2) | GPL-2.0-or-later | not needed | no | 1.6 MB |
 | Uzebox, Uzem | [d991ee9](https://github.com/libretro/libretro-uzem) | MIT | not needed | no | 0.1 MB |
@@ -222,4 +225,4 @@ for our work. What that means for each part:
   you build contains system programs of others, and we can't allow you to pass those on.
 - **Our test programs:** allowed by an [extra permission](cores/dreamcast-flycast/benchmark/BUNDLING.md).
 
-This project isn't connected to Anbernic, Allwinner, Sega, Nintendo, Sony, NEC, Apple, Acorn, Atari, Philips, or the makers of the firmwares and emulators named here.
+This project isn't connected to Anbernic, Allwinner, Sega, Nintendo, Sony, NEC, Apple, Acorn, Atari, Philips, Lexaloffle, or the makers of the firmwares and emulators named here.
