@@ -1,0 +1,452 @@
+diff --git a/avr8.cpp b/avr8.cpp
+index 248a63d..1626d2d 100644
+--- a/avr8.cpp
++++ b/avr8.cpp
+@@ -1786,6 +1786,382 @@ unsigned int avr8::exec()
+ 	return cycleCounter - startcy;
+ }
+ 
++/*
++ * The fast loop
++ *
++ * exec() looks after every instruction, and most of the time after every cycle,
++ * whether the hardware has something to do. That is known ahead: Timer 1 says
++ * when its next event is, and all else follows from a write to an IO register.
++ * So run() has a loop for the instructions that touch only registers, memory and
++ * the pixel port, which it leaves for exec() for any other, and for those
++ * around a timer event.
++ *
++ * Pixels are not written each cycle, but when the port changes or the loop is
++ * left, and flags are kept as the values they come from.
++ */
++
++#if defined(__GNUC__)
++#define FAST_LOOP 1
++#endif
++
++enum
++{
++	F_SLOW,
++	F_ADC, F_ADD, F_ADIW, F_AND, F_ANDI, F_ASR, F_BLD, F_BST,
++	F_BRCS, F_BRCC, F_BREQ, F_BRNE, F_BRMI, F_BRPL, F_BRVS, F_BRVC, F_BRLT, F_BRGE, F_BRTS, F_BRTC,
++	F_CLC, F_SEC, F_CLT, F_SET,
++	F_CALL, F_COM, F_CP, F_CPC, F_CPI, F_CPSE, F_DEC, F_EOR, F_FMUL, F_FMULS, F_FMULSU,
++	F_ICALL, F_IJMP, F_IN, F_INC, F_JMP,
++	F_LD_MX, F_LD_MY, F_LD_MZ, F_LD_X, F_LD_XP, F_LD_YP, F_LD_YQ, F_LD_ZP, F_LD_ZQ,
++	F_LDI, F_LDS, F_LPM0, F_LPM, F_LPMP, F_LSR, F_MOV, F_MOVW, F_MUL, F_MULS, F_MULSU,
++	F_NEG, F_NOP, F_OR, F_ORI, F_OUT, F_OUTC, F_POP, F_PUSH, F_RCALL, F_RET, F_RJMP, F_ROR,
++	F_SBC, F_SBCI, F_SBIC, F_SBIS, F_SBIW, F_SBRC, F_SBRS,
++	F_ST_MX, F_ST_MY, F_ST_MZ, F_ST_X, F_ST_XP, F_ST_YP, F_ST_YQ, F_ST_ZP, F_ST_ZQ,
++	F_STS, F_SUB, F_SUBI, F_SWAP,
++	F_COUNT
++};
++
++// By instructionList's numbers
++static const u8 fastOps[87] =
++{
++	F_SLOW,
++	F_ADC, F_ADD, F_ADIW, F_AND, F_ANDI, F_ASR, F_SLOW /*BCLR*/, F_BLD, F_SLOW /*BRBC*/, F_SLOW /*BRBS*/,
++	F_SLOW /*BREAK*/, F_SLOW /*BSET*/, F_BST, F_CALL, F_SLOW /*CBI*/, F_COM, F_CP, F_CPC, F_CPI, F_CPSE,
++	F_DEC, F_EOR, F_FMUL, F_FMULS, F_FMULSU, F_ICALL, F_IJMP, F_IN, F_INC, F_JMP,
++	F_LD_MX, F_LD_MY, F_LD_MZ, F_LD_X, F_LD_XP, F_LD_YP, F_LD_YQ, F_LD_ZP, F_LD_ZQ, F_LDI,
++	F_LDS, F_LPM0, F_LPM, F_LPMP, F_LSR, F_MOV, F_MOVW, F_MUL, F_MULS, F_MULSU,
++	F_NEG, F_NOP, F_OR, F_ORI, F_OUT, F_POP, F_PUSH, F_RCALL, F_RET, F_SLOW /*RETI*/,
++	F_RJMP, F_ROR, F_SBC, F_SBCI, F_SLOW /*SBI*/, F_SBIC, F_SBIS, F_SBIW, F_SBRC, F_SBRS,
++	F_SLOW /*SLEEP*/, F_SLOW /*SPM*/, F_ST_MX, F_ST_MY, F_ST_MZ, F_ST_X, F_ST_XP, F_ST_YP, F_ST_YQ, F_ST_ZP,
++	F_ST_ZQ, F_STS, F_SUB, F_SUBI, F_SWAP, F_SLOW /*WDR*/
++};
++
++void avr8::fastDecode(u16 address)
++{
++	instructionDecode_t d = progmemDecoded[address];
++	unsigned int num = d.opNum;
++	u8 op = num < sizeof(fastOps) ? fastOps[num] : (u8)F_SLOW;
++
++	switch (num)
++	{
++	case 7: // BCLR
++		op = d.arg1 == SREG_C ? F_CLC : d.arg1 == SREG_T ? F_CLT : F_SLOW;
++		break;
++	case 12: // BSET
++		op = d.arg1 == SREG_C ? F_SEC : d.arg1 == SREG_T ? F_SET : F_SLOW;
++		break;
++	case 9:  // BRBC
++	case 10: // BRBS
++		switch (d.arg1)
++		{
++		case SREG_C: op = F_BRCS; break;
++		case SREG_Z: op = F_BREQ; break;
++		case SREG_N: op = F_BRMI; break;
++		case SREG_V: op = F_BRVS; break;
++		case SREG_S: op = F_BRLT; break;
++		case SREG_T: op = F_BRTS; break;
++		default:     op = F_SLOW; break;
++		}
++		if (op != F_SLOW && num == 9) op ++; // the "clear" one is next to it
++		break;
++	case 20: // CPSE
++	case 66: // SBIC
++	case 67: // SBIS
++	case 69: // SBRC
++	case 70: // SBRS
++		// The size of what is skipped goes above the other argument
++		d.arg2 |= get_insn_size(progmemDecoded[(address + 1) & (progSize/2 - 1)].opNum) << 8;
++		if (address == progSize/2 - 1) op = F_SLOW;
++		break;
++	case 28: // IN: SREG is not up to date in the loop
++		if ((u16)d.arg2 == ports::SREG || (u16)d.arg2 == ports::TCNT1L || (u16)d.arg2 == ports::TCNT1H) op = F_SLOW;
++		break;
++	case 55: // OUT
++		switch (d.arg1)
++		{
++		case ports::PORTC:  op = F_OUTC; break;
++		case ports::GPIOR0:
++		case ports::GPIOR1:
++		case ports::GPIOR2:
++		case ports::SPL:
++		case ports::SPH:    break;
++		default:            op = F_SLOW; break;
++		}
++		break;
++	case 41: // LDS
++	case 82: // STS
++		if ((u16)d.arg2 < SRAMBASE) op = F_SLOW;
++		else d.arg2 = ((u16)d.arg2 - SRAMBASE) & (sramSize - 1U);
++		break;
++	}
++
++	d.opNum = op;
++	fastDecoded[address] = d;
++}
++
++// Fills the scanline buffer from cycle 'from' up to and without 'to'
++static inline void fill_pixels(u8 *buf, unsigned int from, unsigned int to, u8 pixel)
++{
++	unsigned int count = to - from;
++
++	if (count > 0x800U)
++	{
++		from = to - 0x800U;
++		count = 0x800U;
++	}
++	from &= 0x7FFU;
++	if (from + count <= 0x800U)
++	{
++		u8 *p = buf + from;
++		if (count >= 4U && count <= 16U)
++		{
++			// (mostly 5 to 8 cycles: two writes that overlap)
++			const u32 four = pixel * 0x01010101U;
++			if (count > 8U)
++			{
++				memcpy(p + 4U, &four, 4U);
++				memcpy(p + count - 8U, &four, 4U);
++			}
++			memcpy(p, &four, 4U);
++			memcpy(p + count - 4U, &four, 4U);
++		}
++		else
++			while (count != 0U) p[--count] = pixel;
++	}
++	else
++	{
++		memset(buf + from, pixel, 0x800U - from);
++		memset(buf, pixel, count - (0x800U - from));
++	}
++}
++
++// Runs until the picture's first line begins (vsync is true) or until its last
++// one is through.
++void avr8::run(bool vsync)
++{
++	while ((scanline_count == -999) == vsync)
++	{
++#ifdef FAST_LOOP
++		// S is made from N and V in the loop; a program may have set it otherwise
++		const unsigned int s0 = SREG;
++		if (timer1_next >= 4U && dly_out == 0U && spiTransfer == 0U &&
++		    !(EECR & (EEPE|EERE)) && !(WDTCSR & (WDE|WDIF)) &&
++		    BIT(s0,SREG_S) == (BIT(s0,SREG_N) ^ BIT(s0,SREG_V)) &&
++		    !((s0 & SREG_IM) && ((TIFR1 & TIMSK1 & (OCF1A|OCF1B|TOV1)) || ((SPCR & 0x80) && (SPSR & 0x80)))))
++		{
++			run_fast();
++		}
++#endif
++		exec();
++	}
++}
++
++#ifdef FAST_LOOP
++void avr8::run_fast()
++{
++	static const void *const labels[F_COUNT] =
++	{
++		&&OP_SLOW,
++		&&OP_ADC, &&OP_ADD, &&OP_ADIW, &&OP_AND, &&OP_ANDI, &&OP_ASR, &&OP_BLD, &&OP_BST,
++		&&OP_BRCS, &&OP_BRCC, &&OP_BREQ, &&OP_BRNE, &&OP_BRMI, &&OP_BRPL, &&OP_BRVS, &&OP_BRVC, &&OP_BRLT, &&OP_BRGE, &&OP_BRTS, &&OP_BRTC,
++		&&OP_CLC, &&OP_SEC, &&OP_CLT, &&OP_SET,
++		&&OP_CALL, &&OP_COM, &&OP_CP, &&OP_CPC, &&OP_CPI, &&OP_CPSE, &&OP_DEC, &&OP_EOR, &&OP_FMUL, &&OP_FMULS, &&OP_FMULSU,
++		&&OP_ICALL, &&OP_IJMP, &&OP_IN, &&OP_INC, &&OP_JMP,
++		&&OP_LD_MX, &&OP_LD_MY, &&OP_LD_MZ, &&OP_LD_X, &&OP_LD_XP, &&OP_LD_YP, &&OP_LD_YQ, &&OP_LD_ZP, &&OP_LD_ZQ,
++		&&OP_LDI, &&OP_LDS, &&OP_LPM0, &&OP_LPM, &&OP_LPMP, &&OP_LSR, &&OP_MOV, &&OP_MOVW, &&OP_MUL, &&OP_MULS, &&OP_MULSU,
++		&&OP_NEG, &&OP_NOP, &&OP_OR, &&OP_ORI, &&OP_OUT, &&OP_OUTC, &&OP_POP, &&OP_PUSH, &&OP_RCALL, &&OP_RET, &&OP_RJMP, &&OP_ROR,
++		&&OP_SBC, &&OP_SBCI, &&OP_SBIC, &&OP_SBIS, &&OP_SBIW, &&OP_SBRC, &&OP_SBRS,
++		&&OP_ST_MX, &&OP_ST_MY, &&OP_ST_MZ, &&OP_ST_X, &&OP_ST_XP, &&OP_ST_YP, &&OP_ST_YQ, &&OP_ST_ZP, &&OP_ST_ZQ,
++		&&OP_STS, &&OP_SUB, &&OP_SUBI, &&OP_SWAP
++	};
++	const instructionDecode_t *const code = fastDecoded;
++	u8 *const reg = r;
++	u8 *const ram = sram;
++
++	// All cycles are counted by what is left until the timer's event; an
++	// instruction starts only if it ends before that.
++	const unsigned int end = cycleCounter + timer1_next;
++	int left = (int)timer1_next - 4;
++	unsigned int painted = cycleCounter + 1U; // the first cycle whose pixel is not in the buffer
++	unsigned int next = pc;
++	unsigned int a, x, y, res, tmp;
++	int b;
++
++	unsigned int fC = SREG & SREG_CM;                     // 0 or 1
++	unsigned int fZ = (SREG & SREG_ZM) ^ SREG_ZM;         // 0 if Z is set
++	unsigned int fN = (SREG & SREG_NM) << (7 - SREG_N);   // in bit 7
++	unsigned int fV = (SREG & SREG_VM) << (7 - SREG_V);   // in bit 7
++	unsigned int fH = (SREG & SREG_HM) >> (SREG_H - 4);   // in bit 4
++	unsigned int fIT = SREG & (SREG_IM | SREG_TM);
++
++	#define FETCH \
++		a = code[next].arg1; \
++		b = code[next].arg2; \
++		goto *labels[code[next].opNum]
++	#define NEXT(cycles) \
++		left -= (cycles); \
++		if (left < 0) goto leave; \
++		FETCH
++	#define SEQ(cycles)  next = (next + 1U) & 0xFFFFU; NEXT(cycles)
++
++	#define PAIR(n)      (reg[n] | (reg[(n) + 1U] << 8))
++	#define SETPAIR(n,v) tmp = (v); reg[n] = (u8)tmp; reg[(n) + 1U] = (u8)(tmp >> 8)
++	#define RAM(adr)     ram[((adr) - SRAMBASE) & (sramSize - 1U)]
++	#define PUSHB(v)     RAM(tmp) = (u8)(v); tmp = (tmp - 1U) & 0xFFFFU
++	#define SETSP        SPL = (u8)tmp; SPH = (u8)(tmp >> 8)
++
++	#define FLAGS_ADD    fC = res >> 8; res &= 0xFFU; tmp = x ^ y; fH = tmp ^ res; fV = (x ^ res) & ~tmp; fN = res
++	#define FLAGS_SUB    fC = res >> 31; res &= 0xFFU; tmp = x ^ y; fH = tmp ^ res; fV = (x ^ res) & tmp; fN = res
++	#define FLAGS_LOGIC  fV = 0U; fN = fZ = res
++	#define FLAGS_MUL    fC = (res >> 15) & 1U; fZ = res & 0xFFFFU
++	#define SKIP(cond) \
++		if (cond) { tmp = (unsigned int)b >> 8; next = (next + 1U + tmp) & 0xFFFFU; NEXT(1 + (int)tmp); } \
++		SEQ(1)
++	#define BRANCH(cond) \
++		if (cond) { next = (next + 1U + (unsigned int)b) & 0xFFFFU; NEXT(2); } \
++		SEQ(1)
++
++	FETCH;
++
++OP_ADC:	x = reg[a]; y = reg[b]; res = x + y + fC; FLAGS_ADD; fZ = res; reg[a] = (u8)res; SEQ(1);
++OP_ADD:	x = reg[a]; y = reg[b]; res = x + y; FLAGS_ADD; fZ = res; reg[a] = (u8)res; SEQ(1);
++OP_ADIW:	x = PAIR(a); res = x + (unsigned int)b; fC = res >> 16; res &= 0xFFFFU;
++	fV = (~x & res) >> 8; fN = res >> 8; fZ = res; SETPAIR(a, res); SEQ(2);
++OP_AND:	res = reg[a] & reg[b]; FLAGS_LOGIC; reg[a] = (u8)res; SEQ(1);
++OP_ANDI:	res = reg[a] & (unsigned int)b; FLAGS_LOGIC; reg[a] = (u8)res; SEQ(1);
++OP_ASR:	x = reg[a]; res = (x >> 1) | (x & 0x80U); fC = x & 1U; fN = fZ = res; fV = res ^ (x << 7); reg[a] = (u8)res; SEQ(1);
++OP_BLD:	reg[a] = (u8)((reg[a] & ~(1U << b)) | (((fIT >> SREG_T) & 1U) << b)); SEQ(1);
++OP_BST:	fIT = (fIT & SREG_IM) | (((reg[a] >> b) & 1U) << SREG_T); SEQ(1);
++OP_BRCS:	BRANCH(fC != 0U);
++OP_BRCC:	BRANCH(fC == 0U);
++OP_BREQ:	BRANCH(fZ == 0U);
++OP_BRNE:	BRANCH(fZ != 0U);
++OP_BRMI:	BRANCH((fN & 0x80U) != 0U);
++OP_BRPL:	BRANCH((fN & 0x80U) == 0U);
++OP_BRVS:	BRANCH((fV & 0x80U) != 0U);
++OP_BRVC:	BRANCH((fV & 0x80U) == 0U);
++OP_BRLT:	BRANCH(((fN ^ fV) & 0x80U) != 0U);
++OP_BRGE:	BRANCH(((fN ^ fV) & 0x80U) == 0U);
++OP_BRTS:	BRANCH((fIT & SREG_TM) != 0U);
++OP_BRTC:	BRANCH((fIT & SREG_TM) == 0U);
++OP_CLC:	fC = 0U; SEQ(1);
++OP_SEC:	fC = 1U; SEQ(1);
++OP_CLT:	fIT &= SREG_IM; SEQ(1);
++OP_SET:	fIT |= SREG_TM; SEQ(1);
++OP_CALL:	x = (next + 2U) & 0xFFFFU; tmp = SP; PUSHB(x); PUSHB(x >> 8); SETSP; next = (u16)b; NEXT(4);
++OP_COM:	res = reg[a] ^ 0xFFU; FLAGS_LOGIC; fC = 1U; reg[a] = (u8)res; SEQ(1);
++OP_CP:	x = reg[a]; y = reg[b]; res = x - y; FLAGS_SUB; fZ = res; SEQ(1);
++OP_CPC:	x = reg[a]; y = reg[b]; res = x - y - fC; FLAGS_SUB; fZ |= res; SEQ(1);
++OP_CPI:	x = reg[a]; y = (unsigned int)b; res = x - y; FLAGS_SUB; fZ = res; SEQ(1);
++OP_CPSE:	SKIP(reg[a] == reg[b & 0xFF]);
++OP_DEC:	res = (reg[a] - 1U) & 0xFFU; fN = fZ = res; fV = (unsigned int)(res == 0x7FU) << 7; reg[a] = (u8)res; SEQ(1);
++OP_EOR:	res = reg[a] ^ reg[b]; FLAGS_LOGIC; reg[a] = (u8)res; SEQ(1);
++OP_FMUL:	res = (unsigned int)reg[a] * reg[b]; FLAGS_MUL; reg[0] = (u8)(res << 1); reg[1] = (u8)(res >> 7); SEQ(2);
++OP_FMULS:	res = (unsigned int)((s8)reg[a] * (s8)reg[b]); FLAGS_MUL; reg[0] = (u8)(res << 1); reg[1] = (u8)(res >> 7); SEQ(2);
++OP_FMULSU:	res = (unsigned int)((s8)reg[a] * reg[b]); FLAGS_MUL; reg[0] = (u8)(res << 1); reg[1] = (u8)(res >> 7); SEQ(2);
++OP_ICALL:	x = (next + 1U) & 0xFFFFU; tmp = SP; PUSHB(x); PUSHB(x >> 8); SETSP; next = PAIR(30U); NEXT(3);
++OP_IJMP:	next = PAIR(30U); NEXT(2);
++OP_IN:	reg[a] = io[b]; SEQ(1);
++OP_INC:	res = (reg[a] + 1U) & 0xFFU; fN = fZ = res; fV = (unsigned int)(res == 0x80U) << 7; reg[a] = (u8)res; SEQ(1);
++OP_JMP:	next = (u16)b; NEXT(3);
++
++	// An address below the memory is a register or a port: exec() does it
++	#define LD_AT(adr)  x = (adr); if (x < SRAMBASE) goto leave; res = RAM(x)
++OP_LD_MX:	LD_AT((PAIR(26U) - 1U) & 0xFFFFU); SETPAIR(26U, x); reg[a] = (u8)res; SEQ(2);
++OP_LD_MY:	LD_AT((PAIR(28U) - 1U) & 0xFFFFU); SETPAIR(28U, x); reg[a] = (u8)res; SEQ(2);
++OP_LD_MZ:	LD_AT((PAIR(30U) - 1U) & 0xFFFFU); SETPAIR(30U, x); reg[a] = (u8)res; SEQ(2);
++OP_LD_X:	LD_AT(PAIR(26U)); reg[a] = (u8)res; SEQ(2);
++OP_LD_XP:	LD_AT(PAIR(26U)); if ((a >> 1) == 13U) goto leave; reg[a] = (u8)res; SETPAIR(26U, x + 1U); SEQ(2);
++OP_LD_YP:	LD_AT(PAIR(28U)); if ((a >> 1) == 14U) goto leave; reg[a] = (u8)res; SETPAIR(28U, x + 1U); SEQ(2);
++OP_LD_ZP:	LD_AT(PAIR(30U)); if ((a >> 1) == 15U) goto leave; reg[a] = (u8)res; SETPAIR(30U, x + 1U); SEQ(2);
++OP_LD_YQ:	LD_AT((PAIR(28U) + (unsigned int)b) & 0xFFFFU); reg[a] = (u8)res; SEQ(2);
++OP_LD_ZQ:	LD_AT((PAIR(30U) + (unsigned int)b) & 0xFFFFU); reg[a] = (u8)res; SEQ(2);
++OP_LDI:	reg[a] = (u8)b; SEQ(1);
++OP_LDS:	reg[a] = ram[b]; next = (next + 2U) & 0xFFFFU; NEXT(2);
++OP_LPM0:	reg[0] = read_progmem(PAIR(30U)); SEQ(3);
++OP_LPM:	reg[a] = read_progmem(PAIR(30U)); SEQ(3);
++OP_LPMP:	x = PAIR(30U); if (a >= 30U) goto leave; reg[a] = read_progmem(x); SETPAIR(30U, x + 1U); SEQ(3);
++OP_LSR:	x = reg[a]; res = x >> 1; fC = x & 1U; fN = fZ = res; fV = x << 7; reg[a] = (u8)res; SEQ(1);
++OP_MOV:	reg[a] = reg[b]; SEQ(1);
++OP_MOVW:	x = PAIR(b); SETPAIR(a, x); SEQ(1);
++OP_MUL:	res = (unsigned int)reg[a] * reg[b]; FLAGS_MUL; SETPAIR(0U, res); SEQ(2);
++OP_MULS:	res = (unsigned int)((s8)reg[a] * (s8)reg[b]); FLAGS_MUL; SETPAIR(0U, res); SEQ(2);
++OP_MULSU:	res = (unsigned int)((s8)reg[a] * reg[b]); FLAGS_MUL; SETPAIR(0U, res); SEQ(2);
++OP_NEG:	x = 0U; y = reg[a]; res = x - y; FLAGS_SUB; fZ = res; reg[a] = (u8)res; SEQ(1);
++OP_NOP:	SEQ(1);
++OP_OR:	res = reg[a] | reg[b]; FLAGS_LOGIC; reg[a] = (u8)res; SEQ(1);
++OP_ORI:	res = reg[a] | (unsigned int)b; FLAGS_LOGIC; reg[a] = (u8)res; SEQ(1);
++OP_OUT:	io[a] = reg[b]; SEQ(1);
++OP_OUTC:
++	x = end - (unsigned int)left - 3U; // the cycle this instruction is
++	fill_pixels(scanline_buf, painted, x, pixel_raw);
++	painted = x;
++	pixel_raw = reg[b] & DDRC;
++	SEQ(1);
++OP_POP:	tmp = (SP + 1U) & 0xFFFFU; reg[a] = RAM(tmp); SETSP; SEQ(2);
++OP_PUSH:	tmp = SP; PUSHB(reg[a]); SETSP; SEQ(2);
++OP_RCALL:	x = (next + 1U) & 0xFFFFU; tmp = SP; PUSHB(x); PUSHB(x >> 8); SETSP; next = (x + (unsigned int)b) & 0xFFFFU; NEXT(3);
++OP_RET:	tmp = (SP + 1U) & 0xFFFFU; next = RAM(tmp) << 8; tmp = (tmp + 1U) & 0xFFFFU; next |= RAM(tmp); SETSP; NEXT(4);
++OP_RJMP:	next = (next + 1U + (unsigned int)b) & 0xFFFFU; NEXT(2);
++OP_ROR:	x = reg[a]; res = (x >> 1) | (fC << 7); fC = x & 1U; fN = fZ = res; fV = res ^ (x << 7); reg[a] = (u8)res; SEQ(1);
++OP_SBC:	x = reg[a]; y = reg[b]; res = x - y - fC; FLAGS_SUB; fZ |= res; reg[a] = (u8)res; SEQ(1);
++OP_SBCI:	x = reg[a]; y = (unsigned int)b; res = x - y - fC; FLAGS_SUB; fZ |= res; reg[a] = (u8)res; SEQ(1);
++OP_SBIC:	SKIP(((io[a] >> (b & 7)) & 1U) == 0U);
++OP_SBIS:	SKIP(((io[a] >> (b & 7)) & 1U) != 0U);
++OP_SBIW:	x = PAIR(a); res = x - (unsigned int)b; fC = res >> 31; res &= 0xFFFFU;
++	fV = (x & ~res) >> 8; fN = res >> 8; fZ = res; SETPAIR(a, res); SEQ(2);
++OP_SBRC:	SKIP(((reg[a] >> (b & 7)) & 1U) == 0U);
++OP_SBRS:	SKIP(((reg[a] >> (b & 7)) & 1U) != 0U);
++
++	#define ST_AT(adr)  x = (adr); if (x < SRAMBASE) goto leave
++OP_ST_MX:	ST_AT((PAIR(26U) - 1U) & 0xFFFFU); SETPAIR(26U, x); RAM(x) = reg[a]; SEQ(2);
++OP_ST_MY:	ST_AT((PAIR(28U) - 1U) & 0xFFFFU); SETPAIR(28U, x); RAM(x) = reg[a]; SEQ(2);
++OP_ST_MZ:	ST_AT((PAIR(30U) - 1U) & 0xFFFFU); SETPAIR(30U, x); RAM(x) = reg[a]; SEQ(2);
++OP_ST_X:	ST_AT(PAIR(26U)); RAM(x) = reg[a]; SEQ(2);
++OP_ST_XP:	ST_AT(PAIR(26U)); RAM(x) = reg[a]; SETPAIR(26U, x + 1U); SEQ(2);
++OP_ST_YP:	ST_AT(PAIR(28U)); RAM(x) = reg[a]; SETPAIR(28U, x + 1U); SEQ(2);
++OP_ST_ZP:	ST_AT(PAIR(30U)); RAM(x) = reg[a]; SETPAIR(30U, x + 1U); SEQ(2);
++OP_ST_YQ:	ST_AT((PAIR(28U) + (unsigned int)b) & 0xFFFFU); RAM(x) = reg[a]; SEQ(2);
++OP_ST_ZQ:	ST_AT((PAIR(30U) + (unsigned int)b) & 0xFFFFU); RAM(x) = reg[a]; SEQ(2);
++OP_STS:	ram[b] = reg[a]; next = (next + 2U) & 0xFFFFU; NEXT(2);
++OP_SUB:	x = reg[a]; y = reg[b]; res = x - y; FLAGS_SUB; fZ = res; reg[a] = (u8)res; SEQ(1);
++OP_SUBI:	x = reg[a]; y = (unsigned int)b; res = x - y; FLAGS_SUB; fZ = res; reg[a] = (u8)res; SEQ(1);
++OP_SWAP:	x = reg[a]; reg[a] = (u8)((x >> 4) | (x << 4)); SEQ(1);
++
++OP_SLOW:
++leave:
++	pc = (u16)next;
++	timer1_next = (unsigned int)(left + 4);
++	if (cycleCounter != end - timer1_next)
++	{
++		// (else the cycles of an interrupt just taken still count)
++		cycleCounter = end - timer1_next;
++		cycle_ctr_ins = cycleCounter;
++	}
++	fill_pixels(scanline_buf, painted, cycleCounter + 1U, pixel_raw);
++	SREG = (u8)(fIT | fC | ((unsigned int)(fZ == 0U) << SREG_Z) |
++	            ((fN & 0x80U) >> (7 - SREG_N)) | ((fV & 0x80U) >> (7 - SREG_V)) |
++	            (((fN ^ fV) & 0x80U) >> (7 - SREG_S)) | ((fH & 0x10U) << (SREG_H - 4)));
++
++	#undef FETCH
++	#undef NEXT
++	#undef SEQ
++	#undef PAIR
++	#undef SETPAIR
++	#undef RAM
++	#undef PUSHB
++	#undef SETSP
++	#undef FLAGS_ADD
++	#undef FLAGS_SUB
++	#undef FLAGS_LOGIC
++	#undef FLAGS_MUL
++	#undef SKIP
++	#undef BRANCH
++	#undef LD_AT
++	#undef ST_AT
++}
++#endif
++
+ u16 avr8::decodeArg(u16 flash, u16 argMask, u8 argNeg){
+ 
+ 	u16 argMaskShift = 0x0001;
+@@ -1865,6 +2241,9 @@ void avr8::decodeFlash(u16 address){
+ 	
+ 	if (address < (progSize/2)) {
+ 		instructionDecode(address);
++		// (one that skips the next instruction knows its size)
++		if (address > 0) fastDecode(address - 1);
++		fastDecode(address);
+ 	}
+ }
+ 
+diff --git a/avr8.h b/avr8.h
+index 125cda0..bd3c95e 100644
+--- a/avr8.h
++++ b/avr8.h
+@@ -261,12 +261,16 @@ struct avr8
+ 		memset(eeprom, 0, sizeof(eeprom));
+ 		memset(progmem, 0, sizeof(progmem));
+ 		memset(progmemDecoded, 0, sizeof(progmemDecoded));
++		memset(fastDecoded, 0, sizeof(fastDecoded));
+ 		memset(romName,0,sizeof(romName));
+ 	}
+ 
+ 	/*Core*/
+ 	u16 progmem[progSize/2];
+ 	instructionDecode_t progmemDecoded[progSize/2];
++	// The same for run(), see there. As long as a program counter can count,
++	// so what is behind the flash needs no test.
++	instructionDecode_t fastDecoded[65536];
+ 	u16 pc,currentPc;
+ private:
+ 	unsigned int cycleCounter;
+@@ -295,6 +299,7 @@ public:
+ 	char romName[256];
+ 	u16 decodeArg(u16 flash, u16 argMask, u8 argNeg);
+ 	void instructionDecode(u16 address);
++	void fastDecode(u16 address);
+ 	void decodeFlash(void);
+ 	void decodeFlash(u16 address);
+ 
+@@ -536,6 +541,8 @@ public:
+ 	void draw_memorymap();
+ 	void trigger_interrupt(unsigned int location);
+ 	unsigned int exec();
++	void run(bool vsync);
++	void run_fast();
+     void spi_calculateClock();    
+ 	void update_hardware();
+ 	void update_hardware_fast();
+diff --git a/uzem_libretro.cpp b/uzem_libretro.cpp
+index 0cc893d..903ceec 100644
+--- a/uzem_libretro.cpp
++++ b/uzem_libretro.cpp
+@@ -323,10 +323,8 @@ void retro_run(void)
+ 	}
+    
+     
+-	while (uzebox.scanline_count == -999)
+-		uzebox.exec();
+-	while (uzebox.scanline_count != -999)
+-		uzebox.exec();
++	uzebox.run(true);
++	uzebox.run(false);
+   
+    /*
+    done_rendering = false;
