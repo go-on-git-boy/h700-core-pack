@@ -1,6 +1,8 @@
 # H700 core pack
 
-**Total: 26 cores** (22 tested on an RG35XX SP, 4 on a PC only)
+**Total: 26 cores** (23 tested on an RG35XX SP, 3 on a PC only)
+
+**Benchmarks run on the RG35XX SP: 63 of 295 (21 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/emulator-benchmark-roms/blob/main/RG35XXSP.md)).
 
 **[ZIP builder](https://go-on-git-boy.github.io/h700-core-pack/)**: pick the cores and benchmark ROMs you want and get them in one ZIP.
 
@@ -43,6 +45,7 @@ Each core is here once, in its newest version. The Game Boy Advance has two diff
 | **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | 94 % speed in version 2 of our benchmark, the usual core 65 %. Uses up to four processor cores. Saved states repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-2.zip) |
 | **PICO-8**<br>[FAKE-08](cores/pico8-fake08/README.md) | 99 % speed in version 2 of our benchmark, the usual core 76 %. Saved states bring the game back, which they never do in the usual core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pico8-fake08-2.zip) |
 | **Neo Geo CD**<br>[NeoCD](cores/neo-geo-cd-neocd/README.md) | Full speed with at most 27 % of one processor core. By calculation the usual core is fast enough too, so this one leaves more room, most of all for games that change sprites on every line. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-neo-geo-cd-neocd-1.zip) |
+| **Super Nintendo**<br>[Snes9x](cores/snes-snes9x/README.md) | Full speed with at most 64 % of one processor core, the usual core 70 %. So this one only leaves more room, and only for games with the Super FX chip. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-snes-snes9x-1.zip) |
 
 ### Tested on a PC only
 
@@ -51,7 +54,6 @@ These cores are new here and haven't run on the RG35XX SP yet.
 | System and core | Result | Get it |
 |---|---|---|
 | **TIC-80**<br>[TIC-80](cores/tic80-tic80/README.md) | Needs 46 to 56 % of a processor core in our benchmark instead of 73 to 116 %, by calculation. So the usual core should be too slow for two of the four scenes, and this one fast enough for all. The gain is for games in Lua, Moonscript and Fennel | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-tic80-tic80-1.zip) |
-| **Super Nintendo**<br>[Snes9x](cores/snes-snes9x/README.md) | For games with the Super FX chip: needs 26 to 58 % of a processor core in our benchmark instead of 26 to 74 %, by calculation. The usual core already runs it at about full speed on the RG35XX SP, so this one only leaves more room. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-snes-snes9x-1.zip) |
 | **Game Boy Advance**<br>[gpSP](cores/gba-gpsp/README.md) | gpSP's own translator to ARM code switched on, the source is unchanged. Needs 5 to 12 % of a processor core in our benchmark, by calculation, libretro's own arm64 build without the translator 29 to 35 %. Both are fast enough, so this one only leaves more room. **A gpSP that comes with a firmware can already have the translator**, as on our RG35XX SP. Then this one brings nothing new | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-gpsp-1.zip) |
 | **Game Boy Advance**, also Game Boy and Game Boy Color<br>[mGBA](cores/gba-mgba/README.md) | The more exact of the two emulators, gpSP is the lighter one. Needs 24 to 40 % of a processor core in our benchmark instead of 30 to 54 %, by calculation. The usual core is fast enough too, so this one only leaves more room | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-mgba-1.zip) |
 
@@ -76,14 +78,14 @@ of every scene.
 | Apple II, AppleWin | version 2 | not measured | **98 %** speed | at most 48 % |
 | BBC Micro, b2 | version 1 | not measured | **100 %** speed | 51 to 56 % |
 | BBC Micro, b2 | version 2 | not measured | **100 %** speed | at most 56 % |
-| Dreamcast, Flycast | version 2 | not measured | score **989** of 1000, 29.2 to 30 of 30 pictures a second | not measured |
+| Dreamcast, Flycast | version 2 | score 738, 19.8 to 25.2 of 30 pictures a second | score **989** of 1000, 29.2 to 30 of 30 pictures a second | up to 88 % |
 | PlayStation Portable, PPSSPP (version before) | version 2 | score 995 in the easier version 1 | score **851**, 34.5 to 59.1 of 60 pictures a second | 79 to 89 % |
 | 3DO, Opera | version 1 | not measured | **99 %** speed | up to 51 % |
 | Atari Jaguar, Virtual Jaguar | version 2 | not measured | **99 %** speed | up to 89 % |
 | Quake, TyrQuake | version 1 | not measured | **about 98 %** speed | up to 99 % |
 | Doom, PrBoom | version 2 | 65 % speed (the usual core, an older version) | **94 %** speed | up to 89 % |
 | PICO-8, FAKE-08 | version 2 | 76 % speed (the usual core, an older version) | **99 %** speed | up to 46 % |
-| Nintendo 64, Mupen64Plus-Next | version 3 | not measured | score **994**, 99 to 100 % speed | up to 81 % |
+| Nintendo 64, Mupen64Plus-Next | version 3 | score 442, 39 to 50 % speed (as the handheld had it before) | score **994**, 99 to 100 % speed | up to 81 % |
 | PlayStation Portable, PPSSPP | version 2 | score 995 in the easier version 1 | score **983**, 98 to 99 % speed | up to 98 % |
 | Quake II, vitaQuakeII | version 1 | not measured | **about 95 %** speed | up to 83 % |
 | NEC PC-FX, Beetle PC-FX | version 2 | not measured | **98 %** speed | up to 89 % |
@@ -93,6 +95,7 @@ of every scene.
 | Commodore 128, VICE x128 | version 2 | not measured | **99 %** speed | up to 53 % |
 | Uzebox, Uzem | version 1 | not measured | **98 %** speed | up to 47 % |
 | Neo Geo CD, NeoCD | version 2 | not measured | **full** speed | up to 27 % |
+| Super Nintendo, Snes9x | version 2 | 98 % speed, up to 70 % load (the usual core) | **full** speed | up to 64 % |
 | MicroW8, uw8 | version 1 | not measured | **99 %** speed | up to 33 % |
 | MicroW8, uw8 | version 2 | not measured | **99 %** speed | up to 74 % |
 | Dingoo A320, DingooEmu | version 2 | not measured | **99 %** speed | up to 30 % |

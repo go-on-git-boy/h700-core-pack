@@ -220,7 +220,19 @@
       "downloads/h700-neo-geo-cd-neocd-1.zip"
      ],
      "noSale": true,
-     "size": 699597
+     "size": 699617
+    },
+    {
+     "id": "downloads/h700-snes-snes9x-1.zip",
+     "kind": "core",
+     "name": "Super Nintendo",
+     "detail": "Snes9x",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/snes-snes9x",
+     "paths": [
+      "downloads/h700-snes-snes9x-1.zip"
+     ],
+     "noSale": true,
+     "size": 1222703
     }
    ]
   },
@@ -239,18 +251,6 @@
      ],
      "noSale": false,
      "size": 2323627
-    },
-    {
-     "id": "downloads/h700-snes-snes9x-1.zip",
-     "kind": "core",
-     "name": "Super Nintendo",
-     "detail": "Snes9x",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/snes-snes9x",
-     "paths": [
-      "downloads/h700-snes-snes9x-1.zip"
-     ],
-     "noSale": true,
-     "size": 1222703
     },
     {
      "id": "downloads/h700-gba-gpsp-1.zip",
@@ -482,7 +482,7 @@
      "id": "consoles/channelf/Channel F Benchmark.chf",
      "kind": "game",
      "name": "Channel F",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/channelf",
      "paths": [
       "consoles/channelf/Channel F Benchmark.chf",
@@ -502,7 +502,7 @@
       "consoles/colecovision/README.md"
      ],
      "noSale": false,
-     "size": 36858
+     "size": 37098
     },
     {
      "id": "consoles/creativision/CreatiVision Benchmark.rom",
@@ -517,7 +517,7 @@
       "consoles/creativision/jollycv-unknown-creativision-games.patch"
      ],
      "noSale": false,
-     "size": 26285
+     "size": 26424
     },
     {
      "id": "consoles/dreamcast/Dreamcast Benchmark.zip",
@@ -615,7 +615,7 @@
      "id": "consoles/intellivision/Intellivision Benchmark.int",
      "kind": "game",
      "name": "Intellivision",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/intellivision",
      "paths": [
       "consoles/intellivision/Intellivision Benchmark.int",
@@ -706,7 +706,7 @@
      "id": "consoles/neo-geo/Neo Geo Benchmark.zip",
      "kind": "game",
      "name": "Neo Geo AES",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/neo-geo",
      "paths": [
       "consoles/neo-geo/Neo Geo Benchmark.zip",
@@ -726,7 +726,7 @@
       "consoles/neo-geo-cd/README.md"
      ],
      "noSale": false,
-     "size": 74048
+     "size": 74290
     },
     {
      "id": "consoles/nes/NES Benchmark.nes",
@@ -745,14 +745,14 @@
      "id": "consoles/n64/N64 Benchmark.z64",
      "kind": "game",
      "name": "Nintendo 64",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 3)",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64",
      "paths": [
       "consoles/n64/N64 Benchmark.z64",
       "consoles/n64/README.md"
      ],
      "noSale": false,
-     "size": 1053384
+     "size": 1053860
     },
     {
      "id": "consoles/switch/Switch Benchmark.zip",
@@ -785,7 +785,7 @@
      "id": "consoles/odyssey2/Odyssey 2 Benchmark.bin",
      "kind": "game",
      "name": "Odyssey 2 / Videopac",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/odyssey2",
      "paths": [
       "consoles/odyssey2/Odyssey 2 Benchmark.bin",
@@ -1139,7 +1139,7 @@
      "id": "consoles/vectrex/Vectrex Benchmark.vec",
      "kind": "game",
      "name": "Vectrex",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/vectrex",
      "paths": [
       "consoles/vectrex/Vectrex Benchmark.vec",
@@ -1695,7 +1695,7 @@
       "handhelds/nds/README.md"
      ],
      "noSale": false,
-     "size": 51851
+     "size": 82668
     },
     {
      "id": "handhelds/nintendo-dsi/DSi Benchmark.zip",
@@ -1878,14 +1878,14 @@
      "id": "handhelds/psp/PSP Benchmark.iso",
      "kind": "game",
      "name": "PSP",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp",
      "paths": [
       "handhelds/psp/PSP Benchmark.iso",
       "handhelds/psp/README.md"
      ],
      "noSale": false,
-     "size": 164869
+     "size": 185482
     },
     {
      "id": "handhelds/sharp-pc1500/pc1500.zip",
@@ -2922,7 +2922,7 @@
       "computers/msx/README.md"
      ],
      "noSale": false,
-     "size": 36632
+     "size": 36730
     },
     {
      "id": "computers/turbor/MSX turbo R Benchmark.rom",

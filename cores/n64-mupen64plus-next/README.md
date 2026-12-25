@@ -76,7 +76,7 @@ The first version was compared with the original core. Versions 1 and 2 of the b
 
 - The console itself makes 30 pictures a second in these scenes.
 - **Part of the speed comes from our own changed player,** which leaves a picture out when the graphics chip is late. The player isn't in this pack. How fast the core is in RetroArch wasn't measured.
-- The original core wasn't measured with version 3.
+- With version 3, the core that the handheld had before our work scored **442**, also in our own player: WORLD 46 %, CROWD 50 %, EFFECTS 42 % and SPLIT 39 % speed.
 - The runs on the handheld were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 The file in the download ran the whole benchmark (version 3) on a computer, as ARM code in a simulated processor (qemu), and had the right check number `EA819064` in its memory. The drawing was left out in that run.

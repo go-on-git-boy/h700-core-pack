@@ -19,6 +19,8 @@ run. The check number was right (`AD7C3860`).
 | TEAM | 99 % | 29.7 (28) |
 | SUPER | 99 % | 29.5 (28) |
 
+- In a later run on battery it scored 982, and took up to 88 % of one processor core.
+- **The original Flycast scored 738 there,** in our own player and with our settings: 66, 68, 84 and 78 % speed, with 19.8 to 25.2 pictures a second.
 - The sound output was running, but nobody has listened to it yet.
 
 The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
@@ -40,7 +42,7 @@ No bought game was measured with this version yet. The numbers here are from the
 | Mat Hoffman's Pro BMX | **Slowed down:** 21 to 28 pictures a second while riding, and 13 at 81 % speed in the heaviest spot |
 
 The numbers in the first table were measured on the handheld, on different days and in different scenes. The first test builds already had some of
-the changes, and the original Flycast wasn't measured. The last column is what the handheld's owner saw while playing. All of this was on our own system with the open graphics driver (Mesa Panfrost).
+the changes, and the original Flycast wasn't measured with these games. The last column is what the handheld's owner saw while playing. All of this was on our own system with the open graphics driver (Mesa Panfrost).
 
 ## Results on a computer
 

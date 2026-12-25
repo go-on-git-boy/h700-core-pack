@@ -5,13 +5,26 @@
 
 **[Download](../../downloads/h700-snes-snes9x-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [SNES Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/snes), version 2. It uses the Super FX chip, a second processor in the cartridges of games such as Star Fox or Yoshi's Island.
 
-**This core won't look faster in the benchmark.** The usual Snes9x core already runs it at about full speed on the RG35XX SP: 42.4 seconds instead of 42, with at most 72 % of one processor core. This one does the same work with less of the processor. That leaves room for a lower clock, for the battery, or for heavier Super FX games.
+### On an RG35XX SP
+
+| | Usual Snes9x core | This core |
+|---|---|---|
+| Time for the whole run (42 seconds is full speed) | 42.7 seconds | **42.2 seconds** |
+| Load of one processor core, average | 53 % | **48 %** |
+| The same, highest | 70 % | **64 %** |
+
+- **You won't see it in the benchmark:** the usual core already runs at about full speed. This one does the same work with less of the processor. That leaves room for a lower clock, for the battery, or for heavier Super FX games.
+- The gain is smaller than calculated. The check number was right in both runs (`DB2A72D6`).
+- Saved states weren't tried there, and nobody has listened to the sound yet.
+- These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+### On a computer
 
 By calculation, load as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
 
@@ -23,12 +36,15 @@ By calculation, load as a share of one processor core at 1512 MHz. **These numbe
 | BATTLE | 26 % | **26 %** | 62 % | **44 %** |
 
 - **Games without the Super FX chip gain almost nothing,** about 2 % of a processor core.
-- **It hasn't run on the handheld yet.**
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,300 pictures and the sound were exactly the same as from the original core, with the right check number `DB2A72D6`.
 - Version 3 of the benchmark, which is heavier and newer than these numbers, showed its right check number `EF4803C0` in this core too, on a computer.
 - Saved states work in a fresh start, also those of the original core. Pictures and sound after that were the same as without a stop.
 - 660,000 random programs for the Super FX chip gave the same results in the old and the new loop.
 - No bought game was tried.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
