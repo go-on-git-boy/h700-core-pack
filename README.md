@@ -2,6 +2,8 @@
 
 **Total: 25 cores** (16 tested on an RG35XX SP, 9 on a PC only)
 
+**[ZIP builder](https://go-on-git-boy.github.io/h700-core-pack/)**: pick the cores and benchmark ROMs you want and get them in one ZIP.
+
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus one patch, with a script that builds it. Only gpSP needs no patch.
 
