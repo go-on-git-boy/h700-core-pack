@@ -1,0 +1,588 @@
+diff -ruN a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
+--- a/src/core/CMakeLists.txt
++++ b/src/core/CMakeLists.txt
+@@ -10,6 +10,7 @@
+     cpu_class5.cpp
+     cpu_class6.cpp
+     cpu_dispatch.cpp
++    cpu_fast.cpp
+     cpu_disasm.cpp
+ )
+ 
+diff -ruN a/src/core/cpu.hpp b/src/core/cpu.hpp
+--- a/src/core/cpu.hpp
++++ b/src/core/cpu.hpp
+@@ -142,6 +142,10 @@
+     // Returns number of cycles consumed.
+     int step();
+ 
++    // Execute instructions, adding their cycles to `total`, until it reaches
++    // `stop` or the CPU halts or faults: the same as total += step() that often.
++    void run(uint64_t& total, uint64_t stop);
++
+     // Disassemble one instruction at addr into a human-readable string.
+     // Does NOT consume state or cycles.
+     std::string disasm(uint32_t addr) const;
+@@ -201,6 +205,9 @@
+     static void build_table(std::array<Handler, DISPATCH_SIZE>& t);
+     static const bool dispatch_init_;
+ 
++    // The common instructions, many at a time (cpu_fast.cpp)
++    uint32_t run_fast(int32_t budget);
++
+     // ---- Trap internals ----
+     void do_trap(int no, int level);
+ 
+diff -ruN a/src/core/cpu_fast.cpp b/src/core/cpu_fast.cpp
+--- a/src/core/cpu_fast.cpp
++++ b/src/core/cpu_fast.cpp
+@@ -0,0 +1,507 @@
++// ============================================================================
++// Cpu::run — many instructions at a time
++//
++// run_fast() executes instructions in one loop that keeps the program counter,
++// the stack pointer, the flags and the cycle budget in local variables and
++// reads code and data straight from memory.  It knows the instructions that
++// programs are made of, as long as they use SRAM, internal RAM or (reading)
++// flash.  Before anything else — I/O registers, traps, halts, misaligned or
++// unmapped addresses, instructions the manual forbids in their place — it
++// stores the state as if that instruction had not started and returns, and
++// step() executes it.  State and cycle counts are the same as with step() alone.
++// ============================================================================
++#include "cpu_impl.hpp"
++#include "bus.hpp"
++#include <cstring>
++
++#if defined(__GNUC__) && PIECE_MINIMAL && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++
++namespace {
++
++#if PIECE_FAST_WIDE                     // for sanitizers, which make the function large
++using Dist = int32_t;
++#else
++using Dist = int16_t;
++#endif
++
++// N, Z, C and V are only worked out when something asks for them:
++//   N = bit 63 of nz, Z = (low half of nz is 0)
++//   C = fa < fb (unsigned), V = signed overflow of fa - fb
++// A subtraction a - b sets fa = a, fb = b.  An addition a + b sets fa = ~b,
++// fb = a: then fa - fb = ~(a + b), whose borrow and overflow are the carry and
++// overflow of the addition.
++inline uint32_t flag_v(uint32_t fa, uint32_t fb) { return ((fa ^ fb) & (fa ^ (fa - fb))) >> 31; }
++
++// fa and fb for a given C (bit 0) and V (bit 1)
++constexpr uint32_t kFa[4] = { 0, 0, 0x80000000u, 0x7FFFFFFFu };
++constexpr uint32_t kFb[4] = { 0, 1, 1,           0x80000000u };
++
++inline uint32_t rd16(const uint8_t* p) { uint16_t v; std::memcpy(&v, p, 2); return v; }
++inline uint32_t rd32(const uint8_t* p) { uint32_t v; std::memcpy(&v, p, 4); return v; }
++inline void wr16(uint8_t* p, uint32_t v) { uint16_t w = uint16_t(v); std::memcpy(p, &w, 2); }
++inline void wr32(uint8_t* p, uint32_t v) { std::memcpy(p, &v, 4); }
++
++} // namespace
++
++// Executes instructions while fewer than `budget` cycles have passed.
++// Returns the cycles used; 0 if the next instruction is one for step().
++__attribute__((noinline)) uint32_t Cpu::run_fast(int32_t budget)
++{
++    static Dist     tab[2][1024];       // distance of each handler from the first; [1]: after ext
++    static uint8_t  slot_ok[1024];      // may run in a delay slot here
++    static bool     ready = false, fast_ok = false;
++
++    if (!ready) {
++#define SET(i, l) tab[0][i] = Dist((const char*)&&l - (const char*)&&op_slow)
++#define SETE(i, l) tab[1][i] = Dist((const char*)&&l - (const char*)&&op_slow)
++        for (int i = 0; i < 1024; i++) {
++            const int insn = i << 6, c = insn >> 13, a = (insn >> 10) & 7, b = (insn >> 8) & 3;
++            SET(i, op_slow); SETE(i, op_slow_e);
++            slot_ok[i] = 0;
++            if (c == 0) {
++                const int o = (insn >> 9) & 15, o2 = (insn >> 6) & 3, d = (insn >> 8) & 1;
++                static const void* const jr[2][12] = {
++                    { &&op_jrgt,   &&op_jrge,   &&op_jrlt,   &&op_jrle,   &&op_jrugt,   &&op_jruge,   &&op_jrult,   &&op_jrule,   &&op_jreq,   &&op_jrne,   &&op_call,   &&op_jp },
++                    { &&op_jrgt_e, &&op_jrge_e, &&op_jrlt_e, &&op_jrle_e, &&op_jrugt_e, &&op_jruge_e, &&op_jrult_e, &&op_jrule_e, &&op_jreq_e, &&op_jrne_e, &&op_call_e, &&op_jp_e } };
++                if (o >= 4) for (int e = 0; e < 2; e++) tab[e][i] = Dist((const char*)jr[e][o - 4] - (const char*)&&op_slow);
++                else if (o == 0 && o2 == 0) { SET(i, op_nop); slot_ok[i] = 1; }
++                else if (o == 1 && o2 == 0) SET(i, op_pushn);
++                else if (o == 1 && o2 == 1) SET(i, op_popn);
++                else if (o == 3 && o2 == 0) SET(i, op_call_rb);
++                else if (o == 3 && o2 == 1) SET(i, op_ret);
++                else if (o == 3 && o2 == 2 && !d) SET(i, op_jp_rb);
++            } else if (c == 1 && b == 0) {
++                static const void* const m[2][8] = {
++                    { &&op_ldb, &&op_ldub, &&op_ldh, &&op_lduh, &&op_ldw, &&op_stb, &&op_sth, &&op_stw },
++                    { &&op_ldb_e, &&op_ldub_e, &&op_ldh_e, &&op_lduh_e, &&op_ldw_e, &&op_stb_e, &&op_sth_e, &&op_stw_e } };
++                for (int e = 0; e < 2; e++) tab[e][i] = Dist((const char*)m[e][a] - (const char*)&&op_slow);
++            } else if (c == 1 && b == 1) {
++                static const void* const m[8] = { &&op_ldb_i, &&op_ldub_i, &&op_ldh_i, &&op_lduh_i, &&op_ldw_i, &&op_stb_i, &&op_sth_i, &&op_stw_i };
++                tab[0][i] = Dist((const char*)m[a] - (const char*)&&op_slow);
++            } else if (c == 1 && b == 2) {
++                static const void* const m[8] = { &&op_add, &&op_sub, &&op_cmp, &&op_mov, &&op_and, &&op_or, &&op_xor, &&op_not };
++                static const void* const n[8] = { &&op_add_e, &&op_sub_e, &&op_cmp_e, &&op_slow_e, &&op_and_e, &&op_or_e, &&op_xor_e, &&op_slow_e };
++                tab[0][i] = Dist((const char*)m[a] - (const char*)&&op_slow);
++                tab[1][i] = Dist((const char*)n[a] - (const char*)&&op_slow);
++                slot_ok[i] = 1;
++            } else if (c == 2) {
++                static const void* const m[2][8] = {
++                    { &&op_ldb_sp, &&op_ldub_sp, &&op_ldh_sp, &&op_lduh_sp, &&op_ldw_sp, &&op_stb_sp, &&op_sth_sp, &&op_stw_sp },
++                    { &&op_ldb_sp_e, &&op_ldub_sp_e, &&op_ldh_sp_e, &&op_lduh_sp_e, &&op_ldw_sp_e, &&op_stb_sp_e, &&op_sth_sp_e, &&op_stw_sp_e } };
++                for (int e = 0; e < 2; e++) tab[e][i] = Dist((const char*)m[e][a] - (const char*)&&op_slow);
++            } else if (c == 3) {
++                static const void* const m[2][8] = {
++                    { &&op_addi, &&op_subi, &&op_cmpi, &&op_movi, &&op_andi, &&op_ori, &&op_xori, &&op_noti },
++                    { &&op_addi_e, &&op_subi_e, &&op_cmpi_e, &&op_movi_e, &&op_andi_e, &&op_ori_e, &&op_xori_e, &&op_noti_e } };
++                for (int e = 0; e < 2; e++) tab[e][i] = Dist((const char*)m[e][a] - (const char*)&&op_slow);
++                slot_ok[i] = 1;
++            } else if (c == 4 && a < 2) {
++                if (a) SET(i, op_subsp); else SET(i, op_addsp);
++            } else if (c == 4) {
++                static const void* const m[2][6] = {
++                    { &&op_srli, &&op_slli, &&op_srai, &&op_slli, &&op_rri, &&op_rli },
++                    { &&op_srl, &&op_sll, &&op_sra, &&op_sll, &&op_rr, &&op_rl } };
++                if (b < 2) { tab[0][i] = Dist((const char*)m[b][a - 2] - (const char*)&&op_slow); slot_ok[i] = 1; }
++                else if (b == 2 && a == 4) { SET(i, op_swap); slot_ok[i] = 1; }
++                else if (b == 3 && a == 4) SET(i, op_div1);
++            } else if (c == 5) {
++                static const void* const x[4] = { &&op_extb, &&op_extub, &&op_exth, &&op_extuh };
++                static const void* const y[4] = { &&op_mlth, &&op_mltuh, &&op_mltw, &&op_mltuw };
++                if (b == 0 && a == 0) SET(i, op_to_special);
++                else if (b == 0 && a == 1) SET(i, op_from_special);
++                else if (b == 0 && a == 2) SET(i, op_btst);
++                else if (b == 0 && a == 6) { SET(i, op_adc); slot_ok[i] = 1; }
++                else if (b == 0 && a == 7) { SET(i, op_sbc); slot_ok[i] = 1; }
++                else if (b == 1 && a < 4) tab[0][i] = Dist((const char*)x[a] - (const char*)&&op_slow);
++                else if (b == 2 && a < 4) { tab[0][i] = Dist((const char*)y[a] - (const char*)&&op_slow); slot_ok[i] = a < 2; }
++            } else if (c == 6) {
++                SET(i, op_ext); SETE(i, op_ext_e);
++            }
++        }
++        // The table holds 16-bit distances; if a compiler makes this function
++        // larger, or moves op_slow behind other handlers, step() does the work.
++        const void* const ends[] = { &&op_nop, &&op_jp_e, &&op_stw_sp_e, &&op_noti_e, &&op_div1, &&op_ext_e, &&op_slow_e, &&op_mltuw, &&op_stw_i, &&op_from_special };
++        fast_ok = true;
++        for (const void* l : ends) {
++            const std::ptrdiff_t d = (const char*)l - (const char*)&&op_slow;
++            if (d != Dist(d)) fast_ok = false;
++        }
++        ready = true;
++#undef SET
++#undef SETE
++    }
++    if (!fast_ok) return 0;
++    if (state.pending_ext_count || state.in_delay_slot || state.deferred_trap_valid || state.in_halt || state.fault)
++        return 0;
++
++    uint32_t* const r       = state.r;
++    uint8_t* const  sram    = bus_.sram_ptr();
++    uint8_t* const  iram    = bus_.iram_ptr();
++    const uint8_t*  flash   = bus_.flash_device()->mem_ptr();
++    const uint32_t  sram_n  = uint32_t(bus_.sram_size() < Bus::SRAM_WINDOW ? bus_.sram_size() : Bus::SRAM_WINDOW);
++    const uint32_t  flash_n = bus_.flash_device()->in_read_mode() ? uint32_t(bus_.flash_size()) : 0;
++    const uint32_t  code_flash_n = uint32_t(bus_.flash_size());
++    const int32_t   rc = bus_.ext_read_cycles(bus_.sram_wait), wc = bus_.ext_write_cycles(bus_.sram_wait);
++    const int32_t   rf = bus_.ext_read_cycles(bus_.flash_wait);
++
++    uint32_t sp = state.sp;
++    uint32_t raw = state.psr.raw;
++    int64_t  nz = int64_t(uint64_t(raw & 1) << 63) | ((raw & 2) ? 0 : 1);
++    uint32_t fa = kFa[((raw >> 3) & 1) | ((raw >> 1) & 2)], fb = kFb[((raw >> 3) & 1) | ((raw >> 1) & 2)];
++
++    // Code: p points at the next instruction.  base is where address 0 of the
++    // current region would be.  Within [lo, lo + safe) the budget runs out
++    // before the end of the region does.
++    const uint8_t* p = nullptr;
++    const uint8_t* base = nullptr;
++    uint32_t lo = 0, safe = 0;
++    int32_t  fc = 1;                    // cycles of one fetch
++
++    // q = cycles left + fc - 1, so that q - fc < 0 when none are left.  held:
++    // cycles taken away from q because the region ends early.
++    int32_t  q = budget, held = 0;
++    uint32_t insn = 0, t, ext_n = 0, e0 = 0, e1 = 0, eu = 0, es = 0, eb = 0;
++    uint32_t slot_target = 0, slot_caller = 0;
++    int32_t  slot_q = 0;
++    bool     slotted = false;
++    constexpr int32_t kForce = -0x40000000;
++
++#define PC      (uint32_t(uintptr_t(p) - uintptr_t(base)))      // of the next instruction
++#define RD      r[insn & 15]
++#define RS      r[(insn >> 4) & 15]
++#define IMM6    ((insn >> 4) & 63)
++#define SIMM6   (uint32_t(int32_t(insn << 22) >> 26))
++#define GO(e)   goto *((const char*)&&op_slow + tab[e][insn >> 6])
++#define FETCH   do { q -= fc; if (__builtin_expect(q < 0, 0)) goto event; insn = rd16(p); p += 2; } while (0)
++#define NEXT    do { FETCH; GO(0); } while (0)
++#define FETCHE  do { q -= fc; if (__builtin_expect(q < 0, 0)) goto event_e; insn = rd16(p); p += 2; } while (0)
++#define NEXTE   do { FETCHE; GO(1); } while (0)
++#define SETNZ(v) nz = int64_t(int32_t(v))
++#define JUMP    do { if (__builtin_expect(t - lo < safe && !(t & 1), 1)) { p = base + t; NEXT; } goto far_jump; } while (0)
++
++    t = state.pc;
++    goto far_jump;
++
++    // ---- leaving and changing regions --------------------------------------
++op_slow:                                                        // rewind: step() does this one
++    p -= 2; q += fc;
++    goto leave;
++op_slow_e:
++    p -= 2; q += fc;
++    goto leave_e;
++event_e:
++    q += fc;
++leave_e:
++    state.pending_ext[0] = e0;
++    if (ext_n == 2) state.pending_ext[1] = e1;
++    state.pending_ext_count = int(ext_n);
++    goto leave;
++event:
++    q += fc;
++    if (slotted) {
++        slotted = false;
++        q = slot_q;
++        t = slot_target;
++        JUMP;
++    }
++    if (held) { t = PC; goto far_jump; }
++    goto leave;
++leave_slot:                                                     // before the instruction in a delay slot
++    state.in_delay_slot = true;
++    state.delay_target  = slot_target;
++    if (slot_caller) state.delay_caller = uint8_t(slot_caller);
++leave:
++    state.pc = PC;
++out:
++    state.sp = sp;
++    state.psr.raw = (raw & ~0xFu) | (uint32_t(uint64_t(nz) >> 63)) | (uint32_t(nz) == 0 ? 2u : 0u)
++                  | (flag_v(fa, fb) << 2) | (fa < fb ? 8u : 0u);
++    {
++        const uint32_t used = uint32_t(budget - (q + held - (fc - 1)));
++        bus_.cycles += used;
++        return used;
++    }
++
++far_jump: {
++        // another region, or near the end of this one
++        const int32_t left = q + held - (fc - 1);
++        held = 0;
++        uint32_t n;
++        if (t - Bus::SRAM_BASE < sram_n)             { base = sram  - Bus::SRAM_BASE;  lo = Bus::SRAM_BASE;  n = sram_n; fc = rc; }
++        else if (t - Bus::FLASH_BASE < code_flash_n) { base = flash - Bus::FLASH_BASE; lo = Bus::FLASH_BASE; n = code_flash_n; fc = rf; }
++        else if (t < Bus::IRAM_SIZE)                 { base = iram; lo = 0; n = Bus::IRAM_SIZE; fc = 1; }
++        else n = 0;
++        if (n == 0 || (t & 1)) {
++            state.pc = t;
++            fc = 1; q = left;
++            safe = 0;
++            goto out;
++        }
++        p = base + t;
++        q = left + fc - 1;
++        // an instruction takes at least fc cycles
++        const uint32_t reach = 2u * uint32_t(left > 0 ? left : 0) / uint32_t(fc) + 4;
++        safe = n > reach ? n - reach : 0;
++        if (t - lo >= safe) {
++            // only as far as the region goes
++            const int32_t room = int32_t((lo + n - t) / 2) * fc;
++            if (room < left) { held = left - room; q -= held; }
++            safe = 0;                   // the next jump comes here again
++        }
++        NEXT;
++    }
++
++    // ---- memory -------------------------------------------------------------
++    // Data in SRAM, internal RAM and, for reading, flash; the rest is for step().
++#define LOAD(ADDR, SIZE, EXPR16, SLOW, DST) do { \
++        const uint32_t ad = (ADDR) & 0x0FFFFFFFu; const uint8_t* m; \
++        if (__builtin_expect(ad & (SIZE - 1), 0)) goto SLOW; \
++        if (__builtin_expect(ad - Bus::SRAM_BASE < sram_n, 1)) { m = sram + (ad - Bus::SRAM_BASE); q -= SIZE == 4 ? rc * 2 : rc; } \
++        else if (ad < Bus::IRAM_SIZE) m = iram + ad; \
++        else if (ad - Bus::FLASH_BASE < flash_n) { m = flash + (ad - Bus::FLASH_BASE); q -= SIZE == 4 ? rf * 2 : rf; } \
++        else goto SLOW; \
++        DST = EXPR16; } while (0)
++#define STORE(ADDR, SIZE, VAL, SLOW) do { \
++        const uint32_t ad = (ADDR) & 0x0FFFFFFFu; uint8_t* m; \
++        if (__builtin_expect(ad & (SIZE - 1), 0)) goto SLOW; \
++        if (__builtin_expect(ad - Bus::SRAM_BASE < sram_n, 1)) { m = sram + (ad - Bus::SRAM_BASE); q -= SIZE == 4 ? wc * 2 : wc; } \
++        else if (ad < Bus::IRAM_SIZE) m = iram + ad; \
++        else goto SLOW; \
++        if (SIZE == 1) *m = uint8_t(VAL); else if (SIZE == 2) wr16(m, VAL); else wr32(m, VAL); } while (0)
++
++#define V_B     uint32_t(int32_t(int8_t(*m)))
++#define V_UB    uint32_t(*m)
++#define V_H     uint32_t(int32_t(int16_t(rd16(m))))
++#define V_UH    rd16(m)
++#define V_W     rd32(m)
++#define LOADS(NAME, SIZE, EX) \
++    op_##NAME:      { uint32_t v; LOAD(RS, SIZE, EX, op_slow, v); RD = v; NEXT; } \
++    op_##NAME##_e:  { uint32_t v; LOAD(RS + eu, SIZE, EX, op_slow_e, v); RD = v; NEXT; } \
++    op_##NAME##_i:  { uint32_t v; LOAD(RS, SIZE, EX, op_slow, v); RD = v; RS += SIZE; NEXT; } \
++    op_##NAME##_sp: { uint32_t v; LOAD(sp + IMM6 * SIZE, SIZE, EX, op_slow, v); RD = v; NEXT; } \
++    op_##NAME##_sp_e: { uint32_t v; LOAD(sp + ((eu << 6) | IMM6), SIZE, EX, op_slow_e, v); RD = v; NEXT; }
++#define STORES(NAME, SIZE) \
++    op_##NAME:      STORE(RS, SIZE, RD, op_slow); NEXT; \
++    op_##NAME##_e:  STORE(RS + eu, SIZE, RD, op_slow_e); NEXT; \
++    op_##NAME##_i:  STORE(RS, SIZE, RD, op_slow); RS += SIZE; NEXT; \
++    op_##NAME##_sp: STORE(sp + IMM6 * SIZE, SIZE, RD, op_slow); NEXT; \
++    op_##NAME##_sp_e: STORE(sp + ((eu << 6) | IMM6), SIZE, RD, op_slow_e); NEXT;
++
++    LOADS(ldb, 1, V_B)
++    LOADS(ldub, 1, V_UB)
++    LOADS(ldh, 2, V_H)
++    LOADS(lduh, 2, V_UH)
++    LOADS(ldw, 4, V_W)
++    STORES(stb, 1)
++    STORES(sth, 2)
++    STORES(stw, 4)
++
++op_pushn: {
++        const uint32_t n = (insn & 15) + 1, ad = ((sp - n * 4) & 0x0FFFFFFFu) - Bus::SRAM_BASE;
++        if ((sp & 3) || ad >= sram_n || ad + n * 4 > sram_n) goto op_slow;
++        sp -= n * 4;
++        std::memcpy(sram + ad, r, n * 4);
++        q -= int32_t(n) * wc * 2;
++        NEXT;
++    }
++op_popn: {
++        const uint32_t n = (insn & 15) + 1, ad = (sp & 0x0FFFFFFFu) - Bus::SRAM_BASE;
++        if ((sp & 3) || ad >= sram_n || ad + n * 4 > sram_n) goto op_slow;
++        std::memcpy(r, sram + ad, n * 4);
++        sp += n * 4;
++        q -= int32_t(n) * rc * 2;
++        NEXT;
++    }
++op_btst: {
++        uint32_t v;
++        LOAD(RS, 1, V_UB, op_slow, v);
++        nz = (nz & INT64_MIN) | ((v >> (insn & 7)) & 1);
++        NEXT;
++    }
++
++    // ---- arithmetic ---------------------------------------------------------
++#define DO_ADD(A, B) { const uint32_t a = A, b = B, x = a + b; fa = ~b; fb = a; SETNZ(x); RD = x; NEXT; }
++#define DO_SUB(A, B) { const uint32_t a = A, b = B, x = a - b; fa = a; fb = b; SETNZ(x); RD = x; NEXT; }
++#define DO_CMP(A, B) { const uint32_t a = A, b = B; fa = a; fb = b; SETNZ(a - b); NEXT; }
++#define DO_LOG(X)    { const uint32_t x = X; SETNZ(x); RD = x; NEXT; }
++op_nop:     NEXT;
++op_add:     DO_ADD(RD, RS)
++op_sub:     DO_SUB(RD, RS)
++op_cmp:     DO_CMP(RD, RS)
++op_mov:     RD = RS; NEXT;
++op_and:     DO_LOG(RD & RS)
++op_or:      DO_LOG(RD | RS)
++op_xor:     DO_LOG(RD ^ RS)
++op_not:     DO_LOG(~RS)
++op_add_e:   DO_ADD(RS, eu)                  // three operands: rd = rs op ext
++op_sub_e:   DO_SUB(RS, eu)
++op_cmp_e:   DO_CMP(RS, eu)
++op_and_e:   DO_LOG(RS & eu)
++op_or_e:    DO_LOG(RS | eu)
++op_xor_e:   DO_LOG(RS ^ eu)
++op_addi:    DO_ADD(RD, IMM6)
++op_subi:    DO_SUB(RD, IMM6)
++op_cmpi:    DO_CMP(RD, SIMM6)
++op_movi:    RD = SIMM6; NEXT;
++op_andi:    DO_LOG(RD & SIMM6)
++op_ori:     DO_LOG(RD | SIMM6)
++op_xori:    DO_LOG(RD ^ SIMM6)
++op_noti:    DO_LOG(~SIMM6)
++#define EIMM  ((eu << 6) | IMM6)
++#define ESIMM ((es << 6) | IMM6)
++op_addi_e:  DO_ADD(RD, EIMM)
++op_subi_e:  DO_SUB(RD, EIMM)
++op_cmpi_e:  DO_CMP(RD, ESIMM)
++op_movi_e:  RD = ESIMM; NEXT;
++op_andi_e:  DO_LOG(RD & ESIMM)
++op_ori_e:   DO_LOG(RD | ESIMM)
++op_xori_e:  DO_LOG(RD ^ ESIMM)
++op_noti_e:  DO_LOG(~ESIMM)
++op_addsp:   sp += (insn & 0x3FF) * 4; NEXT;
++op_subsp:   sp -= (insn & 0x3FF) * 4; NEXT;
++
++#define SHIFT(V) ((V) & 8 ? 8u : (V) & 7u)
++#define NI  const uint32_t n = SHIFT(insn >> 4), v = RD
++#define NR  const uint32_t n = SHIFT(RS), v = RD
++op_srli:    { NI; DO_LOG(v >> n) }
++op_slli:    { NI; DO_LOG(v << n) }
++op_srai:    { NI; DO_LOG(uint32_t(int32_t(v) >> n)) }
++op_rri:     { NI; DO_LOG(std::rotr(v, int(n))) }
++op_rli:     { NI; DO_LOG(std::rotl(v, int(n))) }
++op_srl:     { NR; DO_LOG(v >> n) }
++op_sll:     { NR; DO_LOG(v << n) }
++op_sra:     { NR; DO_LOG(uint32_t(int32_t(v) >> n)) }
++op_rr:      { NR; DO_LOG(std::rotr(v, int(n))) }
++op_rl:      { NR; DO_LOG(std::rotl(v, int(n))) }
++op_swap:    RD = __builtin_bswap32(RS); NEXT;
++op_extb:    RD = uint32_t(int32_t(int8_t(RS))); NEXT;
++op_extub:   RD = RS & 0xFF; NEXT;
++op_exth:    RD = uint32_t(int32_t(int16_t(RS))); NEXT;
++op_extuh:   RD = RS & 0xFFFF; NEXT;
++op_mlth:    state.alr = uint32_t(int32_t(int16_t(RD)) * int32_t(int16_t(RS))); NEXT;
++op_mltuh:   state.alr = (RD & 0xFFFF) * (RS & 0xFFFF); NEXT;
++op_mltw:    { const int64_t x = int64_t(int32_t(RD)) * int32_t(RS); state.alr = uint32_t(x); state.ahr = uint32_t(uint64_t(x) >> 32); NEXT; }
++op_mltuw:   { const uint64_t x = uint64_t(RD) * RS; state.alr = uint32_t(x); state.ahr = uint32_t(x >> 32); NEXT; }
++op_adc: {
++        const uint32_t a = RD, b = RS; const uint64_t x = uint64_t(a) + b + (fa < fb);
++        const uint32_t y = uint32_t(x), k = uint32_t(x >> 32) | ((((~(a ^ b)) & (a ^ y)) >> 31) << 1);
++        SETNZ(y); fa = kFa[k]; fb = kFb[k]; RD = y;
++        NEXT;
++    }
++op_sbc: {
++        const uint32_t a = RD, b = RS; const uint64_t x = uint64_t(a) - b - (fa < fb);
++        const uint32_t y = uint32_t(x), k = uint32_t(x >> 63) | ((((a ^ b) & (a ^ y)) >> 31) << 1);
++        SETNZ(y); fa = kFa[k]; fb = kFb[k]; RD = y;
++        NEXT;
++    }
++op_div1: {                                                      // as h_div1
++        const uint32_t divisor = RS, ahr = (state.ahr << 1) | (state.alr >> 31);
++        uint32_t alr = state.alr << 1, x;
++        const bool ds = (raw >> 6) & 1, n = nz < 0;
++        bool bit;
++        if (ds == n) { x = ahr - divisor; bit = ds ? x > ahr : x <= ahr; }
++        else         { x = ahr + divisor; bit = ds ? x >= ahr : x < ahr; }
++        state.ahr = bit ? x : ahr;
++        state.alr = alr | bit;
++        NEXT;
++    }
++op_to_special:                                                  // not PSR: that is for step()
++    switch (insn & 3) {
++    case 0: goto op_slow;
++    case 1: sp = RS; break;
++    case 2: state.alr = RS; break;
++    default: state.ahr = RS; break;
++    }
++    NEXT;
++op_from_special:
++    switch ((insn >> 4) & 3) {
++    case 0: goto op_slow;
++    case 1: RD = sp; break;
++    case 2: RD = state.alr; break;
++    default: RD = state.ahr; break;
++    }
++    NEXT;
++
++    // ---- ext ----------------------------------------------------------------
++op_ext:
++    e0 = eu = insn & 0x1FFF;
++    es = eb = uint32_t(int32_t(insn << 19) >> 19);
++    ext_n = 1;
++    NEXTE;
++op_ext_e:
++    if (ext_n == 2) goto op_slow_e;
++    e1 = insn & 0x1FFF;
++    eu = es = (e0 << 13) | e1;
++    eb = uint32_t(int32_t((((e0 >> 3) << 13) | e1) << 9) >> 9);  // see ext_pcrel()
++    ext_n = 2;
++    NEXTE;
++
++    // ---- branches -----------------------------------------------------------
++#define SIMM8   uint32_t(int32_t(int8_t(insn)))
++#define REL     (PC - 2 + 2 * SIMM8)
++#define REL_E   (PC - 2 + 2 * ((eb << 8) | (insn & 0xFF)))
++#define LT      ((uint32_t(uint64_t(nz) >> 63)) ^ flag_v(fa, fb))
++#define BRANCH(CALLER) do { if (insn & 0x100) { slot_caller = CALLER; goto delayed; } JUMP; } while (0)
++#define JR(NAME, COND) \
++    op_##NAME:      if (COND) { t = REL; BRANCH(0); } NEXT; \
++    op_##NAME##_e:  if (COND) { t = REL_E; BRANCH(0); } NEXT;
++    JR(jrgt,  !LT && uint32_t(nz) != 0)
++    JR(jrge,  !LT)
++    JR(jrlt,  LT)
++    JR(jrle,  LT || uint32_t(nz) == 0)
++    JR(jrugt, fa >= fb && uint32_t(nz) != 0)
++    JR(jruge, fa >= fb)
++    JR(jrult, fa < fb)
++    JR(jrule, fa < fb || uint32_t(nz) == 0)
++    JR(jreq,  uint32_t(nz) == 0)
++    JR(jrne,  uint32_t(nz) != 0)
++op_jp:      t = REL; BRANCH(0);
++op_jp_e:    t = REL_E; BRANCH(0);
++op_jp_rb:   t = RD; JUMP;
++op_call:    t = REL;
++            STORE(sp - 4, 4, PC + ((insn >> 7) & 2), op_slow);
++            sp -= 4;
++            BRANCH(2);
++op_call_e:  t = REL_E;
++            STORE(sp - 4, 4, PC + ((insn >> 7) & 2), op_slow_e);
++            sp -= 4;
++            BRANCH(2);
++op_call_rb: t = RD;
++            STORE(sp - 4, 4, PC + ((insn >> 7) & 2), op_slow);
++            sp -= 4;
++            BRANCH(2);
++op_ret:     LOAD(sp, 4, V_W, op_slow, t);
++            sp += 4;
++            BRANCH(1);
++
++    // A taken branch with a delay slot: the next instruction runs with an empty
++    // budget, so that it comes back to `event`, which goes on at the target.
++delayed:
++    slot_target = t;
++    q -= fc;
++    if (q < 0) { q += fc; goto leave_slot; }
++    insn = rd16(p);
++    if (!slot_ok[insn >> 6]) { q += fc; goto leave_slot; }
++    p += 2;
++    slotted = true;
++    slot_q = q;
++    q = kForce;
++    GO(0);
++}
++
++#else
++
++uint32_t Cpu::run_fast(int32_t) { return 0; }
++
++#endif
++
++// The devices may ask for the time while step() reads or writes one of their
++// registers, so `total` is brought up to date before every step().
++void Cpu::run(uint64_t& total, uint64_t stop)
++{
++    while (total < stop && !state.in_halt && !state.fault) {
++        const uint64_t left = stop - total;
++        total += run_fast(left < 0x10000000 ? int32_t(left) : 0x10000000);
++        if (total < stop) total += uint64_t(step());
++    }
++}
+diff -ruN a/src/libretro/CMakeLists.txt b/src/libretro/CMakeLists.txt
+--- a/src/libretro/CMakeLists.txt
++++ b/src/libretro/CMakeLists.txt
+@@ -29,6 +29,7 @@
+     ${CMAKE_SOURCE_DIR}/core/cpu_class5.cpp
+     ${CMAKE_SOURCE_DIR}/core/cpu_class6.cpp
+     ${CMAKE_SOURCE_DIR}/core/cpu_dispatch.cpp
++    ${CMAKE_SOURCE_DIR}/core/cpu_fast.cpp
+     ${CMAKE_SOURCE_DIR}/core/cpu_disasm.cpp
+     ${CMAKE_SOURCE_DIR}/core/diag.cpp
+ 
+diff -ruN a/src/libretro/piece_libretro.cpp b/src/libretro/piece_libretro.cpp
+--- a/src/libretro/piece_libretro.cpp
++++ b/src/libretro/piece_libretro.cpp
+@@ -145,8 +145,14 @@
+     { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, {{nullptr, nullptr}}, nullptr },
+ };
+ 
++// No categories for now: an empty list, because some frontends (NextUI's
++// player) read the list without checking the pointer.
++const retro_core_option_v2_category kOptionCategories[] = {
++    { nullptr, nullptr, nullptr },
++};
++
+ const retro_core_options_v2 kOptionsV2 = {
+-    nullptr,        // categories — none for now
++    const_cast<retro_core_option_v2_category*>(kOptionCategories),
+     const_cast<retro_core_option_v2_definition*>(kOptionDefs),
+ };
+ 
+@@ -488,10 +494,7 @@
+ 
+     while (g_total_cycles < target && !g_cpu->state.fault) {
+         std::uint64_t stop = std::min(g_next_timer_wake, target);
+-        while (!g_cpu->state.in_halt && !g_cpu->state.fault
+-               && g_total_cycles < stop) {
+-            g_total_cycles += g_cpu->step();
+-        }
++        g_cpu->run(g_total_cycles, stop);
+         if (g_cpu->state.fault) break;
+ 
+         if (g_total_cycles >= g_next_timer_wake) do_tick();

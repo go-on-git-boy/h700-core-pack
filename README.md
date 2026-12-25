@@ -34,6 +34,7 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 |---|---|---|
 | **Uzebox**<br>[Uzem](cores/uzebox-uzem/README.md) | By calculation 34 % of a processor core instead of 148 %, which is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-uzebox-uzem-1.zip) |
 | **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | By calculation 18 to 35 % of a processor core. The original needs 86 to 108 % in two of the scenes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
+| **P/ECE**<br>[piece-emu](cores/p-ece-piece-emu/README.md) | By calculation 21 to 32 % of a processor core instead of 118 %, which is too heavy for the handheld. Starts in NextUI's own player, where the original crashes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-p-ece-piece-emu-1.zip) |
 
 ## Untested
 
@@ -73,6 +74,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Quake II, vitaQuakeII | version 1 | 93 to 201 % (the original core, FLIGHT and RACE) | 39 to 97 % (without BATTLE) |
 | Uzebox, Uzem | version 1 | 148 % | 34 % |
 | MicroW8, uw8 | version 1 | 86 to 108 % (the original core, in two scenes) | 18 to 35 % |
+| P/ECE, piece-emu | version 2 | 118 % | 21 to 32 % |
 | Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not calculated | 57 to 91 % |
 | PlayStation Portable, PPSSPP, release 2 | version 2 | not calculated | 66 to 93 % |
 | 3DO, Opera, release 2 | version 1 | 32 to 74 %, slowest pictures 32 to 170 % | 29 to 52 %, slowest pictures 30 to 102 % |
@@ -110,6 +112,7 @@ Dreamcast update 7 was measured in another way, see [its page](cores/dreamcast-f
 | Quake II, vitaQuakeII | [dcacaf5](https://github.com/libretro/vitaquake2) | GPL-2.0-or-later | not needed | no | 1.6 MB |
 | Uzebox, Uzem | [d991ee9](https://github.com/libretro/libretro-uzem) | MIT | not needed | no | 0.1 MB |
 | MicroW8, uw8 | [1a64f4b](https://github.com/libretro/uw8-libretro) | Unlicense, parts MIT and Apache-2.0 | not needed | no | 0.2 MB |
+| P/ECE, piece-emu | [7396eaf](https://github.com/autch/piece-emu) | MIT | not needed | no | 0.2 MB |
 | PlayStation Portable, PPSSPP | [facf1f4](https://github.com/hrydgard/ppsspp) | GPL-2.0-or-later, with a part under GPL-3.0-or-later (libkirk) | not needed, but PPSSPP's data files | 2 or 3 | 8.2 MB |
 
 ---

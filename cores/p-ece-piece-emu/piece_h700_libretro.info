@@ -1,0 +1,25 @@
+display_name = "P/ECE (piece-emu for H700)"
+authors = "Autch|go-on-git-boy"
+supported_extensions = "pfi"
+corename = "piece-emu"
+categories = "Emulator"
+license = "MIT"
+permissions = ""
+display_version = "h700-1"
+
+manufacturer = "Aquaplus"
+systemname = "P/ECE"
+systemid = "piece"
+
+database = ""
+supports_no_game = "false"
+savestate = "false"
+cheats = "false"
+input_descriptors = "true"
+memory_descriptors = "false"
+libretro_saves = "true"
+hw_render = "false"
+
+firmware_count = 0
+
+description = "piece-emu with changes that make it faster on handhelds with the Allwinner H700 chip."
