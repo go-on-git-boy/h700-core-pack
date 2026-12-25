@@ -9,7 +9,7 @@
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [MicroW8 Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/microw8), as a share of one processor core at 1512 MHz:
+**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [MicroW8 Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/microw8), version 1, as a share of one processor core at 1512 MHz:
 
 | Part of the run | Original, average | This core, average | Original, slowest pictures | This core, slowest pictures |
 |---|---|---|---|---|
@@ -17,8 +17,10 @@
 | from picture 1,500 on | 108 % | **23 %** | 111 % | **23 %** |
 | from picture 2,300 on | not calculated | **35 %** | not calculated | **35 %** |
 
+With version 2 of the benchmark, which is about twice as hard, this core needs 43, 61, 69 and 74 % on average (FLIGHT, RACE, CROWD, BATTLE), and 94 % for the slowest picture. That is calculated too. Version 2 also ran whole in it on a computer, with the right check number `411AF5F0`.
+
 - Above 100 % the handheld can't keep up.
-- A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,300 pictures and the sound were exactly the same as from the original core.
+- A clean build of what is here (the same file as in the download) ran version 1 of the benchmark whole on a computer, as ARM code in a simulated processor (qemu). All 3,300 pictures and the sound were exactly the same as from the original core.
 - 6,600 small random test programs ended with the same results, memory and errors as in the original. Other MicroW8 games weren't tried.
 
 ## What was changed

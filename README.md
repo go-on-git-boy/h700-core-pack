@@ -88,6 +88,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Commander X16, x16emu, release 2 | version 1 | 56 to 88 %, slowest pictures 58 to 111 % (release 1) | 52 to 65 %, slowest pictures 54 to 83 % |
 | Uzebox, Uzem | version 1 | 148 % | 34 % |
 | MicroW8, uw8 | version 1 | 86 to 108 % (the original core, in two scenes) | 18 to 35 % |
+| MicroW8, uw8 | version 2 | not calculated, too heavy | 43 to 74 %, slowest picture 94 % |
 | P/ECE, piece-emu | version 2 | 118 % | 21 to 32 % |
 | Philips CD-i, CDi 2015 | version 1 | 149 to 152 % | 52 to 54 % |
 | Dingoo A320, DingooEmu | version 1 | 58 to 88 %, slowest pictures 219 to 389 % (the original core, FLIGHT and RACE) | 11 to 15 %, slowest pictures 28 to 41 % |
