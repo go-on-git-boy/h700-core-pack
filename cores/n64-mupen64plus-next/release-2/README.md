@@ -6,12 +6,30 @@ The next version of our [Nintendo 64 core](../README.md), from the same original
 
 **[Download](../../../downloads/h700-n64-mupen64plus-next-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC. It hasn't run on the handheld yet.** Until it has, [release 1](../README.md) is the one we recommend.
+**Tested on: RG35XX SP.** This is the version we recommend now.
 
 ## Results
 
-Load of the emulator in [N64 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64), version 3, as a share of one processor core at 1512 MHz.
-**This is calculated, not measured.** The graphics chip isn't counted.
+[N64 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64) on the handheld, version 3, which is harder than the one release 1 ran: **score 830 of 1000**. The check number was right (`EA819064`).
+
+| Scene | Speed | Pictures a second (lowest) |
+|---|---|---|
+| WORLD | 88 % | 26.4 (22) |
+| CROWD | 95 % | 28.4 (26) |
+| EFFECTS | 84 % | 25.1 (24) |
+| SPLIT | **68 %** | 20.2 (17) |
+
+- The console itself makes 30 pictures a second here. **So this version of the benchmark is still too heavy,** above all SPLIT. The busiest part took 90 to 98 % of one processor core.
+- Neither release 1 nor the original core was measured with version 3 on the handheld, so don't compare this score with their 993 and 639.
+- It ran in our own changed player, which leaves a picture out when the graphics chip is late. The player isn't in this pack.
+- The sound output was running, but nobody has listened to it yet.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../../README.md).
+
+By calculation, load of the emulator in [N64 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64), version 3, as a share of one processor core at 1512 MHz.
+**These numbers are calculated, not measured,** and the graphics chip isn't counted. The measured load was clearly higher in three of the four scenes.
 
 | Scene | Release 2 |
 |---|---|

@@ -23,8 +23,7 @@ The console itself makes 30 pictures a second here. The check number was right b
 
 - **Part of that gain comes from our own changed player,** which leaves a picture out when the graphics chip is late. The player isn't in this pack. How fast the core is in RetroArch wasn't measured.
 - A saved state could be written and loaded.
-- Version 3 of the benchmark, which is harder, hasn't been run on the handheld yet.
-- A newer version, [release 2](release-2/README.md), has only been tested on a computer so far.
+- **A newer version, [release 2](release-2/README.md), is the one we recommend now.** It has also run on the handheld, with version 3 of the benchmark, which is harder.
 
 The file in the download ran the whole benchmark (version 3) on a computer, as ARM code in a simulated processor (qemu), and had the right check number `EA819064` in its memory. The drawing was left out in that run.
 

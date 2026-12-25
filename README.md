@@ -12,28 +12,28 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 
 | System and core | Result there | Get it |
 |---|---|---|
-| **Dreamcast**<br>[Flycast](cores/dreamcast-flycast/README.md) | 99 % speed in Tony Hawk 2 and 98 % in Marvel vs. Capcom 2 with a test build. No slowdown seen in them with this version, but a heavier game (Mat Hoffman's Pro BMX) still slows down | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-1.zip) |
-| **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | Score 639 before, 993 after (1000 is full speed). Part of it needs our own player | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-1.zip) |
+| **Dreamcast**<br>[Flycast, update 7](cores/dreamcast-flycast/update-7/README.md) | Score 989 of 1000 in version 2 of our benchmark. **Recommended** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-2.zip) |
+| **Dreamcast**<br>[Flycast, version before](cores/dreamcast-flycast/README.md) | 99 % speed in Tony Hawk 2 and 98 % in Marvel vs. Capcom 2 with a test build. No slowdown seen in them with this version, but a heavier game (Mat Hoffman's Pro BMX) still slows down | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-1.zip) |
+| **Nintendo 64**<br>[Mupen64Plus-Next, release 2](cores/n64-mupen64plus-next/release-2/README.md) | Score 830 of 1000 in version 3 of our benchmark, which is harder than the one below. Its split screen scene is still too heavy (68 % speed). Part of the speed needs our own player. **Recommended** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-2.zip) |
+| **Nintendo 64**<br>[Mupen64Plus-Next, release 1](cores/n64-mupen64plus-next/README.md) | Score 639 before, 993 after (1000 is full speed). Part of it needs our own player | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-1.zip) |
+| **PlayStation Portable**<br>[PPSSPP, release 2](cores/psp-ppsspp/README.md) | Score 851 of 1000 in version 2 of our benchmark. One of four scenes is still far too heavy (58 % speed) | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-2.zip) |
+| **3DO**<br>[Opera, release 2](cores/3do-opera/README.md) | 99 % speed. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-2.zip) |
 | **NEC PC-FX**<br>[Beetle PC-FX](cores/pcfx-beetle/README.md) | 97 to 99 % speed in every scene | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pcfx-beetle-1.zip) |
 | **Arduboy**<br>[Arduous](cores/arduboy-arduous/README.md) | Full speed with at most 21 % of one processor core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-arduboy-arduous-1.zip) |
 | **Commander X16**<br>[x16emu](cores/x16-x16emu/README.md) | 97 to 100 % speed, in the version before this one | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x16-x16emu-1.zip) |
 | **Apple II**<br>[AppleWin](cores/apple2-applewin/README.md) | 99 % speed, in the version before this one | [patch and build script only](cores/apple2-applewin/README.md) |
 | **BBC Micro**<br>[b2](cores/bbc-b2/README.md) | 100 % speed | [patch and build script only](cores/bbc-b2/README.md) |
-| **Atari Jaguar**<br>[Virtual Jaguar](cores/jaguar-virtualjaguar/README.md) | About 91 % speed, **not full speed** | [patch and build script only](cores/jaguar-virtualjaguar/README.md) |
+| **Atari Jaguar**<br>[Virtual Jaguar, release 2](cores/jaguar-virtualjaguar/release-2/README.md) | 99 % speed. **Recommended** | [patch and build script only](cores/jaguar-virtualjaguar/release-2/README.md) |
+| **Atari Jaguar**<br>[Virtual Jaguar, release 1](cores/jaguar-virtualjaguar/README.md) | About 91 % speed, **not full speed** | [patch and build script only](cores/jaguar-virtualjaguar/README.md) |
+| **Quake**<br>[TyrQuake](cores/quake-tyrquake/README.md) | About 98 % speed. Starts in NextUI's own player, where the original stops at its start text | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake-tyrquake-1.zip) |
+| **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | About 92 % speed, **not full speed**. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-1.zip) |
 
 ### Tested on a PC only
 
 | System and core | Result | Get it |
 |---|---|---|
-| **Dreamcast**<br>[Flycast, update 7](cores/dreamcast-flycast/update-7/README.md) | Faster in heavy scenes on a slowed down computer. Until it has run on the handheld, the version above is the one we recommend | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-2.zip) |
-| **3DO**<br>[Opera, release 2](cores/3do-opera/README.md) | By calculation 47 to 52 % of a processor core in the heavy scenes, release 1 needed 66 to 74 %. The slowest pictures need up to 102 %. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-2.zip) |
-| **Nintendo 64**<br>[Mupen64Plus-Next, release 2](cores/n64-mupen64plus-next/release-2/README.md) | Less work in one of four scenes, the others as before. By calculation 57 to 91 % of a processor core. Until it has run on the handheld, release 1 above is the one we recommend | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-2.zip) |
-| **Atari Jaguar**<br>[Virtual Jaguar, release 2](cores/jaguar-virtualjaguar/release-2/README.md) | By calculation 77 and 80 % of a processor core in the two scenes that were too slow, instead of 107 and 102 %. Until it has run on the handheld, release 1 above is the one we recommend | [patch and build script only](cores/jaguar-virtualjaguar/release-2/README.md) |
-| **Quake**<br>[TyrQuake](cores/quake-tyrquake/README.md) | By calculation 77 to 103 % of a processor core in the three heavy scenes instead of 89 to 122 %. Starts in NextUI's own player, where the original stops at its start text | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake-tyrquake-1.zip) |
-| **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | By calculation 82 to 97 % of a processor core in the two heavy scenes instead of 93 to 201 %. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-1.zip) |
 | **Uzebox**<br>[Uzem](cores/uzebox-uzem/README.md) | By calculation 34 % of a processor core instead of 148 %, which is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-uzebox-uzem-1.zip) |
 | **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | By calculation 18 to 35 % of a processor core. The original needs 86 to 108 % in two of the scenes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
-| **PlayStation Portable**<br>[PPSSPP, release 2](cores/psp-ppsspp/README.md) | By calculation 66 to 93 % of a processor core, with 14 to 27 % less work in its main part than release 1 | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-2.zip) |
 
 ## Untested
 
@@ -56,7 +56,13 @@ of every scene.
 | Apple II, AppleWin | version 1 | not measured | **99 %** speed | 53 to 55 % |
 | BBC Micro, b2 | version 1 | not measured | **100 %** speed | 51 to 56 % |
 | Atari Jaguar, Virtual Jaguar | version 2 | not measured | **about 91 %** speed | 68 to 99 % |
-| PlayStation Portable, PPSSPP | version 1 | score 995 | not run there yet | |
+| Dreamcast, Flycast, update 7 | version 2 | not measured | score **989** of 1000, 29.2 to 30 of 30 pictures a second | not measured |
+| Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not measured | score **830**, 20.2 to 28.4 of 30 pictures a second | 90 to 98 % |
+| PlayStation Portable, PPSSPP, release 2 | version 2 | score 995 in the easier version 1 | score **851**, 34.5 to 59.1 of 60 pictures a second | not measured |
+| 3DO, Opera, release 2 | version 1 | not measured | **99 %** speed | up to 51 % |
+| Atari Jaguar, Virtual Jaguar, release 2 | version 2 | not measured | **99 %** speed | up to 89 % |
+| Quake, TyrQuake | version 1 | not measured | **about 98 %** speed | up to 99 % |
+| Quake II, vitaQuakeII | version 1 | not measured | **about 92 %** speed | up to 100 % |
 
 **Only calculated,** with a model of the handheld's processor. The numbers are shares of one processor core at 1512 MHz, for the busiest core and without the graphics chip.
 Above 100 % the handheld can't keep up. Only a run on the handheld shows if a game reaches full speed.

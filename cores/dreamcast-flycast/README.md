@@ -3,7 +3,7 @@
 [Flycast](https://github.com/flyinghead/flycast) by flyinghead and contributors, at commit
 `6c97987589022eb883dcdc02c02ed69f1c44d247` (21 December 2026), plus [h700.patch](h700.patch).
 
-**Tested on: RG35XX SP.** A newer version, [update 7](update-7/README.md), has only been tested on a computer so far.
+**Tested on: RG35XX SP.** **A newer version, [update 7](update-7/README.md), is the one we recommend now.** It has also run on the handheld.
 
 ## Results on an RG35XX SP
 
@@ -16,7 +16,7 @@ Measured with the released build:
 
 | Game | Result |
 |---|---|
-| [Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 1 | Score **993** of 1000. All four scenes at 99 % speed, 59.5 pictures a second (lowest 56). Version 2, which is much harder, hasn't been run on the handheld yet |
+| [Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 1 | Score **993** of 1000. All four scenes at 99 % speed, 59.5 pictures a second (lowest 56). |
 | Mat Hoffman's Pro BMX | **Still slows down:** 21 to 28 pictures a second while riding, and 13 at 81 % speed in the heaviest spot |
 
 The numbers in the first table were measured on the handheld, on different days and in different scenes. The first test builds already had some of

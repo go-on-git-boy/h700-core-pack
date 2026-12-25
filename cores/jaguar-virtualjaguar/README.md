@@ -20,7 +20,7 @@
 
 It took 68 to 99 % of one processor core. The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** for version 1 of the benchmark, it needs 164 to 475 % of a processor core, and this one 58 to 72 %. The measured load was clearly higher than that.
 
-A newer version, [release 2](release-2/README.md), needs less work in the two slow scenes by calculation. It has only been tested on a computer so far.
+A newer version, [release 2](release-2/README.md), reached 99 % speed on the handheld and is the one we recommend now.
 
 A clean build of what is here ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `8E2DBFA8`.
 

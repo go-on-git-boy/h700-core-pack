@@ -5,13 +5,16 @@
 
 **[Download](../../downloads/h700-3do-opera-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
-This is release 2. **It hasn't run on the handheld yet.** Release 1 wasn't tried there either.
+This is release 2. **On the handheld it ran the whole [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do) at 99 % speed:** 42.4 seconds instead of 42.0, with 15 pictures a second in the console's own time in every scene, as it should be. The check number was right. The busiest part of the emulator took up to 51 % of one processor core. The time was taken from pictures of the screen, to about half a second.
 
-Load of the emulator in the [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do) as a share of one processor core at 1512 MHz, for the busiest core. **This is calculated, not measured.**
+- The sound output was running, but nobody has listened to it yet.
+- Neither the original core nor release 1 was measured there. No bought game was tried.
+
+How much work release 2 saves, by calculation: load of the emulator in the [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do) as a share of one processor core at 1512 MHz, for the busiest core. **These numbers are calculated, not measured.**
 
 | Scene | Release 1, average | Release 2, average | Release 1, slowest pictures | Release 2, slowest pictures |
 |---|---|---|---|---|
@@ -21,11 +24,15 @@ Load of the emulator in the [3DO Benchmark](https://github.com/go-on-git-boy/emu
 | BATTLE | 66 % | **47 %** | 142 % | **77 %** |
 
 - Two more processor cores help with the picture. They need 6 to 10 % on average.
-- Above 100 % the handheld can't keep up, so in CROWD a few pictures may be late.
+- Above 100 % the handheld can't keep up, so by this calculation a few pictures in CROWD could be late.
 - An older and less exact calculation gave 71 to 167 % for the original core, where release 1 had 30 to 70 %.
-- On a computer, the whole benchmark gave exactly the same pictures and sound as the original core. No bought game was tried.
+- On a computer, the whole benchmark gave exactly the same pictures and sound as the original core.
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `3AF2397F`.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

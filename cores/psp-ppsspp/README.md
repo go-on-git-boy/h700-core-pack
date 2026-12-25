@@ -5,13 +5,24 @@
 
 **[Download](../../downloads/h700-psp-ppsspp-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
-This is release 2. **It hasn't run on the handheld yet.** Release 1 wasn't tried there either.
+This is release 2. On the handheld it ran the whole [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp), version 2, with a **score of 851 of 1000**. The check number was right.
 
-Load of the emulator in [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp), version 2, as a share of one processor core at 1512 MHz. **This is calculated, not measured.** The emulator's parts run side by side, and the graphics chip isn't counted.
+| Scene | Speed | Pictures a second (lowest) |
+|---|---|---|
+| WORLD | **58 %** | 34.5 (33) |
+| CROWD | 99 % | 59.1 (57) |
+| EFFECTS | 99 % | 59.1 (57) |
+| LOGIC | 94 % | 56.1 (52) |
+
+- **WORLD is still too heavy.** Version 2 is much harder than version 1, in which the original core reached a score of 995.
+- Neither the original core nor release 1 was measured with version 2 on the handheld, so we can't say how much faster this one is there.
+- The sound output was running, but nobody has listened to it yet.
+
+By calculation, load of the emulator in [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp), version 2, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.** The emulator's parts run side by side, and the graphics chip isn't counted.
 
 | Scene | Release 2, busiest processor core |
 |---|---|
@@ -29,12 +40,16 @@ For release 1 there is only an older calculation, which came out too low. It sti
 | EFFECTS | 66 % | **56 %** | 31 % | **26 %** |
 | LOGIC | 82 % | **68 %** | 54 % | **45 %** |
 
-Release 1 had 16 to 20 % less work in its main part than the original core, calculated with version 1 of the benchmark. The original core reaches a score of 995 of 1000 in version 1 on the handheld, so a gain can only show in heavier games.
+Release 1 had 16 to 20 % less work in its main part than the original core, calculated with version 1 of the benchmark.
 
 - PPSSPP's own tests (pspautotests): of 51 programs for processor and sound 46 gave the same results as the original. The other 5 differ only because of "Fast Vector Math", see below, and are the same with it turned off. 117 programs that draw gave the same pictures on a computer.
 - The whole benchmark gave the same pictures as the original on a computer.
 
 The file in the download ran the whole benchmark (version 2) on a computer, as ARM code in a simulated processor (qemu), and had the right check number `CDA7AD13` in its memory. The drawing was left out in that run.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

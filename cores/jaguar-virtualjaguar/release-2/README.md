@@ -6,12 +6,29 @@ The next version of our [Jaguar core](../README.md), from the same original:
 
 **There is no finished core to download.** The original source and every finished core of it contain system programs that belong to Atari. So we publish only our changes. If you build the core, the result contains those programs and may not be passed on.
 
-**Tested on: PC. It hasn't run on the handheld yet.** Until it has, [release 1](../README.md) is the one we recommend.
+**Tested on: RG35XX SP.** This is the version we recommend now.
 
 ## Results
 
-Load of the emulator in [Jaguar Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/jaguar), version 2, as a share of one processor core at 1512 MHz.
-**This is calculated, not measured.** Above 100 % the handheld can't keep up.
+[Jaguar Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/jaguar), version 2, on the handheld: **99 % speed.** It took 42.4 seconds instead of 42.0, release 1 reached about 91 % speed. The check number was right (`8E2DBFA8`).
+
+| Scene | Pictures a second (lowest) in the console's own time |
+|---|---|
+| FLIGHT | 29.0 (23) |
+| RACE | 29.9 (30) |
+| CROWD | 29.9 (30) |
+| BATTLE | 29.3 (27) |
+
+- These are the same numbers as with release 1, because the emulated console is the same.
+- The busiest part took up to 89 % of one processor core. The time was taken from pictures of the screen, to about half a second.
+- The sound output was running, but nobody has listened to it yet.
+
+The file that ran on the handheld was our own earlier build of the same changes. A build from this page hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../../README.md).
+
+By calculation, load of the emulator in [Jaguar Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/jaguar), version 2, as a share of one processor core at 1512 MHz.
+**These numbers are calculated, not measured.** Above 100 % the handheld can't keep up.
 
 | Scene | Release 1 | Release 2 | Speed of release 1, measured on the RG35XX SP |
 |---|---|---|---|
@@ -21,7 +38,6 @@ Load of the emulator in [Jaguar Benchmark](https://github.com/go-on-git-boy/emul
 | BATTLE | 102 % | **80 %** | 84 to 86 % |
 
 These numbers come from a better model of the processor than the ones on the page of release 1, so the two can't be compared.
-Whether release 2 reaches full speed can only be told by a run on the handheld.
 
 A clean build of what is here ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number (`8E2DBFA8`).
 In such runs its pictures, sound and saved states were the same as those of release 1.

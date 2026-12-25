@@ -5,11 +5,17 @@
 
 **[Download](../../downloads/h700-quake-tyrquake-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [Quake Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake) at 320 x 200, as a share of one processor core at 1512 MHz:
+On the handheld it ran the whole [Quake Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake) at **about 98 % speed:** 43.0 seconds instead of 42.0. The check number was right. The busiest part took up to 99 % of one processor core, in FLIGHT. The time was taken from pictures of the screen, to about half a second.
+
+- The original core wasn't measured there.
+- The sound output was running, but nobody has listened to it yet.
+- **Known fault:** "Restart" in the pause menu of NextUI's player ends in Quake's text console when the benchmark is running. Quit and open it again instead.
+
+How much work it saves, by calculation, at 320 x 200, as a share of one processor core at 1512 MHz:
 
 | Scene | Original, average | This core, average | Original, slowest pictures | This core, slowest pictures |
 |---|---|---|---|---|
@@ -18,10 +24,14 @@
 | CROWD | 119 % | **87 %** | 123 % | **89 %** |
 | BATTLE | not calculated | **32 %** | not calculated | **37 %** |
 
-- Above 100 % the handheld can't keep up. **So FLIGHT stays slightly too heavy.**
+- Above 100 % the handheld can't keep up. **So FLIGHT stays slightly too heavy,** which fits the run on the handheld.
 - As ARM code in a simulated processor (qemu), all 3,360 pictures and the sound of the benchmark were exactly the same as from the original core. The game Quake itself wasn't tried.
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `40E6B0A5`.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

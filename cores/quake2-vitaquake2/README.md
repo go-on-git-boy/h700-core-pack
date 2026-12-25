@@ -5,11 +5,24 @@
 
 **[Download](../../downloads/h700-quake2-vitaquake2-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [Quake II Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake2) at 320 x 240, as a share of one processor core at 1512 MHz:
+On the handheld it ran the whole [Quake II Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake2) at **about 92 % speed. That isn't full speed.** It took 45.7 and 46.0 seconds in two runs instead of 42.0. This benchmark shows no check number.
+
+| Scene | Time, 10.5 seconds are full speed |
+|---|---|
+| FLIGHT | about 13 seconds, about 80 % speed |
+| RACE | 11.7 seconds |
+| CROWD | 10.8 seconds |
+| BATTLE | 10.3 seconds |
+
+- In FLIGHT the busiest part takes a whole processor core. The times were taken from pictures of the screen, to about half a second.
+- The original core wasn't measured there.
+- The sound output was running, but nobody has listened to it yet.
+
+How much work it saves, by calculation, at 320 x 240, as a share of one processor core at 1512 MHz:
 
 | Scene | Original, average | This core, busiest processor core, average | Original, slowest pictures | This core, slowest pictures |
 |---|---|---|---|---|
@@ -18,9 +31,13 @@
 | CROWD | not calculated | **under 39 %** | not calculated | **under 47 %** |
 | BATTLE | not calculated | not calculated | not calculated | not calculated |
 
-- Above 100 % the handheld can't keep up. **So the slowest pictures of FLIGHT stay slightly too heavy.**
+- Above 100 % the handheld can't keep up. The run on the handheld shows that FLIGHT is heavier than this calculation says.
 - In FLIGHT it also uses two more processor cores, at 14 % each.
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,300 pictures and the sound of the benchmark were exactly the same as from the original core at 320 x 240. The game Quake II itself and its mission packs weren't tried.
+
+The file that ran on the handheld was our own earlier build of the same changes, still with the mission pack Zaero in it. The download is a fresh, clean build without that and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

@@ -8,9 +8,28 @@ version before.
 **[Download](../../../downloads/h700-dreamcast-flycast-2.zip)** (choose "Download raw file" on that page). No games and no BIOS
 files are included.
 
-**Tested on: PC. It hasn't run on the handheld yet.** Until it has, the [version before](../README.md) is the one we recommend.
+**Tested on: RG35XX SP.** This is the version we recommend now.
 
-## Results
+## Results on an RG35XX SP
+
+[Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 2, which is much harder than version 1: **score 989 of 1000**, and 988 in a second
+run. The check number was right (`AD7C3860`).
+
+| Scene | Speed | Pictures a second (lowest) |
+|---|---|---|
+| STAGE | 97 % | 29.2 (24) |
+| FIGHT | 100 % | 30.0 (30) |
+| TEAM | 99 % | 29.7 (28) |
+| SUPER | 99 % | 29.5 (28) |
+
+- The version before wasn't measured with version 2 on the handheld. No bought game was measured with update 7 yet.
+- The sound output was running, but nobody has listened to it yet.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../../README.md).
+
+## Results on a computer
 
 Measured on a computer that was slowed down to about the speed of the handheld. Runs differ by 1 to 2 pictures a second.
 
