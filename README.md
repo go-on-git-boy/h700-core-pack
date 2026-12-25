@@ -118,7 +118,7 @@ Measured from start to end on the handheld.
 | **Mega Duck**<br>[SameDuck](cores/mega-duck-sameduck/README.md) | **79** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-mega-duck-sameduck-1.zip) |
 <!-- /usual -->
 
-**Not in this pack, though they ran on the handheld:** MAME, which ran our benchmarks of about 70 other systems. 19 of them were too slow. Our [list of tested benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md) has every one of them.
+**Not in this pack, though they ran on the handheld:** MAME, which ran our benchmarks of about 70 other systems. 17 of them were too slow. Our [list of tested benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md) has every one of them.
 Its file has 321 MB, too much for this place, so get it [from libretro](https://buildbot.libretro.com/nightly/linux/aarch64/latest/). And DraStic for the Nintendo DS, which isn't free software.
 
 ### Tested on a PC only
