@@ -38,6 +38,7 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 | **Uzebox**<br>[Uzem](cores/uzebox-uzem/README.md) | By calculation 34 % of a processor core instead of 148 %, which is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-uzebox-uzem-1.zip) |
 | **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | By calculation 18 to 35 % of a processor core. The original needs 86 to 108 % in two of the scenes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
 | **P/ECE**<br>[piece-emu](cores/p-ece-piece-emu/README.md) | By calculation 21 to 32 % of a processor core instead of 118 %, which is too heavy for the handheld. Starts in NextUI's own player, where the original crashes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-p-ece-piece-emu-1.zip) |
+| **Philips CD-i**<br>[CDi 2015](cores/cdi-mame2015/README.md) | By calculation 52 to 54 % of a processor core instead of 149 to 152 %, which is too heavy for the handheld. Starts in NextUI's own player, where the original crashes. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cdi-mame2015-1.zip) |
 
 ## Untested
 
@@ -79,6 +80,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Uzebox, Uzem | version 1 | 148 % | 34 % |
 | MicroW8, uw8 | version 1 | 86 to 108 % (the original core, in two scenes) | 18 to 35 % |
 | P/ECE, piece-emu | version 2 | 118 % | 21 to 32 % |
+| Philips CD-i, CDi 2015 | version 1 | 149 to 152 % | 52 to 54 % |
 | Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not calculated | 57 to 91 % |
 | Nintendo 64, Mupen64Plus-Next, release 3 | version 3 | 57 to 97 % (release 2, in a newer calculation that gives higher loads) | 54 to 88 % |
 | PlayStation Portable, PPSSPP, release 2 | version 2 | not calculated | 66 to 93 % |
@@ -119,6 +121,7 @@ Dreamcast update 7 was measured in another way, see [its page](cores/dreamcast-f
 | Uzebox, Uzem | [d991ee9](https://github.com/libretro/libretro-uzem) | MIT | not needed | no | 0.1 MB |
 | MicroW8, uw8 | [1a64f4b](https://github.com/libretro/uw8-libretro) | Unlicense, parts MIT and Apache-2.0 | not needed | no | 0.2 MB |
 | P/ECE, piece-emu | [7396eaf](https://github.com/autch/piece-emu) | MIT | not needed | no | 0.2 MB |
+| Philips CD-i, CDi 2015 | [7adbf44](https://github.com/libretro/mame2015-libretro) | MAME license, no commercial use | `cdimono1.zip`, not needed for our benchmark | no | 1.5 MB |
 | PlayStation Portable, PPSSPP | [facf1f4](https://github.com/hrydgard/ppsspp) | GPL-2.0-or-later, with a part under GPL-3.0-or-later (libkirk) | not needed, but PPSSPP's data files | 2 or 3 | 8.2 MB |
 
 ---
@@ -173,7 +176,7 @@ This pack is free. We make no money with it, and nobody should.
 
 Every core keeps the license of the original emulator, and our changes to it are under the same license. The text is in
 each core's folder. Most of them (GPL and BSD) let anyone pass copies on, even for money, and don't allow us to forbid that. **The
-3DO core is the exception: its license forbids every commercial use.**
+3DO core and the CD-i core are the exceptions: their licenses forbid every commercial use.**
 The build scripts in `scripts/` belong to the source of the cores, so they stay under a license that fits all of them, the
 [MIT license](scripts/LICENSE). Our own test programs, such as the Fight Test, are free for any noncommercial use and not for
 sale: [PolyForm Noncommercial 1.0.0](cores/dreamcast-flycast/benchmark/LICENSE).
@@ -185,8 +188,8 @@ for our work. What that means for each part:
 
 - **Cores:** each core's own license decides, and we can't change it. The cores under the GPL may be bundled, if the
   license text and the source, with our changes, come along or are offered as the GPL asks. The X16 core (BSD) needs only its
-  license text. **The 3DO core may not be bundled with anything that is sold.** For Apple II, BBC Micro and Jaguar, a core that
+  license text. **The 3DO core and the CD-i core may not be bundled with anything that is sold.** For Apple II, BBC Micro and Jaguar, a core that
   you build contains system programs of others, and we can't allow you to pass those on.
 - **Our test programs:** allowed by an [extra permission](cores/dreamcast-flycast/benchmark/BUNDLING.md).
 
-This project isn't connected to Anbernic, Allwinner, Sega, Nintendo, Sony, NEC, Apple, Acorn, Atari, or the makers of the firmwares and emulators named here.
+This project isn't connected to Anbernic, Allwinner, Sega, Nintendo, Sony, NEC, Apple, Acorn, Atari, Philips, or the makers of the firmwares and emulators named here.

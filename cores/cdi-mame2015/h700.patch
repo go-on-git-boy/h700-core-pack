@@ -1,0 +1,1122 @@
+diff --git a/src/lib/util/delegate.h b/src/lib/util/delegate.h
+index 6d2d23d..7efdb0f 100644
+--- a/src/lib/util/delegate.h
++++ b/src/lib/util/delegate.h
+@@ -321,7 +321,7 @@ public:
+ 
+ 	// comparison helpers
+ 	bool operator==(const delegate_mfp &rhs) const { return (m_rawdata == rhs.m_rawdata); }
+-	bool isnull() const { return (m_rawdata == s_null_mfp); }
++	bool isnull() const { return m_rawdata.isnull(); }
+ 
+ 	// getters
+ 	delegate_generic_class *real_object(delegate_generic_class *original) const { return m_realobject; }
+@@ -470,6 +470,15 @@ private:
+ 		int data[((sizeof(void *) + 3 * sizeof(int)) + (sizeof(int) - 1)) / sizeof(int)];
+ #endif
+ 		bool operator==(const raw_mfp_data &rhs) const { return (memcmp(data, rhs.data, sizeof(data)) == 0); }
++
++		// the same as a comparison with s_null_mfp, without a call: CPU cores ask this for every instruction
++		bool isnull() const
++		{
++			int bits = 0;
++			for (size_t index = 0; index < sizeof(data) / sizeof(data[0]); index++)
++				bits |= data[index];
++			return bits == 0;
++		}
+ 	};
+ 
+ 	// internal state
+diff --git a/src/mame/machine/cdicdic.c b/src/mame/machine/cdicdic.c
+index 5e58eef..f0bcb49 100644
+--- a/src/mame/machine/cdicdic.c
++++ b/src/mame/machine/cdicdic.c
+@@ -1191,7 +1191,14 @@ void cdicdic_device::device_start()
+ 	m_audio_sample_timer = machine().scheduler().timer_alloc(timer_expired_delegate(FUNC(cdicdic_device::audio_sample_trigger), this));
+ 	m_audio_sample_timer->adjust(attotime::never);
+ 
+-	m_ram = auto_alloc_array(machine(), UINT16, 0x3c00/2);
++	m_ram = auto_alloc_array_clear(machine(), UINT16, 0x3c00/2);
++
++	// Without these a state loaded while sound plays from the memory ends in a fatal error
++	save_item(NAME(m_decode_addr));
++	save_item(NAME(m_decode_delay));
++	save_item(NAME(m_decode_period));
++	save_item(NAME(m_xa_last));
++	save_pointer(NAME(m_ram), 0x3c00/2);
+ }
+ 
+ //-------------------------------------------------
+diff --git a/src/mame/video/mcd212.c b/src/mame/video/mcd212.c
+index 155a3e4..9a2e15d 100644
+--- a/src/mame/video/mcd212.c
++++ b/src/mame/video/mcd212.c
+@@ -22,6 +22,7 @@ TODO:
+ #include "emu.h"
+ #include "cpu/m68000/m68000.h"
+ #include "video/mcd212.h"
++#include "video/mcd212_mix.h"
+ #include "includes/cdi.h"
+ 
+ // device type definition
+@@ -346,6 +347,7 @@ void mcd212_device::set_register(int channel, UINT8 reg, UINT32 value)
+ 			m_channel[0].clut_r[m_channel[channel].clut_bank * 0x40 + (reg - 0x80)] = (UINT8)(value >> 16) & 0xfc;
+ 			m_channel[0].clut_g[m_channel[channel].clut_bank * 0x40 + (reg - 0x80)] = (UINT8)(value >>  8) & 0xfc;
+ 			m_channel[0].clut_b[m_channel[channel].clut_bank * 0x40 + (reg - 0x80)] = (UINT8)(value >>  0) & 0xfc;
++			m_clut[m_channel[channel].clut_bank * 0x40 + (reg - 0x80)] = value & 0xfcfcfc;
+ 			break;
+ 		case 0xc0: // Image Coding Method
+ 			if(channel == 0)
+@@ -727,19 +729,6 @@ void mcd212_device::process_dca(int channel)
+ 	m_channel[channel].dca = addr * 2;
+ }
+ 
+-INLINE UINT8 MCD212_LIM(INT32 in)
+-{
+-	if(in < 0)
+-	{
+-		return 0;
+-	}
+-	else if(in > 255)
+-	{
+-		return 255;
+-	}
+-	return (UINT8)in;
+-}
+-
+ INLINE UINT8 BYTE_TO_CLUT(int channel, int icm, UINT8 byte)
+ {
+ 	switch(icm)
+@@ -776,483 +765,180 @@ INLINE UINT8 BYTE_TO_CLUT(int channel, int icm, UINT8 byte)
+ 	return 0;
+ }
+ 
+-void mcd212_device::process_vsr(int channel, UINT8 *pixels_r, UINT8 *pixels_g, UINT8 *pixels_b)
++UINT32 mcd212_device::dyuv_color(BYTE68K bY, BYTE68K bU, BYTE68K bV) const
++{
++	const BYTE68K *limit = m_ab.limit + bY + BYTE68K_MAX;
++	return (limit[m_ab.matrixVR[bV]] << 16) | (limit[m_ab.matrixUG[bU] + m_ab.matrixVG[bV]] << 8) | limit[m_ab.matrixUB[bU]];
++}
++
++// The next line of a plane, every second point of it (see mcd212_mix.h)
++void mcd212_device::process_vsr(int channel, UINT32 *pixels)
+ {
+ 	cdi_state *state = machine().driver_data<cdi_state>();
+-	UINT8 *data = reinterpret_cast<UINT8 *>(channel ? state->m_planeb.target() : state->m_planea.target());
++	const UINT8 *data = reinterpret_cast<UINT8 *>(channel ? state->m_planeb.target() : state->m_planea.target());
+ 	UINT32 vsr = get_vsr(channel) & 0x0007ffff;
+-	UINT8 done = 0;
+-	UINT32 x = 0;
+-	UINT32 icm_mask = channel ? MCD212_ICM_MODE2 : MCD212_ICM_MODE1;
+-	UINT32 icm_shift = channel ? MCD212_ICM_MODE2_SHIFT : MCD212_ICM_MODE1_SHIFT;
+-	UINT8 icm = (m_channel[0].image_coding_method & icm_mask) >> icm_shift;
+-	UINT8 *clut_r = m_channel[0].clut_r;
+-	UINT8 *clut_g = m_channel[0].clut_g;
+-	UINT8 *clut_b = m_channel[0].clut_b;
+-	UINT8 mosaic_enable = ((m_channel[channel].ddr & MCD212_DDR_FT) == MCD212_DDR_FT_MOSAIC);
+-	UINT8 mosaic_factor = 1 << (((m_channel[channel].ddr & MCD212_DDR_MT) >> MCD212_DDR_MT_SHIFT) + 1);
+-	int mosaic_index = 0;
+-	UINT32 width = get_screen_width();
+-
+-	//printf( "vsr before: %08x: ", vsr );
+-	//fflush(stdout);
+-
+-	if(!icm || !vsr)
++	const UINT32 icm_mask = channel ? MCD212_ICM_MODE2 : MCD212_ICM_MODE1;
++	const UINT32 icm_shift = channel ? MCD212_ICM_MODE2_SHIFT : MCD212_ICM_MODE1_SHIFT;
++	const UINT8 icm = (m_channel[0].image_coding_method & icm_mask) >> icm_shift;
++	const UINT16 file_type = m_channel[channel].ddr & MCD212_DDR_FT;
++	const int mosaic_factor = file_type == MCD212_DDR_FT_MOSAIC ? 1 << (((m_channel[channel].ddr & MCD212_DDR_MT) >> MCD212_DDR_MT_SHIFT) + 1) : 1;
++	const int width = get_screen_width() / 2;
++	int x = 0;
++
++#define NEXT_BYTE()     data[(vsr++ & 0x0007ffff) ^ 1]
++
++	if(!icm || !vsr || (m_channel[channel].dcr & MCD212_DCR_CM))
+ 	{
+-		memset(pixels_r, 0x10, width);
+-		memset(pixels_g, 0x10, width);
+-		memset(pixels_b, 0x10, width);
++		// (4 bits a point is not supported)
++		for(; x < width; x++)
++		{
++			pixels[x] = 0x101010;
++		}
+ 		return;
+ 	}
+ 
+-	while(!done)
++	if(file_type == MCD212_DDR_FT_RLE)
+ 	{
+-		UINT8 byte = data[(vsr & 0x0007ffff) ^ 1];
+-		vsr++;
+-		switch(m_channel[channel].ddr & MCD212_DDR_FT)
++		while(x < width)
+ 		{
+-			case MCD212_DDR_FT_BMP:
+-			case MCD212_DDR_FT_BMP2:
+-			case MCD212_DDR_FT_MOSAIC:
+-				if(m_channel[channel].dcr & MCD212_DCR_CM)
++			const UINT8 byte = NEXT_BYTE();
++			const UINT32 color = m_clut[BYTE_TO_CLUT(channel, icm, byte)];
++			if(byte & 0x80)
++			{
++				// Run length, 0 is the rest of the line
++				const UINT8 length = NEXT_BYTE();
++				const int end = length && x + length < width ? x + length : width;
++				for(; x < end; x++)
+ 				{
+-					// 4-bit Bitmap
+-					verboselog(machine, 0, "Unsupported display mode: 4-bit Bitmap\n" );
++					pixels[x] = color;
+ 				}
+-				else
+-				{
+-					// 8-bit Bitmap
+-					if(icm == 5)
+-					{
+-						BYTE68K bY;
+-						BYTE68K bU;
+-						BYTE68K bV;
+-						switch(channel)
+-						{
+-							case 0:
+-								bY = (m_channel[0].dyuv_abs_start_a >> 16) & 0x000000ff;
+-								bU = (m_channel[0].dyuv_abs_start_a >>  8) & 0x000000ff;
+-								bV = (m_channel[0].dyuv_abs_start_a >>  0) & 0x000000ff;
+-								break;
+-							case 1:
+-								bY = (m_channel[1].dyuv_abs_start_b >> 16) & 0x000000ff;
+-								bU = (m_channel[1].dyuv_abs_start_b >>  8) & 0x000000ff;
+-								bV = (m_channel[1].dyuv_abs_start_b >>  0) & 0x000000ff;
+-								break;
+-							default:
+-								bY = bU = bV = 0x80;
+-								break;
+-						}
+-						for(; x < width; x += 2)
+-						{
+-							BYTE68K b0 = byte;
+-							BYTE68K bU1 = bU + m_ab.deltaUV[b0];
+-							BYTE68K bY0 = bY + m_ab.deltaY[b0];
+-
+-							BYTE68K b1 = data[(vsr & 0x0007ffff) ^ 1];
+-							BYTE68K bV1 = bV + m_ab.deltaUV[b1];
+-							BYTE68K bY1 = bY0 + m_ab.deltaY[b1];
+-
+-							BYTE68K bU0 = (bU + bU1) >> 1;
+-							BYTE68K bV0 = (bV + bV1) >> 1;
+-
+-							BYTE68K *pbLimit;
+-
+-							vsr++;
+-
+-							bY = bY0;
+-							bU = bU0;
+-							bV = bV0;
+-
+-							pbLimit = m_ab.limit + bY + BYTE68K_MAX;
+-
+-							pixels_r[x + 0] = pixels_r[x + 1] = pbLimit[m_ab.matrixVR[bV]];
+-							pixels_g[x + 0] = pixels_g[x + 1] = pbLimit[m_ab.matrixUG[bU] + m_ab.matrixVG[bV]];
+-							pixels_b[x + 0] = pixels_b[x + 1] = pbLimit[m_ab.matrixUB[bU]];
+-
+-							if(mosaic_enable)
+-							{
+-								for(mosaic_index = 0; mosaic_index < mosaic_factor; mosaic_index++)
+-								{
+-									pixels_r[x + 0 + mosaic_index*2] = pixels_r[x + 0];
+-									pixels_g[x + 0 + mosaic_index*2] = pixels_g[x + 0];
+-									pixels_b[x + 0 + mosaic_index*2] = pixels_b[x + 0];
+-									pixels_r[x + 1 + mosaic_index*2] = pixels_r[x + 1];
+-									pixels_g[x + 1 + mosaic_index*2] = pixels_g[x + 1];
+-									pixels_b[x + 1 + mosaic_index*2] = pixels_b[x + 1];
+-								}
+-								x += mosaic_factor * 2;
+-							}
+-							else
+-							{
+-								x += 2;
+-							}
+-
+-							bY = bY1;
+-							bU = bU1;
+-							bV = bV1;
+-
+-							pbLimit = m_ab.limit + bY + BYTE68K_MAX;
+-
+-							pixels_r[x + 0] = pixels_r[x + 1] = pbLimit[m_ab.matrixVR[bV]];
+-							pixels_g[x + 0] = pixels_g[x + 1] = pbLimit[m_ab.matrixUG[bU] + m_ab.matrixVG[bV]];
+-							pixels_b[x + 0] = pixels_b[x + 1] = pbLimit[m_ab.matrixUB[bU]];
+-
+-							if(mosaic_enable)
+-							{
+-								for(mosaic_index = 0; mosaic_index < mosaic_factor; mosaic_index++)
+-								{
+-									pixels_r[x + 0 + mosaic_index*2] = pixels_r[x + 0];
+-									pixels_g[x + 0 + mosaic_index*2] = pixels_g[x + 0];
+-									pixels_b[x + 0 + mosaic_index*2] = pixels_b[x + 0];
+-									pixels_r[x + 1 + mosaic_index*2] = pixels_r[x + 1];
+-									pixels_g[x + 1 + mosaic_index*2] = pixels_g[x + 1];
+-									pixels_b[x + 1 + mosaic_index*2] = pixels_b[x + 1];
+-								}
+-								x += (mosaic_factor * 2) - 2;
+-							}
++			}
++			else
++			{
++				// Single pixel
++				pixels[x++] = color;
++			}
++		}
++		set_vsr(channel, vsr);
++		return;
++	}
+ 
+-							byte = data[(vsr & 0x0007ffff) ^ 1];
++	if(icm == 5)
++	{
++		const UINT32 start = channel ? m_channel[1].dyuv_abs_start_b : m_channel[0].dyuv_abs_start_a;
++		BYTE68K bY = start >> 16;
++		BYTE68K bU = start >> 8;
++		BYTE68K bV = start;
+ 
+-							vsr++;
+-						}
+-						set_vsr(channel, (vsr - 1) & 0x0007ffff);
+-					}
+-					else if(icm == 1 || icm == 3 || icm == 4)
+-					{
+-						for(; x < width; x += 2)
+-						{
+-							UINT8 clut_entry = BYTE_TO_CLUT(channel, icm, byte);
+-							pixels_r[x + 0] = clut_r[clut_entry];
+-							pixels_g[x + 0] = clut_g[clut_entry];
+-							pixels_b[x + 0] = clut_b[clut_entry];
+-							pixels_r[x + 1] = clut_r[clut_entry];
+-							pixels_g[x + 1] = clut_g[clut_entry];
+-							pixels_b[x + 1] = clut_b[clut_entry];
+-							if(mosaic_enable)
+-							{
+-								for(mosaic_index = 0; mosaic_index < mosaic_factor; mosaic_index++)
+-								{
+-									pixels_r[x + 0 + mosaic_index*2] = pixels_r[x + 0];
+-									pixels_g[x + 0 + mosaic_index*2] = pixels_g[x + 0];
+-									pixels_b[x + 0 + mosaic_index*2] = pixels_b[x + 0];
+-									pixels_r[x + 1 + mosaic_index*2] = pixels_r[x + 1];
+-									pixels_g[x + 1 + mosaic_index*2] = pixels_g[x + 1];
+-									pixels_b[x + 1 + mosaic_index*2] = pixels_b[x + 1];
+-								}
+-								x += (mosaic_factor * 2) - 2;
+-							}
+-							byte = data[(vsr & 0x0007ffff) ^ 1];
+-							vsr++;
+-						}
+-						set_vsr(channel, (vsr - 1) & 0x0007ffff);
+-					}
+-					else if(icm == 11)
+-					{
+-						for(; x < width; x += 2)
+-						{
+-							UINT8 even_entry = BYTE_TO_CLUT(channel, icm, byte >> 4);
+-							UINT8 odd_entry = BYTE_TO_CLUT(channel, icm, byte);
+-							if(mosaic_enable)
+-							{
+-								for(mosaic_index = 0; mosaic_index < mosaic_factor; mosaic_index++)
+-								{
+-									pixels_r[x + mosaic_index] = clut_r[even_entry];
+-									pixels_g[x + mosaic_index] = clut_g[even_entry];
+-									pixels_b[x + mosaic_index] = clut_b[even_entry];
+-								}
+-								for(mosaic_index = 0; mosaic_index < mosaic_factor; mosaic_index++)
+-								{
+-									pixels_r[x + mosaic_factor + mosaic_index] = clut_r[odd_entry];
+-									pixels_g[x + mosaic_factor + mosaic_index] = clut_g[odd_entry];
+-									pixels_b[x + mosaic_factor + mosaic_index] = clut_b[odd_entry];
+-								}
+-								x += (mosaic_factor * 2) - 2;
+-							}
+-							else
+-							{
+-								pixels_r[x + 0] = clut_r[even_entry];
+-								pixels_g[x + 0] = clut_g[even_entry];
+-								pixels_b[x + 0] = clut_b[even_entry];
+-								pixels_r[x + 1] = clut_r[odd_entry];
+-								pixels_g[x + 1] = clut_g[odd_entry];
+-								pixels_b[x + 1] = clut_b[odd_entry];
+-							}
+-							byte = data[(vsr & 0x0007ffff) ^ 1];
+-							vsr++;
+-						}
+-						set_vsr(channel, (vsr - 1) & 0x0007ffff);
+-					}
+-					else
+-					{
+-						for(; x < width; x++)
+-						{
+-							pixels_r[x] = 0x10;
+-							pixels_g[x] = 0x10;
+-							pixels_b[x] = 0x10;
+-						}
+-					}
+-				}
+-				done = 1;
+-				break;
+-			case MCD212_DDR_FT_RLE:
+-				if(m_channel[channel].dcr & MCD212_DCR_CM)
+-				{
+-					verboselog(machine, 0, "Unsupported display mode: 4-bit RLE\n" );
+-					done = 1;
+-				}
+-				else
++		while(x < width)
++		{
++			const BYTE68K b0 = NEXT_BYTE();
++			const BYTE68K b1 = NEXT_BYTE();
++			const BYTE68K bU1 = bU + m_ab.deltaUV[b0];
++			const BYTE68K bV1 = bV + m_ab.deltaUV[b1];
++			const BYTE68K bY0 = bY + m_ab.deltaY[b0];
++			const BYTE68K bY1 = bY0 + m_ab.deltaY[b1];
++			const UINT32 colors[2] = { dyuv_color(bY0, (bU + bU1) >> 1, (bV + bV1) >> 1), dyuv_color(bY1, bU1, bV1) };
++
++			for(int point = 0; point < 2; point++)
++			{
++				for(int i = 0; i < mosaic_factor; i++)
+ 				{
+-					if(byte & 0x80)
+-					{
+-						// Run length
+-						UINT8 length = data[((vsr++) & 0x0007ffff) ^ 1];
+-						if(!length)
+-						{
+-							UINT8 clut_entry = BYTE_TO_CLUT(channel, icm, byte);
+-							UINT8 r = clut_r[clut_entry];
+-							UINT8 g = clut_g[clut_entry];
+-							UINT8 b = clut_b[clut_entry];
+-							// Go to the end of the line
+-							for(; x < width; x++)
+-							{
+-								pixels_r[x] = r;
+-								pixels_g[x] = g;
+-								pixels_b[x] = b;
+-								x++;
+-								pixels_r[x] = r;
+-								pixels_g[x] = g;
+-								pixels_b[x] = b;
+-							}
+-							done = 1;
+-							set_vsr(channel, vsr);
+-						}
+-						else
+-						{
+-							int end = x + (length * 2);
+-							UINT8 clut_entry = BYTE_TO_CLUT(channel, icm, byte);
+-							UINT8 r = clut_r[clut_entry];
+-							UINT8 g = clut_g[clut_entry];
+-							UINT8 b = clut_b[clut_entry];
+-							for(; x < end && x < width; x++)
+-							{
+-								pixels_r[x] = r;
+-								pixels_g[x] = g;
+-								pixels_b[x] = b;
+-								x++;
+-								pixels_r[x] = r;
+-								pixels_g[x] = g;
+-								pixels_b[x] = b;
+-							}
+-							if(x >= width)
+-							{
+-								done = 1;
+-								set_vsr(channel, vsr);
+-							}
+-						}
+-					}
+-					else
+-					{
+-						// Single pixel
+-						UINT8 clut_entry = BYTE_TO_CLUT(channel, icm, byte);
+-						pixels_r[x] = clut_r[clut_entry];
+-						pixels_g[x] = clut_g[clut_entry];
+-						pixels_b[x] = clut_b[clut_entry];
+-						x++;
+-						pixels_r[x] = clut_r[clut_entry];
+-						pixels_g[x] = clut_g[clut_entry];
+-						pixels_b[x] = clut_b[clut_entry];
+-						x++;
+-						if(x >= width)
+-						{
+-							done = 1;
+-							set_vsr(channel, vsr);
+-						}
+-					}
++					pixels[x++] = colors[point];
+ 				}
+-				break;
++			}
++			bY = bY1;
++			bU = bU1;
++			bV = bV1;
+ 		}
+ 	}
+-
+-	//printf( ": vsr after: %08x\n", vsr);
+-	//mcd212_set_vsr(&state->m_mcd212_regs, channel, vsr);
+-}
+-
+-const UINT32 mcd212_device::s_4bpp_color[16] =
+-{
+-	0x00101010, 0x0010107a, 0x00107a10, 0x00107a7a, 0x007a1010, 0x007a107a, 0x007a7a10, 0x007a7a7a,
+-	0x00101010, 0x001010e6, 0x0010e610, 0x0010e6e6, 0x00e61010, 0x00e610e6, 0x00e6e610, 0x00e6e6e6
+-};
+-
+-void mcd212_device::mix_lines(UINT8 *plane_a_r, UINT8 *plane_a_g, UINT8 *plane_a_b, UINT8 *plane_b_r, UINT8 *plane_b_g, UINT8 *plane_b_b, UINT32 *out)
+-{
+-	UINT8 debug_mode = machine().root_device().ioport("DEBUG")->read();
+-	UINT8 global_plane_a_disable = debug_mode & 1;
+-	UINT8 global_plane_b_disable = debug_mode & 2;
+-	UINT8 debug_backdrop_enable = debug_mode & 4;
+-	UINT8 debug_backdrop_index = debug_mode >> 4;
+-	UINT32 backdrop = debug_backdrop_enable ? s_4bpp_color[debug_backdrop_index] : s_4bpp_color[m_channel[0].backdrop_color];
+-	UINT8 transparency_mode_a = (m_channel[0].transparency_control >> 0) & 0x0f;
+-	UINT8 transparency_mode_b = (m_channel[0].transparency_control >> 8) & 0x0f;
+-	UINT8 transparent_color_a_r = (UINT8)(m_channel[0].transparent_color_a >> 16);
+-	UINT8 transparent_color_a_g = (UINT8)(m_channel[0].transparent_color_a >>  8);
+-	UINT8 transparent_color_a_b = (UINT8)(m_channel[0].transparent_color_a >>  0);
+-	UINT8 transparent_color_b_r = (UINT8)(m_channel[1].transparent_color_b >> 16);
+-	UINT8 transparent_color_b_g = (UINT8)(m_channel[1].transparent_color_b >>  8);
+-	UINT8 transparent_color_b_b = (UINT8)(m_channel[1].transparent_color_b >>  0);
+-	UINT8 image_coding_method_a = m_channel[0].image_coding_method & 0x0000000f;
+-	UINT8 image_coding_method_b = (m_channel[0].image_coding_method >> 8) & 0x0000000f;
+-	bool dyuv_enable_a = (image_coding_method_a == 5);
+-	bool dyuv_enable_b = (image_coding_method_b == 5);
+-	UINT8 mosaic_enable_a = (m_channel[0].mosaic_hold_a & 0x800000) >> 23;
+-	UINT8 mosaic_enable_b = (m_channel[1].mosaic_hold_b & 0x800000) >> 23;
+-	UINT8 mosaic_count_a = (m_channel[0].mosaic_hold_a & 0x0000ff) << 1;
+-	UINT8 mosaic_count_b = (m_channel[1].mosaic_hold_b & 0x0000ff) << 1;
+-	for(int x = 0; x < 768; x++)
++	else if(icm == 1 || icm == 3 || icm == 4)
+ 	{
+-		out[x] = backdrop;
+-		if(!(m_channel[0].transparency_control & MCD212_TCR_DISABLE_MX))
+-		{
+-			UINT8 abr = MCD212_LIM(((MCD212_LIM((INT32)plane_a_r[x] - 16) * m_channel[0].weight_factor_a[x]) >> 6) + ((MCD212_LIM((INT32)plane_b_r[x] - 16) * m_channel[1].weight_factor_b[x]) >> 6) + 16);
+-			UINT8 abg = MCD212_LIM(((MCD212_LIM((INT32)plane_a_g[x] - 16) * m_channel[0].weight_factor_a[x]) >> 6) + ((MCD212_LIM((INT32)plane_b_g[x] - 16) * m_channel[1].weight_factor_b[x]) >> 6) + 16);
+-			UINT8 abb = MCD212_LIM(((MCD212_LIM((INT32)plane_a_b[x] - 16) * m_channel[0].weight_factor_a[x]) >> 6) + ((MCD212_LIM((INT32)plane_b_b[x] - 16) * m_channel[1].weight_factor_b[x]) >> 6) + 16);
+-			out[x] = (abr << 16) | (abg << 8) | abb;
+-		}
+-		else
++		if(mosaic_factor == 1)
+ 		{
+-			UINT8 plane_enable_a = 0;
+-			UINT8 plane_enable_b = 0;
+-			UINT8 plane_a_r_cur = mosaic_enable_a ? plane_a_r[x - (x % mosaic_count_a)] : plane_a_r[x];
+-			UINT8 plane_a_g_cur = mosaic_enable_a ? plane_a_g[x - (x % mosaic_count_a)] : plane_a_g[x];
+-			UINT8 plane_a_b_cur = mosaic_enable_a ? plane_a_b[x - (x % mosaic_count_a)] : plane_a_b[x];
+-			UINT8 plane_b_r_cur = mosaic_enable_b ? plane_b_r[x - (x % mosaic_count_b)] : plane_b_r[x];
+-			UINT8 plane_b_g_cur = mosaic_enable_b ? plane_b_g[x - (x % mosaic_count_b)] : plane_b_g[x];
+-			UINT8 plane_b_b_cur = mosaic_enable_b ? plane_b_b[x - (x % mosaic_count_b)] : plane_b_b[x];
+-			switch(transparency_mode_a)
++			for(; x < width; x++)
+ 			{
+-				case 0:
+-					plane_enable_a = 0;
+-					break;
+-				case 1:
+-					plane_enable_a = (plane_a_r_cur != transparent_color_a_r || plane_a_g_cur != transparent_color_a_g || plane_a_b_cur != transparent_color_a_b);
+-					break;
+-				case 3:
+-					plane_enable_a = !m_region_flag_0[x];
+-					break;
+-				case 4:
+-					plane_enable_a = !m_region_flag_1[x];
+-					break;
+-				case 5:
+-					plane_enable_a = (plane_a_r_cur != transparent_color_a_r || plane_a_g_cur != transparent_color_a_g || plane_a_b_cur != transparent_color_a_b) && (dyuv_enable_a || m_region_flag_0[x] == 0);
+-					break;
+-				case 6:
+-					plane_enable_a = (plane_a_r_cur != transparent_color_a_r || plane_a_g_cur != transparent_color_a_g || plane_a_b_cur != transparent_color_a_b) && (dyuv_enable_a || m_region_flag_1[x] == 0);
+-					break;
+-				case 8:
+-					plane_enable_a = 1;
+-					break;
+-				case 9:
+-					plane_enable_a = (plane_a_r_cur == transparent_color_a_r && plane_a_g_cur == transparent_color_a_g && plane_a_b_cur == transparent_color_a_b);
+-					break;
+-				case 11:
+-					plane_enable_a = m_region_flag_0[x];
+-					break;
+-				case 12:
+-					plane_enable_a = m_region_flag_1[x];
+-					break;
+-				case 13:
+-					plane_enable_a = (plane_a_r_cur == transparent_color_a_r && plane_a_g_cur == transparent_color_a_g && plane_a_b_cur == transparent_color_a_b) || dyuv_enable_a || m_region_flag_0[x] == 1;
+-					break;
+-				case 14:
+-					plane_enable_a = (plane_a_r_cur == transparent_color_a_r && plane_a_g_cur == transparent_color_a_g && plane_a_b_cur == transparent_color_a_b) || dyuv_enable_a || m_region_flag_1[x] == 1;
+-					break;
+-				default:
+-					verboselog(machine, 0, "Unhandled transparency mode for plane A: %d\n", transparency_mode_a);
+-					plane_enable_a = 1;
+-					break;
+-			}
+-			switch(transparency_mode_b)
+-			{
+-				case 0:
+-					plane_enable_b = 0;
+-					break;
+-				case 1:
+-					plane_enable_b = (plane_b_r_cur != transparent_color_b_r || plane_b_g_cur != transparent_color_b_g || plane_b_b_cur != transparent_color_b_b);
+-					break;
+-				case 3:
+-					plane_enable_b = !m_region_flag_0[x];
+-					break;
+-				case 4:
+-					plane_enable_b = !m_region_flag_1[x];
+-					break;
+-				case 5:
+-					plane_enable_b = (plane_b_r_cur != transparent_color_b_r || plane_b_g_cur != transparent_color_b_g || plane_b_b_cur != transparent_color_b_b) && (dyuv_enable_b || m_region_flag_0[x] == 0);
+-					break;
+-				case 6:
+-					plane_enable_b = (plane_b_r_cur != transparent_color_b_r || plane_b_g_cur != transparent_color_b_g || plane_b_b_cur != transparent_color_b_b) && (dyuv_enable_b || m_region_flag_1[x] == 0);
+-					break;
+-				case 8:
+-					plane_enable_b = 1;
+-					break;
+-				case 9:
+-					plane_enable_b = (plane_b_r_cur == transparent_color_b_r && plane_b_g_cur == transparent_color_b_g && plane_b_b_cur == transparent_color_b_b);
+-					break;
+-				case 11:
+-					plane_enable_b = m_region_flag_0[x];
+-					break;
+-				case 12:
+-					plane_enable_b = m_region_flag_1[x];
+-					break;
+-				case 13:
+-					plane_enable_b = (plane_b_r_cur == transparent_color_b_r && plane_b_g_cur == transparent_color_b_g && plane_b_b_cur == transparent_color_b_b) || dyuv_enable_b || m_region_flag_0[x] == 1;
+-					break;
+-				case 14:
+-					plane_enable_b = (plane_b_r_cur == transparent_color_b_r && plane_b_g_cur == transparent_color_b_g && plane_b_b_cur == transparent_color_b_b) || dyuv_enable_b || m_region_flag_1[x] == 1;
+-					break;
+-				default:
+-					verboselog(machine, 0, "Unhandled transparency mode for plane B: %d\n", transparency_mode_b);
+-					plane_enable_b = 1;
+-					break;
++				pixels[x] = m_clut[BYTE_TO_CLUT(channel, icm, NEXT_BYTE())];
+ 			}
+-			if(global_plane_a_disable)
++		}
++		else while(x < width)
++		{
++			const UINT32 color = m_clut[BYTE_TO_CLUT(channel, icm, NEXT_BYTE())];
++			for(int i = 0; i < mosaic_factor; i++)
+ 			{
+-				plane_enable_a = 0;
++				pixels[x++] = color;
+ 			}
+-			if(global_plane_b_disable)
++		}
++	}
++	else if(icm == 11)
++	{
++		// Twice as many points: the second one of a byte is seen in mosaics only
++		while(x < width)
++		{
++			const UINT8 byte = NEXT_BYTE();
++			const UINT32 even_color = m_clut[BYTE_TO_CLUT(channel, icm, byte >> 4)];
++			if(mosaic_factor == 1)
+ 			{
+-				plane_enable_b = 0;
++				pixels[x++] = even_color;
+ 			}
+-			plane_a_r_cur = MCD212_LIM(((MCD212_LIM((INT32)plane_a_r_cur - 16) * m_channel[0].weight_factor_a[x]) >> 6) + 16);
+-			plane_a_g_cur = MCD212_LIM(((MCD212_LIM((INT32)plane_a_g_cur - 16) * m_channel[0].weight_factor_a[x]) >> 6) + 16);
+-			plane_a_b_cur = MCD212_LIM(((MCD212_LIM((INT32)plane_a_b_cur - 16) * m_channel[0].weight_factor_a[x]) >> 6) + 16);
+-			plane_b_r_cur = MCD212_LIM(((MCD212_LIM((INT32)plane_b_r_cur - 16) * m_channel[1].weight_factor_b[x]) >> 6) + 16);
+-			plane_b_g_cur = MCD212_LIM(((MCD212_LIM((INT32)plane_b_g_cur - 16) * m_channel[1].weight_factor_b[x]) >> 6) + 16);
+-			plane_b_b_cur = MCD212_LIM(((MCD212_LIM((INT32)plane_b_b_cur - 16) * m_channel[1].weight_factor_b[x]) >> 6) + 16);
+-			switch(m_channel[0].plane_order)
++			else
+ 			{
+-				case MCD212_POR_AB:
+-					if(plane_enable_a)
+-					{
+-						out[x] = (plane_a_r_cur << 16) | (plane_a_g_cur << 8) | plane_a_b_cur;
+-					}
+-					else if(plane_enable_b)
+-					{
+-						out[x] = (plane_b_r_cur << 16) | (plane_b_g_cur << 8) | plane_b_b_cur;
+-					}
+-					break;
+-				case MCD212_POR_BA:
+-					if(plane_enable_b)
+-					{
+-						out[x] = (plane_b_r_cur << 16) | (plane_b_g_cur << 8) | plane_b_b_cur;
+-					}
+-					else if(plane_enable_a)
+-					{
+-						out[x] = (plane_a_r_cur << 16) | (plane_a_g_cur << 8) | plane_a_b_cur;
+-					}
+-					break;
++				const UINT32 odd_color = m_clut[BYTE_TO_CLUT(channel, icm, byte)];
++				for(int i = 0; i < mosaic_factor / 2; i++)
++				{
++					pixels[x + i] = even_color;
++					pixels[x + mosaic_factor / 2 + i] = odd_color;
++				}
++				x += mosaic_factor;
+ 			}
+ 		}
+ 	}
++	else
++	{
++		for(; x < width; x++)
++		{
++			pixels[x] = 0x101010;
++		}
++		return;
++	}
++	set_vsr(channel, vsr & 0x0007ffff);
++
++#undef NEXT_BYTE
++}
++
++const UINT32 mcd212_device::s_4bpp_color[16] =
++{
++	0x00101010, 0x0010107a, 0x00107a10, 0x00107a7a, 0x007a1010, 0x007a107a, 0x007a7a10, 0x007a7a7a,
++	0x00101010, 0x001010e6, 0x0010e610, 0x0010e6e6, 0x00e61010, 0x00e610e6, 0x00e6e610, 0x00e6e6e6
++};
++
++void mcd212_device::mix_lines(const UINT32 *plane_a, const UINT32 *plane_b, UINT32 *out)
++{
++	const UINT8 debug_mode = m_debug_port->read();
++	const UINT32 transparency = m_channel[0].transparency_control;
++	mcd212_mix mix;
++
++	mix.a.key = m_channel[0].transparent_color_a & 0xffffff;
++	mix.a.mode = transparency & 0x0f;
++	mix.a.off = debug_mode & 1;
++	mix.a.dyuv = (m_channel[0].image_coding_method & 0x0f) == 5;
++	mix.a.mosaic = (m_channel[0].mosaic_hold_a & 0x800000) != 0;
++	mix.a.mosaic_count = m_channel[0].mosaic_hold_a & 0x7f;
++	mix.a.weight = m_channel[0].weight_factor_a;
++	mix.b.key = m_channel[1].transparent_color_b & 0xffffff;
++	mix.b.mode = (transparency >> 8) & 0x0f;
++	mix.b.off = debug_mode & 2;
++	mix.b.dyuv = ((m_channel[0].image_coding_method >> 8) & 0x0f) == 5;
++	mix.b.mosaic = (m_channel[1].mosaic_hold_b & 0x800000) != 0;
++	mix.b.mosaic_count = m_channel[1].mosaic_hold_b & 0x7f;
++	mix.b.weight = m_channel[1].weight_factor_b;
++	mix.flag_0 = m_region_flag_0;
++	mix.flag_1 = m_region_flag_1;
++	mix.backdrop = s_4bpp_color[(debug_mode & 4) ? debug_mode >> 4 : m_channel[0].backdrop_color & 0x0f];
++	mix.b_first = m_channel[0].plane_order;
++	mix.add = !(transparency & MCD212_TCR_DISABLE_MX);
++
++	mcd212_mix_line(mix, plane_a, plane_b, out);
+ }
+ 
+ void mcd212_device::draw_cursor(UINT32 *scanline, int y)
+@@ -1298,22 +984,23 @@ void mcd212_device::draw_cursor(UINT32 *scanline, int y)
+ 
+ void mcd212_device::draw_scanline(int y)
+ {
+-	UINT8 plane_a_r[768], plane_a_g[768], plane_a_b[768];
+-	UINT8 plane_b_r[768], plane_b_g[768], plane_b_b[768];
+-	UINT32 out[768];
++	UINT32 plane_a[MCD212_LINE_ROOM], plane_b[MCD212_LINE_ROOM];
+ 	UINT32 *scanline = &m_bitmap.pix32(y);
+-	int x;
+ 
+-	process_vsr(0, plane_a_r, plane_a_g, plane_a_b);
+-	process_vsr(1, plane_b_r, plane_b_g, plane_b_b);
++	process_vsr(0, plane_a);
++	process_vsr(1, plane_b);
+ 
+-	mix_lines(plane_a_r, plane_a_g, plane_a_b, plane_b_r, plane_b_g, plane_b_b, out);
+-
+-	for(x = 0; x < 384; x++)
++	if(get_screen_width() < MCD212_LINE * 2)
+ 	{
+-		scanline[x] = out[x*2];
++		// (not to be seen, but not left to chance either)
++		for(int x = get_screen_width() / 2; x < MCD212_LINE; x++)
++		{
++			plane_a[x] = plane_b[x] = 0x101010;
++		}
+ 	}
+ 
++	mix_lines(plane_a, plane_b, scanline);
++
+ 	draw_cursor(scanline, y);
+ }
+ 
+@@ -1502,6 +1189,19 @@ void mcd212_device::device_reset()
+ 	}
+ 	memset(m_region_flag_0, 0, 768);
+ 	memset(m_region_flag_1, 0, 768);
++	device_post_load();
++}
++
++//-------------------------------------------------
++//  device_post_load - the colors as pixels
++//-------------------------------------------------
++
++void mcd212_device::device_post_load()
++{
++	for(int index = 0; index < 256; index++)
++	{
++		m_clut[index] = (m_channel[0].clut_r[index] << 16) | (m_channel[0].clut_g[index] << 8) | m_channel[0].clut_b[index];
++	}
+ }
+ 
+ //-------------------------------------------------
+@@ -1521,6 +1221,7 @@ mcd212_device::mcd212_device(const machine_config &mconfig, const char *tag, dev
+ void mcd212_device::device_start()
+ {
+ 	m_screen->register_screen_bitmap(m_bitmap);
++	m_debug_port = machine().root_device().ioport("DEBUG");
+ 
+ 	m_scan_timer = machine().scheduler().timer_alloc(timer_expired_delegate(FUNC(mcd212_device::perform_scan), this));
+ 	m_scan_timer->adjust(m_screen->time_until_pos(0, 0));
+diff --git a/src/mame/video/mcd212.h b/src/mame/video/mcd212.h
+index 1716136..3624439 100644
+--- a/src/mame/video/mcd212.h
++++ b/src/mame/video/mcd212.h
+@@ -205,6 +205,7 @@ protected:
+ 	// device-level overrides
+ 	virtual void device_start();
+ 	virtual void device_reset();
++	virtual void device_post_load();
+ 
+ private:
+ 	// internal state
+@@ -215,6 +216,9 @@ private:
+ 
+ 	bitmap_rgb32 m_bitmap;
+ 
++	UINT32 m_clut[256];         // clut_r, clut_g and clut_b as pixels
++	ioport_port *m_debug_port;
++
+ 	static const UINT32 s_4bpp_color[16];
+ 
+ 	ab_t m_ab;
+@@ -233,11 +237,12 @@ private:
+ 
+ 	void process_ica(int channel);
+ 	void process_dca(int channel);
+-	void process_vsr(int channel, UINT8 *pixels_r, UINT8 *pixels_g, UINT8 *pixels_b);
++	void process_vsr(int channel, UINT32 *pixels);
++	UINT32 dyuv_color(BYTE68K bY, BYTE68K bU, BYTE68K bV) const;
+ 
+ 	void set_register(int channel, UINT8 reg, UINT32 value);
+ 
+-	void mix_lines(UINT8 *plane_a_r, UINT8 *plane_a_g, UINT8 *plane_a_b, UINT8 *plane_b_r, UINT8 *plane_b_g, UINT8 *plane_b_b, UINT32 *out);
++	void mix_lines(const UINT32 *plane_a, const UINT32 *plane_b, UINT32 *out);
+ 
+ 	void draw_cursor(UINT32 *scanline, int y);
+ 	void draw_scanline(int y);
+diff --git a/src/mame/video/mcd212_mix.h b/src/mame/video/mcd212_mix.h
+new file mode 100644
+index 0000000..24faefd
+--- /dev/null
++++ b/src/mame/video/mcd212_mix.h
+@@ -0,0 +1,231 @@
++/******************************************************************************
++/******************************************************************************
++
++    CD-i MCD212: how the two planes of a line become one
++
++    A line has 768 points, but only every second one is shown (the others would
++    be half a pixel further to the right). So all of this works on 384 points.
++
++*******************************************************************************/
++
++#ifndef _VIDEO_MCD212_MIX_H_
++#define _VIDEO_MCD212_MIX_H_
++
++#if defined(__aarch64__) && defined(__ARM_NEON)
++#include <arm_neon.h>
++#define MCD212_NEON 1
++#else
++#define MCD212_NEON 0
++#endif
++
++#define MCD212_LINE         384
++#define MCD212_LINE_ROOM    (MCD212_LINE + 32)  // the last mosaic block may go over the end
++
++struct mcd212_plane_mix
++{
++	UINT32 key;             // transparent color
++	UINT8 mode;             // transparency mode, 0 to 15
++	UINT8 off;              // switched off in the debug menu
++	UINT8 dyuv;
++	UINT8 mosaic;           // the first point of each block counts for all of it
++	UINT32 mosaic_count;    // points in a block
++	const UINT8 *weight;    // for all 768 points
++};
++
++struct mcd212_mix
++{
++	mcd212_plane_mix a, b;
++	const UINT8 *flag_0;    // region flags for all 768 points, 0 or 1
++	const UINT8 *flag_1;
++	UINT32 backdrop;
++	UINT32 b_first;         // plane B is in front of plane A (0), or 1; others show the backdrop only
++	bool add;               // the planes are added up
++};
++
++INLINE UINT8 mcd212_weigh(UINT32 value, UINT8 weight)
++{
++	int scaled = ((value > 16 ? value - 16 : 0) * weight) >> 6;
++	return scaled + 16 > 255 ? 255 : scaled + 16;
++}
++
++INLINE UINT32 mcd212_weigh_rgb(UINT32 rgb, UINT8 weight)
++{
++	return (mcd212_weigh((rgb >> 16) & 0xff, weight) << 16) | (mcd212_weigh((rgb >> 8) & 0xff, weight) << 8) | mcd212_weigh(rgb & 0xff, weight);
++}
++
++INLINE bool mcd212_shown(const mcd212_plane_mix &plane, UINT32 rgb, UINT8 flag_0, UINT8 flag_1)
++{
++	bool shown;
++	switch(plane.mode)
++	{
++		case 0:  shown = false; break;
++		case 1:  shown = rgb != plane.key; break;
++		case 3:  shown = !flag_0; break;
++		case 4:  shown = !flag_1; break;
++		case 5:  shown = rgb != plane.key && (plane.dyuv || !flag_0); break;
++		case 6:  shown = rgb != plane.key && (plane.dyuv || !flag_1); break;
++		case 8:  shown = true; break;
++		case 9:  shown = rgb == plane.key; break;
++		case 11: shown = flag_0; break;
++		case 12: shown = flag_1; break;
++		case 13: shown = rgb == plane.key || plane.dyuv || flag_0; break;
++		case 14: shown = rgb == plane.key || plane.dyuv || flag_1; break;
++		default: shown = true; break;   // not known
++	}
++	return shown && !plane.off;
++}
++
++// Points from to to - 1, one at a time
++static void mcd212_mix_points(const mcd212_mix &mix, const UINT32 *plane_a, const UINT32 *plane_b, UINT32 *out, int from, int to)
++{
++	for(int x = from; x < to; x++)
++	{
++		const UINT8 weight_a = mix.a.weight[x * 2], weight_b = mix.b.weight[x * 2];
++		UINT32 a = plane_a[x], b = plane_b[x];
++
++		if(mix.add)
++		{
++			UINT32 sum = 0;
++			for(int shift = 0; shift < 24; shift += 8)
++			{
++				int value_a = (a >> shift) & 0xff, value_b = (b >> shift) & 0xff;
++				value_a = ((value_a > 16 ? value_a - 16 : 0) * weight_a) >> 6;
++				value_b = ((value_b > 16 ? value_b - 16 : 0) * weight_b) >> 6;
++				sum |= (value_a + value_b + 16 > 255 ? 255 : value_a + value_b + 16) << shift;
++			}
++			out[x] = sum;
++			continue;
++		}
++
++		if(mix.a.mosaic)
++		{
++			a = plane_a[mix.a.mosaic_count ? x - x % mix.a.mosaic_count : 0];
++		}
++		if(mix.b.mosaic)
++		{
++			b = plane_b[mix.b.mosaic_count ? x - x % mix.b.mosaic_count : 0];
++		}
++
++		const bool shown_a = mcd212_shown(mix.a, a, mix.flag_0[x * 2], mix.flag_1[x * 2]);
++		const bool shown_b = mcd212_shown(mix.b, b, mix.flag_0[x * 2], mix.flag_1[x * 2]);
++
++		out[x] = mix.backdrop;
++		if(mix.b_first == 0)
++		{
++			if(shown_a)
++			{
++				out[x] = mcd212_weigh_rgb(a, weight_a);
++			}
++			else if(shown_b)
++			{
++				out[x] = mcd212_weigh_rgb(b, weight_b);
++			}
++		}
++		else if(mix.b_first == 1)
++		{
++			if(shown_b)
++			{
++				out[x] = mcd212_weigh_rgb(b, weight_b);
++			}
++			else if(shown_a)
++			{
++				out[x] = mcd212_weigh_rgb(a, weight_a);
++			}
++		}
++	}
++}
++
++#if MCD212_NEON
++
++INLINE uint8x16_t mcd212_scale16(uint8x16_t value, uint8x16_t weight)
++{
++	value = vqsubq_u8(value, vdupq_n_u8(16));
++	return vqshrn_high_n_u16(vqshrn_n_u16(vmull_u8(vget_low_u8(value), vget_low_u8(weight)), 6), vmull_high_u8(value, weight), 6);
++}
++
++// As mcd212_shown for 16 points; all bits of a point set or none
++INLINE uint8x16_t mcd212_shown16(const mcd212_plane_mix &plane, const uint8x16x4_t &rgb, uint8x16_t flag_0, uint8x16_t flag_1)
++{
++	const uint8x16_t key = vandq_u8(vandq_u8(vceqq_u8(rgb.val[0], vdupq_n_u8(plane.key)), vceqq_u8(rgb.val[1], vdupq_n_u8(plane.key >> 8))),
++			vceqq_u8(rgb.val[2], vdupq_n_u8(plane.key >> 16)));
++	const uint8x16_t dyuv = vdupq_n_u8(plane.dyuv ? 0xff : 0);
++
++	if(plane.off)
++	{
++		return vdupq_n_u8(0);
++	}
++	switch(plane.mode)
++	{
++		case 0:  return vdupq_n_u8(0);
++		case 1:  return vmvnq_u8(key);
++		case 3:  return vmvnq_u8(flag_0);
++		case 4:  return vmvnq_u8(flag_1);
++		case 5:  return vbicq_u8(vornq_u8(dyuv, flag_0), key);
++		case 6:  return vbicq_u8(vornq_u8(dyuv, flag_1), key);
++		case 9:  return key;
++		case 11: return flag_0;
++		case 12: return flag_1;
++		case 13: return vorrq_u8(vorrq_u8(key, dyuv), flag_0);
++		case 14: return vorrq_u8(vorrq_u8(key, dyuv), flag_1);
++		default: return vdupq_n_u8(0xff);
++	}
++}
++
++static void mcd212_mix_line(const mcd212_mix &mix, const UINT32 *plane_a, const UINT32 *plane_b, UINT32 *out)
++{
++	if(!mix.add && (mix.a.mosaic || mix.b.mosaic || mix.b_first > 1))
++	{
++		mcd212_mix_points(mix, plane_a, plane_b, out, 0, MCD212_LINE);
++		return;
++	}
++
++	const uint8x16x4_t backdrop = { { vdupq_n_u8(mix.backdrop), vdupq_n_u8(mix.backdrop >> 8), vdupq_n_u8(mix.backdrop >> 16), vdupq_n_u8(mix.backdrop >> 24) } };
++	const uint8x16_t sixteen = vdupq_n_u8(16);
++
++	for(int x = 0; x < MCD212_LINE; x += 16)
++	{
++		const uint8x16x4_t a = vld4q_u8(reinterpret_cast<const uint8_t *>(plane_a + x));
++		const uint8x16x4_t b = vld4q_u8(reinterpret_cast<const uint8_t *>(plane_b + x));
++		const uint8x16_t weight_a = vld2q_u8(mix.a.weight + x * 2).val[0];
++		const uint8x16_t weight_b = vld2q_u8(mix.b.weight + x * 2).val[0];
++		uint8x16x4_t result;
++
++		if(mix.add)
++		{
++			for(int c = 0; c < 3; c++)
++			{
++				result.val[c] = vqaddq_u8(vqaddq_u8(mcd212_scale16(a.val[c], weight_a), mcd212_scale16(b.val[c], weight_b)), sixteen);
++			}
++			result.val[3] = vdupq_n_u8(0);
++		}
++		else
++		{
++			const uint8x16_t flag_0 = vcgtq_u8(vld2q_u8(mix.flag_0 + x * 2).val[0], vdupq_n_u8(0));
++			const uint8x16_t flag_1 = vcgtq_u8(vld2q_u8(mix.flag_1 + x * 2).val[0], vdupq_n_u8(0));
++			const uint8x16_t shown_a = mcd212_shown16(mix.a, a, flag_0, flag_1);
++			const uint8x16_t shown_b = mcd212_shown16(mix.b, b, flag_0, flag_1);
++			const uint8x16_t any = vorrq_u8(shown_a, shown_b);
++			const uint8x16_t use_a = mix.b_first ? vbicq_u8(shown_a, shown_b) : shown_a;
++			const uint8x16_t weight = vbslq_u8(use_a, weight_a, weight_b);
++
++			for(int c = 0; c < 3; c++)
++			{
++				const uint8x16_t value = vqaddq_u8(mcd212_scale16(vbslq_u8(use_a, a.val[c], b.val[c]), weight), sixteen);
++				result.val[c] = vbslq_u8(any, value, backdrop.val[c]);
++			}
++			result.val[3] = vbicq_u8(backdrop.val[3], any);
++		}
++		vst4q_u8(reinterpret_cast<uint8_t *>(out + x), result);
++	}
++}
++
++#else
++
++static void mcd212_mix_line(const mcd212_mix &mix, const UINT32 *plane_a, const UINT32 *plane_b, UINT32 *out)
++{
++	mcd212_mix_points(mix, plane_a, plane_b, out, 0, MCD212_LINE);
++}
++
++#endif
++
++#endif // _VIDEO_MCD212_MIX_H_
+diff --git a/src/osd/retro/libretro.c b/src/osd/retro/libretro.c
+index 43ac8f1..00876c6 100755
+--- a/src/osd/retro/libretro.c
++++ b/src/osd/retro/libretro.c
+@@ -545,6 +545,24 @@ extern void retro_main_loop();
+ extern void retro_save_state(retro_buffer_writer &buf);
+ extern bool retro_load_state(retro_buffer_reader &buf);
+ 
++// The first retro_run starts the machine. Some players ask for the size of a
++// state or load one before that, which needs a machine as well.
++static bool start_machine(void)
++{
++   static bool tried = false;
++
++   if (!tried)
++   {
++      tried = true;
++      if (mmain(1,RPATH) == 1)
++      {
++         if (log_cb)log_cb(RETRO_LOG_INFO,"MAIN FIRST\n");
++         retro_load_ok=true;
++      }
++   }
++   return retro_load_ok;
++}
++
+ void retro_run (void)
+ {
+    static int mfirst=1;
+@@ -556,10 +574,7 @@ void retro_run (void)
+    if(mfirst==1)
+    {
+       mfirst++;
+-      int res=mmain(1,RPATH);
+-      if(res!=1)exit(0);
+-      if (log_cb)log_cb(RETRO_LOG_INFO,"MAIN FIRST\n");
+-      retro_load_ok=true;
++      if(!start_machine())exit(0);
+       return;
+    }
+ 
+@@ -658,6 +673,8 @@ void retro_unload_game(void)
+ size_t retro_serialize_size(void) 
+ { 
+ 	log_cb(RETRO_LOG_INFO, "RETRO_SERIALIZE_SIZE CALLED\n");
++	if(!start_machine())
++		return 0;
+ 	// serialize_size is memorized per-game, if we already have it
+ 	// we send the old value
+ 	if(serialize_size == 0)
+@@ -675,6 +692,8 @@ size_t retro_serialize_size(void)
+ }
+ bool retro_serialize(void *data, size_t size) 
+ {
++	if(!start_machine())
++		return false;
+ 	retro_buffer_writer saveBuffer;
+ 	retro_save_state(saveBuffer);
+ 	log_cb(RETRO_LOG_INFO, "RETRO_SERIALIZE ACTUAL SIZE IS: %d\n",saveBuffer.size());
+@@ -690,6 +709,8 @@ bool retro_serialize(void *data, size_t size)
+ bool retro_unserialize(const void * data, size_t size) 
+ { 
+ 	log_cb(RETRO_LOG_INFO, "RETRO_UNSERIALIZE. SIZE: %d\n",size);
++	if(!start_machine())
++		return false;
+ 	retro_buffer_reader readBuffer(data, size);
+ 	bool ret = retro_load_state(readBuffer);
+ 	if(!ret) {
