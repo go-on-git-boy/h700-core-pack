@@ -238,6 +238,241 @@
   },
   {
    "kind": "core",
+   "name": "Usual cores that ran on an RG35XX SP",
+   "items": [
+    {
+     "id": "downloads/h700-ps1-pcsx-rearmed-1.zip",
+     "kind": "core",
+     "name": "PlayStation",
+     "detail": "PCSX ReARMed",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/ps1-pcsx-rearmed",
+     "paths": [
+      "downloads/h700-ps1-pcsx-rearmed-1.zip"
+     ],
+     "noSale": false,
+     "size": 646219
+    },
+    {
+     "id": "downloads/h700-nes-fceumm-1.zip",
+     "kind": "core",
+     "name": "Nintendo (NES)",
+     "detail": "FCEUmm",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/nes-fceumm",
+     "paths": [
+      "downloads/h700-nes-fceumm-1.zip"
+     ],
+     "noSale": false,
+     "size": 696489
+    },
+    {
+     "id": "downloads/h700-gb-gambatte-1.zip",
+     "kind": "core",
+     "name": "Game Boy and Game Boy Color",
+     "detail": "Gambatte",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gb-gambatte",
+     "paths": [
+      "downloads/h700-gb-gambatte-1.zip"
+     ],
+     "noSale": false,
+     "size": 368911
+    },
+    {
+     "id": "downloads/h700-sega-picodrive-1.zip",
+     "kind": "core",
+     "name": "Genesis, Sega CD, 32X, Master System, Game Gear, SG-1000 and Sega Pico",
+     "detail": "PicoDrive",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/sega-picodrive",
+     "paths": [
+      "downloads/h700-sega-picodrive-1.zip",
+      "downloads/h700-sega-picodrive-1-source.tar.xz"
+     ],
+     "noSale": true,
+     "size": 6083531
+    },
+    {
+     "id": "downloads/h700-arcade-fbneo-1.zip",
+     "kind": "core",
+     "name": "Arcade",
+     "detail": "FBNeo",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/arcade-fbneo",
+     "paths": [
+      "downloads/h700-arcade-fbneo-1.zip"
+     ],
+     "noSale": true,
+     "size": 19081940
+    },
+    {
+     "id": "downloads/h700-neo-geo-geolith-1.zip",
+     "kind": "core",
+     "name": "Neo Geo AES",
+     "detail": "Geolith",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/neo-geo-geolith",
+     "paths": [
+      "downloads/h700-neo-geo-geolith-1.zip"
+     ],
+     "noSale": false,
+     "size": 318608
+    },
+    {
+     "id": "downloads/h700-atari2600-stella2014-1.zip",
+     "kind": "core",
+     "name": "Atari 2600",
+     "detail": "Stella 2014",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/atari2600-stella2014",
+     "paths": [
+      "downloads/h700-atari2600-stella2014-1.zip"
+     ],
+     "noSale": false,
+     "size": 577032
+    },
+    {
+     "id": "downloads/h700-atari7800-prosystem-1.zip",
+     "kind": "core",
+     "name": "Atari 7800",
+     "detail": "ProSystem",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/atari7800-prosystem",
+     "paths": [
+      "downloads/h700-atari7800-prosystem-1.zip"
+     ],
+     "noSale": false,
+     "size": 74232
+    },
+    {
+     "id": "downloads/h700-turbografx-16-beetle-pce-fast-1.zip",
+     "kind": "core",
+     "name": "TurboGrafx-16 and TurboGrafx-CD",
+     "detail": "Beetle PCE Fast",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/turbografx-16-beetle-pce-fast",
+     "paths": [
+      "downloads/h700-turbografx-16-beetle-pce-fast-1.zip"
+     ],
+     "noSale": false,
+     "size": 639139
+    },
+    {
+     "id": "downloads/h700-colecovision-gearcoleco-1.zip",
+     "kind": "core",
+     "name": "ColecoVision",
+     "detail": "Gearcoleco",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/colecovision-gearcoleco",
+     "paths": [
+      "downloads/h700-colecovision-gearcoleco-1.zip"
+     ],
+     "noSale": false,
+     "size": 399339
+    },
+    {
+     "id": "downloads/h700-intellivision-freeintv-1.zip",
+     "kind": "core",
+     "name": "Intellivision",
+     "detail": "FreeIntv",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/intellivision-freeintv",
+     "paths": [
+      "downloads/h700-intellivision-freeintv-1.zip"
+     ],
+     "noSale": false,
+     "size": 525895
+    },
+    {
+     "id": "downloads/h700-atari5200-a5200-1.zip",
+     "kind": "core",
+     "name": "Atari 5200",
+     "detail": "a5200",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/atari5200-a5200",
+     "paths": [
+      "downloads/h700-atari5200-a5200-1.zip"
+     ],
+     "noSale": false,
+     "size": 137200
+    },
+    {
+     "id": "downloads/h700-odyssey2-o2em-1.zip",
+     "kind": "core",
+     "name": "Odyssey 2",
+     "detail": "O2EM",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/odyssey2-o2em",
+     "paths": [
+      "downloads/h700-odyssey2-o2em-1.zip"
+     ],
+     "noSale": false,
+     "size": 150126
+    },
+    {
+     "id": "downloads/h700-channelf-freechaf-1.zip",
+     "kind": "core",
+     "name": "Channel F",
+     "detail": "FreeChaF",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/channelf-freechaf",
+     "paths": [
+      "downloads/h700-channelf-freechaf-1.zip"
+     ],
+     "noSale": false,
+     "size": 49790
+    },
+    {
+     "id": "downloads/h700-atari-lynx-handy-1.zip",
+     "kind": "core",
+     "name": "Atari Lynx",
+     "detail": "Handy",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/atari-lynx-handy",
+     "paths": [
+      "downloads/h700-atari-lynx-handy-1.zip"
+     ],
+     "noSale": false,
+     "size": 109304
+    },
+    {
+     "id": "downloads/h700-wonderswan-beetle-1.zip",
+     "kind": "core",
+     "name": "WonderSwan and WonderSwan Color",
+     "detail": "Beetle WonderSwan",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/wonderswan-beetle",
+     "paths": [
+      "downloads/h700-wonderswan-beetle-1.zip"
+     ],
+     "noSale": false,
+     "size": 104187
+    },
+    {
+     "id": "downloads/h700-virtual-boy-beetle-1.zip",
+     "kind": "core",
+     "name": "Virtual Boy",
+     "detail": "Beetle VB",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/virtual-boy-beetle",
+     "paths": [
+      "downloads/h700-virtual-boy-beetle-1.zip"
+     ],
+     "noSale": false,
+     "size": 84265
+    },
+    {
+     "id": "downloads/h700-pokemon-mini-pokemini-1.zip",
+     "kind": "core",
+     "name": "Pokemon mini",
+     "detail": "PokeMini",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pokemon-mini-pokemini",
+     "paths": [
+      "downloads/h700-pokemon-mini-pokemini-1.zip"
+     ],
+     "noSale": false,
+     "size": 120509
+    },
+    {
+     "id": "downloads/h700-creativision-jollycv-1.zip",
+     "kind": "core",
+     "name": "CreatiVision",
+     "detail": "JollyCV",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/creativision-jollycv",
+     "paths": [
+      "downloads/h700-creativision-jollycv-1.zip"
+     ],
+     "noSale": false,
+     "size": 59321
+    }
+   ]
+  },
+  {
+   "kind": "core",
    "name": "Tested on a PC only",
    "items": [
     {
