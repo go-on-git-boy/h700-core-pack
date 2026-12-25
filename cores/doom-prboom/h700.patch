@@ -87,6 +87,28 @@ index 558d672..5104a0d 100644
       if (extra->fuzz[0] >= 0) R_FuzzPos(extra->fuzz[0]);
       if (extra->fuzz[1] >= 0) R_FuzzPosTC(extra->fuzz[1]);
       D_PageLoad(extra->page_seq, extra->page_tic, extra->page_advance, extra->page_name);
+diff --git a/libretro/libretro_core_options.h b/libretro/libretro_core_options.h
+index fce4e9e..6a8a05f 100644
+--- a/libretro/libretro_core_options.h
++++ b/libretro/libretro_core_options.h
+@@ -66,7 +66,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+       "prboom-render_threads",
+       "Threaded Rendering",
+       NULL,
+-      "Fill walls and floors/ceilings across several CPU threads. Scene traversal stays single-threaded and only the pixel filling is split, so the image is identical to the single-threaded renderer -- unlike the screenspace split used by other ports, this cannot split or drop a sprite at a thread boundary. Filling is the bulk of the frame at high internal resolutions, so the benefit grows with resolution; at 320x200 there is little to gain. 'Auto' uses up to 4 threads, which measured fastest and steadiest on a 16-core test system; higher counts spend more on handing out work than they save and vary more between runs. 8 is selectable if it suits your CPU.",
++      "Fill walls and floors/ceilings and clip the sprites across several CPU threads. Scene traversal stays single-threaded and only the work after it is split, so the image is identical to the single-threaded renderer -- unlike the screenspace split used by other ports, this cannot split or drop a sprite at a thread boundary. Filling is the bulk of the frame at high internal resolutions, so the benefit grows with resolution; on a slow processor it helps at 320x200 too. 'Auto' uses up to 4 threads, which measured fastest and steadiest on a 16-core test system; higher counts spend more on handing out work than they save and vary more between runs. 8 is selectable if it suits your CPU.",
+       NULL,
+       NULL,
+       {
+@@ -77,7 +77,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+          { "8",    "8 threads" },
+          { NULL, NULL },
+       },
+-      "OFF"
++      "Auto"
+    },
+ #ifdef HAVE_HW_RENDER
+    {
 diff --git a/src/p_setup.c b/src/p_setup.c
 index 87b2580..ddbd398 100644
 --- a/src/p_setup.c
@@ -627,7 +649,7 @@ index 561e206..9bfb210 100644
  R_DrawColumn_f R_GetDrawColumnFunc(enum column_pipeline_e type,
                                     enum draw_filter_type_e filter,
 diff --git a/src/r_drawcmd.c b/src/r_drawcmd.c
-index 1d15ca2..a4d8972 100644
+index 1d15ca2..fc1a8bd 100644
 --- a/src/r_drawcmd.c
 +++ b/src/r_drawcmd.c
 @@ -50,22 +50,6 @@ static int *locks      = NULL;
@@ -779,6 +801,19 @@ index 1d15ca2..a4d8972 100644
   *
   * Slices are cut by equal *pixels* rather than equal columns.  The whole
   * command list exists before dispatch, so the exact per-column pixel count
+@@ -161,10 +217,10 @@ static int R_DrawCmdKernelClass(const drawcmd_t *cmd)
+ /* A slice has to carry enough pixels to be worth a wakeup and a join.  This
+  * is a floor that stops a light frame -- mostly sky, or a corridor with
+  * little wall area -- from being split across every available worker and
+- * spending more time dispatching than rasterising.  It is deliberately low:
++ * spending more time dispatching than rasterising.  It is deliberately low, so that a slow processor gains at 320x200, too:
+  * the intent is to rule out the degenerate case, not to second-guess an
+  * explicit thread count. */
+-#define WALL_MIN_SLICE_PX 65536L
++#define WALL_MIN_SLICE_PX 4096L
+ 
+ typedef struct
+ {
 @@ -176,9 +232,6 @@ typedef struct
  
  static wallscratch_t wall_scratch[WALL_MAX_SLICES];
@@ -849,7 +884,7 @@ index 1d15ca2..a4d8972 100644
            }
          wall_slices[n].ws = &wall_scratch[n];
          n++;
-@@ -305,10 +358,10 @@ static int R_WallBuildSlices(int minx, int maxx, int want, long totalpx)
+@@ -305,82 +358,115 @@ static int R_WallBuildSlices(int minx, int maxx, int want, long totalpx)
    wall_slices[n].remaining = 0;
    wall_slices[n].px = 0;
    for (c = start; c <= maxx; c++)
@@ -863,7 +898,89 @@ index 1d15ca2..a4d8972 100644
      }
    wall_slices[n].ws = &wall_scratch[n];
    return n + 1;
-@@ -317,70 +370,22 @@ static int R_WallBuildSlices(int minx, int maxx, int want, long totalpx)
+ }
+ 
++/* One worker's part of a replay: a slice of the walls (NULL for none) and,
++ * for one of them, a job that has nothing to do with the walls. */
++typedef struct
++{
++  wallslice_t *slice;
++  void       (*side)(void);
++} walljob_t;
++
++static walljob_t wall_jobs[WALL_MAX_SLICES];
++static int       wall_running = 0;
++
++static void R_WallJob(void *arg)
++{
++  walljob_t *j = (walljob_t *)arg;
++
++  if (j->slice)
++    R_WallSliceSweep(j->slice);
++  if (j->side)
++    j->side();
++}
++
++static void R_DrawCmdDone(void)
++{
++  int i;
++
++  cmd_count   = 0;
++  wcol_count  = 0;
++  bucket_epoch++;
++  bucket_minx = MAX_SCREENWIDTH;
++  bucket_maxx = -1;
++  bucket_px   = 0;
++
++  /* Every record has drawn; the texture data may move again. */
++  for (i = 0; i < lock_count; i++)
++    R_UnlockTextureCompositePatchNum(locks[i]);
++  lock_count = 0;
++}
++
++/* The walls go to the workers alone, so that the caller can do something else
++ * meanwhile: something that draws nothing and records no walls.  `side` is a
++ * job of its own for one of them (or NULL).  Returns 0 if it did nothing,
++ * then the caller has to do all of it itself, in the usual order. */
++int R_DrawCmdReplayStart(void (*side)(void))
++{
++  int i, nslices = 0, workers = render_threads - 1;
++
++  if (workers < 1 || (!side && wcol_count <= 0) || !R_RenderMTEnsure(workers))
++    return 0;
++
++  for (i = 0; i < cmd_count; i++)
++    cmds[i].fn(&cmds[i].dc);
++
++  if (wcol_count > 0)
++    nslices = R_WallBuildSlices(bucket_minx, bucket_maxx,
++                                (side && workers > 1) ? workers - 1 : workers,
++                                bucket_px);
++  for (i = 0; i < nslices; i++)
++  {
++    wall_jobs[i].slice = &wall_slices[i];
++    wall_jobs[i].side  = NULL;
++  }
++  if (side)
++  {
++    if (nslices < workers)
++      wall_jobs[nslices++].slice = NULL;
++    wall_jobs[nslices - 1].side = side;
++  }
++  R_RenderMTRun(R_WallJob, wall_jobs, sizeof(wall_jobs[0]), nslices);
++  wall_running = 1;
++  return 1;
++}
++
++void R_DrawCmdReplayFinish(void)
++{
++  if (!wall_running)
++    return;
++  R_RenderMTWait();
++  wall_running = 0;
++  R_DrawCmdDone();
++}
++
  void R_DrawCmdReplay(void)
  {
    int  i;
@@ -940,20 +1057,33 @@ index 1d15ca2..a4d8972 100644
  
      /* Size the pool to the option, not to this frame's slice count: the
       * plane pass shares it and sizes its own dispatch independently. */
-@@ -399,7 +404,12 @@ void R_DrawCmdReplay(void)
+@@ -399,10 +485,5 @@ void R_DrawCmdReplay(void)
          R_WallSliceSweep(&wall_slices[i]);
      }
    }
 -  cmd_count = 0;
-+  cmd_count   = 0;
-+  wcol_count  = 0;
-+  bucket_epoch++;
-+  bucket_minx = MAX_SCREENWIDTH;
-+  bucket_maxx = -1;
-+  bucket_px   = 0;
+-
+-  /* Every record has drawn; the texture data may move again. */
+-  for (i = 0; i < lock_count; i++)
+-    R_UnlockTextureCompositePatchNum(locks[i]);
+-  lock_count = 0;
++  R_DrawCmdDone();
+ }
+diff --git a/src/r_drawcmd.h b/src/r_drawcmd.h
+index 049d8ba..826291d 100644
+--- a/src/r_drawcmd.h
++++ b/src/r_drawcmd.h
+@@ -48,6 +48,10 @@ void R_DrawCmdAdoptTextureLock(int texnum);
+  * then release the adopted texture locks and reset the buffer. */
+ void R_DrawCmdReplay(void);
  
-   /* Every record has drawn; the texture data may move again. */
-   for (i = 0; i < lock_count; i++)
++/* The same in two halves, for threaded rendering (see r_drawcmd.c). */
++int  R_DrawCmdReplayStart(void (*side)(void));
++void R_DrawCmdReplayFinish(void);
++
+ /* Threaded wall replay (see r_drawcmd.c).  R_SetRenderThreads takes the
+  * worker count from the core option; 1 is the single-threaded path.
+  * R_WallReplayShutdown tears the pool down at core unload. */
 diff --git a/src/r_drawtc.c b/src/r_drawtc.c
 index df82ef9..3ba95b2 100644
 --- a/src/r_drawtc.c
@@ -990,7 +1120,7 @@ index 505d5f5..5695daf 100644
  
  /* Composed colour tables (direct sprite/voxel paths). */
 diff --git a/src/r_main.c b/src/r_main.c
-index e3a8b71..2fe0de1 100644
+index e3a8b71..6b13b5c 100644
 --- a/src/r_main.c
 +++ b/src/r_main.c
 @@ -1148,6 +1148,9 @@ static void R_RenderHorizonView(int secnum, int fixedplane)
@@ -1003,6 +1133,26 @@ index e3a8b71..2fe0de1 100644
    for (x = 0; x < viewwidth; x++)
    {
      int t = sb_top[x], b = sb_bot[x];
+@@ -1336,8 +1339,17 @@ void R_RenderPlayerView (player_t* player)
+    * lets one replay cover walls and sky together. */
+   R_DrawPlanesEmitSky();
+ 
+-  /* Rasterize the wall columns the walk recorded (see r_drawcmd.h). */
+-  R_DrawCmdReplay();
++  /* Rasterize the wall columns the walk recorded (see r_drawcmd.h).  With
++   * threaded rendering the workers do that and clip the sprites, while this
++   * thread works out the spans of the floors and ceilings. */
++  R_MaskedReserve();
++  if (R_DrawCmdReplayStart(R_MaskedSprites() ? R_MaskedPrepare : NULL))
++  {
++    R_DrawPlanesRecord();
++    R_DrawCmdReplayFinish();
++  }
++  else
++    R_DrawCmdReplay();
+   R_WallTintReplay();
+   R_ResetColumnBuffer();
+ 
 diff --git a/src/r_main.h b/src/r_main.h
 index d12e537..fd0ffa1 100644
 --- a/src/r_main.h
@@ -1024,7 +1174,7 @@ index d12e537..fd0ffa1 100644
  // Utility functions.
  //
 diff --git a/src/r_plane.c b/src/r_plane.c
-index df145ec..23d5dea 100644
+index df145ec..b823295 100644
 --- a/src/r_plane.c
 +++ b/src/r_plane.c
 @@ -81,11 +81,26 @@
@@ -1069,6 +1219,15 @@ index df145ec..23d5dea 100644
  
  size_t maxopenings;
  int *openings,*lastopening; // dropoff overflow
+@@ -235,7 +252,7 @@ static double R_TiltedHit(int x, int y, double *wx, double *wy)
+ #define PLANE_MAX_SLICES 8
+ /* Same reasoning as the wall floor: a row band has to carry enough pixels to
+  * be worth a wakeup and a join. */
+-#define PLANE_MIN_SLICE_PX 65536L
++#define PLANE_MIN_SLICE_PX 4096L
+ 
+ typedef struct
+ {
 @@ -876,6 +893,18 @@ static void R_MapPlane(int y, int x1, int x2, draw_span_vars_t *dsvars)
  // At begining of frame.
  //
@@ -1277,11 +1436,122 @@ index df145ec..23d5dea 100644
    for (i = 0; i < PLANE_MAX_SLICES - 1; i++)
    {
      free(plane_scratch_mt[i]);
+@@ -1809,6 +1867,8 @@ int R_CollectPortalSpan(int portal, short *out_top, short *out_bot)
+  * rasterised by a single dispatch: giving sky its own replay cost a third
+  * wake-and-join every frame, which at eight threads was enough to make eight
+  * slower than four. */
++static int planes_sky_emitted = 0;
++
+ void R_DrawPlanesEmitSky (void)
+ {
+   int i;
+@@ -1825,38 +1885,69 @@ void R_DrawPlanesEmitSky (void)
+            R_DoDrawPlane(pl);
+   plane_pass_sky_only = 0;
+   span_recording      = 0;
++  planes_sky_emitted  = 1;
+ }
+ 
+-void R_DrawPlanes (void)
++static int planes_recorded = 0;
++
++/* Records the spans of the opaque planes.  Draws nothing, so with threaded
++ * rendering it runs while the workers are still busy with the walls. */
++void R_DrawPlanesRecord (void)
+ {
+   int i;
+   visplane_t *pl;
+-  int nthreads = R_GetRenderThreads();
+ 
+-  if (nthreads > 1)
+-  {
+-    plane_pass_skip_sky = 1;   /* already emitted with the walls */
+-    span_count      = 0;
+-    span_lock_count = 0;
+-    span_total_px   = 0;
+-    memset(span_row_px, 0, (size_t)viewheight * sizeof(span_row_px[0]));
+-    span_recording  = 1;
+-  }
++  plane_pass_skip_sky = 1;   /* already emitted with the walls */
++  span_count      = 0;
++  span_lock_count = 0;
++  span_total_px   = 0;
++  memset(span_row_px, 0, (size_t)viewheight * sizeof(span_row_px[0]));
++  span_recording  = 1;
+ 
+-  /* Opaque planes first, then translucent 3D-floor water surfaces, so the
+-   * water blends over the floor (and submerged walls) already in the
+-   * framebuffer rather than over stale pixels. */
+   for (i=0;i<MAXVISPLANES;i++)
+      for (pl=visplanes[i]; pl; pl=pl->next)
+         if (!pl->translucent)
+            R_DoDrawPlane(pl);
+ 
+-  if (span_recording)
++  span_recording      = 0;
++  plane_pass_skip_sky = 0;
++  planes_recorded     = 1;
++}
++
++void R_DrawPlanes (void)
++{
++  int i;
++  visplane_t *pl;
++  int nthreads = R_GetRenderThreads();
++
++  /* Opaque planes first, then translucent 3D-floor water surfaces, so the
++   * water blends over the floor (and submerged walls) already in the
++   * framebuffer rather than over stale pixels. */
++  if (nthreads > 1 && !planes_recorded)
++  {
++    /* the scenes of skyboxes and portals come here without the sky pass */
++    if (!planes_sky_emitted)
++    {
++      R_DrawPlanesEmitSky();
++      R_DrawCmdReplay();
++    }
++    R_DrawPlanesRecord();
++  }
++  planes_sky_emitted = 0;
++
++  if (!planes_recorded)
++  {
++    for (i=0;i<MAXVISPLANES;i++)
++       for (pl=visplanes[i]; pl; pl=pl->next)
++          if (!pl->translucent)
++             R_DoDrawPlane(pl);
++  }
++  else
+   {
+     int nslices;
+ 
+     /* Generation is done; from here the recorded spans are pure data. */
+-    span_recording = 0;
++    planes_recorded = 0;
+     nslices = R_PlaneBuildSlices(nthreads);
+     R_PlaneOrderSpans(nslices);
+ 
+@@ -1878,7 +1969,6 @@ void R_DrawPlanes (void)
+       W_UnlockLumpNum(span_locks[i]);
+     span_lock_count = 0;
+     span_count      = 0;
+-    plane_pass_skip_sky = 0;
+   }
+ 
+   for (i=0;i<MAXVISPLANES;i++)
 diff --git a/src/r_plane.h b/src/r_plane.h
-index f72e615..774f728 100644
+index f72e615..8fd851e 100644
 --- a/src/r_plane.h
 +++ b/src/r_plane.h
-@@ -61,6 +61,7 @@ visplane_t *R_FindPlane(
+@@ -48,6 +48,7 @@ extern fixed_t yslope[], distscale[];
+ void R_InitPlanes(void);
+ void R_ClearPlanes(void);
+ void R_DrawPlanes (void);
++void R_DrawPlanesRecord (void);
+ /* Emits sky visplane columns into the wall draw-record list.  Call after the
+  * BSP walk and before R_DrawCmdReplay so both share one dispatch. */
+ void R_DrawPlanesEmitSky (void);
+@@ -61,6 +62,7 @@ visplane_t *R_FindPlane(
    const secplane_t *slope,      /* tilted plane or NULL */
    int skybox, int portal);                  /* per-sector 3D skybox index, or -1 */
  
@@ -1709,7 +1979,7 @@ index fee630c..ecc0857 100644
  
     {     // killough 1/6/98, 2/1/98: remove limit on openings
 diff --git a/src/r_things.c b/src/r_things.c
-index 36e29b2..21425c2 100644
+index 36e29b2..f69c5be 100644
 --- a/src/r_things.c
 +++ b/src/r_things.c
 @@ -434,6 +434,9 @@ static size_t num_vissprite, num_vissprite_alloc, num_vissprite_ptrs;
@@ -1722,7 +1992,7 @@ index 36e29b2..21425c2 100644
    drawseg_t *user;
  } drawseg_xrange_item_t;
  
-@@ -443,7 +446,10 @@ typedef struct drawsegs_xrange_s
+@@ -443,13 +446,18 @@ typedef struct drawsegs_xrange_s
    int count;
  } drawsegs_xrange_t;
  
@@ -1734,7 +2004,77 @@ index 36e29b2..21425c2 100644
  static drawsegs_xrange_t drawsegs_xranges[DS_RANGES_COUNT];
  
  static drawseg_xrange_item_t *drawsegs_xrange;
-@@ -2103,25 +2109,22 @@ static void R_DrawSprite (vissprite_t* spr)
+ static unsigned int drawsegs_xrange_size = 0;
+ static int drawsegs_xrange_count = 0;
+ 
++static void R_MaskedDrop(void);
++
+ /* The range lists are zone blocks, gone with the session's zone.  Drop
+  * them here so the next session sizes its own instead of writing into
+  * freed memory. */
+@@ -466,6 +474,7 @@ void R_DrawsegRangesFree(void)
+    drawsegs_xrange       = NULL;
+    drawsegs_xrange_size  = 0;
+    drawsegs_xrange_count = 0;
++   R_MaskedDrop();
+ }
+ 
+ //
+@@ -2065,11 +2074,50 @@ void R_SortVisSprites (void)
+ // R_DrawSprite
+ //
+ 
+-static void R_DrawSprite (vissprite_t* spr)
++/* The masked pass has two parts.  R_MaskedPrepare sorts the sprites and works
++ * out, for each of them, the clip arrays and the segs that have something to
++ * draw behind it.  It only reads what the walk left and draws nothing, so with
++ * threaded rendering a worker does it while the walls and floors are being
++ * drawn.  R_DrawMasked then does the drawing, in the same order as ever. */
++typedef struct
++{
++   int clip;                     /* where the clip arrays start in msk_clip:
++                                  * first the bottoms, then the tops, each
++                                  * one number per column of the sprite */
++   int drawn, ndrawn;            /* its entries in msk_segs */
++} spriteprep_t;
++
++typedef struct
++{
++   drawseg_t *ds;
++   int r1, r2;
++} spriteseg_t;
++
++static spriteprep_t *msk_sprites = NULL;
++static int           msk_sprites_cap = 0;
++static int          *msk_clip = NULL;
++static int           msk_clip_cap = 0;
++static spriteseg_t  *msk_segs = NULL;
++static int           msk_segs_cap = 0, msk_segs_count = 0;
++static int           msk_ready = 0, msk_thick = 0, msk_masked = 0;
++
++static void R_MaskedDrop(void)
++{
++   free(msk_sprites);
++   free(msk_clip);
++   free(msk_segs);
++   msk_sprites     = NULL;
++   msk_clip        = NULL;
++   msk_segs        = NULL;
++   msk_sprites_cap = msk_clip_cap = msk_segs_cap = msk_segs_count = 0;
++   msk_ready       = 0;
++}
++
++static void R_ClipSprite (vissprite_t* spr, spriteprep_t *sp)
+ {
+    drawseg_t *ds;
+-   int     clipbot[MAX_SCREENWIDTH]; // killough 2/8/98: // dropoff overflow
+-   int     cliptop[MAX_SCREENWIDTH]; // change to MAX_*  // dropoff overflow
++   int    *clipbot = msk_clip + sp->clip - spr->x1;
++   int    *cliptop = clipbot + (spr->x2 - spr->x1 + 1);
+    int     x;
+    int     r1;
+    int     r2;
+@@ -2103,33 +2151,36 @@ static void R_DrawSprite (vissprite_t* spr)
           if (curr->x1 > spr->x2 || curr->x2 < spr->x1)
              continue;      // does not cover sprite
  
@@ -1765,34 +2105,144 @@ index 36e29b2..21425c2 100644
           if (scale < spr->scale || (lowscale < spr->scale &&
                    !R_PointOnSegSide (spr->gx, spr->gy, ds->curline)))
           {
+-            if (ds->maskedtexturecol)       // masked mid texture?
+-               R_RenderMaskedSegRange(ds, r1, r2);
+-            /* This seg's wall is behind the sprite, so any decal on it in
+-             * this x-range must be drawn now and then overdrawn by the
+-             * sprite -- otherwise the final decal pass would paint it on
+-             * top of the sprite.  The per-column guard keeps the final
+-             * pass from redrawing these columns. */
+-            R_DrawDecalsForSeg(ds, r1, r2);
 +            if (!curr->draws)
 +               continue;
-             if (ds->maskedtexturecol)       // masked mid texture?
-                R_RenderMaskedSegRange(ds, r1, r2);
-             /* This seg's wall is behind the sprite, so any decal on it in
-@@ -2217,6 +2220,9 @@ void R_DrawMasked(void)
++            /* drawn right before the sprite, see R_DrawSprite */
++            if (msk_segs_count == msk_segs_cap)
++            {
++               msk_segs_cap = msk_segs_cap ? msk_segs_cap * 2 : 1024;
++               msk_segs = (spriteseg_t *) realloc(msk_segs,
++                                       msk_segs_cap * sizeof(*msk_segs));
++               if (!msk_segs)
++                  I_Error("R_ClipSprite: failed to grow the seg list");
++            }
++            msk_segs[msk_segs_count].ds = ds;
++            msk_segs[msk_segs_count].r1 = r1;
++            msk_segs[msk_segs_count].r2 = r2;
++            msk_segs_count++;
++            sp->ndrawn++;
+             continue;               // seg is behind sprite
+          }
+ 
+@@ -2203,27 +2254,64 @@ static void R_DrawSprite (vissprite_t* spr)
+          cliptop[x] = -1;
+    }
+ 
+-   mfloorclip = clipbot;
+-   mceilingclip = cliptop;
++}
++
++static void R_DrawSprite (vissprite_t* spr, const spriteprep_t *sp)
++{
++   int i;
++
++   for (i = sp->drawn; i < sp->drawn + sp->ndrawn; i++)
++   {
++      spriteseg_t *sg = &msk_segs[i];
++
++      if (sg->ds->maskedtexturecol)       // masked mid texture?
++         R_RenderMaskedSegRange(sg->ds, sg->r1, sg->r2);
++      /* This seg's wall is behind the sprite, so any decal on it in
++       * this x-range must be drawn now and then overdrawn by the
++       * sprite -- otherwise the final decal pass would paint it on
++       * top of the sprite.  The per-column guard keeps the final
++       * pass from redrawing these columns. */
++      R_DrawDecalsForSeg(sg->ds, sg->r1, sg->r2);
++   }
++
++   mfloorclip   = msk_clip + sp->clip - spr->x1;
++   mceilingclip = mfloorclip + (spr->x2 - spr->x1 + 1);
+    R_DrawVisSprite (spr, spr->x1, spr->x2);
+ }
+ 
+-//
+-// R_DrawMasked
+-//
++/* The part of the preparation that uses the zone, for the main thread only.
++ * It must come before R_MaskedPrepare when a worker runs that. */
++void R_MaskedReserve(void)
++{
++   int i;
+ 
+-void R_DrawMasked(void)
++   if (num_vissprite > 0 && drawsegs_xrange_size < maxdrawsegs)
++   {
++      drawsegs_xrange_size = 2 * maxdrawsegs;
++      for (i = 0; i < DS_RANGES_COUNT; i++)
++         drawsegs_xranges[i].items = Z_Realloc(
++            drawsegs_xranges[i].items,
++            drawsegs_xrange_size * sizeof(drawsegs_xranges[i].items[0]),
++            PU_STATIC, NULL);
++   }
++}
++
++int R_MaskedSprites(void)
++{
++   return num_vissprite;
++}
++
++void R_MaskedPrepare(void)
+ {
     int i;
     drawseg_t *ds;
     int cx = SCREENWIDTH / 2;
 +   int part = (SCREENWIDTH + DS_PARTS - 1) / DS_PARTS;
 +   int decals = R_DecalsPresent();
-+   int thick = 0, masked = 0;
++   int thick = 0, masked = 0, clip = 0;
  
     R_SortVisSprites();
  
-@@ -2243,37 +2249,51 @@ void R_DrawMasked(void)
-                PU_STATIC, NULL);
-       }
+-   /* reset the per-column decal guard before any decals are emitted (the
+-    * interleaved per-sprite passes below are the first to draw them) */
+-   R_DecalsBeginFrame();
+-
+    // e6y: build the per-frame drawseg X-range lists used by R_DrawSprite.
+    // Only silhouette/masked drawsegs can clip sprites, so collect those into
+    // range 0 (all), range 1 (touches left half), range 2 (touches right
+@@ -2231,57 +2319,84 @@ void R_DrawMasked(void)
+    for (i = 0; i < DS_RANGES_COUNT; i++)
+       drawsegs_xranges[i].count = 0;
+ 
+-   if (num_vissprite > 0)
++   /* one walk over the drawsegs decides everything about them that the
++    * passes below need */
++   for (ds = ds_p; ds-- > drawsegs; )
+    {
+-      if (drawsegs_xrange_size < maxdrawsegs)
++      if (ds->maskedtexturecol)
++         masked = 1;
++      if (ds->ffloors)
++         thick = 1;
++      if (num_vissprite > 0 && (ds->silhouette || ds->maskedtexturecol))
+       {
+-         drawsegs_xrange_size = 2 * maxdrawsegs;
+-         for (i = 0; i < DS_RANGES_COUNT; i++)
+-            drawsegs_xranges[i].items = Z_Realloc(
+-               drawsegs_xranges[i].items,
+-               drawsegs_xrange_size * sizeof(drawsegs_xranges[i].items[0]),
+-               PU_STATIC, NULL);
+-      }
++         drawseg_xrange_item_t it;
  
 -      for (ds = ds_p; ds-- > drawsegs; )
 -      {
 -         if (ds->silhouette || ds->maskedtexturecol)
--         {
++         it.x1 = ds->x1;
++         it.x2 = ds->x2;
++         if (ds->scale1 > ds->scale2)
+          {
 -            drawsegs_xranges[0].items[drawsegs_xranges[0].count].x1 = ds->x1;
 -            drawsegs_xranges[0].items[drawsegs_xranges[0].count].x2 = ds->x2;
 -            drawsegs_xranges[0].items[drawsegs_xranges[0].count].user = ds;
-+   }
- 
+-
 -            if (ds->x1 < cx)
 -            {
 -               drawsegs_xranges[1].items[drawsegs_xranges[1].count] =
@@ -1805,31 +2255,16 @@ index 36e29b2..21425c2 100644
 -                  drawsegs_xranges[0].items[drawsegs_xranges[0].count];
 -               drawsegs_xranges[2].count++;
 -            }
-+   /* one walk over the drawsegs decides everything about them that the
-+    * passes below need */
-+   for (ds = ds_p; ds-- > drawsegs; )
-+   {
-+      if (ds->maskedtexturecol)
-+         masked = 1;
-+      if (ds->ffloors)
-+         thick = 1;
-+      if (num_vissprite > 0 && (ds->silhouette || ds->maskedtexturecol))
-+      {
-+         drawseg_xrange_item_t it;
- 
+-
 -            drawsegs_xranges[0].count++;
-+         it.x1 = ds->x1;
-+         it.x2 = ds->x2;
-+         if (ds->scale1 > ds->scale2)
-+         {
 +            it.lowscale = ds->scale2;
 +            it.scale    = ds->scale1;
-          }
++         }
 +         else
 +         {
 +            it.lowscale = ds->scale1;
 +            it.scale    = ds->scale2;
-+         }
+          }
 +         it.draws = ds->maskedtexturecol != NULL ||
 +                    (decals && R_SegHasDecals(ds));
 +         it.user  = ds;
@@ -1844,19 +2279,41 @@ index 36e29b2..21425c2 100644
        }
     }
  
-    // 3D-floor slab faces first, so sprites in front draw over them
+-   // 3D-floor slab faces first, so sprites in front draw over them
 -   for (ds=ds_p ; ds-- > drawsegs ; )
 -      if (ds->curline && ds->curline->backsector &&
 -          ds->curline->backsector->ffloors)
 -         R_RenderThickSides(ds);
-+   if (thick)
-+      for (ds=ds_p ; ds-- > drawsegs ; )
-+         if (ds->ffloors)
-+            R_RenderThickSides(ds);
++   msk_thick      = thick;
++   msk_masked     = masked;
++   msk_segs_count = 0;
  
-    // draw all vissprites back to front
+-   // draw all vissprites back to front
++   if (msk_sprites_cap < num_vissprite)
++   {
++      free(msk_sprites);
++      msk_sprites_cap = num_vissprite * 2;
++      msk_sprites = (spriteprep_t *) malloc(msk_sprites_cap *
++                                            sizeof(*msk_sprites));
++      if (!msk_sprites)
++         I_Error("R_MaskedPrepare: no memory for the sprites");
++   }
++   for (i = 0; i < num_vissprite; i++)
++      if (vissprites[i].x2 >= vissprites[i].x1)
++         clip += 2 * (vissprites[i].x2 - vissprites[i].x1 + 1);
++   if (msk_clip_cap < clip)
++   {
++      free(msk_clip);
++      msk_clip_cap = clip * 2;
++      msk_clip = (int *) malloc(msk_clip_cap * sizeof(*msk_clip));
++      if (!msk_clip)
++         I_Error("R_MaskedPrepare: no memory for the clip arrays");
++   }
++   clip = 0;
++
++   // clip all vissprites back to front
  
-@@ -2281,7 +2301,14 @@ void R_DrawMasked(void)
+    for (i = num_vissprite ;--i>=0; )
     {
        vissprite_t *spr = vissprite_ptrs[i];
  
@@ -1872,14 +2329,62 @@ index 36e29b2..21425c2 100644
        {
           drawsegs_xrange       = drawsegs_xranges[1].items;
           drawsegs_xrange_count = drawsegs_xranges[1].count;
-@@ -2308,17 +2335,19 @@ void R_DrawMasked(void)
+@@ -2297,8 +2412,46 @@ void R_DrawMasked(void)
+          drawsegs_xrange_count = drawsegs_xranges[0].count;
+       }
+ 
+-      R_DrawSprite(spr);         // killough
++      msk_sprites[i].clip   = clip;
++      msk_sprites[i].drawn  = msk_segs_count;
++      msk_sprites[i].ndrawn = 0;
++      if (spr->x2 >= spr->x1)
++         clip += 2 * (spr->x2 - spr->x1 + 1);
++      R_ClipSprite(spr, &msk_sprites[i]);
+    }
++   msk_ready = 1;
++}
++
++//
++// R_DrawMasked
++//
++
++void R_DrawMasked(void)
++{
++   int i;
++   drawseg_t *ds;
++
++   if (!msk_ready)
++   {
++      R_MaskedReserve();
++      R_MaskedPrepare();
++   }
++   msk_ready = 0;
++
++   /* reset the per-column decal guard before any decals are emitted (the
++    * interleaved per-sprite passes below are the first to draw them) */
++   R_DecalsBeginFrame();
++
++   // 3D-floor slab faces first, so sprites in front draw over them
++   if (msk_thick)
++      for (ds=ds_p ; ds-- > drawsegs ; )
++         if (ds->ffloors)
++            R_RenderThickSides(ds);
++
++   // draw all vissprites back to front
++
++   for (i = num_vissprite ;--i>=0; )
++      R_DrawSprite(vissprite_ptrs[i], &msk_sprites[i]);         // killough
+ 
+    // render any remaining masked mid textures
+ 
+@@ -2308,17 +2461,19 @@ void R_DrawMasked(void)
  
     //    for (ds=ds_p-1 ; ds >= drawsegs ; ds--)    old buggy code
  
 -   for (ds=ds_p ; ds-- > drawsegs ; )  // new -- killough
 -      if (ds->maskedtexturecol)
 -         R_RenderMaskedSegRange(ds, ds->x1, ds->x2);
-+   if (masked)
++   if (msk_masked)
 +      for (ds=ds_p ; ds-- > drawsegs ; )  // new -- killough
 +         if (ds->maskedtexturecol)
 +            R_RenderMaskedSegRange(ds, ds->x1, ds->x2);
@@ -1891,12 +2396,29 @@ index 36e29b2..21425c2 100644
      * interleave already ran, so there is no overdraw. */
 -   for (ds=ds_p ; ds-- > drawsegs ; )
 -      R_DrawDecalsForSeg(ds, ds->x1, ds->x2);
-+   if (decals)
++   if (R_DecalsPresent())
 +      for (ds=ds_p ; ds-- > drawsegs ; )
 +         R_DrawDecalsForSeg(ds, ds->x1, ds->x2);
  
  
     // draw the psprites on top of everything
+diff --git a/src/r_things.h b/src/r_things.h
+index aee6bb6..71c518d 100644
+--- a/src/r_things.h
++++ b/src/r_things.h
+@@ -64,6 +64,12 @@ void R_DrawPlayerSprites(void);
+ void R_InitSprites(const char * const * namelist);
+ void R_ClearSprites(void);
+ void R_DrawMasked(void);
++
++/* Optional, for a worker: everything about the masked pass that doesn't draw.
++ * R_MaskedReserve first, on the main thread. */
++int  R_MaskedSprites(void);
++void R_MaskedReserve(void);
++void R_MaskedPrepare(void);
+ void R_DrawsegRangesFree(void);  /* session teardown */
+ 
+ #endif
 diff --git a/src/wi_stuff.c b/src/wi_stuff.c
 index 5bd832c..78e7d78 100644
 --- a/src/wi_stuff.c

@@ -4,7 +4,7 @@ supported_extensions = "wad|iwad|pwad|pk3"
 corename = "PrBoom"
 license = "GPLv2"
 permissions = ""
-display_version = "h700-1"
+display_version = "h700-2"
 categories = "Game"
 
 manufacturer = "Id Software"
