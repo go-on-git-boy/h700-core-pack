@@ -9,6 +9,8 @@
 
 ## Results
 
+**There is a newer version, [release 2](release-2/README.md).** It should be faster in scenes with many figures, but it has only been tested on a PC.
+
 On the handheld it ran the whole [Quake II Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/quake2) at **about 92 % speed. That isn't full speed.** It took 45.7 and 46.0 seconds in two runs instead of 42.0. This benchmark shows no check number.
 
 | Scene | Time, 10.5 seconds are full speed |

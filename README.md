@@ -34,6 +34,7 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 |---|---|---|
 | **Nintendo 64**<br>[Mupen64Plus-Next, release 3](cores/n64-mupen64plus-next/release-3/README.md) | Made for the split screen scene that was still too heavy: 94 drawing orders for half a picture instead of 772. By calculation 88 % of a processor core there instead of 97 % | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-3.zip) |
 | **PlayStation Portable**<br>[PPSSPP, release 3](cores/psp-ppsspp/release-3/README.md) | Made for the scene that was still too heavy: 424,752 drawing orders became 8,526. By calculation its drawing part needs 15 % of a processor core there instead of 99 % | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-3.zip) |
+| **Quake II**<br>[vitaQuakeII, release 2](cores/quake2-vitaquake2/release-2/README.md) | By calculation 88 to 96 % of a processor core in the heaviest scene instead of 97 to 111 %. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-2.zip) |
 | **Uzebox**<br>[Uzem](cores/uzebox-uzem/README.md) | By calculation 34 % of a processor core instead of 148 %, which is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-uzebox-uzem-1.zip) |
 | **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | By calculation 18 to 35 % of a processor core. The original needs 86 to 108 % in two of the scenes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
 | **P/ECE**<br>[piece-emu](cores/p-ece-piece-emu/README.md) | By calculation 21 to 32 % of a processor core instead of 118 %, which is too heavy for the handheld. Starts in NextUI's own player, where the original crashes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-p-ece-piece-emu-1.zip) |
@@ -74,6 +75,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 |---|---|---|---|
 | Quake, TyrQuake | version 1 | 89 to 122 % (the original core, without BATTLE) | 32 to 103 % |
 | Quake II, vitaQuakeII | version 1 | 93 to 201 % (the original core, FLIGHT and RACE) | 39 to 97 % (without BATTLE) |
+| Quake II, vitaQuakeII, release 2 | version 1 | 97 to 111 % (release 1, only FLIGHT) | 88 to 96 % (only FLIGHT) |
 | Uzebox, Uzem | version 1 | 148 % | 34 % |
 | MicroW8, uw8 | version 1 | 86 to 108 % (the original core, in two scenes) | 18 to 35 % |
 | P/ECE, piece-emu | version 2 | 118 % | 21 to 32 % |
