@@ -41,7 +41,7 @@ Still to gain: Processor use. Saved states and other games not tested by us. [Ho
 "Load" is the load of one processor core at 1512 MHz. The time is taken from pictures, to about half a second. The screen shows 59.5 pictures a second instead of 60, so half a second more is still full speed.
 
 - The check number was right: `FB8155DD`, `FE9711B3`.
-- **This emulator ran on the handheld, but maybe as another build.** The file in the download is built by us from the source below. We haven't compared it with the file on the handheld yet.
+- **The handheld ran a build by libretro of the same version.** The file in the download is built by us from the source below. On a computer both showed the same pictures and made the same sound.
 - On a computer, as ARM code in a simulated processor (qemu), this file ran both whole benchmarks with the right check number.
 - Saved states weren't tested on the handheld. Nobody listened to the sound there.
 - **No bought game was tried by us.**

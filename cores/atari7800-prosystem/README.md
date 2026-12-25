@@ -40,8 +40,8 @@ Still to gain: Processor use. Saved states and other games not tested by us. [Ho
 "Load" is the load of one processor core at 1512 MHz. The time is taken from pictures, to about half a second. The screen shows 59.5 pictures a second instead of 60, so half a second more is still full speed.
 
 - The check number was right: `C0269201`.
-- **This emulator ran on the handheld, but maybe as another build.** The file in the download is the one that comes with [NextUI v6.15.0-pvaibhav.7](https://github.com/pvaibhav/NextUI/releases/tag/v6.15.0-pvaibhav.7). We haven't compared it with the file on the handheld yet.
-- On a computer, as ARM code in a simulated processor (qemu), that file and a fresh build from the script here both ran the whole benchmark with the right check number. All pictures and the sound were exactly the same, so this is the right source.
+- **The handheld ran a build by libretro of the same version.** The file in the download is the one that comes with [NextUI v6.15.0-pvaibhav.7](https://github.com/pvaibhav/NextUI/releases/tag/v6.15.0-pvaibhav.7). On a computer both showed the same pictures and made the same sound.
+- On a computer, as ARM code in a simulated processor (qemu), the file in the download and a fresh build from the script here both ran the whole benchmark with the right check number. All pictures and the sound were exactly the same, so this is the right source.
 - Saved states weren't tested on the handheld. Nobody listened to the sound there.
 - **No bought game was tried by us.**
 

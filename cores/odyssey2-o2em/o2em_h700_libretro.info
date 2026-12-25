@@ -1,4 +1,4 @@
-display_name = "Odyssey 2 (O2EM for H700)"
+display_name = "Odyssey 2 and Videopac+ (O2EM for H700)"
 authors = "Daniel Boris|Andre de la Rocha|Arlindo M. de Oliveira"
 supported_extensions = "bin"
 corename = "O2EM"

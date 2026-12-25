@@ -1,4 +1,4 @@
-display_name = "CreatiVision (JollyCV for H700)"
+display_name = "CreatiVision and My Vision (JollyCV for H700)"
 authors = "Rupert Carmichael"
 supported_extensions = "col|rom|myv|bin"
 corename = "JollyCV"

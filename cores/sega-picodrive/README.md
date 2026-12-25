@@ -46,8 +46,8 @@ Still to gain: Processor use. Saved states and other games not tested by us. [Ho
 "Load" is the load of one processor core at 1512 MHz. The time is taken from pictures, to about half a second. The screen shows 59.5 pictures a second instead of 60, so half a second more is still full speed.
 
 - The check number was right: `E5F27F51`, `7B750D5B`, `5881B724`, `83309A0F`, `1A3A76D6`, `0D5C1E98`, `83A7C35A`.
-- **This emulator ran on the handheld, but maybe as another build.** The file in the download is the one that comes with [NextUI v6.15.0-pvaibhav.7](https://github.com/pvaibhav/NextUI/releases/tag/v6.15.0-pvaibhav.7). We haven't compared it with the file on the handheld yet.
-- On a computer, as ARM code in a simulated processor (qemu), that file and a fresh build from the script here both ran the whole benchmarks with the right check number. Pictures and sound were the same, except in one scene of the Genesis and the Sega Pico: **as on the handheld, in the file of the download, a few small pieces are missing in a very crowded picture** (of the word CROWD only the D is there). The build from the script here shows them.
+- **The file in the download ran on the handheld.** It is the one that comes with [NextUI v6.15.0-pvaibhav.7](https://github.com/pvaibhav/NextUI/releases/tag/v6.15.0-pvaibhav.7).
+- On a computer, as ARM code in a simulated processor (qemu), that file and a fresh build from the script here both ran the whole benchmarks with the right check number. Pictures and sound were the same, except in one scene of the Genesis and the Sega Pico: **in the file that ran, a few small pieces are missing in a very crowded picture** (of the word CROWD only the D is there). The build from the script here shows them.
 - Saved states weren't tested on the handheld. Nobody listened to the sound there.
 - Known fault: enlarged, turned pictures on the Sega CD have small notches.
 - Known fault: a few small pieces are missing in very crowded Genesis pictures.

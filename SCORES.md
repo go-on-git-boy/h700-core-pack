@@ -40,6 +40,7 @@ Points are only given for what was calculated, measured or tested.
 | [Dreamcast](cores/dreamcast-flycast/README.md)<br>Flycast | 34ᴴ | **58** | **58** |
 | [Quake II](cores/quake2-vitaquake2/README.md)<br>vitaQuakeII | 11 | **61** | **53** |
 | [Game Boy Advance](cores/gba-gpsp/README.md)<br>gpSP | 77 | **85** | not run yet |
+| [Philips P2000T](cores/p2000t-m2000/README.md)<br>M2000 | 80 | **85** | not run yet |
 | [TIC-80](cores/tic80-tic80/README.md)<br>TIC-80 | 57 | **77** | not run yet |
 
 ## Usual cores, not changed by us
@@ -50,32 +51,38 @@ Only measured on the RG35XX SP.
 |---|---|
 | [Intellivision](cores/intellivision-freeintv/README.md)<br>FreeIntv | **89** |
 | [Atari 5200](cores/atari5200-a5200/README.md)<br>a5200 | **89** |
-| [Odyssey 2](cores/odyssey2-o2em/README.md)<br>O2EM | **89** |
+| [Odyssey 2 and Videopac+](cores/odyssey2-o2em/README.md)<br>O2EM | **89** |
 | [Channel F](cores/channelf-freechaf/README.md)<br>FreeChaF | **89** |
 | [Atari 2600](cores/atari2600-stella2014/README.md)<br>Stella 2014 | **88** |
 | [Pokemon mini](cores/pokemon-mini-pokemini/README.md)<br>PokeMini | **88** |
+| [SuperGrafx](cores/supergrafx-beetle/README.md)<br>Beetle SuperGrafx | **88** |
 | [Game Boy and Game Boy Color](cores/gb-gambatte/README.md)<br>Gambatte | **87** |
 | [Atari Lynx](cores/atari-lynx-handy/README.md)<br>Handy | **87** |
 | [Neo Geo Pocket and Neo Geo Pocket Color](cores/neo-geo-pocket-race/README.md)<br>RACE | **87** |
+| [Playdia](cores/playdia-playdiaemu/README.md)<br>PlaydiaEmu | **87** |
+| [GameTank](cores/gametank-gametank/README.md)<br>GameTank | **87** |
 | [Nintendo (NES)](cores/nes-fceumm/README.md)<br>FCEUmm | **86** |
 | [Atari 7800](cores/atari7800-prosystem/README.md)<br>ProSystem | **86** |
 | [MSX](cores/msx-bluemsx/README.md)<br>blueMSX | **86** |
 | [Commodore PET](cores/pet-vice-xpet/README.md)<br>VICE xpet | **86** |
+| [Arcadia 2001](cores/arcadia2001-amiarcadia/README.md)<br>AmiArcadia | **86** |
 | [ColecoVision](cores/colecovision-gearcoleco/README.md)<br>Gearcoleco | **85** |
 | [PlayStation](cores/ps1-pcsx-rearmed/README.md)<br>PCSX ReARMed | **84** |
 | [Commodore 64](cores/c64-vice-x64/README.md)<br>VICE x64 | **84** |
 | [TurboGrafx-16 and TurboGrafx-CD](cores/turbografx-16-beetle-pce-fast/README.md)<br>Beetle PCE Fast | **84** |
 | [Commodore VIC-20](cores/vic20-vice-xvic/README.md)<br>VICE xvic | **84** |
-| [CreatiVision](cores/creativision-jollycv/README.md)<br>JollyCV | **84** |
 | [Amstrad CPC](cores/cpc-caprice32/README.md)<br>Caprice32 | **83** |
+| [CreatiVision and My Vision](cores/creativision-jollycv/README.md)<br>JollyCV | **83** |
 | [Commodore Plus/4](cores/plus4-vice-xplus4/README.md)<br>VICE xplus4 | **82** |
 | [Virtual Boy](cores/virtual-boy-beetle/README.md)<br>Beetle VB | **81** |
 | [WonderSwan and WonderSwan Color](cores/wonderswan-beetle/README.md)<br>Beetle WonderSwan | **81** |
-| [Commodore Amiga](cores/amiga-puae2021/README.md)<br>PUAE 2021 | **79** |
 | [Arcade](cores/arcade-fbneo/README.md)<br>FBNeo | **79** |
 | [Genesis · Sega CD · 32X · Master System · Game Gear · SG-1000 and Sega Pico](cores/sega-picodrive/README.md)<br>PicoDrive | **78** |
+| [Casio Loopy](cores/casio-loopy-gloopy/README.md)<br>Gloopy | **78** |
 | [Neo Geo AES](cores/neo-geo-geolith/README.md)<br>Geolith | **75** |
+| [Commodore Amiga · CD32 and CDTV](cores/amiga-puae2021/README.md)<br>PUAE 2021 | **71** |
 | [Vectrex](cores/vectrex-vecx/README.md)<br>VecX | **at least 48** |
+| [Super Cassette Vision](cores/super-cassette-vision-emuscv/README.md)<br>EmuSCV | **at least 46** |
 
 "At least": a part wasn't measured and got no points.
 
@@ -144,7 +151,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | Genesis · Sega CD · 32X · Master System · Game Gear · SG-1000 and Sega Pico, PicoDrive | – / – / 10 | – / – / 11 | – / – / 24 | – / – / 11 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Neo Geo AES, Geolith | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 7 | – / – / 8 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Atari 2600, Stella 2014 | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
-| Commodore Amiga, PUAE 2021 | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 10 | – / – / 10 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Commodore Amiga · CD32 and CDTV, PUAE 2021 | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 3 | – / – / 9 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Commodore 64, VICE x64 | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 13 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Atari 7800, ProSystem | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | TurboGrafx-16 and TurboGrafx-CD, Beetle PCE Fast | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 12 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
@@ -153,7 +160,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | MSX, blueMSX | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 14 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Atari 5200, a5200 | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Vectrex, VecX | – / – / 10 | – / – / 15 | – / – / – | – / – / 0 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
-| Odyssey 2, O2EM | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Odyssey 2 and Videopac+, O2EM | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
 | Channel F, FreeChaF | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
 | Atari Lynx, Handy | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Neo Geo Pocket and Neo Geo Pocket Color, RACE | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
@@ -163,9 +170,16 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | Commodore VIC-20, VICE xvic | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 13 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Commodore Plus/4, VICE xplus4 | – / – / 10 | – / – / 15 | – / – / 23 | – / – / 12 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Commodore PET, VICE xpet | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
-| CreatiVision, JollyCV | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 13 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| CreatiVision and My Vision, JollyCV | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 12 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Arcade, FBNeo | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 10 | – / – / 10 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | WonderSwan and WonderSwan Color, Beetle WonderSwan | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 11 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| SuperGrafx, Beetle SuperGrafx | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
+| Casio Loopy, Gloopy | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 9 | – / – / 9 | – / – / 10 | Processor use. Other games not tested by us. |
+| Super Cassette Vision, EmuSCV | – / – / 10 | – / – / 13 | – / – / – | – / – / 0 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Playdia, PlaydiaEmu | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| Arcadia 2001, AmiArcadia | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Other games not tested by us. |
+| GameTank, GameTank | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 12 | – / – / 10 | Processor use. Other games not tested by us. |
+| Philips P2000T, M2000 | 10 / 10 / – | 10 / 15 / – | 25 / 25 / – | 15 / 15 / – | 15 / 15 / – | 5 / 5 / – | Not run on the handheld yet. No other program tried. |
 
 </details>
 
@@ -352,9 +366,9 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 
 - RG35XX SP: Atari 2600 42.4 s instead of 42.0. Faults: none known.
 
-**Commodore Amiga, PUAE 2021**
+**Commodore Amiga · CD32 and CDTV, PUAE 2021**
 
-- RG35XX SP: Amiga 42.9 s instead of 42.0. Faults: none known.
+- RG35XX SP: Amiga 42.9 s instead of 42.0, Amiga CD32 44.1 s instead of 44.0, Amiga CDTV 42.5 s instead of 42.0. Faults: none known.
 
 **Commodore 64, VICE x64**
 
@@ -388,9 +402,9 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 
 - RG35XX SP: Vectrex time not noted. Faults: none known.
 
-**Odyssey 2, O2EM**
+**Odyssey 2 and Videopac+, O2EM**
 
-- RG35XX SP: Odyssey 2 42.1 s instead of 42.0. Faults: none known.
+- RG35XX SP: Odyssey 2 42.1 s instead of 42.0, Videopac+ G7400 42.3 s instead of 42.0. Faults: none known.
 
 **Channel F, FreeChaF**
 
@@ -428,9 +442,9 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 
 - RG35XX SP: Commodore PET 42.3 s instead of 42.0. Faults: none known.
 
-**CreatiVision, JollyCV**
+**CreatiVision and My Vision, JollyCV**
 
-- RG35XX SP: CreatiVision 41.8 s instead of 42.0. Faults: none known.
+- RG35XX SP: CreatiVision 41.8 s instead of 42.0, My Vision 43.2 s instead of 42.2. Faults: none known.
 
 **Arcade, FBNeo**
 
@@ -439,6 +453,36 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 **WonderSwan and WonderSwan Color, Beetle WonderSwan**
 
 - RG35XX SP: WonderSwan 42.1 s instead of 41.7, WonderSwan Color 42.6 s instead of 41.7. Faults: none known.
+
+**SuperGrafx, Beetle SuperGrafx**
+
+- RG35XX SP: SuperGrafx 42.1 s instead of 42.2. Faults: none known.
+
+**Casio Loopy, Gloopy**
+
+- RG35XX SP: Casio Loopy 42.6 s instead of 42.2. Faults: none known.
+
+**Super Cassette Vision, EmuSCV**
+
+- RG35XX SP: Super Cassette Vision full speed, seconds not noted. Faults: "Continue" in NextUI's player starts the game anew instead of at the saved spot. Loading from the menu works (2).
+
+**Playdia, PlaydiaEmu**
+
+- RG35XX SP: Playdia 42.0 s instead of 42.0. Faults: no saved states (2).
+
+**Arcadia 2001, AmiArcadia**
+
+- RG35XX SP: Arcadia 2001 41.4 s instead of 42.0. Faults: none known.
+
+**GameTank, GameTank**
+
+- RG35XX SP: GameTank 41.8 s instead of 42.0. Faults: none known.
+
+**Philips P2000T, M2000**
+
+- Before (PC): calculated, version 2. Faults: calculates wrong when it compares numbers with a sign (5).
+- After (PC): calculated, version 2. Faults: none known.
+- RG35XX SP: not run yet.
 
 </details>
 

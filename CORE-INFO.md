@@ -28,6 +28,7 @@
 | **Commander X16, x16emu**<br>source [9b49298](https://github.com/WizzardSK/x16emu-libretro) | License: BSD-2-Clause<br>BIOS: `rom.bin`<br>Download: 0.3 MB |
 | **PICO-8, FAKE-08**<br>source [814991a](https://github.com/jtothebell/fake-08) | License: MIT, a small part CC BY-SA 3.0<br>BIOS: not needed<br>Download: 0.6 MB |
 | **TIC-80**<br>source [ae1195a](https://github.com/nesbox/TIC-80) | License: MIT, parts under other free licenses<br>BIOS: not needed<br>Download: 2.3 MB |
+| **Philips P2000T, M2000**<br>source [dd0e04b](https://github.com/p2000t/M2000) | License: GPL-3.0<br>BIOS: inside<br>build it yourself |
 | **MicroW8, uw8**<br>source [1a64f4b](https://github.com/libretro/uw8-libretro) | License: Unlicense, parts MIT and Apache-2.0<br>BIOS: not needed<br>Download: 0.2 MB |
 | **Quake, TyrQuake**<br>source [cb8e54f](https://github.com/libretro/tyrquake) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.7 MB |
 | **Quake II, vitaQuakeII**<br>source [dcacaf5](https://github.com/libretro/vitaquake2) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 1.6 MB |
@@ -45,7 +46,7 @@
 | **Arcade, FBNeo**<br>source [6a5cc25](https://github.com/libretro/FBNeo) | License: FBNeo license, no commercial use<br>BIOS: only for some systems, such as Neo Geo<br>Download: 19.1 MB |
 | **Neo Geo AES, Geolith**<br>source [b165a0d](https://github.com/libretro/geolith-libretro) | License: BSD-3-Clause<br>BIOS: `aes.zip`<br>Download: 0.3 MB |
 | **Atari 2600, Stella 2014**<br>source [7d1361e](https://github.com/libretro/stella2014-libretro) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.6 MB |
-| **Commodore Amiga, PUAE 2021**<br>source [7cb57ad](https://github.com/libretro/libretro-uae) | License: GPL-2.0<br>BIOS: not needed, many games want one<br>build it yourself |
+| **Commodore Amiga, CD32 and CDTV, PUAE 2021**<br>source [7cb57ad](https://github.com/libretro/libretro-uae) | License: GPL-2.0<br>BIOS: not needed, many games want one<br>build it yourself |
 | **Commodore 64, VICE x64**<br>source [cd72607](https://github.com/libretro/vice-libretro) | License: GPL-2.0-or-later<br>BIOS: inside<br>build it yourself |
 | **Atari 7800, ProSystem**<br>source [8a88014](https://github.com/libretro/prosystem-libretro) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.1 MB |
 | **TurboGrafx-16 and TurboGrafx-CD, Beetle PCE Fast**<br>source [2e08e70](https://github.com/libretro/beetle-pce-fast-libretro) | License: GPL-2.0-or-later<br>BIOS: `syscard3.pce`, only for CD games<br>Download: 0.6 MB |
@@ -54,7 +55,7 @@
 | **MSX, blueMSX**<br>source [75de53a](https://github.com/libretro/blueMSX-libretro) | License: GPL-2.0<br>BIOS: not needed, but blueMSX's data files<br>build it yourself |
 | **Atari 5200, a5200**<br>source [40c6f2f](https://github.com/libretro/a5200) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.1 MB |
 | **Vectrex, VecX**<br>source [51a5611](https://github.com/libretro/libretro-vecx) | License: GPL-3.0<br>BIOS: inside<br>build it yourself |
-| **Odyssey 2, O2EM**<br>source [14629e9](https://github.com/libretro/libretro-o2em) | License: Artistic License<br>BIOS: `o2rom.bin`<br>Download: 0.2 MB |
+| **Odyssey 2 and Videopac+, O2EM**<br>source [14629e9](https://github.com/libretro/libretro-o2em) | License: Artistic License<br>BIOS: `o2rom.bin`, for Videopac+ `g7400.bin`<br>Download: 0.2 MB |
 | **Channel F, FreeChaF**<br>source [76c7a84](https://github.com/libretro/FreeChaF) | License: GPL-3.0<br>BIOS: not needed for our benchmark<br>Download: 0.0 MB |
 | **Atari Lynx, Handy**<br>source [bc55d46](https://github.com/libretro/libretro-handy) | License: zlib license<br>BIOS: not needed<br>Download: 0.1 MB |
 | **Neo Geo Pocket and Neo Geo Pocket Color, RACE**<br>source [c660d9a](https://github.com/libretro/RACE) | License: GPL-2.0-or-later<br>BIOS: not needed<br>build it yourself |
@@ -65,6 +66,12 @@
 | **Commodore VIC-20, VICE xvic**<br>source [cd72607](https://github.com/libretro/vice-libretro) | License: GPL-2.0-or-later<br>BIOS: inside<br>build it yourself |
 | **Commodore Plus/4, VICE xplus4**<br>source [cd72607](https://github.com/libretro/vice-libretro) | License: GPL-2.0-or-later<br>BIOS: inside<br>build it yourself |
 | **Commodore PET, VICE xpet**<br>source [cd72607](https://github.com/libretro/vice-libretro) | License: GPL-2.0-or-later<br>BIOS: inside<br>build it yourself |
-| **CreatiVision, JollyCV**<br>source [2790d59](https://github.com/libretro/jollycv) | License: BSD-3-Clause<br>BIOS: `bioscv.rom`<br>Download: 0.1 MB |
+| **SuperGrafx, Beetle SuperGrafx**<br>source [9c11dcd](https://github.com/libretro/beetle-supergrafx-libretro) | License: GPL-2.0-or-later<br>BIOS: only for CD games<br>Download: 0.6 MB |
+| **Casio Loopy, Gloopy**<br>source [0aa8da5](https://github.com/seriamaugenlicher/gloopy) | License: GPL-3.0<br>BIOS: not needed<br>Download: 0.8 MB |
+| **Super Cassette Vision, EmuSCV**<br>source [33900ce](https://gitlab.com/MaaaX-EmuSCV/libretro-emuscv) | License: GPL-3.0-or-later<br>BIOS: `upd7801g.s01`<br>Download: 0.6 MB |
+| **Playdia, PlaydiaEmu**<br>source [17d3b09](https://github.com/AloysHF/PlaydiaEmu) | License: BSD-3-Clause<br>BIOS: not needed<br>Download: 0.3 MB |
+| **Arcadia 2001, AmiArcadia**<br>source [8ca27c9](https://github.com/warmenhoven/amiarcadia) | License: no commercial use<br>BIOS: inside<br>build it yourself |
+| **GameTank, GameTank**<br>source [b9d0436](https://github.com/SundownerSport/gametank-libretro) | License: MIT<br>BIOS: not needed<br>Download: 0.0 MB |
+| **CreatiVision and My Vision, JollyCV**<br>source [2790d59](https://github.com/libretro/jollycv) | License: BSD-3-Clause<br>BIOS: `bioscv.rom`<br>Download: 0.1 MB |
 <!-- /usual -->
 

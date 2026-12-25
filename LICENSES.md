@@ -14,6 +14,7 @@ cores are the exceptions: their licenses, or the license of a part in them, forb
 - Neo Geo CD (NEOCD)
 - Philips CD-i (MAME 2015)
 - Super Nintendo (Snes9x)
+- Arcadia 2001 (AmiArcadia)
 - Amstrad CPC (Caprice32), which has a part for noncommercial use only
 
 The build scripts in `scripts/` belong to the source of the cores, so they stay under a license that fits all of them, the
@@ -36,7 +37,8 @@ It covers only our own work. The licenses of the emulators have their own rules.
 
 A finished core would contain programs or data of others, which we may not pass on. You can build these yourself with the script on their pages.
 
-- **System programs of the makers:** Apple II, BBC Micro, Commodore 64, 128, VIC-20, Plus/4 and PET, Amstrad CPC, Jaguar, Vectrex.
+- **System programs of the makers:** Apple II, BBC Micro, Commodore 64, 128, VIC-20, Plus/4 and PET, Amstrad CPC, Philips P2000T, Jaguar, Vectrex.
+- **Arcadia 2001:** start programs of several old computers and consoles, which the emulator also plays.
 - **Neo Geo Pocket:** a copy of the console's memory, taken right after its start program ran.
 - **MSX:** recorded speech from two commercial cartridges.
 - **Amiga:** files of WHDLoad, which may only be passed on as the unchanged original package.

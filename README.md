@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 54 cores** (52 tested on an RG35XX SP, 2 on a PC only). 27 are sped up or repaired by us, 27 are the usual cores.
+**Total: 61 cores** (58 tested on an RG35XX SP, 3 on a PC only). 28 are sped up or repaired by us, 33 are the usual cores.
 
 **Benchmarks run on the RG35XX SP: 80 of 295 (27 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
 
@@ -16,7 +16,7 @@ Each core is the original emulator plus our changes, with a script that builds i
 <!-- scores -->
 **[Score](SCORES.md)** out of 100: the original core on a PC / with our changes on a PC / **with our changes on the RG35XX SP**.
 
-On a PC the average of 23 cores went from 51 to 79. The best one of these on the handheld is the Arduboy core with 91. A usual core only has the score from the handheld. "–": no number yet, "+": at least, "ᴴ": the original was only measured on the handheld.
+On a PC the average of 24 cores went from 52 to 79. The best one of these on the handheld is the Arduboy core with 91. A usual core only has the score from the handheld. "–": no number yet, "+": at least, "ᴴ": the original was only measured on the handheld.
 <!-- /scores -->
 
 Tap a core's name for its page, with what is better, how to install it and what isn't tested. **No games and no BIOS files are included.**
@@ -66,7 +66,7 @@ Measured from start to end on the handheld.
 | **Arcade**<br>[FBNeo](cores/arcade-fbneo/README.md) | **79** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-arcade-fbneo-1.zip)<br>no commercial use |
 | **Neo Geo AES**<br>[Geolith](cores/neo-geo-geolith/README.md) | **75** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-neo-geo-geolith-1.zip) |
 | **Atari 2600**<br>[Stella 2014](cores/atari2600-stella2014/README.md) | **88** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-atari2600-stella2014-1.zip) |
-| **Commodore Amiga**<br>[PUAE 2021](cores/amiga-puae2021/README.md) | **79** | [build it yourself](cores/amiga-puae2021/README.md) |
+| **Commodore Amiga, CD32 and CDTV**<br>[PUAE 2021](cores/amiga-puae2021/README.md) | **71** | [build it yourself](cores/amiga-puae2021/README.md) |
 | **Commodore 64**<br>[VICE x64](cores/c64-vice-x64/README.md) | **84** | [build it yourself](cores/c64-vice-x64/README.md) |
 | **Atari 7800**<br>[ProSystem](cores/atari7800-prosystem/README.md) | **86** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-atari7800-prosystem-1.zip) |
 | **TurboGrafx-16 and TurboGrafx-CD**<br>[Beetle PCE Fast](cores/turbografx-16-beetle-pce-fast/README.md) | **84** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-turbografx-16-beetle-pce-fast-1.zip) |
@@ -75,7 +75,7 @@ Measured from start to end on the handheld.
 | **MSX**<br>[blueMSX](cores/msx-bluemsx/README.md) | **86** | [build it yourself](cores/msx-bluemsx/README.md) |
 | **Atari 5200**<br>[a5200](cores/atari5200-a5200/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-atari5200-a5200-1.zip) |
 | **Vectrex**<br>[VecX](cores/vectrex-vecx/README.md) | **48+** | [build it yourself](cores/vectrex-vecx/README.md) |
-| **Odyssey 2**<br>[O2EM](cores/odyssey2-o2em/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-odyssey2-o2em-1.zip) |
+| **Odyssey 2 and Videopac+**<br>[O2EM](cores/odyssey2-o2em/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-odyssey2-o2em-1.zip) |
 | **Channel F**<br>[FreeChaF](cores/channelf-freechaf/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-channelf-freechaf-1.zip) |
 | **Atari Lynx**<br>[Handy](cores/atari-lynx-handy/README.md) | **87** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-atari-lynx-handy-1.zip) |
 | **Neo Geo Pocket and Neo Geo Pocket Color**<br>[RACE](cores/neo-geo-pocket-race/README.md) | **87** | [build it yourself](cores/neo-geo-pocket-race/README.md) |
@@ -86,8 +86,18 @@ Measured from start to end on the handheld.
 | **Commodore VIC-20**<br>[VICE xvic](cores/vic20-vice-xvic/README.md) | **84** | [build it yourself](cores/vic20-vice-xvic/README.md) |
 | **Commodore Plus/4**<br>[VICE xplus4](cores/plus4-vice-xplus4/README.md) | **82** | [build it yourself](cores/plus4-vice-xplus4/README.md) |
 | **Commodore PET**<br>[VICE xpet](cores/pet-vice-xpet/README.md) | **86** | [build it yourself](cores/pet-vice-xpet/README.md) |
-| **CreatiVision**<br>[JollyCV](cores/creativision-jollycv/README.md) | **84** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-creativision-jollycv-1.zip) |
+| **SuperGrafx**<br>[Beetle SuperGrafx](cores/supergrafx-beetle/README.md) | **88** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-supergrafx-beetle-1.zip) |
+| **Casio Loopy**<br>[Gloopy](cores/casio-loopy-gloopy/README.md) | **78** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-casio-loopy-gloopy-1.zip) |
+| **Super Cassette Vision**<br>[EmuSCV](cores/super-cassette-vision-emuscv/README.md) | **46+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-super-cassette-vision-emuscv-1.zip) |
+| **Playdia**<br>[PlaydiaEmu](cores/playdia-playdiaemu/README.md) | **87** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-playdia-playdiaemu-1.zip) |
+| **Arcadia 2001**<br>[AmiArcadia](cores/arcadia2001-amiarcadia/README.md) | **86** | [build it yourself](cores/arcadia2001-amiarcadia/README.md) |
+| **GameTank**<br>[GameTank](cores/gametank-gametank/README.md) | **87** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gametank-gametank-1.zip) |
+| **CreatiVision and My Vision**<br>[JollyCV](cores/creativision-jollycv/README.md) | **83** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-creativision-jollycv-1.zip) |
 <!-- /usual -->
+
+**Not in this pack, though they ran on the handheld:** MAME, which played Bally Astrocade, RCA Studio II, APF MP1000, Casio PV-1000, VideoBrain and TV Boy at full
+speed. Its file has 321 MB, too much for this place, so get it [from libretro](https://buildbot.libretro.com/nightly/linux/aarch64/latest/). And the Sega Saturn core YabaSanshiro, which
+is still too slow (57 % speed).
 
 ### Tested on a PC only
 
@@ -97,6 +107,7 @@ A whole run on a computer. These haven't run on the handheld yet.
 |---|---|---|
 | **Game Boy Advance**<br>[gpSP](cores/gba-gpsp/README.md) | 77 / 85 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-gpsp-1.zip) |
 | **TIC-80**<br>[TIC-80](cores/tic80-tic80/README.md) | 57 / 77 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-tic80-tic80-1.zip) |
+| **Philips P2000T**<br>[M2000](cores/p2000t-m2000/README.md) | 80 / 85 / **–** | [build it yourself](cores/p2000t-m2000/README.md) |
 
 ## Benchmark numbers
 

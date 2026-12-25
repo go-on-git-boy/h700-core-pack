@@ -40,9 +40,10 @@ Still to gain: Processor use. Saved states and other games not tested by us. [Ho
 "Load" is the load of one processor core at 1512 MHz. The time is taken from pictures, to about half a second. The screen shows 59.5 pictures a second instead of 60, so half a second more is still full speed.
 
 - The check number was right: `13165293`.
-- **This emulator ran on the handheld, but maybe as another build.** The file in the download is libretro's own build of the same version (r26l-178-ge18c574), made on another day. We haven't compared it with the file on the handheld yet.
-- On a computer, as ARM code in a simulated processor (qemu), that file and a fresh build from the script here both ran the whole benchmark with the right check number. All pictures were the same. The sound differs a little, probably because of another compiler.
+- **The handheld ran a build by libretro of the same version.** The file in the download is a later build by libretro of the same version (r26l-178-ge18c574). On a computer both showed the same pictures. The sound differs a little.
+- On a computer, as ARM code in a simulated processor (qemu), the file in the download and a fresh build from the script here both ran the whole benchmark with the right check number. All pictures were the same. The sound differs a little, probably because of another compiler.
 - Saved states weren't tested on the handheld. Nobody listened to the sound there.
+- That was version 3 of the benchmark. The newer versions haven't run on the handheld yet.
 - **No bought game was tried by us.**
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).

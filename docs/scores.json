@@ -2008,20 +2008,22 @@
   },
   {
    "core": "amiga-puae2021",
-   "name": "Commodore Amiga, PUAE 2021",
+   "name": "Commodore Amiga · CD32 and CDTV, PUAE 2021",
    "usual": true,
    "before": null,
    "before_why": "not measured.",
    "after": null,
    "rg35xxsp": {
-    "from": "Amiga 42.9 s instead of 42.0",
+    "from": "Amiga 42.9 s instead of 42.0, Amiga CD32 44.1 s instead of 44.0, Amiga CDTV 42.5 s instead of 42.0",
     "runs": 10,
     "measured": true,
     "speed": 97.9,
     "loads": [
-     49
+     49,
+     78.3,
+     42.2
     ],
-    "slow": 49,
+    "slow": 97,
     "faults": [],
     "proof": [
      5,
@@ -2254,20 +2256,21 @@
   },
   {
    "core": "odyssey2-o2em",
-   "name": "Odyssey 2, O2EM",
+   "name": "Odyssey 2 and Videopac+, O2EM",
    "usual": true,
    "before": null,
    "before_why": "not measured.",
    "after": null,
    "rg35xxsp": {
-    "from": "Odyssey 2 42.1 s instead of 42.0",
+    "from": "Odyssey 2 42.1 s instead of 42.0, Videopac+ G7400 42.3 s instead of 42.0",
     "runs": 10,
     "measured": true,
-    "speed": 99.8,
+    "speed": 99.3,
     "loads": [
-     12.5
+     12.5,
+     16.8
     ],
-    "slow": 14,
+    "slow": 19,
     "faults": [],
     "proof": [
      5,
@@ -2525,18 +2528,19 @@
   },
   {
    "core": "creativision-jollycv",
-   "name": "CreatiVision, JollyCV",
+   "name": "CreatiVision and My Vision, JollyCV",
    "usual": true,
    "before": null,
    "before_why": "not measured.",
    "after": null,
    "rg35xxsp": {
-    "from": "CreatiVision 41.8 s instead of 42.0",
+    "from": "CreatiVision 41.8 s instead of 42.0, My Vision 43.2 s instead of 42.2",
     "runs": 10,
     "measured": true,
-    "speed": 100,
+    "speed": 97.7,
     "loads": [
-     36
+     36,
+     21.2
     ],
     "slow": 36,
     "faults": [],
@@ -2604,6 +2608,223 @@
     ]
    },
    "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "supergrafx-beetle",
+   "name": "SuperGrafx, Beetle SuperGrafx",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "SuperGrafx 42.1 s instead of 42.2",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     22.2
+    ],
+    "slow": 24,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "casio-loopy-gloopy",
+   "name": "Casio Loopy, Gloopy",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Casio Loopy 42.6 s instead of 42.2",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.1,
+    "loads": [
+     59.5
+    ],
+    "slow": 63,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "super-cassette-vision-emuscv",
+   "name": "Super Cassette Vision, EmuSCV",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Super Cassette Vision full speed, seconds not noted",
+    "runs": 10,
+    "measured": true,
+    "missing": [
+     "Speed"
+    ],
+    "loads": [
+     15.8
+    ],
+    "slow": 16,
+    "faults": [
+     [
+      2,
+      "\"Continue\" in NextUI's player starts the game anew instead of at the saved spot. Loading from the menu works"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "playdia-playdiaemu",
+   "name": "Playdia, PlaydiaEmu",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Playdia 42.0 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     11.3
+    ],
+    "slow": 12,
+    "faults": [
+     [
+      2,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Saved states and other games not tested by us."
+  },
+  {
+   "core": "arcadia2001-amiarcadia",
+   "name": "Arcadia 2001, AmiArcadia",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Arcadia 2001 41.4 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     29.6
+    ],
+    "slow": 31,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "gametank-gametank",
+   "name": "GameTank, GameTank",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "GameTank 41.8 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     27.3
+    ],
+    "slow": 28,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "p2000t-m2000",
+   "name": "Philips P2000T, M2000",
+   "before": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     2
+    ],
+    "slow": 2,
+    "faults": [
+     [
+      5,
+      "calculates wrong when it compares numbers with a sign"
+     ]
+    ],
+    "proof": [
+     0,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, version 2",
+    "runs": 10,
+    "loads": [
+     2
+    ],
+    "slow": 2,
+    "faults": [],
+    "proof": [
+     5,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": null,
+   "next": "Not run on the handheld yet. No other program tried."
   }
  ],
  "original_on_handheld": [
