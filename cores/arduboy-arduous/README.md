@@ -9,7 +9,7 @@
 
 ## Results
 
-[Arduboy Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/arduboy) on the handheld: **full speed**, 59.5 pictures a second (99 %), with at most 21 % of one processor core, and the right check number (`58CD3FE7`).
+[Arduboy Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/arduboy) on the handheld: **full speed**, 59.5 pictures a second (99 %), with at most 22 % of one processor core, and the right check number (`58CD3FE7`).
 
 | Scene | Pictures a second (lowest) in the console's own time |
 |---|---|

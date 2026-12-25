@@ -9,7 +9,9 @@
 
 ## Results
 
-[Apple II Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/apple2), version 1, on the handheld: **99 % speed**, with 53 to 55 % of one processor core, and the right check number (`B87920E0`).
+[Apple II Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/apple2), version 2, on the handheld: **98 % speed** (42.9 seconds instead of 42), with at most 48 % of one processor core, and the right check number (`46D6DE63`). That was our own earlier build of exactly this patch.
+
+Version 1 of the benchmark, which is easier, with the version before this one: **99 % speed**, with 53 to 55 % of one processor core (`B87920E0`).
 
 | Scene | Pictures a second in the computer's own time |
 |---|---|
@@ -18,9 +20,9 @@
 | CROWD | 7.5 |
 | BATTLE | 8.2 |
 
-The few pictures are what an Apple II can draw. The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** it needs 44 % of a processor core, and this one 17 %. The measured load was much higher than that. The benchmark's version 2, which is harder, hasn't been run on the handheld yet.
+The few pictures are what an Apple II can draw. The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** it needs 44 % of a processor core, and this one 17 %. The measured load was much higher than that.
 
-The handheld ran the version before this one. This one only writes far fewer log lines and no longer crashes when it is closed. It has only run on a computer.
+Compared with the version before, this one writes far fewer log lines and no longer crashes when it is closed.
 
 A clean build of what is here ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `46D6DE63`.
 

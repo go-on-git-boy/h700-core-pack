@@ -9,7 +9,9 @@
 
 ## Results
 
-[BBC Micro Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bbc), version 1, on the handheld: **100 % speed**, with 51 to 56 % of one processor core, and the right check number (`CD85D415`).
+[BBC Micro Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bbc), on the handheld: **100 % speed** in version 2, with at most 56 % of one processor core, and the right check number (`DC1A3D20`). In version 1, which is easier, 100 % too, with 51 to 56 % (`CD85D415`).
+
+Pictures of version 1:
 
 | Scene | Pictures a second (lowest) in the computer's own time |
 |---|---|
@@ -18,7 +20,7 @@
 | CROWD | 25.0 (25) |
 | BATTLE | 7.1 (7) |
 
-The few pictures are what a BBC Micro can draw. The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** it needs 94 % of a processor core, and this one 38 to 43 %. The benchmark's version 2, which is harder, hasn't been run on the handheld yet.
+The few pictures are what a BBC Micro can draw. The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** it needs 94 % of a processor core, and this one 38 to 43 %.
 
 A clean build of what is here ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `DC1A3D20`.
 

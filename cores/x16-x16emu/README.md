@@ -20,7 +20,7 @@
 
 The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** it needs 143 to 266 % of a processor core, and this one 27 to 65 %. The measured load was higher than that.
 
-The handheld ran the version before this one. The only difference is a small red mark at the edge of the picture, which the older version showed. This version has only run on a computer.
+These numbers are from the version before this one, which also showed a small red mark at the edge of the picture. Our own earlier build of this patch ran on the handheld too: 42.3 seconds instead of 42, with at most 99 % of one processor core, and the right check number. The download is a fresh, clean build and hasn't run on the handheld itself.
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `6B1C1CB6`.
 

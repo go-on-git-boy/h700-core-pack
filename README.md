@@ -19,9 +19,9 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 | **PlayStation Portable**<br>[PPSSPP, release 2](cores/psp-ppsspp/README.md) | Score 851 of 1000 in version 2 of our benchmark. One of four scenes is still far too heavy (58 % speed) | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-2.zip) |
 | **3DO**<br>[Opera, release 2](cores/3do-opera/README.md) | 99 % speed. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-2.zip) |
 | **NEC PC-FX**<br>[Beetle PC-FX](cores/pcfx-beetle/README.md) | 97 to 99 % speed in every scene | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pcfx-beetle-1.zip) |
-| **Arduboy**<br>[Arduous](cores/arduboy-arduous/README.md) | Full speed with at most 21 % of one processor core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-arduboy-arduous-1.zip) |
-| **Commander X16**<br>[x16emu](cores/x16-x16emu/README.md) | 97 to 100 % speed, in the version before this one | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x16-x16emu-1.zip) |
-| **Apple II**<br>[AppleWin](cores/apple2-applewin/README.md) | 99 % speed, in the version before this one | [patch and build script only](cores/apple2-applewin/README.md) |
+| **Arduboy**<br>[Arduous](cores/arduboy-arduous/README.md) | Full speed with at most 22 % of one processor core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-arduboy-arduous-1.zip) |
+| **Commander X16**<br>[x16emu](cores/x16-x16emu/README.md) | 97 to 100 % speed | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x16-x16emu-1.zip) |
+| **Apple II**<br>[AppleWin](cores/apple2-applewin/README.md) | 98 % speed in version 2 of our benchmark, 99 % in the easier version 1 | [patch and build script only](cores/apple2-applewin/README.md) |
 | **BBC Micro**<br>[b2](cores/bbc-b2/README.md) | 100 % speed | [patch and build script only](cores/bbc-b2/README.md) |
 | **Atari Jaguar**<br>[Virtual Jaguar, release 2](cores/jaguar-virtualjaguar/release-2/README.md) | 99 % speed. **Recommended** | [patch and build script only](cores/jaguar-virtualjaguar/release-2/README.md) |
 | **Atari Jaguar**<br>[Virtual Jaguar, release 1](cores/jaguar-virtualjaguar/README.md) | About 91 % speed, **not full speed** | [patch and build script only](cores/jaguar-virtualjaguar/README.md) |
@@ -59,14 +59,16 @@ of every scene.
 | Dreamcast, Flycast (first version) | version 1 | not measured | score **993** of 1000, 59.5 pictures a second | 41 % of one and 38 % of another |
 | Nintendo 64, Mupen64Plus-Next | versions 1 and 2 (same scenes) | score 639, 18 to 20 pictures a second | score **993**, 29.7 of 30 pictures a second | 52 to 75 % |
 | NEC PC-FX, Beetle PC-FX | version 2 | not measured | **97 to 99 %** speed | 57 to 95 % |
-| Arduboy, Arduous | version 1 | not measured | **99 %** speed | at most 21 % |
+| Arduboy, Arduous | version 1 | not measured | **99 %** speed | at most 22 % |
 | Commander X16, x16emu | version 1 | not measured | **97 to 100 %** speed | 49 to 99 % |
 | Apple II, AppleWin | version 1 | not measured | **99 %** speed | 53 to 55 % |
+| Apple II, AppleWin | version 2 | not measured | **98 %** speed | at most 48 % |
 | BBC Micro, b2 | version 1 | not measured | **100 %** speed | 51 to 56 % |
+| BBC Micro, b2 | version 2 | not measured | **100 %** speed | at most 56 % |
 | Atari Jaguar, Virtual Jaguar | version 2 | not measured | **about 91 %** speed | 68 to 99 % |
 | Dreamcast, Flycast, update 7 | version 2 | not measured | score **989** of 1000, 29.2 to 30 of 30 pictures a second | not measured |
 | Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not measured | score **830**, 20.2 to 28.4 of 30 pictures a second | 90 to 98 % |
-| PlayStation Portable, PPSSPP, release 2 | version 2 | score 995 in the easier version 1 | score **851**, 34.5 to 59.1 of 60 pictures a second | not measured |
+| PlayStation Portable, PPSSPP, release 2 | version 2 | score 995 in the easier version 1 | score **851**, 34.5 to 59.1 of 60 pictures a second | 79 to 89 % |
 | 3DO, Opera, release 2 | version 1 | not measured | **99 %** speed | up to 51 % |
 | Atari Jaguar, Virtual Jaguar, release 2 | version 2 | not measured | **99 %** speed | up to 89 % |
 | Quake, TyrQuake | version 1 | not measured | **about 98 %** speed | up to 99 % |
