@@ -25,6 +25,7 @@ Some free games: Good Boy Advance 30 to 21 %, Holy Hell 35 to 28 %, Push It 31 t
 - **This core won't look faster.** By this calculation the usual core is fast enough for full speed too. The gain is room for a lower clock, for the battery, and for a faster fast-forward.
 - **It hasn't run on the handheld yet.**
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,400 pictures and the sound were exactly the same as from the original core, with the right check number `59E58809`.
+- Version 3 of the benchmark, which is heavier and newer than these numbers, showed its right check number `D1B6EF64` in this core too, on a computer.
 - 71 free Game Boy Advance games (1,461 pictures each), 9 free games for the Game Boy and Game Boy Color, and a test game that does random things also gave the same pictures and sound.
 - Saved states work in a fresh start, also those of the original core, and go on exactly as they do there.
 - **Not tried:** bought games, saves inside a game and the link cable. The program for saves is unchanged.

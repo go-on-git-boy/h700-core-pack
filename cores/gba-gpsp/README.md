@@ -25,6 +25,7 @@ By calculation, load in the [GBA Benchmark](https://github.com/go-on-git-boy/emu
 - **This core won't look faster in the benchmark.** By calculation libretro's build is fast enough too. The gain is room for a lower clock and for the battery.
 - **It hasn't run on the handheld yet.**
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `59E58809`.
+- Version 3 of the benchmark, which is heavier and newer than these numbers, showed its right check number `D1B6EF64` in this core too, on a computer.
 - **Not every picture is the same as in the usual core.** The translator counts the console's time a little differently. In the benchmark 3,023 of 3,061 pictures were the same, and the sound came 0.2 milliseconds later.
 - We tried 77 free games in both cores, 1,400 pictures each. 72 ran in both. Battle Picross crashed only the usual core, Factory Bots only this one. Moshpit, Shapes and Snake in the Grass crashed both.
 - Saved states of the benchmark work in a fresh start, also those of the usual core. Saves inside a game weren't tested.

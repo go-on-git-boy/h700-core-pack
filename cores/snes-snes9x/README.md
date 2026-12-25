@@ -25,6 +25,7 @@ By calculation, load as a share of one processor core at 1512 MHz. **These numbe
 - **Games without the Super FX chip gain almost nothing,** about 2 % of a processor core.
 - **It hasn't run on the handheld yet.**
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,300 pictures and the sound were exactly the same as from the original core, with the right check number `DB2A72D6`.
+- Version 3 of the benchmark, which is heavier and newer than these numbers, showed its right check number `EF4803C0` in this core too, on a computer.
 - Saved states work in a fresh start, also those of the original core. Pictures and sound after that were the same as without a stop.
 - 660,000 random programs for the Super FX chip gave the same results in the old and the new loop.
 - No bought game was tried.
