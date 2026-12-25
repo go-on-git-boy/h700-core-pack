@@ -9,18 +9,20 @@
 
 ## Results
 
-**The source is unchanged.** gpSP has a translator that turns the program of a game into the processor's own instructions. The usual libretro build for 64-bit ARM is made without it and works through every instruction one by one. This build has the translator switched on.
+**The source is unchanged.** gpSP has a translator that turns the program of a game into the processor's own instructions. The arm64 build that we got from libretro (v1.1.0, 6d362f6) is made without it and works through every instruction one by one. This build has the translator switched on.
+
+**The gain is only against that build of libretro.** The gpSP that comes with a handheld's firmware can already have the translator. The one on our RG35XX SP has it, so this core brings nothing new there. If the core options show "Dynamic Recompiler", yours has it too.
 
 By calculation, load in the [GBA Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gba), version 2, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
 
-| Scene | Usual core, typical | This core, typical | Usual core, slowest pictures | This core, slowest pictures |
+| Scene | libretro's build, typical | This core, typical | libretro's build, slowest pictures | This core, slowest pictures |
 |---|---|---|---|---|
 | FLIGHT | 35 % | **12 %** | 36 % | **12 %** |
 | RACE | 29 % | **6 %** | 30 % | **6 %** |
 | CROWD | 35 % | **12 %** | 36 % | **12 %** |
 | BATTLE | 30 % | **5 %** | 85 % | **8 %** |
 
-- **This core won't look faster in the benchmark.** The usual core already runs it at full speed on the RG35XX SP: 42.6 seconds instead of 42.2, with at most 64 % of one processor core. The gain is room for a lower clock and for the battery.
+- **This core won't look faster in the benchmark.** By calculation libretro's build is fast enough too. The gain is room for a lower clock and for the battery.
 - **It hasn't run on the handheld yet.**
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `59E58809`.
 - **Not every picture is the same as in the usual core.** The translator counts the console's time a little differently. In the benchmark 3,023 of 3,061 pictures were the same, and the sound came 0.2 milliseconds later.
