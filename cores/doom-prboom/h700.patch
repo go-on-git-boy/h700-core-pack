@@ -1,0 +1,1976 @@
+diff --git a/libretro/libretro.c b/libretro/libretro.c
+index 558d672..5104a0d 100644
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -3671,6 +3671,48 @@ static void *state_find_origin(int32_t kind, int32_t idx, int level)
+    return NULL;
+ }
+ 
++/* The room a level needs in a state, see retro_serialize_size */
++static size_t state_level_room(size_t nthinkers, size_t nsectors, size_t nlines)
++{
++  return nthinkers * (sizeof(mobj_t) + 64) * 2
++     + nsectors * 96 + nlines * 64 + 0x10000;
++}
++
++/* The same for the largest level there is in the wads.  A frontend asks for
++ * the size before a level is there and reads no more than that from a file,
++ * so the size has to be enough for every level right from the start. */
++static size_t state_largest_room(void)
++{
++  static const lumpinfo_t *known_lumps;
++  static int               known_count;
++  static size_t            largest;
++  int i;
++
++  if (known_lumps == lumpinfo && known_count == numlumps)
++     return largest;
++  known_lumps = lumpinfo;
++  known_count = numlumps;
++  largest     = 0;
++  for (i = 0; i + ML_SECTORS - ML_THINGS < numlumps; i++)
++  {
++     size_t room, things, nsectors, nlines;
++     int    line_at = i + ML_LINEDEFS - ML_THINGS;
++     int    sect_at = i + ML_SECTORS - ML_THINGS;
++     if (strncasecmp(lumpinfo[i].name, "THINGS", 8)
++           || strncasecmp(lumpinfo[line_at].name, "LINEDEFS", 8)
++           || strncasecmp(lumpinfo[sect_at].name, "SECTORS", 8))
++        continue;
++     things   = (size_t)lumpinfo[i].size / sizeof(mapthing_t);
++     nlines   = (size_t)lumpinfo[line_at].size / sizeof(maplinedef_t);
++     nsectors = (size_t)lumpinfo[sect_at].size / sizeof(mapsector_t);
++     /* lights, doors and floors that move have a thinker as well */
++     room     = state_level_room(things + nsectors / 2, nsectors, nlines);
++     if (room > largest)
++        largest = room;
++  }
++  return largest;
++}
++
+ size_t retro_serialize_size(void)
+ {
+   /* Hexen savegames are much larger than Doom/Heretic ones: the maps carry
+@@ -3690,6 +3732,12 @@ size_t retro_serialize_size(void)
+    * mid-level spawning (lost souls, arch-vile resurrections, the icon
+    * of sin) has headroom.  The old constant stays as the floor so
+    * small maps report a stable size. */
++  if (!hexen)
++  {
++    size_t largest = state_largest_room();
++    if (largest > need)
++      need = largest;
++  }
+   if (!hexen && thinkercap.next != NULL)
+   {
+     size_t      nthinkers = 0;
+@@ -3697,10 +3745,7 @@ size_t retro_serialize_size(void)
+     for (th = thinkercap.next; th != &thinkercap; th = th->next)
+       nthinkers++;
+     {
+-      size_t est = nthinkers * (sizeof(mobj_t) + 64) * 2
+-                 + (size_t)numsectors * 96
+-                 + (size_t)numlines * 64
+-                 + 0x10000;
++      size_t est = state_level_room(nthinkers, (size_t)numsectors, (size_t)numlines);
+       if (est > need)
+         need = est;
+     }
+@@ -4246,6 +4291,10 @@ bool retro_unserialize(const void *data_, size_t size)
+      }
+      if (gameless)
+         memcpy(&rng, extra->rng, sizeof(rng));
++     /* Outside a level the plain palette is in force.  Before the first frame
++      * there is none yet, and nothing can be drawn without it. */
++     if (gameless)
++        V_SetPalette(0);
+      if (extra->fuzz[0] >= 0) R_FuzzPos(extra->fuzz[0]);
+      if (extra->fuzz[1] >= 0) R_FuzzPosTC(extra->fuzz[1]);
+      D_PageLoad(extra->page_seq, extra->page_tic, extra->page_advance, extra->page_name);
+diff --git a/src/p_setup.c b/src/p_setup.c
+index 87b2580..ddbd398 100644
+--- a/src/p_setup.c
++++ b/src/p_setup.c
+@@ -86,6 +86,15 @@
+ int      numvertexes = 0;
+ vertex_t *vertexes = NULL;
+ 
++/* A zeroed array for the length of the level that starts on a cache line.
++ * The zone frees it with the level; it is never freed or grown alone. */
++static void *P_LevelArray(size_t n, size_t size)
++{
++  uint8_t *p = Z_Calloc(1, n * size + 63, PU_LEVEL, 0);
++  return p + (-(uintptr_t)p & 63);
++}
++
++
+ int      numsegs = 0;
+ seg_t    *segs = NULL;
+ 
+@@ -532,7 +541,7 @@ static void P_LoadSegs (int lump)
+   const mapseg_t *data; // cph - const
+ 
+   numsegs = W_LumpLength(lump) / sizeof(mapseg_t);
+-  segs = Z_Calloc(numsegs,sizeof(seg_t),PU_LEVEL,0);
++  segs = P_LevelArray(numsegs, sizeof(seg_t));
+   data = (const mapseg_t *)W_CacheLumpNum(lump); // cph - wad lump handling updated
+ 
+   if ((!data) || (!numsegs))
+@@ -627,8 +636,7 @@ static void P_LoadGLSegs(int lump)
+   line_t    *ldef;
+ 
+   numsegs = W_LumpLength(lump) / sizeof(glseg_t);
+-  segs = Z_Malloc(numsegs * sizeof(seg_t), PU_LEVEL, 0);
+-  memset(segs, 0, numsegs * sizeof(seg_t));
++  segs = P_LevelArray(numsegs, sizeof(seg_t));
+   ml = (const glseg_t*)W_CacheLumpNum(lump);
+ 
+   if ((!ml) || (!numsegs))
+@@ -699,7 +707,7 @@ static void P_LoadSubsectors (int lump)
+   subsector_t *ss;
+ 
+   numsubsectors = W_LumpLength (lump) / sizeof(mapsubsector_t);
+-  subsectors = Z_Calloc(numsubsectors,sizeof(subsector_t),PU_LEVEL,0);
++  subsectors = P_LevelArray(numsubsectors, sizeof(subsector_t));
+   data = (const mapsubsector_t *)W_CacheLumpNum(lump);
+ 
+   if ((!data) || (!numsubsectors))
+@@ -730,7 +738,7 @@ static void P_LoadSectors (int lump)
+   int  i;
+ 
+   numsectors = W_LumpLength (lump) / sizeof(mapsector_t);
+-  sectors = Z_Calloc (numsectors,sizeof(sector_t),PU_LEVEL,0);
++  sectors = P_LevelArray(numsectors, sizeof(sector_t));
+   data = W_CacheLumpNum (lump); // cph - wad lump handling updated
+ 
+   for (i=0; i<numsectors; i++)
+@@ -792,7 +800,7 @@ static void P_LoadNodes (int lump)
+   int  i;
+ 
+   numnodes = W_LumpLength (lump) / sizeof(mapnode_t);
+-  nodes = Z_Malloc (numnodes*sizeof(node_t),PU_LEVEL,0);
++  nodes = P_LevelArray(numnodes, sizeof(node_t));
+   data = W_CacheLumpNum (lump); // cph - wad lump handling updated
+ 
+   if ((!data) || (!numnodes))
+@@ -1067,7 +1075,7 @@ static dbool P_LoadXNOD(const uint8_t *data, int len)
+   XNOD_NEED(4);
+   numsubsectors = (unsigned int)XNOD_U32(data); data += 4; len -= 4;
+   XNOD_COUNT(numsubsectors, 4);
+-  subsectors = Z_Calloc(numsubsectors, sizeof(*subsectors), PU_LEVEL, NULL);
++  subsectors = P_LevelArray(numsubsectors, sizeof(*subsectors));
+ 
+   for (i = 0; i < numsubsectors; i++) {
+     subsectors[i].firstline = first_seg;
+@@ -1082,7 +1090,7 @@ static dbool P_LoadXNOD(const uint8_t *data, int len)
+   XNOD_NEED(4);
+   numsegs = (unsigned int)XNOD_U32(data); data += 4; len -= 4;
+   XNOD_COUNT(numsegs, 11);              /* v1 + v2 + linedef + side */
+-  segs = Z_Calloc(numsegs, sizeof(*segs), PU_LEVEL, NULL);
++  segs = P_LevelArray(numsegs, sizeof(*segs));
+ 
+   for (i = 0; i < numsegs; i++)
+   {
+@@ -1139,7 +1147,7 @@ static dbool P_LoadXNOD(const uint8_t *data, int len)
+   XNOD_NEED(4);
+   numnodes = (unsigned int)XNOD_U32(data); data += 4; len -= 4;
+   XNOD_COUNT(numnodes, 8 + 16 + 8);
+-  nodes = Z_Calloc(numnodes, sizeof(*nodes), PU_LEVEL, NULL);
++  nodes = P_LevelArray(numnodes, sizeof(*nodes));
+ 
+   for (i = 0; i < numnodes; i++)
+   {
+@@ -1254,7 +1262,7 @@ static dbool P_LoadXGLNodes(const uint8_t *data, int len, int glver)
+   XNOD_NEED(4);
+   numsubsectors = (unsigned int)XNOD_U32(data); data += 4; len -= 4;
+   XNOD_COUNT(numsubsectors, 4);
+-  subsectors = Z_Calloc(numsubsectors, sizeof(*subsectors), PU_LEVEL, NULL);
++  subsectors = P_LevelArray(numsubsectors, sizeof(*subsectors));
+ 
+   for (i = 0; i < numsubsectors; i++)
+   {
+@@ -1277,7 +1285,7 @@ static dbool P_LoadXGLNodes(const uint8_t *data, int len, int glver)
+   }
+   /* v1 + partner + linedef (2 or 4) + side */
+   XNOD_COUNT(numsegs, line_is_32 ? 13 : 11);
+-  segs = Z_Calloc(numsegs, sizeof(*segs), PU_LEVEL, NULL);
++  segs = P_LevelArray(numsegs, sizeof(*segs));
+ 
+   /* First pass: read v1 (and linedef/side), wiring each subsector's segs
+    * into a closed loop by deriving v2 from the next seg's v1. */
+@@ -1388,7 +1396,7 @@ static dbool P_LoadXGLNodes(const uint8_t *data, int len, int glver)
+   XNOD_NEED(4);
+   numnodes = (unsigned int)XNOD_U32(data); data += 4; len -= 4;
+   XNOD_COUNT(numnodes, (node_is_32 ? 16 : 8) + 16 + 8);
+-  nodes = Z_Calloc(numnodes, sizeof(*nodes), PU_LEVEL, NULL);
++  nodes = P_LevelArray(numnodes, sizeof(*nodes));
+ 
+   for (i = 0; i < numnodes; i++)
+   {
+@@ -1621,7 +1629,7 @@ static void P_LoadLineDefs (int lump)
+                              : sizeof(maplinedef_t);
+ 
+   numlines = W_LumpLength (lump) / recsize;
+-  lines = Z_Calloc (numlines,sizeof(line_t),PU_LEVEL,0);
++  lines = P_LevelArray(numlines, sizeof(line_t));
+   data = W_CacheLumpNum (lump); // cph - wad lump handling updated
+ 
+   for (i=0; i<numlines; i++)
+@@ -2639,7 +2647,7 @@ static void P_LoadUDMFSectors(void)
+   int i;
+ 
+   numsectors = (int)udmf.num_sectors;
+-  sectors = Z_Calloc(numsectors, sizeof(sector_t), PU_LEVEL, 0);
++  sectors = P_LevelArray(numsectors, sizeof(sector_t));
+ 
+   for (i = 0; i < numsectors; i++)
+   {
+@@ -2768,7 +2776,7 @@ static void P_LoadUDMFLineDefs(void)
+   int i;
+ 
+   numlines = (int)udmf.num_lines;
+-  lines = Z_Calloc(numlines, sizeof(line_t), PU_LEVEL, 0);
++  lines = P_LevelArray(numlines, sizeof(line_t));
+ 
+   for (i = 0; i < numlines; i++)
+   {
+diff --git a/src/r_bsp.c b/src/r_bsp.c
+index 9964e2d..f318fe4 100644
+--- a/src/r_bsp.c
++++ b/src/r_bsp.c
+@@ -344,6 +344,14 @@ sector_t *R_FakeFlat(sector_t *sec, sector_t *tempsec,
+   return sec;
+ }
+ 
++/* Fetch ahead of use.  On a processor that runs in order every one of these
++ * would otherwise be a wait for main memory in the middle of a wall. */
++#if defined(__GNUC__) || defined(__clang__)
++#define R_PREFETCH(p) __builtin_prefetch(p)
++#else
++#define R_PREFETCH(p) ((void)0)
++#endif
++
+ //
+ // R_AddLine
+ // Clips the given segment
+@@ -766,6 +774,18 @@ static void R_Subsector(int num)
+       R_AddPolyLines(po);
+   }
+ 
++  {
++    int i;
++
++    for (i = 0; i < count; i++)
++    {
++      R_PREFETCH(line[i].v1);
++      R_PREFETCH(line[i].linedef);
++      R_PREFETCH(line[i].sidedef);
++      R_PREFETCH(line[i].backsector);
++    }
++  }
++
+   while (count--)
+   {
+     if (line->miniseg == FALSE)
+@@ -790,6 +810,15 @@ void R_RenderBSPNode(int bspnum)
+       const node_t *bsp = &nodes[bspnum];
+       int side;
+ 
++      if (!(bsp->children[0] & NF_SUBSECTOR))
++        R_PREFETCH(&nodes[bsp->children[0]]);
++      else if (bsp->children[0] != 0xffffffffu)
++        R_PREFETCH(&subsectors[bsp->children[0] & ~NF_SUBSECTOR]);
++      if (!(bsp->children[1] & NF_SUBSECTOR))
++        R_PREFETCH(&nodes[bsp->children[1]]);
++      else if (bsp->children[1] != 0xffffffffu)
++        R_PREFETCH(&subsectors[bsp->children[1] & ~NF_SUBSECTOR]);
++
+       /* Decide which side the view point is on.  This is R_PointOnSide
+        * inlined: it is the single hottest caller (once per node, every
+        * frame) and GCC does not inline the out-of-line function here, so
+diff --git a/src/r_data.c b/src/r_data.c
+index 0bd003d..4de502b 100644
+--- a/src/r_data.c
++++ b/src/r_data.c
+@@ -593,16 +593,9 @@ int R_ColormapNumForName(const char *name)
+  *  obsoletes old c_scalelight stuff
+  */
+ 
+-static INLINE int between(int l,int u,int x)
++/* The part that is the same for a whole seg... */
++int R_ColourMapBase(int lightlevel)
+ {
+-   return (l > x ? l : x > u ? u : x);
+-}
+-
+-const lighttable_t* R_ColourMap(int lightlevel, fixed_t spryscale)
+-{
+-  if (fixedcolormap)
+-     return fixedcolormap;
+-
+   if (curline)
+   {
+      if (curline->v1->y == curline->v2->y)
+@@ -625,15 +618,16 @@ const lighttable_t* R_ColourMap(int lightlevel, fixed_t spryscale)
+    * precision until the final step, so slight scale differences can count
+    * against slight light level variations.
+    */
+-  {
+-   /* The returned pointer is snapped to one of NUMCOLORMAPS bands;
+-    * everything downstream assumes that. */
+-   int band = between(0,NUMCOLORMAPS-1,
+-         ((256-lightlevel)*2*NUMCOLORMAPS/256) - 4
+-         - (FixedMul(spryscale,pspriteiscale)/2 >> LIGHTSCALESHIFT)
+-         );
+-   return fullcolormap + band*256;
+-  }
++  return ((256-lightlevel)*2*NUMCOLORMAPS/256) - 4;
++}
++
++const lighttable_t* R_ColourMap(int lightlevel, fixed_t spryscale)
++{
++  if (fixedcolormap)
++     return fixedcolormap;
++
++  return fullcolormap +
++     R_ColourMapBand(R_ColourMapBase(lightlevel), spryscale, pspriteiscale)*256;
+ }
+ 
+ //
+diff --git a/src/r_data.h b/src/r_data.h
+index 98182b2..ae3f777 100644
+--- a/src/r_data.h
++++ b/src/r_data.h
+@@ -90,6 +90,7 @@ void R_PrecacheLevel (void);
+ // Retrieval.
+ // Floor/ceiling opaque texture tiles,
+ // lookup by name. For animation?
++int R_ColourMapBase(int lightlevel);
+ int R_FlatNumForName (const char* name);   // killough -- const added
+ 
+ /* Synthetic flats: ZDoom wall textures used as floors (chex3.wad), served
+diff --git a/src/r_decal.c b/src/r_decal.c
+index 686c616..20cdeed 100644
+--- a/src/r_decal.c
++++ b/src/r_decal.c
+@@ -258,10 +258,29 @@ static int  decal_owner_valid;   /* has the array been reset this frame?    */
+ static int  decal_topclip[MAX_SCREENWIDTH];
+ static int  decal_bottomclip[MAX_SCREENWIDTH];
+ 
++/* Any decal in the level at all? */
++int R_DecalsPresent(void)
++{
++  return decal_count > 0;
++}
++
++/* Could R_DrawDecalsForSeg draw anything for this seg? */
++int R_SegHasDecals(const struct drawseg_s *ds_)
++{
++  const seg_t *seg = ((const drawseg_t *)ds_)->curline;
++  int          lineidx;
++
++  if (decal_count <= 0 || !seg || !seg->linedef || !seg->sidedef)
++    return 0;
++  lineidx = (int)(seg->linedef - lines);
++  return !(decal_line_count && lineidx >= 0 && lineidx < decal_line_cap
++           && decal_line_count[lineidx] == 0);
++}
++
+ void R_DecalsBeginFrame(void)
+ {
+   int x;
+-  for (x = 0; x < MAX_SCREENWIDTH; x++)
++  for (x = 0; x < SCREENWIDTH; x++)
+     decal_col_owner[x] = -1;
+   decal_owner_valid = 1;
+ }
+diff --git a/src/r_decal.h b/src/r_decal.h
+index 02b50b9..518cf22 100644
+--- a/src/r_decal.h
++++ b/src/r_decal.h
+@@ -63,3 +63,7 @@ void R_DrawDecalsForSeg(struct drawseg_s *ds, int x1, int x2);
+ /* Reset the per-column decal draw guard at the start of a frame's masked
+  * pass, before any decals are rendered. */
+ void R_DecalsBeginFrame(void);
++
++/* Any decals in the level, and could this drawseg show one? */
++int R_DecalsPresent(void);
++int R_SegHasDecals(const struct drawseg_s *ds);
+diff --git a/src/r_defs.h b/src/r_defs.h
+index 65b3f5a..6f65fa2 100644
+--- a/src/r_defs.h
++++ b/src/r_defs.h
+@@ -86,25 +86,43 @@ typedef struct
+ 
+ typedef struct
+ {
+-  // [kb] for R_FixWiggle()
++  /* What the renderer reads of every sector it meets comes first, so that
++   * it is two cache lines and not six.  The comments on these are below,
++   * at the places they come from.  R_RecalcLineFlags compares the fields
++   * from floor_xoffs to lightlevel in one go: keep them together. */
++  fixed_t floorheight;
++  fixed_t ceilingheight;
++  struct secplane_s *floor_slope;
++  struct secplane_s *ceiling_slope;
++  struct ffloor_s *ffloors;
++  int heightsec;    // other sector, or -1 if no other sector
++  int validcount;        // if == validcount, already checked
++  fixed_t   floor_xoffs,   floor_yoffs;
++  fixed_t ceiling_xoffs, ceiling_yoffs;
++  int floorlightsec, ceilinglightsec;
++  short floorpic;
++  short ceilingpic;
++  short lightlevel;
++  short lightfloor, lightceiling;
++  byte  lightfloor_absolute, lightceiling_absolute;
++  int sky;
++  int skybox;
+   int	cachedheight;
+   int	scaleindex;
++  mobj_t *thinglist;     // list of mobjs in sector
++
++  /* the rest */
++  // [kb] for R_FixWiggle()
+ 
+   dbool   no_toptextures;
+   dbool   no_bottomtextures;
+-  fixed_t floorheight;
+-  fixed_t ceilingheight;
+ 
+   /* sloped planes (ZDoom Plane_Align); NULL = flat.  See p_slope.c. */
+-  struct secplane_s *floor_slope;
+-  struct secplane_s *ceiling_slope;
+   int nexttag,firsttag;  // killough 1/30/98: improves searches for tags.
+   int soundtraversed;    // 0 = untraversed, 1,2 = sndlines-1
+   mobj_t *soundtarget;   // thing that made a sound (or null)
+   int blockbox[4];       // mapblock bounding box for height changes
+   degenmobj_t soundorg;  // origin for any sounds played by the sector
+-  int validcount;        // if == validcount, already checked
+-  mobj_t *thinglist;     // list of mobjs in sector
+ 
+   /* killough 8/28/98: friction is a sector property, not an mobj property.
+    * these fields used to be in mobj_t, but presented performance problems
+@@ -123,7 +141,6 @@ typedef struct
+   int nextsec;     // -1 or number of next step sector
+ 
+   // killough 3/7/98: support flat heights drawn at another sector's heights
+-  int heightsec;    // other sector, or -1 if no other sector
+ 
+   int bottommap, midmap, topmap; // killough 4/4/98: dynamic colormaps
+ 
+@@ -141,18 +158,11 @@ typedef struct
+   // or ceilingpic, because the rest of Doom needs to know which is sky
+   // and which isn't, etc.
+ 
+-  int sky;
+ 
+   // killough 3/7/98: floor and ceiling texture offsets
+-  fixed_t   floor_xoffs,   floor_yoffs;
+-  fixed_t ceiling_xoffs, ceiling_yoffs;
+ 
+   // killough 4/11/98: support for lightlevels coming from another sector
+-  int floorlightsec, ceilinglightsec;
+ 
+-  short floorpic;
+-  short ceilingpic;
+-  short lightlevel;
+   short special;
+   short oldspecial;      //jff 2/16/98 remembers if sector WAS secret (automap)
+   short tag;
+@@ -160,18 +170,14 @@ typedef struct
+ 
+   /* ZDoom 3D floors (Sector_Set3DFloor): slabs attached to this
+    * sector, geometry living in their control sectors (p_ffloor.c) */
+-  struct ffloor_s *ffloors;
+ 
+   /* per-sector 3D skybox (SkyPicker 9081): index into the skyboxes[]
+    * camera table, or -1 to use the level default sky/skyview. */
+-  int skybox;
+ 
+   /* ZDoom UDMF per-plane light: lightfloor/lightceiling adjust the floor and
+    * ceiling plane light relative to lightlevel, or set it absolutely when the
+    * matching *_absolute flag is set.  Zero/!absolute (the binary default, and
+    * Z_Calloc's initial state) leaves plane light equal to sector light. */
+-  short lightfloor, lightceiling;
+-  byte  lightfloor_absolute, lightceiling_absolute;
+ } sector_t;
+ 
+ //
+@@ -208,10 +214,26 @@ typedef enum
+ 
+ typedef struct line_s
+ {
++  /* in one cache line: what the renderer reads of every line it meets */
+   vertex_t *v1, *v2;     // Vertices, from v1 to v2.
+   fixed_t dx, dy;        // Precalculated v2 - v1 for side checking.
+   unsigned short flags;           // Animation related.
+   short special;
++  int validcount;        // if == validcount, already checked
++  int sidenum[2];                   // Visual appearance: SideDefs.
++  int r_validcount;      // cph: if == gametic, r_flags already done
++  enum {                 // cph:
++    RF_TOP_TILE  = 1,     // Upper texture needs tiling
++    RF_MID_TILE = 2,     // Mid texture needs tiling
++    RF_BOT_TILE = 4,     // Lower texture needs tiling
++    RF_IGNORE   = 8,     // Renderer can skip this line
++    RF_CLOSED   =16,     // Line blocks view
++  } r_flags;
++  int translucent;       /* 0 opaque; 1 = ZDoom/Boom translucent (alpha blend
++                            of the 2s midtexture); 2 = additive ("Add"
++                            renderstyle) light beam.  Weight is `alpha`. */
++
++  /* the rest */
+   short tag;
+   /* Hexen line special arguments (args[0..4]).  Zero for Doom/Heretic maps;
+    * filled from the Hexen-format linedef.  Consumed by the Hexen line
+@@ -222,26 +244,13 @@ typedef struct line_s
+   /* 32-bit: ZDoom UDMF maps can have far more than 65535 sidedefs (MyHouse
+    * has ~301k), so a 16-bit index silently wraps and points at the wrong
+    * sidedef -> wrong sector. */
+-  int sidenum[2];                   // Visual appearance: SideDefs.
+   fixed_t bbox[4];       // A bounding box, for the linedef's extent
+   slopetype_t slopetype; // To aid move clipping.
+   sector_t *frontsector; // Front and back sector.
+   sector_t *backsector;
+-  int validcount;        // if == validcount, already checked
+   void *specialdata;     // thinker_t for reversable actions
+   int firsttag,nexttag;  // killough 4/17/98: improves searches for tags.
+-  int r_validcount;      // cph: if == gametic, r_flags already done
+-  int translucent;       /* 0 opaque; 1 = ZDoom/Boom translucent (alpha blend
+-                            of the 2s midtexture); 2 = additive ("Add"
+-                            renderstyle) light beam.  Weight is `alpha`. */
+   unsigned char alpha;   /* blend weight 0..32 (=alpha*32) for translucent != 0 */
+-  enum {                 // cph:
+-    RF_TOP_TILE  = 1,     // Upper texture needs tiling
+-    RF_MID_TILE = 2,     // Mid texture needs tiling
+-    RF_BOT_TILE = 4,     // Lower texture needs tiling
+-    RF_IGNORE   = 8,     // Renderer can skip this line
+-    RF_CLOSED   =16,     // Line blocks view
+-  } r_flags;
+   degenmobj_t soundorg;  // sound origin for switches/buttons
+ } line_t;
+ 
+@@ -386,7 +395,8 @@ typedef struct drawseg_s
+   seg_t *curline;
+   int x1, x2;
+   fixed_t scale1, scale2, scalestep;
+-  int silhouette;                       // 0=none, 1=bottom, 2=top, 3=both
++  short silhouette;                     // 0=none, 1=bottom, 2=top, 3=both
++  short ffloors;                        /* 3D floors behind it */
+   fixed_t bsilheight;                   // do not clip sprites above this
+   fixed_t tsilheight;                   // do not clip sprites below this
+ 
+@@ -520,11 +530,8 @@ typedef struct visplane
+   byte wallglow;              /* a GLDEFS-glowing wall line pools onto this plane */
+   int portal;                 /* stacked-sector portal id: 0 none, +(sec+1)
+                                * ceiling window, -(sec+1) floor window */
+-  unsigned int pad1;          // leave pads for [minx-1]/[maxx+1]
+-  unsigned int top[MAX_SCREENWIDTH];
+-  unsigned int pad2, pad3;    // killough 2/8/98, 4/25/98
+-  unsigned int bottom[MAX_SCREENWIDTH];
+-  unsigned int pad4; // dropoff overflow
++  unsigned int *top;          /* columns, SCREENWIDTH of them, with a slot */
++  unsigned int *bottom;       /* before the first and after the last       */
+ } visplane_t;
+ 
+ #endif
+diff --git a/src/r_draw.c b/src/r_draw.c
+index 9b73d32..e66003c 100644
+--- a/src/r_draw.c
++++ b/src/r_draw.c
+@@ -6097,7 +6097,7 @@ int R_WallColumnKernelClass(R_DrawColumn_f fn)
+ #define WALL_RUN_MAX 64
+ 
+ void R_DrawWallColumnRun(wallscratch_t *ws,
+-                         const draw_column_vars_t *const *cols,
++                         const wallcol_t *const *cols,
+                          int n, int pointz)
+ {
+   const uint8_t     *src[WALL_RUN_MAX];
+@@ -6123,7 +6123,7 @@ void R_DrawWallColumnRun(wallscratch_t *ws,
+   ymax = cols[0]->yh;
+   for (j = 0; j < n; j++)
+   {
+-    const draw_column_vars_t *c = cols[j];
++    const wallcol_t *c = cols[j];
+     cyl[j]  = c->yl;
+     cyh[j]  = c->yh;
+     if (c->yl < ymin) ymin = c->yl;
+diff --git a/src/r_draw.h b/src/r_draw.h
+index 561e206..9bfb210 100644
+--- a/src/r_draw.h
++++ b/src/r_draw.h
+@@ -197,8 +197,23 @@ const uint16_t *R_ScratchComposedPalette(wallscratch_t *ws);
+ const uint16_t *R_SpanComposedColormap(const draw_span_vars_t *dsvars,
+                                        const lighttable_t *colormap);
+ 
++/* What the wall-run kernel needs of a column.  A frame has thousands of
++ * them, written in one pass and read in another, so they are kept small. */
++typedef struct
++{
++  const uint8_t      *source;
++  const lighttable_t *colormap;
++  fixed_t             iscale;
++  fixed_t             texturemid;
++  int                 texheight;
++  unsigned int        tint;
++  int                 next;     /* next record of the same screen column */
++  short               x, yl, yh;
++  short               cls;      /* kernel class, 1 or 2 */
++} wallcol_t;
++
+ void R_DrawWallColumnRun(wallscratch_t *ws,
+-                         const draw_column_vars_t *const *cols,
++                         const wallcol_t *const *cols,
+                          int n, int pointz);
+ R_DrawColumn_f R_GetDrawColumnFunc(enum column_pipeline_e type,
+                                    enum draw_filter_type_e filter,
+diff --git a/src/r_drawcmd.c b/src/r_drawcmd.c
+index 1d15ca2..a4d8972 100644
+--- a/src/r_drawcmd.c
++++ b/src/r_drawcmd.c
+@@ -50,22 +50,6 @@ static int *locks      = NULL;
+ static int  lock_count = 0;
+ static int  lock_cap   = 0;
+ 
+-void R_DrawCmdEmitColumn(const draw_column_vars_t *dcvars, R_DrawColumn_f fn)
+-{
+-  drawcmd_t *cmd;
+-
+-  if (cmd_count == cmd_cap)
+-  {
+-    cmd_cap = cmd_cap ? cmd_cap * 2 : 4096;
+-    cmds = (drawcmd_t *) realloc(cmds, cmd_cap * sizeof(*cmds));
+-    if (!cmds)
+-      I_Error("R_DrawCmdEmitColumn: failed to grow the record arena");
+-  }
+-  cmd = &cmds[cmd_count++];
+-  cmd->dc = *dcvars;
+-  cmd->fn = fn;
+-}
+-
+ void R_DrawCmdAdoptTextureLock(int texnum)
+ {
+   if (lock_count == lock_cap)
+@@ -78,16 +62,25 @@ void R_DrawCmdAdoptTextureLock(int texnum)
+   locks[lock_count++] = texnum;
+ }
+ 
+-/* Per-x bucket chains for run formation.  head/stamp are indexed by
+- * screen column; a bucket is live only when its stamp matches the
+- * current frame epoch, so no per-frame clearing pass is needed.  next
+- * chains records that landed on the same column (wall tiers). */
+-static int bucket_head[MAX_SCREENWIDTH];
+-static int bucket_tail[MAX_SCREENWIDTH];
+-static unsigned bucket_stamp[MAX_SCREENWIDTH];
+-static unsigned bucket_epoch = 0;
+-static int *bucket_next = NULL;
+-static int  bucket_next_cap = 0;
++/* Records the wall-run kernel draws go into a list for each screen column
++ * as they are emitted.  A column's entries are live only when its stamp
++ * matches the current epoch, so no per-frame clearing pass is needed. */
++static wallcol_t *wcols      = NULL;
++static int        wcol_count = 0;
++static int        wcol_cap   = 0;
++
++typedef struct
++{
++  unsigned stamp;
++  int      head, tail;          /* first and last record, -1 for none */
++  int      count;               /* records and pixels, for the slices */
++  int      px;
++} wallbucket_t;
++
++static wallbucket_t bucket[MAX_SCREENWIDTH];
++static unsigned     bucket_epoch = 1;
++static int          bucket_minx  = MAX_SCREENWIDTH, bucket_maxx = -1;
++static long         bucket_px    = 0;
+ 
+ /* A record qualifies for the wall-run kernel when its drawer is one
+  * the kernel reproduces and its texture height is zero or a power of
+@@ -125,9 +118,73 @@ int R_DrawCmdColumnKernelClass(const draw_column_vars_t *dc, R_DrawColumn_f fn)
+   return 0;
+ }
+ 
+-static int R_DrawCmdKernelClass(const drawcmd_t *cmd)
++void R_DrawCmdEmitColumn(const draw_column_vars_t *dcvars, R_DrawColumn_f fn)
+ {
+-  return R_DrawCmdColumnKernelClass(&cmd->dc, cmd->fn);
++  drawcmd_t *cmd;
++  int        cls = R_DrawCmdColumnKernelClass(dcvars, fn);
++
++  if (cls)
++  {
++    wallcol_t    *w;
++    wallbucket_t *b = &bucket[dcvars->x];
++    int           px = dcvars->yh - dcvars->yl + 1;
++
++    /* nothing to draw; its top can be any number, too, not only a row */
++    if (px <= 0)
++      return;
++
++    if (wcol_count == wcol_cap)
++    {
++      wcol_cap = wcol_cap ? wcol_cap * 2 : 4096;
++      wcols = (wallcol_t *) realloc(wcols, wcol_cap * sizeof(*wcols));
++      if (!wcols)
++        I_Error("R_DrawCmdEmitColumn: failed to grow the column list");
++    }
++    w = &wcols[wcol_count];
++    w->source     = dcvars->source;
++    w->colormap   = dcvars->colormap;
++    w->iscale     = dcvars->iscale;
++    w->texturemid = dcvars->texturemid;
++    w->texheight  = dcvars->texheight;
++    w->tint       = dcvars->tint;
++    w->next       = -1;
++    w->x          = dcvars->x;
++    w->yl         = dcvars->yl;
++    w->yh         = dcvars->yh;
++    w->cls        = cls;
++
++    /* Append at the tail: sweep k must pop the k-th emitted record of
++     * each column, so that where two records cover the same pixel
++     * (rare clip-boundary overlaps), the later-emitted one still wins,
++     * exactly as in emission-order replay. */
++    if (b->stamp != bucket_epoch)
++    {
++      b->stamp = bucket_epoch;
++      b->head  = wcol_count;
++      b->count = 0;
++      b->px    = 0;
++    }
++    else
++      wcols[b->tail].next = wcol_count;
++    b->tail = wcol_count++;
++    b->count++;
++    b->px     += px;
++    bucket_px += px;
++    if (dcvars->x < bucket_minx) bucket_minx = dcvars->x;
++    if (dcvars->x > bucket_maxx) bucket_maxx = dcvars->x;
++    return;
++  }
++
++  if (cmd_count == cmd_cap)
++  {
++    cmd_cap = cmd_cap ? cmd_cap * 2 : 4096;
++    cmds = (drawcmd_t *) realloc(cmds, cmd_cap * sizeof(*cmds));
++    if (!cmds)
++      I_Error("R_DrawCmdEmitColumn: failed to grow the record arena");
++  }
++  cmd = &cmds[cmd_count++];
++  cmd->dc = *dcvars;
++  cmd->fn = fn;
+ }
+ 
+ /* ---------------------------------------------------------------------------
+@@ -145,10 +202,9 @@ static int R_DrawCmdKernelClass(const drawcmd_t *cmd)
+  * bit-identical to the single-threaded output.  That is testable, and tested.
+  *
+  * Ownership: wall columns are disjoint in x and every dependency in the
+- * kernel is vertical.  bucket_head/bucket_tail/bucket_stamp are indexed by
+- * x, bucket_next by record index, and each record belongs to exactly one
+- * column, so a slice owns its columns outright -- no two slices touch the
+- * same bucket entry or the same framebuffer pixel.
++ * kernel is vertical.  bucket[] is indexed by x and each record belongs to
++ * exactly one column, so a slice owns its columns outright -- no two slices
++ * touch the same bucket entry or the same framebuffer pixel.
+  *
+  * Slices are cut by equal *pixels* rather than equal columns.  The whole
+  * command list exists before dispatch, so the exact per-column pixel count
+@@ -176,9 +232,6 @@ typedef struct
+ 
+ static wallscratch_t wall_scratch[WALL_MAX_SLICES];
+ static wallslice_t   wall_slices[WALL_MAX_SLICES];
+-static int           col_count[MAX_SCREENWIDTH];
+-static int           col_px[MAX_SCREENWIDTH];
+-static unsigned      col_stamp[MAX_SCREENWIDTH];
+ 
+ /* Requested worker count, 1 = single-threaded.  Set from the core option. */
+ static int render_threads = 1;
+@@ -210,7 +263,7 @@ static void R_WallSliceSweep(void *arg)
+ 
+   while (remaining > 0)
+   {
+-    const draw_column_vars_t *run[WALL_RUN_MAX];
++    const wallcol_t *run[WALL_RUN_MAX];
+     int run_n   = 0;
+     int run_cls = 0;
+     int last_x  = -2;
+@@ -220,12 +273,12 @@ static void R_WallSliceSweep(void *arg)
+       int idx = -1;
+       int cls = 0;
+ 
+-      if (bucket_stamp[x] == bucket_epoch && bucket_head[x] >= 0)
++      if (bucket[x].stamp == bucket_epoch && bucket[x].head >= 0)
+       {
+-        idx = bucket_head[x];
+-        bucket_head[x] = bucket_next[idx];
++        idx = bucket[x].head;
++        bucket[x].head = wcols[idx].next;
+         remaining--;
+-        cls = R_DrawCmdKernelClass(&cmds[idx]);
++        cls = wcols[idx].cls;
+       }
+ 
+       if (run_n &&
+@@ -237,7 +290,7 @@ static void R_WallSliceSweep(void *arg)
+       }
+       if (idx >= 0)
+       {
+-        run[run_n++] = &cmds[idx].dc;
++        run[run_n++] = &wcols[idx];
+         run_cls = cls;
+         last_x  = x;
+         if (!remaining)
+@@ -276,8 +329,8 @@ static int R_WallBuildSlices(int minx, int maxx, int want, long totalpx)
+     target = totalpx / want;
+     for (x = minx; x <= maxx; x++)
+     {
+-      if (col_stamp[x] == bucket_epoch)
+-        acc += col_px[x];
++      if (bucket[x].stamp == bucket_epoch)
++        acc += bucket[x].px;
+       /* Close a slice once it holds its share, but never leave fewer
+        * columns behind than there are slices still to fill. */
+       if (n < want - 1 && acc >= target && (maxx - x) >= (want - n - 1))
+@@ -287,10 +340,10 @@ static int R_WallBuildSlices(int minx, int maxx, int want, long totalpx)
+         wall_slices[n].remaining = 0;
+         wall_slices[n].px = 0;
+         for (c = start; c <= x; c++)
+-          if (col_stamp[c] == bucket_epoch)
++          if (bucket[c].stamp == bucket_epoch)
+           {
+-            wall_slices[n].remaining += col_count[c];
+-            wall_slices[n].px        += col_px[c];
++            wall_slices[n].remaining += bucket[c].count;
++            wall_slices[n].px        += bucket[c].px;
+           }
+         wall_slices[n].ws = &wall_scratch[n];
+         n++;
+@@ -305,10 +358,10 @@ static int R_WallBuildSlices(int minx, int maxx, int want, long totalpx)
+   wall_slices[n].remaining = 0;
+   wall_slices[n].px = 0;
+   for (c = start; c <= maxx; c++)
+-    if (col_stamp[c] == bucket_epoch)
++    if (bucket[c].stamp == bucket_epoch)
+     {
+-      wall_slices[n].remaining += col_count[c];
+-      wall_slices[n].px        += col_px[c];
++      wall_slices[n].remaining += bucket[c].count;
++      wall_slices[n].px        += bucket[c].px;
+     }
+   wall_slices[n].ws = &wall_scratch[n];
+   return n + 1;
+@@ -317,70 +370,22 @@ static int R_WallBuildSlices(int minx, int maxx, int want, long totalpx)
+ void R_DrawCmdReplay(void)
+ {
+   int  i;
+-  int  sweep_remaining = 0;
+-  int  sweep_minx = SCREENWIDTH, sweep_maxx = -1;
+-  long total_px = 0;
+   int  nslices;
+ 
+   /* Solid wall columns cover disjoint pixels (the clip arrays
+    * guarantee it), so replay order is free for output correctness.
+    * Records the wall-run kernel cannot reproduce replay individually
+-   * through their drawers, in emission order; the rest are bucketed by
+-   * screen column and rasterized as x-adjacent runs, row-major,
++   * through their drawers, in emission order; the rest are in the lists
++   * of their screen columns and rasterized as x-adjacent runs, row-major,
+    * straight into the framebuffer. */
+-  bucket_epoch++;
+-  if (bucket_next_cap < cmd_cap)
+-  {
+-    bucket_next_cap = cmd_cap;
+-    bucket_next = (int *) realloc(bucket_next, bucket_next_cap * sizeof(int));
+-    if (!bucket_next)
+-      I_Error("R_DrawCmdReplay: failed to grow the bucket chain");
+-  }
+-
+   for (i = 0; i < cmd_count; i++)
+-  {
+-    int cx = cmds[i].dc.x;
+-
+-    if (!R_DrawCmdKernelClass(&cmds[i]))
+-    {
+-      cmds[i].fn(&cmds[i].dc);
+-      continue;
+-    }
+-    if (bucket_stamp[cx] != bucket_epoch)
+-    {
+-      bucket_stamp[cx] = bucket_epoch;
+-      bucket_head[cx] = -1;
+-      bucket_tail[cx] = -1;
+-    }
+-    /* Append at the tail: sweep k must pop the k-th emitted record of
+-     * each column, so that where two records cover the same pixel
+-     * (rare clip-boundary overlaps), the later-emitted one still wins,
+-     * exactly as in emission-order replay. */
+-    bucket_next[i] = -1;
+-    if (bucket_tail[cx] >= 0)
+-      bucket_next[bucket_tail[cx]] = i;
+-    else
+-      bucket_head[cx] = i;
+-    bucket_tail[cx] = i;
+-    if (col_stamp[cx] != bucket_epoch)
+-    {
+-      col_stamp[cx] = bucket_epoch;
+-      col_count[cx] = 0;
+-      col_px[cx]    = 0;
+-    }
+-    col_count[cx]++;
+-    col_px[cx] += cmds[i].dc.yh - cmds[i].dc.yl + 1;
+-    total_px   += cmds[i].dc.yh - cmds[i].dc.yl + 1;
+-    sweep_remaining++;
+-    if (cx < sweep_minx) sweep_minx = cx;
+-    if (cx > sweep_maxx) sweep_maxx = cx;
+-  }
++    cmds[i].fn(&cmds[i].dc);
+ 
+   /* Nothing bucketed: no slices to build and no threads to wake. */
+-  if (sweep_remaining > 0)
++  if (wcol_count > 0)
+   {
+-    nslices = R_WallBuildSlices(sweep_minx, sweep_maxx,
+-                                render_threads, total_px);
++    nslices = R_WallBuildSlices(bucket_minx, bucket_maxx,
++                                render_threads, bucket_px);
+ 
+     /* Size the pool to the option, not to this frame's slice count: the
+      * plane pass shares it and sizes its own dispatch independently. */
+@@ -399,7 +404,12 @@ void R_DrawCmdReplay(void)
+         R_WallSliceSweep(&wall_slices[i]);
+     }
+   }
+-  cmd_count = 0;
++  cmd_count   = 0;
++  wcol_count  = 0;
++  bucket_epoch++;
++  bucket_minx = MAX_SCREENWIDTH;
++  bucket_maxx = -1;
++  bucket_px   = 0;
+ 
+   /* Every record has drawn; the texture data may move again. */
+   for (i = 0; i < lock_count; i++)
+diff --git a/src/r_drawtc.c b/src/r_drawtc.c
+index df82ef9..3ba95b2 100644
+--- a/src/r_drawtc.c
++++ b/src/r_drawtc.c
+@@ -5389,7 +5389,7 @@ int R_WallColumnKernelClassTC(R_DrawColumn_f fn)
+ #define WALL_RUN_MAX 64
+ 
+ void R_DrawWallColumnRunTC(wallscratch_t *ws,
+-                           const draw_column_vars_t *const *cols,
++                           const wallcol_t *const *cols,
+                            int n, int pointz)
+ {
+   const uint8_t     *src[WALL_RUN_MAX];
+@@ -5409,7 +5409,7 @@ void R_DrawWallColumnRunTC(wallscratch_t *ws,
+   ymax = cols[0]->yh;
+   for (j = 0; j < n; j++)
+   {
+-    const draw_column_vars_t *c = cols[j];
++    const wallcol_t *c = cols[j];
+     cyl[j]  = c->yl;
+     cyh[j]  = c->yh;
+     if (c->yl < ymin) ymin = c->yl;
+diff --git a/src/r_drawtc.h b/src/r_drawtc.h
+index 505d5f5..5695daf 100644
+--- a/src/r_drawtc.h
++++ b/src/r_drawtc.h
+@@ -45,7 +45,7 @@ const uint32_t *R_ScratchComposedPaletteTC(struct wallscratch_s *ws);
+ const uint32_t *R_SpanComposedColormapTC(const draw_span_vars_t *dsvars,
+                                          const lighttable_t *colormap);
+ void R_DrawWallColumnRunTC(struct wallscratch_s *ws,
+-                           const draw_column_vars_t *const *cols,
++                           const wallcol_t *const *cols,
+                            int n, int pointz);
+ 
+ /* Composed colour tables (direct sprite/voxel paths). */
+diff --git a/src/r_main.c b/src/r_main.c
+index e3a8b71..2fe0de1 100644
+--- a/src/r_main.c
++++ b/src/r_main.c
+@@ -1148,6 +1148,9 @@ static void R_RenderHorizonView(int secnum, int fixedplane)
+       ? R_FindPlane(ch, sec->ceilingpic, sec->lightlevel, xo, yo, NULL, -1, 0)
+       : NULL;
+ 
++  if (plf) R_PlaneClearCols(plf, 0, viewwidth - 1);
++  if (plc) R_PlaneClearCols(plc, 0, viewwidth - 1);
++
+   for (x = 0; x < viewwidth; x++)
+   {
+     int t = sb_top[x], b = sb_bot[x];
+diff --git a/src/r_main.h b/src/r_main.h
+index d12e537..fd0ffa1 100644
+--- a/src/r_main.h
++++ b/src/r_main.h
+@@ -88,6 +88,15 @@ extern const lighttable_t *fixedcolormap;
+ 
+ #define NUMCOLORMAPS 32
+ 
++/* The number of the colour map for a column of this scale; base is from
++ * R_ColourMapBase */
++static INLINE int R_ColourMapBand(int base, fixed_t spryscale, fixed_t iscale)
++{
++  int band = base - (FixedMul(spryscale, iscale)/2 >> LIGHTSCALESHIFT);
++  return band < 0 ? 0 : band > NUMCOLORMAPS-1 ? NUMCOLORMAPS-1 : band;
++}
++
++
+ //
+ // Utility functions.
+ //
+diff --git a/src/r_plane.c b/src/r_plane.c
+index df145ec..23d5dea 100644
+--- a/src/r_plane.c
++++ b/src/r_plane.c
+@@ -81,11 +81,26 @@
+ #endif
+ #include "i_system.h"
+ 
+-#define MAXVISPLANES 128    /* must be a power of 2 */
++#define MAXVISPLANES 1024   /* must be a power of 2 */
+ 
+ static visplane_t *visplanes[MAXVISPLANES];   // killough
+-static visplane_t *freetail;                  // killough
+-static visplane_t **freehead = &freetail;     // killough
++
++/* Visplanes come from blocks: a row of headers, then the columns of all of
++ * them, as long as the screen is wide.  A frame can use hundreds of planes
++ * and walks them in every stage; one 20 KB block for each, most of it
++ * columns a small screen does not have, was a miss in the cache and the
++ * TLB at every step. */
++#define PLANE_BLOCK 64
++typedef struct planeblock_s
++{
++  struct planeblock_s *next;
++  visplane_t           pl[PLANE_BLOCK];
++} planeblock_t;
++
++static planeblock_t *plane_blocks;            /* all blocks, in order      */
++static planeblock_t *plane_block;             /* the one in use, or NULL   */
++static int           plane_block_used;        /* planes taken from it      */
++static int           plane_block_width;       /* columns each plane has    */
+ visplane_t *floorplane, *ceilingplane;
+ /* Per-subsector translucent 3D-floor (swimmable) surface, set in
+  * R_Subsector, span-filled in R_RenderSegLoop, drawn after the opaque
+@@ -98,8 +113,10 @@ int nmorewater;
+ // killough -- hash function for visplanes
+ // Empirically verified to be fairly uniform:
+ 
++/* heights are 16.16 numbers, mostly whole: fold the whole part in */
+ #define visplane_hash(picnum,lightlevel,height) \
+-  (((unsigned)(picnum)*3u+(unsigned)(lightlevel)+(unsigned)(height)*7u) & (MAXVISPLANES-1))
++  (((unsigned)(picnum)*3u+(unsigned)(lightlevel)*5u+((unsigned)(height)>>16)*37u+ \
++    (unsigned)(height)*7u) & (MAXVISPLANES-1))
+ 
+ size_t maxopenings;
+ int *openings,*lastopening; // dropoff overflow
+@@ -876,6 +893,18 @@ static void R_MapPlane(int y, int x1, int x2, draw_span_vars_t *dsvars)
+ // At begining of frame.
+ //
+ 
++static void R_FreePlaneBlocks(void)
++{
++   while (plane_blocks)
++   {
++      planeblock_t *next = plane_blocks->next;
++      free(plane_blocks);
++      plane_blocks = next;
++   }
++   plane_block      = NULL;
++   plane_block_used = 0;
++}
++
+ void R_ClearPlanes(void)
+ {
+    int i;
+@@ -887,14 +916,16 @@ void R_ClearPlanes(void)
+       ceilingclip[i] = -1;
+    }
+ 
+-   for (i=0;i<MAXVISPLANES;i++)    // new code -- killough
+-      for (*freehead = visplanes[i], visplanes[i] = NULL; *freehead; )
+-         freehead = &(*freehead)->next;
++   memset(visplanes, 0, sizeof(visplanes));
++   if (plane_block_width < SCREENWIDTH)
++      R_FreePlaneBlocks();
++   plane_block      = plane_blocks;
++   plane_block_used = 0;
+ 
+    lastopening = openings;
+ 
+    // texture calculation
+-   memset (cachedheight, 0, sizeof(cachedheight));
++   memset (cachedheight, 0, (size_t)SCREENHEIGHT * sizeof(cachedheight[0]));
+ 
+    // scale will be unit scale at SCREENWIDTH/2 distance
+    basexscale = FixedDiv (viewsin,projection);
+@@ -905,17 +936,58 @@ void R_ClearPlanes(void)
+ 
+ static visplane_t *new_visplane(unsigned hash)
+ {
+-  visplane_t *check = freetail;
+-  if (!check)
+-    check = calloc(1, sizeof *check);
+-  else
+-    if (!(freetail = freetail->next))
+-      freehead = &freetail;
++  visplane_t *check;
++
++  if (!plane_block || plane_block_used == PLANE_BLOCK)
++  {
++    if (plane_block && plane_block->next)
++      plane_block = plane_block->next;
++    else
++    {
++      /* a slot before and one after the columns of each: [-1], [width] */
++      const int     cols = SCREENWIDTH + 2;
++      /* Zeros, because R_MakeSpans looks at the bottom of columns that hold
++       * nothing.  It must not find 0xffffffff there, the top they have. */
++      planeblock_t *b    = (planeblock_t *)calloc(1, sizeof(*b) +
++         (size_t)PLANE_BLOCK * 2 * cols * sizeof(unsigned int));
++      unsigned int *c;
++      int           i;
++
++      if (!b)
++        I_Error("new_visplane: out of memory");
++      c = (unsigned int *)(b + 1);
++      for (i = 0; i < PLANE_BLOCK; i++, c += 2 * cols)
++      {
++        b->pl[i].top    = c + 1;
++        b->pl[i].bottom = c + cols + 1;
++      }
++      b->next = NULL;
++      if (plane_block)
++        plane_block->next = b;
++      else
++      {
++        plane_blocks      = b;
++        plane_block_width = SCREENWIDTH;
++      }
++      plane_block = b;
++    }
++    plane_block_used = 0;
++  }
++  check = &plane_block->pl[plane_block_used++];
+   check->next = visplanes[hash];
+   visplanes[hash] = check;
+   return check;
+ }
+ 
++/* Mark columns x1..x2 of a plane as holding nothing.  Only the columns
++ * between minx and maxx of a plane count, so they are cleared as that range
++ * grows. */
++void R_PlaneClearCols(visplane_t *pl, int x1, int x2)
++{
++  if (x1 <= x2)
++    memset(pl->top + x1, 0xff, (size_t)(x2 - x1 + 1) * sizeof(pl->top[0]));
++}
++
+ /*
+  * R_DupPlane
+  *
+@@ -939,7 +1011,7 @@ visplane_t *R_DupPlane(const visplane_t *pl, int start, int stop)
+       new_pl->maxx = stop;
+       new_pl->modified = 0;
+       new_pl->translucent = pl->translucent;
+-      memset(new_pl->top, 0xff, sizeof new_pl->top);
++      R_PlaneClearCols(new_pl, start, stop);
+       return new_pl;
+ }
+ //
+@@ -1008,8 +1080,6 @@ visplane_t *R_FindPlane(fixed_t height, int picnum, int lightlevel,
+    check->portal = portal;
+    check->wallglow = 0;
+ 
+-   memset (check->top, 0xff, sizeof check->top);
+-
+    return check;
+ }
+ 
+@@ -1038,8 +1108,6 @@ visplane_t *R_FindWaterPlane(fixed_t height, int picnum, int lightlevel, int wat
+    check->portal = 0;
+    check->wallglow = 0;
+ 
+-   memset (check->top, 0xff, sizeof check->top);
+-
+    return check;
+ }
+ 
+@@ -1074,12 +1142,19 @@ visplane_t *R_CheckPlane(visplane_t *pl, int start, int stop)
+ 
+    for(x = intrl; x <= intrh; x++)
+    {
+-      if(pl->top[x] != 0xff)
++      if(pl->top[x] != 0xffffffffu)
+          break;
+    }
+ 
+    if (x > intrh)
+    { /* Can use existing plane; extend range */
++      if (pl->minx > pl->maxx)
++         R_PlaneClearCols(pl, unionl, unionh);
++      else
++      {
++         R_PlaneClearCols(pl, unionl, pl->minx - 1);
++         R_PlaneClearCols(pl, pl->maxx + 1, unionh);
++      }
+       pl->minx = unionl; pl->maxx = unionh;
+       return pl;
+    }
+@@ -1392,19 +1467,10 @@ static void R_DoDrawPlane(visplane_t *pl)
+           * Keep the raw 0..255 sector light (plus extralight, in the same
+           * LIGHTSEGSHIFT units the band uses) so the Smooth path can place the
+           * base darkness continuously between bands instead. */
+-         /* dropoff sentinels: the struct's pad members ARE the [-1] and
+-          * [MAX_SCREENWIDTH] slots by layout, but indexing the arrays out
+-          * of range to reach them is undefined (UBSan array-bounds fires
+-          * at minx==0).  Write the pads by name at the edges and the
+-          * array in range everywhere else -- identical memory, defined. */
+-         if (pl->minx > 0)
+-            pl->top[pl->minx-1] = 0xffffffffu;
+-         else
+-            pl->pad1 = 0xffffffffu;
+-         if (stop < MAX_SCREENWIDTH)
+-            pl->top[stop] = 0xffffffffu;
+-         else
+-            pl->pad2 = 0xffffffffu;
++         /* dropoff sentinels: the columns have a slot before the first and
++          * one after the last */
++         pl->top[pl->minx-1] = 0xffffffffu;
++         pl->top[stop]       = 0xffffffffu;
+ 
+          if (pl->slope)
+             R_TiltedPlaneSetup(pl);
+@@ -1414,19 +1480,9 @@ static void R_DoDrawPlane(visplane_t *pl)
+          if (pl->translucent)
+             r_span_translucent = 1;
+ 
+-         /* the x-1 / x==stop taps reach the pad slots; see the sentinel
+-          * writes above.  (The bottom pads are never initialised, exactly
+-          * as before: a pad's paired top value of 0xffffffff means no span
+-          * ever opens or closes off it.) */
+-#define PL_TOP(i)    ((i) < 0 ? pl->pad1 : (i) >= MAX_SCREENWIDTH ? pl->pad2 \
+-                              : pl->top[i])
+-#define PL_BOTTOM(i) ((i) < 0 ? pl->pad3 : (i) >= MAX_SCREENWIDTH ? pl->pad4 \
+-                              : pl->bottom[i])
+          for (x = pl->minx ; x <= stop ; x++)
+-            R_MakeSpans(x,PL_TOP(x-1),PL_BOTTOM(x-1),
+-                  PL_TOP(x),PL_BOTTOM(x), &dsvars);
+-#undef PL_TOP
+-#undef PL_BOTTOM
++            R_MakeSpans(x,pl->top[x-1],pl->bottom[x-1],
++                  pl->top[x],pl->bottom[x], &dsvars);
+ 
+          r_span_translucent = 0;
+ 
+@@ -1716,6 +1772,8 @@ void R_PlaneBuffersFree(void)
+   int i;
+   free(sky_reveal);
+   sky_reveal = NULL;
++  memset(visplanes, 0, sizeof(visplanes));
++  R_FreePlaneBlocks();
+   for (i = 0; i < PLANE_MAX_SLICES - 1; i++)
+   {
+     free(plane_scratch_mt[i]);
+diff --git a/src/r_plane.h b/src/r_plane.h
+index f72e615..774f728 100644
+--- a/src/r_plane.h
++++ b/src/r_plane.h
+@@ -61,6 +61,7 @@ visplane_t *R_FindPlane(
+   const secplane_t *slope,      /* tilted plane or NULL */
+   int skybox, int portal);                  /* per-sector 3D skybox index, or -1 */
+ 
++void R_PlaneClearCols(visplane_t *pl, int x1, int x2);
+ visplane_t *R_CheckPlane(visplane_t *pl, int start, int stop);
+ visplane_t *R_DupPlane(const visplane_t *pl, int start, int stop);
+ const rpatch_t *R_HackedSkyPatch(int texturenum);
+diff --git a/src/r_segs.c b/src/r_segs.c
+index fee630c..ecc0857 100644
+--- a/src/r_segs.c
++++ b/src/r_segs.c
+@@ -984,23 +984,68 @@ static void R_RenderSegLoop (void)
+          seg_lineportal = lnum;
+    }
+ 
+-   for ( ; rw_x < rw_stopx ; rw_x++)
++   {
++   /* Everything the loop reads or steps, in locals: the calls and the
++    * stores in it would otherwise make the compiler go to memory for each of
++    * these in every column. */
++   int           x             = rw_x;
++   const int     x_stop        = rw_stopx;
++   fixed_t       l_topfrac     = topfrac;
++   fixed_t       l_bottomfrac  = bottomfrac;
++   fixed_t       l_scale       = rw_scale;
++   fixed_t       l_pixhigh     = pixhigh;
++   fixed_t       l_pixlow      = pixlow;
++   const fixed_t l_topstep     = topstep;
++   const fixed_t l_bottomstep  = bottomstep;
++   const fixed_t l_scalestep   = rw_scalestep;
++   const fixed_t l_pixhighstep = pixhighstep;
++   const fixed_t l_pixlowstep  = pixlowstep;
++   const int     l_heightbits  = heightbits;
++   const int     l_heightunit  = heightunit;
++   const int     l_markceiling = markceiling;
++   const int     l_markfloor   = markfloor;
++   const int     l_segtextured = segtextured;
++   const int     l_midtexture  = midtexture;
++   const int     l_toptexture  = toptexture;
++   const int     l_bottomtexture = bottomtexture;
++   const angle_t l_centerangle = rw_centerangle;
++   const fixed_t l_offset      = rw_offset;
++   const fixed_t l_distance    = rw_distance;
++   const fixed_t l_uclamp_lo   = rw_uclamp_lo;
++   const fixed_t l_uclamp_hi   = rw_uclamp_hi;
++   int *const    l_maskedcol   = maskedtexturecol;
++   visplane_t *const l_waterplane = waterplane;
++   const int     l_nmorewater  = nmorewater;
++   unsigned int *const ceil_top     = markceiling ? ceilingplane->top    : NULL;
++   unsigned int *const ceil_bottom  = markceiling ? ceilingplane->bottom : NULL;
++   unsigned int *const floor_top    = markfloor   ? floorplane->top      : NULL;
++   unsigned int *const floor_bottom = markfloor   ? floorplane->bottom   : NULL;
++   int           ceil_used = 0, floor_used = 0;
++   /* R_ColourMap of this seg's light, split at what depends on the column */
++   const int     light_base    = R_ColourMapBase(rw_lightlevel);
++   const lighttable_t *const l_fixedmap = fixedcolormap;
++   const lighttable_t *const l_fullmap  = fullcolormap;
++   const fixed_t l_iscale      = pspriteiscale;
++#define R_COLOURMAP_AT(SCALE) \
++   (l_fixedmap ? l_fixedmap : l_fullmap + R_ColourMapBand(light_base, SCALE, l_iscale) * 256)
++
++   for ( ; x < x_stop ; x++)
+    {
+       /* cache the per-column clip bounds in locals for the body of the
+        * iteration; the array slots are only re-read/written here, so we
+        * load once, work in registers, and store back at the end.  This
+-       * removes the repeated ceilingclip[rw_x]/floorclip[rw_x] address
++       * removes the repeated ceilingclip[x]/floorclip[x] address
+        * computations from the renderer's hottest loop. */
+-      int cc_rwx = ceilingclip[rw_x];
+-      int fc_rwx = floorclip[rw_x];
++      int cc_rwx = ceilingclip[x];
++      int fc_rwx = floorclip[x];
+       /* Per-column dynamic-light state: whether a light reaches this column's
+        * wall point and, if so, its world (x,y); the vertical falloff is then
+        * applied per tier band in R_EmitLitWallColumn. */
+       int col_lit = 0, col_wx = 0, col_wy = 0;
+ 
+       /* mark floor / ceiling areas */
+-      int yh = bottomfrac>>heightbits;
+-      int yl = (topfrac+heightunit-1)>>heightbits;
++      int yh = l_bottomfrac>>heightbits;
++      int yl = (l_topfrac+l_heightunit-1)>>heightbits;
+ 
+       // no space above wall?
+       int bottom,top = cc_rwx+1;
+@@ -1008,7 +1053,7 @@ static void R_RenderSegLoop (void)
+       if (yl < top)
+          yl = top;
+ 
+-      if (markceiling)
++      if (l_markceiling)
+       {
+          bottom = yl-1;
+ 
+@@ -1017,30 +1062,30 @@ static void R_RenderSegLoop (void)
+ 
+          if (top <= bottom)
+          {
+-            ceilingplane->top[rw_x] = top;
+-            ceilingplane->bottom[rw_x] = bottom;
+-            ceilingplane->modified = 1;
++            ceil_top[x] = top;
++            ceil_bottom[x] = bottom;
++            ceil_used = 1;
+          }
+          // SoM: this should be set here
+          cc_rwx = bottom;
+       }
+ 
+-      //      yh = bottomfrac>>heightbits;
++      //      yh = l_bottomfrac>>heightbits;
+ 
+       bottom = fc_rwx-1;
+       if (yh > bottom)
+          yh = bottom;
+ 
+-      if (markfloor)
++      if (l_markfloor)
+       {
+ 
+          top  = yh < cc_rwx ? cc_rwx : yh;
+ 
+          if (++top <= bottom)
+          {
+-            floorplane->top[rw_x] = top;
+-            floorplane->bottom[rw_x] = bottom;
+-            floorplane->modified = 1;
++            floor_top[x] = top;
++            floor_bottom[x] = bottom;
++            floor_used = 1;
+          }
+          // SoM: This should be set here to prevent overdraw
+          fc_rwx = top;
+@@ -1051,16 +1096,16 @@ static void R_RenderSegLoop (void)
+        * and floor (drawn opaque first; the water blends over them).  Uses the
+        * floor's bottom ('bottom', still the pre-update fc_rwx-1) as the lower
+        * bound and the ceiling clip as the upper. */
+-      if (waterplane)
++      if (l_waterplane)
+       {
+-         int wtop = waterfrac >> heightbits;
++         int wtop = waterfrac >> l_heightbits;
+          if (wtop < cc_rwx + 1)
+             wtop = cc_rwx + 1;
+          if (wtop <= bottom)
+          {
+-            waterplane->top[rw_x] = wtop;
+-            waterplane->bottom[rw_x] = bottom;
+-            waterplane->modified = 1;
++            l_waterplane->top[x] = wtop;
++            l_waterplane->bottom[x] = bottom;
++            l_waterplane->modified = 1;
+          }
+          waterfrac += waterstep;
+       }
+@@ -1070,32 +1115,32 @@ static void R_RenderSegLoop (void)
+        * surface above it so two blended layers do not double over the same
+        * pixels.  Surfaces are ordered top-down, so the running 'above'
+        * y rises as we descend the stack. */
+-      if (nmorewater)
++      if (l_nmorewater)
+       {
+          int w;
+-         int above = (waterplane ? (waterfrac - waterstep) >> heightbits
++         int above = (l_waterplane ? (waterfrac - waterstep) >> l_heightbits
+                                  : cc_rwx) ;
+          if (above < cc_rwx)
+             above = cc_rwx;
+-         for (w = 0; w < nmorewater; w++)
++         for (w = 0; w < l_nmorewater; w++)
+          {
+-            int wtop = mwfrac[w] >> heightbits;
++            int wtop = mwfrac[w] >> l_heightbits;
+             if (wtop < above + 1)
+                wtop = above + 1;
+             if (wtop <= bottom)
+             {
+-               morewater[w]->top[rw_x] = wtop;
+-               morewater[w]->bottom[rw_x] = bottom;
++               morewater[w]->top[x] = wtop;
++               morewater[w]->bottom[x] = bottom;
+                morewater[w]->modified = 1;
+             }
+-            if ((mwfrac[w] >> heightbits) > above)
+-               above = mwfrac[w] >> heightbits;
++            if ((mwfrac[w] >> l_heightbits) > above)
++               above = mwfrac[w] >> l_heightbits;
+             mwfrac[w] += mwstep[w];
+          }
+       }
+ 
+       // texturecolumn and lighting are independent of wall tiers
+-      if (segtextured)
++      if (l_segtextured)
+       {
+          // calculate texture offset
+          /* Masking to half a revolution keeps the subscript inside the
+@@ -1104,10 +1149,10 @@ static void R_RenderSegLoop (void)
+           * ANG180.  tan has period pi, so the mask is the mathematically
+           * correct wraparound and the identity for every index the
+           * vanilla expression kept in range. */
+-         angle_t angle = ((rw_centerangle+xtoviewangle[rw_x])
++         angle_t angle = ((l_centerangle+xtoviewangle[x])
+                           >>ANGLETOFINESHIFT) & (FINEANGLES/2 - 1);
+ 
+-         texturecolumn = rw_offset-FixedMul(finetangent[angle],rw_distance);
++         texturecolumn = l_offset-FixedMul(finetangent[angle],l_distance);
+          if (linear_filter)
+          {
+             /* The linear kernel blends floor(u - 1/2) and the next
+@@ -1118,10 +1163,10 @@ static void R_RenderSegLoop (void)
+              * Pull the clamp in by half a texel so both taps stay
+              * inside the seg (CLAMP_TO_EDGE: the edge column goes
+              * sharp instead of blending across the wrap). */
+-            fixed_t lo = rw_uclamp_lo + (FRACUNIT>>1);
+-            fixed_t hi = rw_uclamp_hi - (FRACUNIT>>1);
++            fixed_t lo = l_uclamp_lo + (FRACUNIT>>1);
++            fixed_t hi = l_uclamp_hi - (FRACUNIT>>1);
+             if (lo > hi)
+-               lo = hi = rw_uclamp_lo + ((rw_uclamp_hi - rw_uclamp_lo) >> 1);
++               lo = hi = l_uclamp_lo + ((l_uclamp_hi - l_uclamp_lo) >> 1);
+             if (texturecolumn < lo)
+                texturecolumn = lo;
+             else if (texturecolumn > hi)
+@@ -1130,16 +1175,15 @@ static void R_RenderSegLoop (void)
+          }
+          else
+          {
+-            if (texturecolumn < rw_uclamp_lo)
+-               texturecolumn = rw_uclamp_lo;
+-            else if (texturecolumn > rw_uclamp_hi)
+-               texturecolumn = rw_uclamp_hi;
++            if (texturecolumn < l_uclamp_lo)
++               texturecolumn = l_uclamp_lo;
++            else if (texturecolumn > l_uclamp_hi)
++               texturecolumn = l_uclamp_hi;
+          }
+          dcvars.texu = texturecolumn; // for filtering -- POPE
+          texturecolumn >>= FRACBITS;
+ 
+          {
+-            int ll = rw_lightlevel;
+             /* Dynamic point lights: reconstruct the wall point's world
+              * position for this column.  Gated on R_SegPrepareLights so the
+              * trig runs only for segs a light can actually reach.  The boost
+@@ -1149,7 +1193,7 @@ static void R_RenderSegLoop (void)
+             {
+                /* intersect the view ray through this column with the seg's
+                 * line to get the wall point's world (x,y); exact, integer. */
+-               unsigned rang = (viewangle + xtoviewangle[rw_x])
++               unsigned rang = (viewangle + xtoviewangle[x])
+                                >> ANGLETOFINESHIFT;
+                fixed_t cr = finecosine[rang], sr = finesine[rang];
+                int64_t denom = (int64_t)cr * seg_ldy - (int64_t)sr * seg_ldx;
+@@ -1173,21 +1217,21 @@ static void R_RenderSegLoop (void)
+              * defer the colourmap to R_EmitLitWallColumn (per band). */
+             if (!col_lit)
+             {
+-               dcvars.colormap = R_ColourMap(ll,rw_scale);
++               dcvars.colormap = R_COLOURMAP_AT(l_scale);
+                /* Only the *_LinearZ dither drawers read nextcolormap; skip the
+                 * extra colormap lookup otherwise. */
+                if (z_filter)
+-                  dcvars.nextcolormap = R_ColourMap(ll+1,rw_scale); // for filtering -- POPE
++                  dcvars.nextcolormap = R_ColourMap(rw_lightlevel+1,l_scale); // for filtering -- POPE
+             }
+          }
+-         dcvars.z = rw_scale; // for filtering -- POPE
++         dcvars.z = l_scale; // for filtering -- POPE
+ 
+-         dcvars.x = rw_x;
+-         dcvars.iscale = 0xffffffffu / (unsigned)rw_scale;
++         dcvars.x = x;
++         dcvars.iscale = 0xffffffffu / (unsigned)l_scale;
+       }
+ 
+       // draw the wall tiers
+-      if (midtexture && seg_lineportal >= 0)
++      if (l_midtexture && seg_lineportal >= 0)
+       {
+          /* Visual line portal: this wall is a window.  Claim the column for
+           * the composite instead of drawing the texture -- the wall still
+@@ -1195,9 +1239,9 @@ static void R_RenderSegLoop (void)
+           * one-sided path), so everything behind it stays hidden and the
+           * claim is already clipped by anything nearer. */
+          if (yl <= yh)
+-            R_LinePortalClaim(rw_x, yl, yh, seg_lineportal);
++            R_LinePortalClaim(x, yl, yh, seg_lineportal);
+       }
+-      else if (midtexture)
++      else if (l_midtexture)
+       {
+ 
+          dcvars.yl = yl;     // single sided line
+@@ -1222,7 +1266,7 @@ static void R_RenderSegLoop (void)
+             R_DrawCmdEmitColumn(&dcvars, colfunc);
+          }
+          else if (col_lit || seg_glow_f || seg_glow_c)
+-            R_EmitLitWallColumn(&dcvars, colfunc, rw_lightlevel, rw_scale, z_filter, col_lit);
++            R_EmitLitWallColumn(&dcvars, colfunc, rw_lightlevel, l_scale, z_filter, col_lit);
+          else
+             R_DrawCmdEmitColumn(&dcvars, colfunc);
+          tex_patch = NULL;
+@@ -1233,11 +1277,11 @@ static void R_RenderSegLoop (void)
+       {
+ 
+          // two sided line
+-         if (toptexture)
++         if (l_toptexture)
+          {
+             // top wall
+-            int mid = pixhigh>>heightbits;
+-            pixhigh += pixhighstep;
++            int mid = l_pixhigh>>heightbits;
++            l_pixhigh += l_pixhighstep;
+ 
+             if (mid >= fc_rwx)
+                mid = fc_rwx-1;
+@@ -1266,7 +1310,7 @@ static void R_RenderSegLoop (void)
+                   R_DrawCmdEmitColumn(&dcvars, colfunc);
+                }
+                else if (col_lit || seg_glow_f || seg_glow_c)
+-                  R_EmitLitWallColumn(&dcvars, colfunc, rw_lightlevel, rw_scale, z_filter, col_lit);
++                  R_EmitLitWallColumn(&dcvars, colfunc, rw_lightlevel, l_scale, z_filter, col_lit);
+                else
+                   R_DrawCmdEmitColumn(&dcvars, colfunc);
+                tex_patch = NULL;
+@@ -1278,14 +1322,14 @@ static void R_RenderSegLoop (void)
+          else  // no top wall
+          {
+ 
+-            if (markceiling)
++            if (l_markceiling)
+                cc_rwx = yl-1;
+          }
+ 
+-         if (bottomtexture)          // bottom wall
++         if (l_bottomtexture)          // bottom wall
+          {
+-            int mid = (pixlow+heightunit-1)>>heightbits;
+-            pixlow += pixlowstep;
++            int mid = (l_pixlow+l_heightunit-1)>>heightbits;
++            l_pixlow += l_pixlowstep;
+ 
+             // no space above wall?
+             if (mid <= cc_rwx)
+@@ -1315,7 +1359,7 @@ static void R_RenderSegLoop (void)
+                   R_DrawCmdEmitColumn(&dcvars, colfunc);
+                }
+                else if (col_lit || seg_glow_f || seg_glow_c)
+-                  R_EmitLitWallColumn(&dcvars, colfunc, rw_lightlevel, rw_scale, z_filter, col_lit);
++                  R_EmitLitWallColumn(&dcvars, colfunc, rw_lightlevel, l_scale, z_filter, col_lit);
+                else
+                   R_DrawCmdEmitColumn(&dcvars, colfunc);
+                tex_patch = NULL;
+@@ -1326,20 +1370,20 @@ static void R_RenderSegLoop (void)
+          }
+          else        // no bottom wall
+          {
+-            if (markfloor)
++            if (l_markfloor)
+                fc_rwx = yh+1;
+          }
+ 
+          // cph - if we completely blocked further sight through this column,
+          // add this info to the solid columns array for r_bsp.c
+-         if ((markceiling || markfloor) &&
++         if ((l_markceiling || l_markfloor) &&
+                (fc_rwx <= cc_rwx + 1)) {
+-            solidcol[rw_x] = 1; didsolidcol = 1;
++            solidcol[x] = 1; didsolidcol = 1;
+          }
+ 
+          // save texturecol for backdrawing of masked mid texture
+          if (maskedtexture)
+-            maskedtexturecol[rw_x] = texturecolumn;
++            l_maskedcol[x] = texturecolumn;
+       }
+ 
+       /* store the cached clip bounds back for this column */
+@@ -1349,17 +1393,30 @@ static void R_RenderSegLoop (void)
+        * the line can draw into the window. */
+       if (seg_lineportal >= 0 && backsector && cc_rwx + 1 <= fc_rwx - 1)
+       {
+-         R_LinePortalClaim(rw_x, cc_rwx + 1, fc_rwx - 1, seg_lineportal);
++         R_LinePortalClaim(x, cc_rwx + 1, fc_rwx - 1, seg_lineportal);
+          cc_rwx = viewheight;
+          fc_rwx = -1;
+       }
+ 
+-      ceilingclip[rw_x] = cc_rwx;
+-      floorclip[rw_x]   = fc_rwx;
++      ceilingclip[x] = cc_rwx;
++      floorclip[x]   = fc_rwx;
++
++      l_scale += l_scalestep;
++      l_topfrac += l_topstep;
++      l_bottomfrac += l_bottomstep;
++   }
+ 
+-      rw_scale += rw_scalestep;
+-      topfrac += topstep;
+-      bottomfrac += bottomstep;
++#undef R_COLOURMAP_AT
++   rw_x       = x;
++   rw_scale   = l_scale;
++   topfrac    = l_topfrac;
++   bottomfrac = l_bottomfrac;
++   pixhigh    = l_pixhigh;
++   pixlow     = l_pixlow;
++   if (ceil_used)
++      ceilingplane->modified = 1;
++   if (floor_used)
++      floorplane->modified = 1;
+    }
+ 
+    /* release the per-tier composite patches locked once before the loop */
+@@ -1473,6 +1530,7 @@ void R_StoreWallRange(const int start, const int stop)
+    ds_p->x1 = rw_x = start;
+    ds_p->x2 = stop;
+    ds_p->curline = curline;
++   ds_p->ffloors = curline->backsector && curline->backsector->ffloors;
+    rw_stopx = stop+1;
+ 
+    {     // killough 1/6/98, 2/1/98: remove limit on openings
+diff --git a/src/r_things.c b/src/r_things.c
+index 36e29b2..21425c2 100644
+--- a/src/r_things.c
++++ b/src/r_things.c
+@@ -434,6 +434,9 @@ static size_t num_vissprite, num_vissprite_alloc, num_vissprite_ptrs;
+ typedef struct drawseg_xrange_item_s
+ {
+   short x1, x2;
++  fixed_t lowscale, scale;      /* smaller and larger of the two ends */
++  int draws;                    /* has something to draw behind a sprite:
++                                 * a masked texture or decals */
+   drawseg_t *user;
+ } drawseg_xrange_item_t;
+ 
+@@ -443,7 +446,10 @@ typedef struct drawsegs_xrange_s
+   int count;
+ } drawsegs_xrange_t;
+ 
+-#define DS_RANGES_COUNT 3
++/* 0: all, 1 and 2: touching the left and the right half, from 3 on: touching
++ * each of DS_PARTS equal parts of the screen */
++#define DS_PARTS 8
++#define DS_RANGES_COUNT (3 + DS_PARTS)
+ static drawsegs_xrange_t drawsegs_xranges[DS_RANGES_COUNT];
+ 
+ static drawseg_xrange_item_t *drawsegs_xrange;
+@@ -2103,25 +2109,22 @@ static void R_DrawSprite (vissprite_t* spr)
+          if (curr->x1 > spr->x2 || curr->x2 < spr->x1)
+             continue;      // does not cover sprite
+ 
+-         ds = curr->user;
++         scale    = curr->scale;
++         lowscale = curr->lowscale;
+ 
+-         r1 = ds->x1 < spr->x1 ? spr->x1 : ds->x1;
+-         r2 = ds->x2 > spr->x2 ? spr->x2 : ds->x2;
++         /* wholly behind the sprite, with nothing to draw there */
++         if (scale < spr->scale && !curr->draws)
++            continue;
+ 
+-         if (ds->scale1 > ds->scale2)
+-         {
+-            lowscale = ds->scale2;
+-            scale = ds->scale1;
+-         }
+-         else
+-         {
+-            lowscale = ds->scale1;
+-            scale = ds->scale2;
+-         }
++         ds = curr->user;
++         r1 = curr->x1 < spr->x1 ? spr->x1 : curr->x1;
++         r2 = curr->x2 > spr->x2 ? spr->x2 : curr->x2;
+ 
+          if (scale < spr->scale || (lowscale < spr->scale &&
+                   !R_PointOnSegSide (spr->gx, spr->gy, ds->curline)))
+          {
++            if (!curr->draws)
++               continue;
+             if (ds->maskedtexturecol)       // masked mid texture?
+                R_RenderMaskedSegRange(ds, r1, r2);
+             /* This seg's wall is behind the sprite, so any decal on it in
+@@ -2217,6 +2220,9 @@ void R_DrawMasked(void)
+    int i;
+    drawseg_t *ds;
+    int cx = SCREENWIDTH / 2;
++   int part = (SCREENWIDTH + DS_PARTS - 1) / DS_PARTS;
++   int decals = R_DecalsPresent();
++   int thick = 0, masked = 0;
+ 
+    R_SortVisSprites();
+ 
+@@ -2243,37 +2249,51 @@ void R_DrawMasked(void)
+                PU_STATIC, NULL);
+       }
+ 
+-      for (ds = ds_p; ds-- > drawsegs; )
+-      {
+-         if (ds->silhouette || ds->maskedtexturecol)
+-         {
+-            drawsegs_xranges[0].items[drawsegs_xranges[0].count].x1 = ds->x1;
+-            drawsegs_xranges[0].items[drawsegs_xranges[0].count].x2 = ds->x2;
+-            drawsegs_xranges[0].items[drawsegs_xranges[0].count].user = ds;
++   }
+ 
+-            if (ds->x1 < cx)
+-            {
+-               drawsegs_xranges[1].items[drawsegs_xranges[1].count] =
+-                  drawsegs_xranges[0].items[drawsegs_xranges[0].count];
+-               drawsegs_xranges[1].count++;
+-            }
+-            if (ds->x2 >= cx)
+-            {
+-               drawsegs_xranges[2].items[drawsegs_xranges[2].count] =
+-                  drawsegs_xranges[0].items[drawsegs_xranges[0].count];
+-               drawsegs_xranges[2].count++;
+-            }
++   /* one walk over the drawsegs decides everything about them that the
++    * passes below need */
++   for (ds = ds_p; ds-- > drawsegs; )
++   {
++      if (ds->maskedtexturecol)
++         masked = 1;
++      if (ds->ffloors)
++         thick = 1;
++      if (num_vissprite > 0 && (ds->silhouette || ds->maskedtexturecol))
++      {
++         drawseg_xrange_item_t it;
+ 
+-            drawsegs_xranges[0].count++;
++         it.x1 = ds->x1;
++         it.x2 = ds->x2;
++         if (ds->scale1 > ds->scale2)
++         {
++            it.lowscale = ds->scale2;
++            it.scale    = ds->scale1;
+          }
++         else
++         {
++            it.lowscale = ds->scale1;
++            it.scale    = ds->scale2;
++         }
++         it.draws = ds->maskedtexturecol != NULL ||
++                    (decals && R_SegHasDecals(ds));
++         it.user  = ds;
++
++         drawsegs_xranges[0].items[drawsegs_xranges[0].count++] = it;
++         if (ds->x1 < cx)
++            drawsegs_xranges[1].items[drawsegs_xranges[1].count++] = it;
++         if (ds->x2 >= cx)
++            drawsegs_xranges[2].items[drawsegs_xranges[2].count++] = it;
++         for (i = ds->x1 / part; i <= ds->x2 / part; i++)
++            drawsegs_xranges[3 + i].items[drawsegs_xranges[3 + i].count++] = it;
+       }
+    }
+ 
+    // 3D-floor slab faces first, so sprites in front draw over them
+-   for (ds=ds_p ; ds-- > drawsegs ; )
+-      if (ds->curline && ds->curline->backsector &&
+-          ds->curline->backsector->ffloors)
+-         R_RenderThickSides(ds);
++   if (thick)
++      for (ds=ds_p ; ds-- > drawsegs ; )
++         if (ds->ffloors)
++            R_RenderThickSides(ds);
+ 
+    // draw all vissprites back to front
+ 
+@@ -2281,7 +2301,14 @@ void R_DrawMasked(void)
+    {
+       vissprite_t *spr = vissprite_ptrs[i];
+ 
+-      if (spr->x2 < cx)
++      int p = spr->x1 / part;
++
++      if (p == spr->x2 / part)
++      {
++         drawsegs_xrange       = drawsegs_xranges[3 + p].items;
++         drawsegs_xrange_count = drawsegs_xranges[3 + p].count;
++      }
++      else if (spr->x2 < cx)
+       {
+          drawsegs_xrange       = drawsegs_xranges[1].items;
+          drawsegs_xrange_count = drawsegs_xranges[1].count;
+@@ -2308,17 +2335,19 @@ void R_DrawMasked(void)
+ 
+    //    for (ds=ds_p-1 ; ds >= drawsegs ; ds--)    old buggy code
+ 
+-   for (ds=ds_p ; ds-- > drawsegs ; )  // new -- killough
+-      if (ds->maskedtexturecol)
+-         R_RenderMaskedSegRange(ds, ds->x1, ds->x2);
++   if (masked)
++      for (ds=ds_p ; ds-- > drawsegs ; )  // new -- killough
++         if (ds->maskedtexturecol)
++            R_RenderMaskedSegRange(ds, ds->x1, ds->x2);
+ 
+    /* wall decals: the interleaved passes in R_DrawSprite already drew the
+     * columns of each seg that sat behind a sprite (and the sprite drew over
+     * them); this final sweep covers the remaining columns -- those no
+     * sprite occluded.  The per-column guard makes that a no-op where the
+     * interleave already ran, so there is no overdraw. */
+-   for (ds=ds_p ; ds-- > drawsegs ; )
+-      R_DrawDecalsForSeg(ds, ds->x1, ds->x2);
++   if (decals)
++      for (ds=ds_p ; ds-- > drawsegs ; )
++         R_DrawDecalsForSeg(ds, ds->x1, ds->x2);
+ 
+ 
+    // draw the psprites on top of everything
+diff --git a/src/wi_stuff.c b/src/wi_stuff.c
+index 5bd832c..78e7d78 100644
+--- a/src/wi_stuff.c
++++ b/src/wi_stuff.c
+@@ -2149,6 +2149,12 @@ void WI_Drawer (void)
+ }
+ 
+ 
++static void WI_setPictures(void)
++{
++  exitpic = (wbs->lastmapinfo && wbs->lastmapinfo->exitpic[0]) ? wbs->lastmapinfo->exitpic : NULL;
++  enterpic = (wbs->nextmapinfo && wbs->nextmapinfo->enterpic[0]) ? wbs->nextmapinfo->enterpic : NULL;
++}
++
+ // ====================================================================
+ // WI_initVariables
+ // Purpose: Initialize the intermission information structure
+@@ -2176,8 +2182,7 @@ void WI_initVariables(wbstartstruct_t* wbstartstruct)
+     if (wbs->epsd > 2)
+       wbs->epsd -= 3;
+ 
+-  exitpic = (wbs->lastmapinfo && wbs->lastmapinfo->exitpic[0]) ? wbs->lastmapinfo->exitpic : NULL;
+-  enterpic = (wbs->nextmapinfo && wbs->nextmapinfo->enterpic[0]) ? wbs->nextmapinfo->enterpic : NULL;
++  WI_setPictures();
+ }
+ 
+ // ====================================================================
+@@ -2221,6 +2226,19 @@ intp_pack(int *val) {
+   return val ? val[me] : NULL_SERIALIZE;
+ }
+ 
++/* A state names an entry of UMAPINFO by its number (from 1, 0 for none), not
++ * by its address, which is another one the next time the game is started. */
++static mapentry_t *mapinfo_pack(const mapentry_t *entry) {
++  if (!entry || entry < U_mapinfo.maps || entry >= U_mapinfo.maps + U_mapinfo.mapcount)
++    return NULL;
++  return (mapentry_t *)(uintptr_t)(entry - U_mapinfo.maps + 1);
++}
++
++static mapentry_t *mapinfo_unpack(const mapentry_t *number) {
++  uintptr_t n = (uintptr_t)number;
++  return (n == 0 || n > (uintptr_t)U_mapinfo.mapcount) ? NULL : &U_mapinfo.maps[n - 1];
++}
++
+ void
+ WI_Save(struct wi_state *save) {
+   save->state = state;
+@@ -2236,6 +2254,8 @@ WI_Save(struct wi_state *save) {
+   save->cnt_secret = intp_pack(cnt_secret);
+   save->cnt_frags = intp_pack(cnt_frags);
+   memcpy (&save->wbs, &wbs_real, sizeof(save->wbs));
++  save->wbs.lastmapinfo = mapinfo_pack(wbs->lastmapinfo);
++  save->wbs.nextmapinfo = mapinfo_pack(wbs->nextmapinfo);
+   memcpy (&save->plrs, &plrs_real, sizeof(save->plrs));
+   save->dofrags = dofrags;
+   save->ng_state = ng_state;
+@@ -2252,6 +2272,8 @@ WI_Load(const struct wi_state *save) {
+   cnt_pause = save->cnt_pause;
+   sp_state = save->sp_state;
+   memcpy (&wbs_real, &save->wbs, sizeof(wbs_real));
++  wbs->lastmapinfo = mapinfo_unpack(save->wbs.lastmapinfo);
++  wbs->nextmapinfo = mapinfo_unpack(save->wbs.nextmapinfo);
+   memcpy (&plrs_real, &save->plrs, sizeof(plrs_real));
+   me = wbs->pnum;
+   cnt_kills = intp_unpack(save->cnt_kills);
+@@ -2260,5 +2282,11 @@ WI_Load(const struct wi_state *save) {
+   cnt_frags = intp_unpack(save->cnt_frags);
+   dofrags = save->dofrags;
+   ng_state = save->ng_state;
++  /* A game that has just been started hasn't looked up the numbers yet */
++  if (gamestate == GS_INTERMISSION && !heretic && !hexen)
++  {
++    WI_setPictures();
++    WI_loadData();
++  }
+ }
+ 

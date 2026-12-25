@@ -1002,11 +1002,383 @@ index 2041bac..a576914 100644
  		std::unique_ptr<ContextImpl> m_impl;
  		std::unique_ptr<FramebufferTextureFormats> m_fbTexFormats;
  	};
+diff --git a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Split.cpp b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Split.cpp
+new file mode 100644
+index 0000000..a33c071
+--- /dev/null
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Split.cpp
+@@ -0,0 +1,242 @@
++#include "opengl_Split.h"
++#include <cassert>
++#include <chrono>
++#include <condition_variable>
++#include <mutex>
++#include <thread>
++#include <pthread.h>
++
++namespace opengl {
++namespace split {
++
++	bool running = false;
++
++	namespace {
++		const size_t ringSize = 1024 * 1024; // power of two
++		const size_t wakeAt = 2048;          // so many bytes are worth waking the other thread
++		alignas(64) unsigned char ring[ringSize];
++
++		// Positions count bytes since the start and never go back
++		alignas(64) std::atomic<uint64_t> writePos(0);
++		alignas(64) std::atomic<uint64_t> readPos(0);
++		alignas(64) std::atomic<bool> readerSleeps(false);
++		std::atomic<bool> writerSleeps(false);
++		uint64_t writerWants = 0; // the reader must get there before it wakes the writer
++
++		// Never destroyed: a program that ends without closing the game leaves the console waiting here
++		struct Sleep
++		{
++			std::mutex mutex;
++			std::condition_variable readerWake, writerWake, consoleWake;
++		};
++		Sleep & sleep = *new Sleep;
++		std::mutex & mutex = sleep.mutex;
++		std::condition_variable & readerWake = sleep.readerWake;
++		std::condition_variable & writerWake = sleep.writerWake;
++		std::condition_variable & consoleWake = sleep.consoleWake;
++		bool consoleMayRun = false;
++		bool yielded = false; // frontend's thread only
++		pthread_t thread;
++		bool threadExists = false;
++
++		inline void pause()
++		{
++#if defined(__aarch64__) || defined(__arm__)
++			__asm__ __volatile__("yield");
++#elif defined(__x86_64__) || defined(__i386__)
++			__builtin_ia32_pause();
++#endif
++		}
++
++		void wakeReader()
++		{
++			if (!readerSleeps.load(std::memory_order_seq_cst))
++				return;
++			std::lock_guard<std::mutex> lock(mutex);
++			readerWake.notify_one();
++		}
++
++		void skip(Command *) {}
++
++		// Frontend's thread: carries out what comes in until the console yields
++		void execute()
++		{
++			uint64_t pos = readPos.load(std::memory_order_relaxed);
++			while (!yielded) {
++				if (pos == writePos.load(std::memory_order_acquire)) {
++					for (int i = 0; i < 2000 && pos == writePos.load(std::memory_order_acquire); ++i)
++						pause();
++					if (pos == writePos.load(std::memory_order_acquire)) {
++						std::unique_lock<std::mutex> lock(mutex);
++						readerSleeps.store(true, std::memory_order_seq_cst);
++						// The writer only wakes this thread for enough work, so look after a while in any case
++						if (pos == writePos.load(std::memory_order_seq_cst))
++							readerWake.wait_for(lock, std::chrono::milliseconds(1));
++						readerSleeps.store(false, std::memory_order_seq_cst);
++						continue;
++					}
++				}
++				Command * command = reinterpret_cast<Command*>(ring + (pos & (ringSize - 1)));
++				const uint32_t size = command->size;
++				command->run(command);
++				pos += size;
++				readPos.store(pos, std::memory_order_seq_cst);
++				if (writerSleeps.load(std::memory_order_seq_cst)) {
++					std::lock_guard<std::mutex> lock(mutex);
++					if (pos >= writerWants)
++						writerWake.notify_one();
++				}
++			}
++			yielded = false;
++		}
++
++		void letConsoleRun()
++		{
++			{
++				std::lock_guard<std::mutex> lock(mutex);
++				consoleMayRun = true;
++			}
++			consoleWake.notify_one();
++		}
++
++		void waitForTurn()
++		{
++			std::unique_lock<std::mutex> lock(mutex);
++			consoleWake.wait(lock, [] { return consoleMayRun; });
++			consoleMayRun = false;
++			running = true;
++		}
++
++		void giveBack()
++		{
++			running = false; // before the frontend's thread goes on
++			post([] { yielded = true; });
++			wakeReader();
++		}
++
++		void * consoleThread(void * _console)
++		{
++			waitForTurn();
++			reinterpret_cast<void (*)(void)>(_console)();
++			giveBack();
++			return nullptr;
++		}
++	}
++
++	uint64_t written()
++	{
++		return writePos.load(std::memory_order_relaxed);
++	}
++
++	bool isDone(uint64_t _position)
++	{
++		return readPos.load(std::memory_order_acquire) >= _position;
++	}
++
++	void waitFor(uint64_t _position)
++	{
++		if (isDone(_position))
++			return;
++		wakeReader();
++		for (int i = 0; i < 2000; ++i) {
++			if (isDone(_position))
++				return;
++			pause();
++		}
++		std::unique_lock<std::mutex> lock(mutex);
++		writerWants = _position;
++		writerSleeps.store(true, std::memory_order_seq_cst);
++		while (readPos.load(std::memory_order_seq_cst) < _position) {
++			if (readerSleeps.load(std::memory_order_seq_cst))
++				readerWake.notify_one();
++			writerWake.wait_for(lock, std::chrono::milliseconds(1));
++		}
++		writerSleeps.store(false, std::memory_order_seq_cst);
++	}
++
++	bool fits(size_t _size)
++	{
++		return _size <= ringSize / 4;
++	}
++
++	Command * reserve(size_t _size)
++	{
++		assert(_size <= ringSize / 2);
++		uint64_t pos = writePos.load(std::memory_order_relaxed);
++		const size_t toEnd = ringSize - static_cast<size_t>(pos & (ringSize - 1));
++		if (_size > toEnd) {
++			// Commands are never split: fill the rest with one that does nothing
++			waitFor(pos + toEnd <= ringSize ? 0 : pos + toEnd - ringSize);
++			Command * rest = reinterpret_cast<Command*>(ring + (pos & (ringSize - 1)));
++			rest->run = &skip;
++			rest->size = static_cast<uint32_t>(toEnd);
++			pos += toEnd;
++			writePos.store(pos, std::memory_order_seq_cst);
++		}
++		if (pos + _size > ringSize)
++			waitFor(pos + _size - ringSize);
++		return reinterpret_cast<Command*>(ring + (pos & (ringSize - 1)));
++	}
++
++	void publish(Command * _command)
++	{
++		const uint64_t pos = writePos.load(std::memory_order_relaxed) + _command->size;
++		writePos.store(pos, std::memory_order_seq_cst);
++		if (readerSleeps.load(std::memory_order_relaxed) && pos - readPos.load(std::memory_order_relaxed) >= wakeAt)
++			wakeReader();
++	}
++
++}
++}
++
++using namespace opengl;
++
++extern "C" {
++
++	bool gln64_split_on = false;
++
++	bool gln64_split_active(void)
++	{
++		return split::active();
++	}
++
++	bool gln64_split_resume(void (*_console)(void))
++	{
++		if (!split::threadExists) {
++			pthread_attr_t attr;
++			pthread_attr_init(&attr);
++			pthread_attr_setstacksize(&attr, 8 * 1024 * 1024);
++			split::threadExists = pthread_create(&split::thread, &attr, split::consoleThread, reinterpret_cast<void*>(_console)) == 0;
++			pthread_attr_destroy(&attr);
++			if (!split::threadExists)
++				return false;
++		}
++		split::letConsoleRun();
++		split::execute();
++		return true;
++	}
++
++	void gln64_split_close(void)
++	{
++		if (!split::threadExists)
++			return;
++		pthread_join(split::thread, nullptr);
++		split::threadExists = false;
++	}
++
++	void gln64_split_yield(void)
++	{
++		split::giveBack();
++		split::waitForTurn();
++	}
++
++	void gln64_split_call(void (*_function)(void *, size_t), void * _arg)
++	{
++		split::sync([=] { _function(_arg, 0); });
++	}
++
++	void gln64_split_post(void (*_function)(void *, size_t), const void * _data, size_t _size)
++	{
++		split::postData(_data, _size, [=](const void * _copy) { _function(const_cast<void*>(_copy), _size); });
++	}
++}
+diff --git a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Split.h b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Split.h
+new file mode 100644
+index 0000000..3154ec7
+--- /dev/null
++++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Split.h
+@@ -0,0 +1,111 @@
++#pragma once
++// The emulated console on a processor core of its own.
++//
++// The graphics driver is called on the frontend's thread, as it always was, while the console runs on a second one and
++// hands its OpenGL calls over in a ring of memory. retro_run starts the console, carries out the calls while they come
++// in, and goes back to the frontend when the console has reached the end of the frame and every call is done. So a frame
++// shows the same picture, for the same input, as with one thread. No frame waits for the next retro_run.
++#include <atomic>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <new>
++#include <type_traits>
++
++extern "C" {
++	// Frontend's side
++	extern bool gln64_split_on;                     // set before the console starts, stays until the game is closed
++	// Runs the console until it yields. _console is its first function. False if there is no second thread to be had.
++	bool gln64_split_resume(void (*_console)(void));
++	void gln64_split_close(void);                    // waits for the thread of a console that has ended
++	// Console's side
++	void gln64_split_yield(void);
++	// Carries out a function on the frontend's thread. With _data it gets a copy and nobody waits for it.
++	void gln64_split_call(void (*_function)(void *, size_t), void * _arg);
++	void gln64_split_post(void (*_function)(void *, size_t), const void * _data, size_t _size);
++	bool gln64_split_active(void);
++}
++
++namespace opengl {
++namespace split {
++
++	struct alignas(16) Command
++	{
++		void (*run)(Command *);
++		uint32_t size;
++	};
++
++	template<typename F>
++	struct Call : Command
++	{
++		F function;
++		explicit Call(const F & _function) : function(_function) {}
++		static void execute(Command * _command)
++		{
++			Call * call = static_cast<Call*>(_command);
++			call->function();
++		}
++	};
++
++	template<typename F>
++	struct DataCall : Command
++	{
++		F function;
++		explicit DataCall(const F & _function) : function(_function) {}
++		static void execute(Command * _command)
++		{
++			DataCall * call = static_cast<DataCall*>(_command);
++			call->function(static_cast<const void*>(call + 1));
++		}
++	};
++
++	// True only while the console runs, on its thread. The frontend's thread calls the driver itself.
++	extern bool running;
++	inline bool active() { return running; }
++
++	Command * reserve(size_t _size);
++	void publish(Command * _command);
++	uint64_t written();              // position after the last command
++	bool isDone(uint64_t _position); // are all commands up to there carried out?
++	void waitFor(uint64_t _position);
++	bool fits(size_t _size);
++
++	template<typename F>
++	inline void post(const F & _function)
++	{
++		static_assert(std::is_trivially_destructible<F>::value, "nobody destroys it");
++		const size_t size = (sizeof(Call<F>) + 15) & ~size_t(15);
++		void * memory = reserve(size);
++		Call<F> * call = new (memory) Call<F>(_function);
++		call->run = &Call<F>::execute;
++		call->size = static_cast<uint32_t>(size);
++		publish(call);
++	}
++
++	template<typename F>
++	inline void sync(const F & _function)
++	{
++		post([&_function]() { _function(); });
++		waitFor(written());
++	}
++
++	// The function gets a copy of the data, or the data itself if it is too large for the ring
++	template<typename F>
++	inline void postData(const void * _data, size_t _size, const F & _function)
++	{
++		static_assert(std::is_trivially_destructible<F>::value, "nobody destroys it");
++		if (!fits(_size)) {
++			sync([&]() { _function(_data); });
++			return;
++		}
++		const size_t size = (sizeof(DataCall<F>) + _size + 15) & ~size_t(15);
++		void * memory = reserve(size);
++		DataCall<F> * call = new (memory) DataCall<F>(_function);
++		memcpy(static_cast<void*>(call + 1), _data, _size);
++		call->run = &DataCall<F>::execute;
++		call->size = static_cast<uint32_t>(size);
++		publish(call);
++	}
++
++}
++}
 diff --git a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.cpp b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.cpp
-index ab7bca3..14a8115 100644
+index ab7bca3..4d5049c 100644
 --- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.cpp
 +++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.cpp
-@@ -16,6 +16,8 @@ extern "C" {
+@@ -1,5 +1,6 @@
+ #include "opengl_Wrapper.h"
+ #include "opengl_WrappedFunctions.h"
++#include "opengl_Split.h"
+ #include "Graphics/OpenGLContext/GLFunctions.h"
+ #include <memory>
+ #include <set>
+@@ -16,6 +17,8 @@ extern "C" {
  
  namespace opengl {
  
@@ -1015,7 +1387,33 @@ index ab7bca3..14a8115 100644
  	bool FunctionWrapper::m_threaded_wrapper = false;
  	bool FunctionWrapper::m_shutdown = false;
  	int FunctionWrapper::m_swapBuffersQueued = 0;
-@@ -136,6 +138,7 @@ namespace opengl {
+@@ -31,6 +34,25 @@ namespace opengl {
+ 	BlockingReaderWriterQueue<std::shared_ptr<OpenGlCommand>> FunctionWrapper::m_commandQueueHighPriority;
+ 
+ 
++	GLuint FunctionWrapper::m_boundPack = 0;
++	GLuint FunctionWrapper::m_boundUnpack = 0;
++
++	// Hands over a picture for a texture. Without a buffer of the driver it has to be copied.
++	template<typename F>
++	void FunctionWrapper::_splitPixels(GLenum format, GLenum type, GLsizei width, GLsizei height, const void * pixels, const F & call)
++	{
++		if (pixels == nullptr || m_boundUnpack != 0) {
++			split::post([=] { call(pixels); });
++			return;
++		}
++		// Rows with gaps between them are left to the driver
++		const int row = getTextureBytes(format, type, width, 1);
++		if (row > 0 && (row & 7) == 0)
++			split::postData(pixels, size_t(row) * height, call);
++		else
++			split::sync([&] { call(pixels); });
++	}
++
+ 	void FunctionWrapper::executeCommand(std::shared_ptr<OpenGlCommand> _command)
+ 	{
+ #if !defined(GL_DEBUG)
+@@ -136,6 +158,7 @@ namespace opengl {
  
  	void FunctionWrapper::setThreadedMode(u32 _threaded)
  	{
@@ -1023,188 +1421,295 @@ index ab7bca3..14a8115 100644
  #ifdef GL_DEBUG
  		m_threaded_wrapper = true;
  		m_shutdown = false;
-@@ -158,6 +161,7 @@ namespace opengl {
+@@ -158,6 +181,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrBlendFunc(GLenum sfactor, GLenum dfactor)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrBlendFunc(sfactor, dfactor); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlBlendFuncCommand::get(sfactor, dfactor));
  		else
-@@ -166,6 +170,7 @@ namespace opengl {
+@@ -166,6 +194,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrBlendFuncSeparate(GLenum sfactorcolor, GLenum dfactorcolor, GLenum sfactoralpha, GLenum dfactoralpha)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrBlendFuncSeparate(sfactorcolor, dfactorcolor, sfactoralpha, dfactoralpha); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlBlendFuncSeparateCommand::get(sfactorcolor, dfactorcolor, sfactoralpha, dfactoralpha));
  		else
-@@ -175,6 +180,7 @@ namespace opengl {
+@@ -175,6 +208,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrPixelStorei(GLenum pname, GLint param)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrPixelStorei(pname, param); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlPixelStoreiCommand::get(pname, param));
  		else
-@@ -183,6 +189,7 @@ namespace opengl {
+@@ -183,6 +221,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrClearColor(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrClearColor(red, green, blue, alpha); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlClearColorCommand::get(red, green, blue, alpha));
  		else
-@@ -191,6 +198,7 @@ namespace opengl {
+@@ -191,6 +234,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrCullFace(GLenum mode)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrCullFace(mode); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlCullFaceCommand::get(mode));
  		else
-@@ -199,6 +207,7 @@ namespace opengl {
+@@ -199,6 +247,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDepthFunc(GLenum func)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrDepthFunc(func); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDepthFuncCommand::get(func));
  		else
-@@ -207,6 +216,7 @@ namespace opengl {
+@@ -207,6 +260,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDepthMask(GLboolean flag)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrDepthMask(flag); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDepthMaskCommand::get(flag));
  		else
-@@ -215,6 +225,7 @@ namespace opengl {
+@@ -215,6 +273,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDisable(GLenum cap)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrDisable(cap); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDisableCommand::get(cap));
  		else
-@@ -223,6 +234,7 @@ namespace opengl {
+@@ -223,6 +286,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrEnable(GLenum cap)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrEnable(cap); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlEnableCommand::get(cap));
  		else
-@@ -231,6 +243,7 @@ namespace opengl {
+@@ -231,6 +299,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDisablei(GLenum target, GLuint index)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrDisablei(target, index); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDisableiCommand::get(target, index));
  		else
-@@ -239,6 +252,7 @@ namespace opengl {
+@@ -239,6 +312,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrEnablei(GLenum target, GLuint index)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrEnablei(target, index); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlEnableiCommand::get(target, index));
  		else
-@@ -247,6 +261,7 @@ namespace opengl {
+@@ -247,6 +325,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrPolygonOffset(GLfloat factor, GLfloat units)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrPolygonOffset(factor, units); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlPolygonOffsetCommand::get(factor, units));
  		else
-@@ -255,6 +270,7 @@ namespace opengl {
+@@ -255,6 +338,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrScissor(GLint x, GLint y, GLsizei width, GLsizei height)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrScissor(x, y, width, height); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlScissorCommand::get(x, y, width, height));
  		else
-@@ -263,6 +279,7 @@ namespace opengl {
+@@ -263,6 +351,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrViewport(GLint x, GLint y, GLsizei width, GLsizei height)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrViewport(x, y, width, height); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlViewportCommand::get(x, y, width, height));
  		else
-@@ -271,6 +288,7 @@ namespace opengl {
+@@ -271,6 +364,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrBindTexture(GLenum target, GLuint texture)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrBindTexture(target, texture); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlBindTextureCommand::get(target, texture));
  		else
-@@ -279,6 +297,7 @@ namespace opengl {
+@@ -279,6 +377,13 @@ namespace opengl {
  
  	void FunctionWrapper::wrTexImage2D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const void *pixels)
  	{
 +		flushDraws();
++		if (split::active()) {
++			_splitPixels(format, type, width, height, pixels, [=](const void* data) {
++				ptrTexImage2D(target, level, internalformat, width, height, border, format, type, data);
++			});
++			return;
++		}
  		if (m_threaded_wrapper) {
  			int totalBytes = getTextureBytes(format, type, width, height);
  
-@@ -300,6 +319,7 @@ namespace opengl {
+@@ -300,6 +405,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrTexParameteri(GLenum target, GLenum pname, GLint param)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrTexParameteri(target, pname, param); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlTexParameteriCommand::get(target, pname, param));
  		else
-@@ -308,6 +328,7 @@ namespace opengl {
+@@ -308,6 +418,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGetIntegerv(GLenum pname, GLint* data)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGetIntegerv(pname, data); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlGetIntegervCommand::get(pname, data));
  		else
-@@ -316,6 +337,7 @@ namespace opengl {
+@@ -316,6 +431,12 @@ namespace opengl {
  
  	const GLubyte* FunctionWrapper::wrGetString(GLenum name)
  	{
 +		flushDraws();
++		if (split::active()) {
++			const GLubyte* result;
++			split::sync([&] { result = ptrGetString(name); });
++			return result;
++		}
  		const GLubyte* returnValue;
  
  		if (m_threaded_wrapper)
-@@ -328,6 +350,7 @@ namespace opengl {
+@@ -328,6 +449,15 @@ namespace opengl {
  
  	void FunctionWrapper::wrReadPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void *pixels)
  	{
 +		flushDraws();
++		if (split::active()) {
++			// Into a buffer of the driver nobody has to wait for it
++			if (m_boundPack != 0)
++				split::post([=] { ptrReadPixels(x, y, width, height, format, type, pixels); });
++			else
++				split::sync([=] { ptrReadPixels(x, y, width, height, format, type, pixels); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			if (pixels == nullptr) {
  				GlReadPixelsAsyncCommand::setBoundBuffer(GlBindBufferCommand::getBoundBuffer(GL_PIXEL_PACK_BUFFER));
-@@ -341,6 +364,7 @@ namespace opengl {
+@@ -341,6 +471,13 @@ namespace opengl {
  
  	void  FunctionWrapper::wrTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels)
  	{
 +		flushDraws();
++		if (split::active()) {
++			_splitPixels(format, type, width, height, pixels, [=](const void* data) {
++				ptrTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, data);
++			});
++			return;
++		}
  		if (m_threaded_wrapper) {
  			int totalBytes = getTextureBytes(format, type, width, height);
  
-@@ -359,6 +383,12 @@ namespace opengl {
- 	}
+@@ -360,6 +497,26 @@ namespace opengl {
  
  	void FunctionWrapper::wrDrawArrays(GLenum mode, GLint first, GLsizei count)
+ 	{
++		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrDrawArrays(mode, first, count); });
++			return;
++		}
++		_drawArrays(mode, first, count);
++	}
++
++	void FunctionWrapper::drawKeptArrays(GLenum mode, GLint first, GLsizei count)
 +	{
 +		flushDraws();
 +		_drawArrays(mode, first, count);
 +	}
 +
 +	void FunctionWrapper::_drawArrays(GLenum mode, GLint first, GLsizei count)
- 	{
++	{
++		if (split::active()) {
++			split::post([=] { ptrDrawArrays(mode, first, count); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			if (m_fastVertexAttributes) {
-@@ -373,6 +403,26 @@ namespace opengl {
+ 				executeCommand(GlDrawArraysCommand::get(mode, first, count));
+@@ -373,6 +530,26 @@ namespace opengl {
  		}
  	}
  
@@ -1231,447 +1736,672 @@ index ab7bca3..14a8115 100644
  	GLenum FunctionWrapper::wrGetError()
  	{
  #ifdef GL_DEBUG
-@@ -391,6 +441,7 @@ namespace opengl {
+@@ -391,6 +568,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrDrawElements(mode, count, type, indices); });
++			return;
++		}
  		if (!m_threaded_wrapper) {
  			ptrDrawElements(mode, count, type, indices);
  			return;
-@@ -442,6 +493,7 @@ namespace opengl {
+@@ -442,6 +624,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrLineWidth(GLfloat width)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrLineWidth(width); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlLineWidthCommand::get(width));
  		else
-@@ -450,6 +502,7 @@ namespace opengl {
+@@ -450,6 +637,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrClear(GLbitfield mask)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrClear(mask); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlClearCommand::get(mask));
  		else
-@@ -458,6 +511,7 @@ namespace opengl {
+@@ -458,6 +650,13 @@ namespace opengl {
  
  	void FunctionWrapper::wrClearBufferfv(GLenum buffer, GLint drawbuffer, const GLfloat *value)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(value, (buffer == GL_COLOR ? 4 : 1) * sizeof(GLfloat), [=](const void* data) {
++				ptrClearBufferfv(buffer, drawbuffer, static_cast<const GLfloat*>(data));
++			});
++			return;
++		}
  		if (!m_threaded_wrapper) {
  			ptrClearBufferfv(buffer, drawbuffer, value);
  			return;
-@@ -483,6 +537,7 @@ namespace opengl {
+@@ -483,6 +682,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGetFloatv(GLenum pname, GLfloat* data)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGetFloatv(pname, data); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executePriorityCommand(GlGetFloatvCommand::get(pname, data));
  		else
-@@ -491,6 +546,7 @@ namespace opengl {
+@@ -491,6 +695,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDeleteTextures(GLsizei n, const GLuint *textures)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(textures, (n) * sizeof(GLuint), [=](const void* data) { ptrDeleteTextures(n, static_cast<const GLuint *>(data)); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer texture = OpenGlCommand::m_ringBufferPool.createPoolBuffer(reinterpret_cast<const char*>(textures), n*sizeof(GLuint));
  			executeCommand(GlDeleteTexturesCommand::get(n, texture));
-@@ -501,6 +557,7 @@ namespace opengl {
+@@ -501,6 +710,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGenTextures(GLsizei n, GLuint* textures)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGenTextures(n, textures); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executePriorityCommand(GlGenTexturesCommand::get(n, textures));
  		else
-@@ -509,6 +566,7 @@ namespace opengl {
+@@ -509,6 +723,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrTexParameterf(GLenum target, GLenum pname, GLfloat param)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrTexParameterf(target, pname, param); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlTexParameterfCommand::get(target, pname, param));
  		else
-@@ -517,6 +575,7 @@ namespace opengl {
+@@ -517,6 +736,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrActiveTexture(GLenum texture)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrActiveTexture(texture); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlActiveTextureCommand::get(texture));
  		else
-@@ -525,6 +584,7 @@ namespace opengl {
+@@ -525,6 +749,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrBlendColor(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrBlendColor(red, green, blue, alpha); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlBlendColorCommand::get(red, green, blue, alpha));
  		else
-@@ -533,6 +593,7 @@ namespace opengl {
+@@ -533,6 +762,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrReadBuffer(GLenum src)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrReadBuffer(src); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlReadBufferCommand::get(src));
  		else
-@@ -541,6 +602,7 @@ namespace opengl {
+@@ -541,6 +775,12 @@ namespace opengl {
  
  	GLuint FunctionWrapper::wrCreateShader(GLenum type)
  	{
 +		flushDraws();
++		if (split::active()) {
++			GLuint result;
++			split::sync([&] { result = ptrCreateShader(type); });
++			return result;
++		}
  		GLuint returnValue;
  
  		if (m_threaded_wrapper)
-@@ -553,6 +615,7 @@ namespace opengl {
+@@ -553,6 +793,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrCompileShader(GLuint shader)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrCompileShader(shader); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlCompileShaderCommand::get(shader));
  		else
-@@ -561,6 +624,7 @@ namespace opengl {
+@@ -561,6 +806,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrShaderSource(GLuint shader, GLsizei count, const GLchar *const*string, const GLint *length)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrShaderSource(shader, count, string, length); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			std::vector<std::string> stringData(count);
  
-@@ -583,6 +647,7 @@ namespace opengl {
+@@ -583,6 +833,12 @@ namespace opengl {
  
  	GLuint FunctionWrapper::wrCreateProgram()
  	{
 +		flushDraws();
++		if (split::active()) {
++			GLuint result;
++			split::sync([&] { result = ptrCreateProgram(); });
++			return result;
++		}
  		GLuint returnValue;
  
  		if (m_threaded_wrapper)
-@@ -595,6 +660,7 @@ namespace opengl {
+@@ -595,6 +851,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrAttachShader(GLuint program, GLuint shader)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrAttachShader(program, shader); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlAttachShaderCommand::get(program, shader));
  		else
-@@ -603,6 +669,7 @@ namespace opengl {
+@@ -603,6 +864,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrLinkProgram(GLuint program)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrLinkProgram(program); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlLinkProgramCommand::get(program));
  		else
-@@ -611,6 +678,7 @@ namespace opengl {
+@@ -611,6 +877,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrUseProgram(GLuint program)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrUseProgram(program); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlUseProgramCommand::get(program));
  		else
-@@ -619,6 +687,7 @@ namespace opengl {
+@@ -619,6 +890,12 @@ namespace opengl {
  
  	GLint FunctionWrapper::wrGetUniformLocation(GLuint program, const GLchar *name)
  	{
 +		flushDraws();
++		if (split::active()) {
++			GLint result;
++			split::sync([&] { result = ptrGetUniformLocation(program, name); });
++			return result;
++		}
  		GLint returnValue;
  
  		if (m_threaded_wrapper)
-@@ -631,6 +700,7 @@ namespace opengl {
+@@ -631,6 +908,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrUniform1i(GLint location, GLint v0)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrUniform1i(location, v0); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlUniform1iCommand::get(location, v0));
  		else
-@@ -639,6 +709,7 @@ namespace opengl {
+@@ -639,6 +921,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrUniform1f(GLint location, GLfloat v0)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrUniform1f(location, v0); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlUniform1fCommand::get(location, v0));
  		else
-@@ -647,6 +718,7 @@ namespace opengl {
+@@ -647,6 +934,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrUniform2f(GLint location, GLfloat v0, GLfloat v1)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrUniform2f(location, v0, v1); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlUniform2fCommand::get(location, v0, v1));
  		else
-@@ -655,6 +727,7 @@ namespace opengl {
+@@ -655,6 +947,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrUniform2i(GLint location, GLint v0, GLint v1)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrUniform2i(location, v0, v1); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlUniform2iCommand::get(location, v0, v1));
  		else
-@@ -663,6 +736,7 @@ namespace opengl {
+@@ -663,6 +960,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrUniform4i(GLint location, GLint v0, GLint v1, GLint v2, GLint v3)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrUniform4i(location, v0, v1, v2, v3); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlUniform4iCommand::get(location, v0, v1, v2, v3));
  		else
-@@ -672,6 +746,7 @@ namespace opengl {
+@@ -672,6 +974,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrUniform4f(GLint location, GLfloat v0, GLfloat v1, GLfloat v2, GLfloat v3)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrUniform4f(location, v0, v1, v2, v3); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlUniform4fCommand::get(location, v0, v1, v2, v3));
  		else
-@@ -680,6 +755,7 @@ namespace opengl {
+@@ -680,6 +987,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrUniform3fv(GLint location, GLsizei count, const GLfloat *value)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(value, (3 * count) * sizeof(GLfloat), [=](const void* data) { ptrUniform3fv(location, count, static_cast<const GLfloat *>(data)); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer values = OpenGlCommand::m_ringBufferPool.createPoolBuffer(reinterpret_cast<const char*>(value), 3 * sizeof(GLfloat) * count);
  			executeCommand(GlUniform3fvCommand::get(location, count, values));
-@@ -689,6 +765,7 @@ namespace opengl {
+@@ -689,6 +1001,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrUniform4fv(GLint location, GLsizei count, const GLfloat *value)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(value, (4 * count) * sizeof(GLfloat), [=](const void* data) { ptrUniform4fv(location, count, static_cast<const GLfloat *>(data)); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer values = OpenGlCommand::m_ringBufferPool.createPoolBuffer(reinterpret_cast<const char*>(value), 4 * sizeof(GLfloat) * count);
  			executeCommand(GlUniform4fvCommand::get(location, count, values));
-@@ -698,6 +775,7 @@ namespace opengl {
+@@ -698,6 +1015,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDetachShader(GLuint program, GLuint shader)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrDetachShader(program, shader); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDetachShaderCommand::get(program, shader));
  		else
-@@ -706,6 +784,7 @@ namespace opengl {
+@@ -706,6 +1028,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDeleteShader(GLuint shader)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrDeleteShader(shader); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDeleteShaderCommand::get(shader));
  		else
-@@ -714,6 +793,7 @@ namespace opengl {
+@@ -714,6 +1041,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDeleteProgram(GLuint program)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrDeleteProgram(program); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDeleteProgramCommand::get(program));
  		else
-@@ -722,6 +802,7 @@ namespace opengl {
+@@ -722,6 +1054,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGetProgramInfoLog(GLuint program, GLsizei bufSize, GLsizei* length, GLchar *infoLog)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGetProgramInfoLog(program, bufSize, length, infoLog); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlGetProgramInfoLogCommand::get(program, bufSize, length, infoLog));
  		else
-@@ -730,6 +811,7 @@ namespace opengl {
+@@ -730,6 +1067,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGetShaderInfoLog(GLuint shader, GLsizei bufSize, GLsizei* length, GLchar *infoLog)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGetShaderInfoLog(shader, bufSize, length, infoLog); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlGetShaderInfoLogCommand::get(shader, bufSize, length, infoLog));
  		else
-@@ -738,6 +820,7 @@ namespace opengl {
+@@ -738,6 +1080,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGetShaderiv(GLuint shader, GLenum pname, GLint* params)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGetShaderiv(shader, pname, params); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlGetShaderivCommand::get(shader, pname, params));
  		else
-@@ -746,6 +829,7 @@ namespace opengl {
+@@ -746,6 +1093,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGetProgramiv(GLuint program, GLenum pname, GLint* params)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGetProgramiv(program, pname, params); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlGetProgramivCommand::get(program, pname, params));
  		else
-@@ -754,6 +838,7 @@ namespace opengl {
+@@ -754,6 +1106,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrEnableVertexAttribArray(GLuint index)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrEnableVertexAttribArray(index); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			GlVertexAttribPointerManager::enableVertexAttributeIndex(index);
  			executeCommand(GlEnableVertexAttribArrayCommand::get(index));
-@@ -764,6 +849,7 @@ namespace opengl {
+@@ -764,6 +1121,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDisableVertexAttribArray(GLuint index)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrDisableVertexAttribArray(index); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			GlVertexAttribPointerManager::disableVertexAttributeIndex(index);
  			executeCommand(GlDisableVertexAttribArrayCommand::get(index));
-@@ -773,6 +859,7 @@ namespace opengl {
+@@ -773,6 +1135,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrVertexAttribPointer(GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const void *pointer)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrVertexAttribPointer(index, size, type, normalized, stride, pointer); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			if (m_fastVertexAttributes) {
  				executeCommand(GlVertexAttribPointerBufferedCommand::get(index, size, type, normalized, stride, pointer));
-@@ -787,6 +874,7 @@ namespace opengl {
+@@ -787,6 +1154,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrBindAttribLocation(GLuint program, GLuint index, const GLchar *name)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrBindAttribLocation(program, index, name); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlBindAttribLocationCommand::get(program, index, name));
  		else
-@@ -795,6 +883,7 @@ namespace opengl {
+@@ -795,6 +1167,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrVertexAttrib1f(GLuint index, GLfloat x)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrVertexAttrib1f(index, x); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlVertexAttrib1fCommand::get(index, x));
  		else
-@@ -803,6 +892,7 @@ namespace opengl {
+@@ -803,6 +1180,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrVertexAttrib4f(GLuint index, GLfloat x, GLfloat y, GLfloat z, GLfloat w)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrVertexAttrib4f(index, x, y, z, w); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlVertexAttrib4fCommand::get(index, x, y, z, w));
  		else
-@@ -811,6 +901,7 @@ namespace opengl {
+@@ -811,6 +1193,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrVertexAttrib4fv(GLuint index, const GLfloat *v)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(v, (4) * sizeof(GLfloat), [=](const void* data) { ptrVertexAttrib4fv(index, static_cast<const GLfloat *>(data)); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer values = OpenGlCommand::m_ringBufferPool.createPoolBuffer(reinterpret_cast<const char*>(v), 4 * sizeof(GLfloat));
  			executeCommand(GlVertexAttrib4fvCommand::get(index, values));
-@@ -820,6 +911,7 @@ namespace opengl {
+@@ -820,6 +1207,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDepthRangef(GLfloat n, GLfloat f)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrDepthRangef(n, f); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDepthRangefCommand::get(n, f));
  		else
-@@ -828,6 +920,7 @@ namespace opengl {
+@@ -828,6 +1220,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrClearDepthf(GLfloat d)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrClearDepthf(d); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlClearDepthfCommand::get(d));
  		else
-@@ -836,6 +929,7 @@ namespace opengl {
+@@ -836,6 +1233,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDrawBuffers(GLsizei n, const GLenum *bufs)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(bufs, (n) * sizeof(GLenum), [=](const void* data) { ptrDrawBuffers(n, static_cast<const GLenum *>(data)); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer bufsPtr = OpenGlCommand::m_ringBufferPool.createPoolBuffer(reinterpret_cast<const char*>(bufs), n*sizeof(GLenum));
  			executeCommand(GlDrawBuffersCommand::get(n, bufsPtr));
-@@ -845,6 +939,7 @@ namespace opengl {
+@@ -845,6 +1247,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGenFramebuffers(GLsizei n, GLuint* framebuffers)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGenFramebuffers(n, framebuffers); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executePriorityCommand(GlGenFramebuffersCommand::get(n, framebuffers));
  		else
-@@ -853,6 +948,7 @@ namespace opengl {
+@@ -853,6 +1260,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrBindFramebuffer(GLenum target, GLuint framebuffer)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrBindFramebuffer(target, framebuffer); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlBindFramebufferCommand::get(target, framebuffer));
  		else
-@@ -861,6 +957,7 @@ namespace opengl {
+@@ -861,6 +1273,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDeleteFramebuffers(GLsizei n, const GLuint *framebuffers)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(framebuffers, (n) * sizeof(GLuint), [=](const void* data) { ptrDeleteFramebuffers(n, static_cast<const GLuint *>(data)); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer framebuffersPtr = OpenGlCommand::m_ringBufferPool.createPoolBuffer(reinterpret_cast<const char*>(framebuffers), n*sizeof(GLuint));
  			executeCommand(GlDeleteFramebuffersCommand::get(n, framebuffersPtr));
-@@ -870,6 +967,7 @@ namespace opengl {
+@@ -870,6 +1287,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrFramebufferTexture2D(target, attachment, textarget, texture, level); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlFramebufferTexture2DCommand::get(target, attachment, textarget, texture, level));
  		else
-@@ -878,6 +976,7 @@ namespace opengl {
+@@ -878,6 +1300,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrTexImage2DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrTexImage2DMultisample(target, samples, internalformat, width, height, fixedsamplelocations); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlTexImage2DMultisampleCommand::get(target, samples, internalformat, width, height, fixedsamplelocations));
  		else
-@@ -886,6 +985,7 @@ namespace opengl {
+@@ -886,6 +1313,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrTexStorage2DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrTexStorage2DMultisample(target, samples, internalformat, width, height, fixedsamplelocations); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlTexStorage2DMultisampleCommand::get(target, samples, internalformat, width, height, fixedsamplelocations));
  		else
-@@ -894,6 +994,7 @@ namespace opengl {
+@@ -894,6 +1326,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGenRenderbuffers(GLsizei n, GLuint* renderbuffers)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGenRenderbuffers(n, renderbuffers); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executePriorityCommand(GlGenRenderbuffersCommand::get(n, renderbuffers));
  		else
-@@ -902,6 +1003,7 @@ namespace opengl {
+@@ -902,6 +1339,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrBindRenderbuffer(GLenum target, GLuint renderbuffer)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrBindRenderbuffer(target, renderbuffer); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlBindRenderbufferCommand::get(target, renderbuffer));
  		else
-@@ -910,6 +1012,7 @@ namespace opengl {
+@@ -910,6 +1352,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrRenderbufferStorage(GLenum target, GLenum internalformat, GLsizei width, GLsizei height)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrRenderbufferStorage(target, internalformat, width, height); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlRenderbufferStorageCommand::get(target, internalformat, width, height));
  		else
-@@ -918,6 +1021,7 @@ namespace opengl {
+@@ -918,6 +1365,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDeleteRenderbuffers(GLsizei n, const GLuint *renderbuffers)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(renderbuffers, (n) * sizeof(GLuint), [=](const void* data) { ptrDeleteRenderbuffers(n, static_cast<const GLuint *>(data)); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer renderbuffersPtr = OpenGlCommand::m_ringBufferPool.createPoolBuffer(reinterpret_cast<const char*>(renderbuffers), n*sizeof(GLuint));
  			executeCommand(GlDeleteRenderbuffersCommand::get(n, renderbuffersPtr));
-@@ -927,6 +1031,7 @@ namespace opengl {
+@@ -927,6 +1379,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum renderbuffertarget, GLuint renderbuffer)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlFramebufferRenderbufferCommand::get(target, attachment, renderbuffertarget, renderbuffer));
  		else
-@@ -935,6 +1040,7 @@ namespace opengl {
+@@ -935,6 +1392,7 @@ namespace opengl {
  
  	GLenum FunctionWrapper::wrCheckFramebufferStatus(GLenum target)
  	{
@@ -1679,383 +2409,612 @@ index ab7bca3..14a8115 100644
  #ifdef GL_DEBUG
  		GLenum returnValue;
  
-@@ -951,6 +1057,7 @@ namespace opengl {
+@@ -951,6 +1409,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrBlitFramebuffer(GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0, GLint dstX1, GLint dstY1, GLbitfield mask, GLenum filter)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlBlitFramebufferCommand::get(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter));
  		else
-@@ -959,6 +1066,7 @@ namespace opengl {
+@@ -959,6 +1422,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGenVertexArrays(GLsizei n, GLuint* arrays)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGenVertexArrays(n, arrays); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executePriorityCommand(GlGenVertexArraysCommand::get(n, arrays));
  		else
-@@ -967,6 +1075,7 @@ namespace opengl {
+@@ -967,6 +1435,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrBindVertexArray(GLuint array)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrBindVertexArray(array); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlBindVertexArrayCommand::get(array));
  		else
-@@ -975,6 +1084,7 @@ namespace opengl {
+@@ -975,6 +1448,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDeleteVertexArrays(GLsizei n, const GLuint *arrays)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(arrays, (n) * sizeof(GLuint), [=](const void* data) { ptrDeleteVertexArrays(n, static_cast<const GLuint *>(data)); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer arraysPtr = OpenGlCommand::m_ringBufferPool.createPoolBuffer(reinterpret_cast<const char*>(arrays), n*sizeof(GLuint));
  			executeCommand(GlDeleteVertexArraysCommand::get(n, arraysPtr));
-@@ -984,6 +1094,7 @@ namespace opengl {
+@@ -984,6 +1462,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGenBuffers(GLsizei n, GLuint* buffers)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGenBuffers(n, buffers); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executePriorityCommand(GlGenBuffersCommand::get(n, buffers));
  		else
-@@ -992,6 +1103,7 @@ namespace opengl {
+@@ -992,6 +1475,15 @@ namespace opengl {
  
  	void FunctionWrapper::wrBindBuffer(GLenum target, GLuint buffer)
  	{
 +		flushDraws();
++		if (target == GL_PIXEL_PACK_BUFFER)
++			m_boundPack = buffer;
++		else if (target == GL_PIXEL_UNPACK_BUFFER)
++			m_boundUnpack = buffer;
++		if (split::active()) {
++			split::post([=] { ptrBindBuffer(target, buffer); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			GlBindBufferCommand::setBoundBuffer(target, buffer);
  			executeCommand(GlBindBufferCommand::get(target, buffer));
-@@ -1002,6 +1114,7 @@ namespace opengl {
+@@ -1002,6 +1494,11 @@ namespace opengl {
  
  	void  FunctionWrapper::wrBufferData(GLenum target, GLsizeiptr size, const void *data, GLenum usage)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrBufferData(target, size, data, usage); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			if (target == GL_ARRAY_BUFFER || target == GL_ELEMENT_ARRAY_BUFFER)
  				m_fastVertexAttributes = true;
-@@ -1018,6 +1131,7 @@ namespace opengl {
+@@ -1018,6 +1515,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrMapBuffer(GLenum target, GLenum access)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrMapBuffer(target, access); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlMapBufferCommand::get(target, access));
  		else
-@@ -1080,6 +1194,7 @@ namespace opengl {
+@@ -1026,6 +1528,11 @@ namespace opengl {
+ 
+ 	void* FunctionWrapper::wrMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access)
+ 	{
++		if (split::active()) {
++			void* result;
++			split::sync([&] { result = ptrMapBufferRange(target, offset, length, access); });
++			return result;
++		}
+ 		void* returnValue;
+ 
+ 		if (m_threaded_wrapper) {
+@@ -1053,6 +1560,10 @@ namespace opengl {
+ 
+ 	GLboolean FunctionWrapper::wrUnmapBuffer(GLenum target)
+ 	{
++		if (split::active()) {
++			split::post([=] { ptrUnmapBuffer(target); });
++			return GL_TRUE;
++		}
+ 		GLboolean returnValue = GL_TRUE;
+ 
+ 		if (m_threaded_wrapper) {
+@@ -1080,6 +1591,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDeleteBuffers(GLsizei n, const GLuint *buffers)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(buffers, (n) * sizeof(GLuint), [=](const void* data) { ptrDeleteBuffers(n, static_cast<const GLuint *>(data)); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer buffersPtr = OpenGlCommand::m_ringBufferPool.createPoolBuffer(reinterpret_cast<const char*>(buffers), n*sizeof(GLuint));
  			executeCommand(GlDeleteBuffersCommand::get(n, buffersPtr));
-@@ -1090,6 +1205,7 @@ namespace opengl {
+@@ -1090,6 +1606,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrBindImageTexture(GLuint unit, GLuint texture, GLint level, GLboolean layered, GLint layer, GLenum access, GLenum format)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrBindImageTexture(unit, texture, level, layered, layer, access, format); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlBindImageTextureCommand::get(unit, texture, level, layered, layer, access, format));
  		else
-@@ -1098,6 +1214,7 @@ namespace opengl {
+@@ -1098,6 +1619,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrMemoryBarrier(GLbitfield barriers)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrMemoryBarrier(barriers); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlMemoryBarrierCommand::get(barriers));
  		else
-@@ -1106,6 +1223,7 @@ namespace opengl {
+@@ -1106,6 +1632,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrTextureBarrier()
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrTextureBarrier(); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlTextureBarrierCommand::get());
  		else
-@@ -1114,6 +1232,7 @@ namespace opengl {
+@@ -1114,6 +1645,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrTextureBarrierNV()
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrTextureBarrierNV(); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlTextureBarrierNVCommand::get());
  		else
-@@ -1122,6 +1241,7 @@ namespace opengl {
+@@ -1122,6 +1658,12 @@ namespace opengl {
  
  	const GLubyte* FunctionWrapper::wrGetStringi(GLenum name, GLuint index)
  	{
 +		flushDraws();
++		if (split::active()) {
++			const GLubyte* result;
++			split::sync([&] { result = ptrGetStringi(name, index); });
++			return result;
++		}
  		const GLubyte* returnValue;
  
  		if (m_threaded_wrapper)
-@@ -1134,6 +1254,7 @@ namespace opengl {
+@@ -1134,6 +1676,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrInvalidateFramebuffer(GLenum target, GLsizei numAttachments, const GLenum *attachments)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(attachments, (numAttachments) * sizeof(GLenum), [=](const void* data) { ptrInvalidateFramebuffer(target, numAttachments, static_cast<const GLenum *>(data)); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer attachmentsPtr = OpenGlCommand::m_ringBufferPool.createPoolBuffer(reinterpret_cast<const char*>(attachments), numAttachments*sizeof(GLenum));
  			executeCommand(GlInvalidateFramebufferCommand::get(target, numAttachments, attachmentsPtr));
-@@ -1143,6 +1264,7 @@ namespace opengl {
+@@ -1143,6 +1690,11 @@ namespace opengl {
  
  	void  FunctionWrapper::wrBufferStorage(GLenum target, GLsizeiptr size, const void *data, GLbitfield flags)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrBufferStorage(target, size, data, flags); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			if (target == GL_ARRAY_BUFFER || target == GL_ELEMENT_ARRAY_BUFFER)
  				m_fastVertexAttributes = true;
-@@ -1159,6 +1281,7 @@ namespace opengl {
+@@ -1159,6 +1711,12 @@ namespace opengl {
  
  	GLsync FunctionWrapper::wrFenceSync(GLenum condition, GLbitfield flags)
  	{
 +		flushDraws();
++		if (split::active()) {
++			GLsync result;
++			split::sync([&] { result = ptrFenceSync(condition, flags); });
++			return result;
++		}
  		GLsync returnValue;
  
  		if (m_threaded_wrapper)
-@@ -1171,6 +1294,7 @@ namespace opengl {
+@@ -1171,6 +1729,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrClientWaitSync(GLsync sync, GLbitfield flags, GLuint64 timeout)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrClientWaitSync(sync, flags, timeout); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executePriorityCommand(GlClientWaitSyncCommand::get(sync, flags, timeout));
  		else
-@@ -1179,6 +1303,7 @@ namespace opengl {
+@@ -1179,6 +1742,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDeleteSync(GLsync sync)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrDeleteSync(sync); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDeleteSyncCommand::get(sync));
  		else
-@@ -1187,6 +1312,7 @@ namespace opengl {
+@@ -1187,6 +1755,12 @@ namespace opengl {
  
  	GLuint FunctionWrapper::wrGetUniformBlockIndex(GLuint program, GLchar *uniformBlockName)
  	{
 +		flushDraws();
++		if (split::active()) {
++			GLuint result;
++			split::sync([&] { result = ptrGetUniformBlockIndex(program, uniformBlockName); });
++			return result;
++		}
  		GLuint returnValue;
  
  		if (m_threaded_wrapper)
-@@ -1199,6 +1325,7 @@ namespace opengl {
+@@ -1199,6 +1773,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrUniformBlockBinding(GLuint program, GLuint uniformBlockIndex, GLuint uniformBlockBinding)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrUniformBlockBinding(program, uniformBlockIndex, uniformBlockBinding); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlUniformBlockBindingCommand::get(program, uniformBlockIndex, uniformBlockBinding));
  		else
-@@ -1207,6 +1334,7 @@ namespace opengl {
+@@ -1207,6 +1786,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGetActiveUniformBlockiv(GLuint program, GLuint uniformBlockIndex, GLenum pname, GLint* params)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGetActiveUniformBlockiv(program, uniformBlockIndex, pname, params); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlGetActiveUniformBlockivCommand::get(program, uniformBlockIndex, pname, params));
  		else
-@@ -1215,6 +1343,7 @@ namespace opengl {
+@@ -1215,6 +1799,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGetUniformIndices(GLuint program, GLsizei uniformCount, const GLchar *const*uniformNames, GLuint* uniformIndices)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGetUniformIndices(program, uniformCount, uniformNames, uniformIndices); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlGetUniformIndicesCommand::get(program, uniformCount, uniformNames, uniformIndices));
  		else
-@@ -1223,6 +1352,7 @@ namespace opengl {
+@@ -1223,6 +1812,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGetActiveUniformsiv(GLuint program, GLsizei uniformCount, const GLuint *uniformIndices, GLenum pname, GLint* params)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGetActiveUniformsiv(program, uniformCount, uniformIndices, pname, params); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlGetActiveUniformsivCommand::get(program, uniformCount, uniformIndices, pname, params));
  		else
-@@ -1231,6 +1361,7 @@ namespace opengl {
+@@ -1231,6 +1825,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrBindBufferBase(GLenum target, GLuint index, GLuint buffer)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrBindBufferBase(target, index, buffer); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlBindBufferBaseCommand::get(target, index, buffer));
  		else
-@@ -1239,6 +1370,7 @@ namespace opengl {
+@@ -1239,6 +1838,11 @@ namespace opengl {
  
  	void  FunctionWrapper::wrBufferSubData(GLenum target, GLintptr offset, GLsizeiptr size, const void *data)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::postData(data, size, [=](const void* data) { ptrBufferSubData(target, offset, size, static_cast<const void *>(data)); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer dataPtr;
  			if (data != nullptr) {
-@@ -1252,6 +1384,7 @@ namespace opengl {
+@@ -1252,6 +1856,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrGetProgramBinary(GLuint program, GLsizei bufSize, GLsizei* length, GLenum* binaryFormat, void *binary)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrGetProgramBinary(program, bufSize, length, binaryFormat, binary); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlGetProgramBinaryCommand::get(program, bufSize, length, binaryFormat, binary));
  		else
-@@ -1260,6 +1393,7 @@ namespace opengl {
+@@ -1260,6 +1869,11 @@ namespace opengl {
  
  	void  FunctionWrapper::wrProgramBinary(GLuint program, GLenum binaryFormat, const void *binary, GLsizei length)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrProgramBinary(program, binaryFormat, binary, length); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer binaryPtr = OpenGlCommand::m_ringBufferPool.createPoolBuffer(reinterpret_cast<const char*>(binary), length);
  			executeCommand(GlProgramBinaryCommand::get(program, binaryFormat, binaryPtr, length));
-@@ -1269,6 +1403,7 @@ namespace opengl {
+@@ -1269,6 +1883,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrProgramParameteri(GLuint program, GLenum pname, GLint value)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrProgramParameteri(program, pname, value); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlProgramParameteriCommand::get(program, pname, value));
  		else
-@@ -1277,6 +1412,7 @@ namespace opengl {
+@@ -1277,6 +1896,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrTexStorage2D(GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrTexStorage2D(target, levels, internalformat, width, height); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlTexStorage2DCommand::get(target, levels, internalformat, width, height));
  		else
-@@ -1285,6 +1421,7 @@ namespace opengl {
+@@ -1285,6 +1909,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrTextureStorage2D(GLuint texture, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrTextureStorage2D(texture, levels, internalformat, width, height); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlTextureStorage2DCommand::get(texture, levels, internalformat, width, height));
  		else
-@@ -1293,6 +1430,7 @@ namespace opengl {
+@@ -1293,6 +1922,11 @@ namespace opengl {
  
  	void  FunctionWrapper::wrTextureSubImage2D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrTextureSubImage2D(texture, level, xoffset, yoffset, width, height, format, type, pixels); });
++			return;
++		}
  		if (m_threaded_wrapper) {
  			PoolBufferPointer data;
  			int totalBytes = getTextureBytes(format, type, width, height);
-@@ -1312,6 +1450,7 @@ namespace opengl {
+@@ -1312,6 +1946,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrTextureStorage2DMultisample(GLuint texture, GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrTextureStorage2DMultisample(texture, target, samples, internalformat, width, height, fixedsamplelocations); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlTextureStorage2DMultisampleCommand::get(texture, target, samples, internalformat, width, height, fixedsamplelocations));
  		else
-@@ -1320,6 +1459,7 @@ namespace opengl {
+@@ -1320,6 +1959,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrTextureParameteri(GLuint texture, GLenum pname, GLint param)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrTextureParameteri(texture, pname, param); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlTextureParameteriCommand::get(texture, pname, param));
  		else
-@@ -1328,6 +1468,7 @@ namespace opengl {
+@@ -1328,6 +1972,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrTextureParameterf(GLuint texture, GLenum pname, GLfloat param)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrTextureParameterf(texture, pname, param); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlTextureParameterfCommand::get(texture, pname, param));
  		else
-@@ -1336,6 +1477,7 @@ namespace opengl {
+@@ -1336,6 +1985,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrCreateTextures(GLenum target, GLsizei n, GLuint* textures)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrCreateTextures(target, n, textures); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executePriorityCommand(GlCreateTexturesCommand::get(target, n, textures));
  		else
-@@ -1344,6 +1486,7 @@ namespace opengl {
+@@ -1344,6 +1998,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrCreateBuffers(GLsizei n, GLuint* buffers)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrCreateBuffers(n, buffers); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executePriorityCommand(GlCreateBuffersCommand::get(n, buffers));
  		else
-@@ -1352,6 +1495,7 @@ namespace opengl {
+@@ -1352,6 +2011,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrCreateFramebuffers(GLsizei n, GLuint* framebuffers)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrCreateFramebuffers(n, framebuffers); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executePriorityCommand(GlCreateFramebuffersCommand::get(n, framebuffers));
  		else
-@@ -1360,6 +1504,7 @@ namespace opengl {
+@@ -1360,6 +2024,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrNamedFramebufferTexture(GLuint framebuffer, GLenum attachment, GLuint texture, GLint level)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrNamedFramebufferTexture(framebuffer, attachment, texture, level); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlNamedFramebufferTextureCommand::get(framebuffer, attachment, texture, level));
  		else
-@@ -1369,6 +1514,7 @@ namespace opengl {
+@@ -1369,6 +2038,11 @@ namespace opengl {
  	void FunctionWrapper::wrDrawRangeElementsBaseVertex(GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type,
  		const u16* indices, GLint basevertex)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrDrawRangeElementsBaseVertex(mode, start, end, count, type, indices, basevertex); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDrawRangeElementsBaseVertexCommand::get(mode, start, end, count, type, indices, basevertex));
  		else
-@@ -1385,6 +1531,7 @@ namespace opengl {
+@@ -1377,6 +2051,10 @@ namespace opengl {
+ 
+ 	void FunctionWrapper::wrFlushMappedBufferRange(GLenum target, GLintptr offset, GLsizeiptr length)
+ 	{
++		if (split::active()) {
++			split::post([=] { ptrFlushMappedBufferRange(target, offset, length); });
++			return;
++		}
+ 		if (m_threaded_wrapper)
+ 			executeCommand(GlFlushMappedBufferRangeCommand::get(target, offset, length));
+ 		else
+@@ -1385,6 +2063,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrFinish()
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrFinish(); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlFinishCommand::get());
  		else
-@@ -1393,6 +1540,7 @@ namespace opengl {
+@@ -1393,6 +2076,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrFlush()
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrFlush(); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlFlushCommand::get());
  		else
-@@ -1401,6 +1549,7 @@ namespace opengl {
+@@ -1401,6 +2089,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrCopyTexImage2D(GLenum target, GLint level, GLenum internalformat, GLint x, GLint y, GLsizei width, GLsizei height, GLint border)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::post([=] { ptrCopyTexImage2D(target, level, internalformat, x, y, width, height, border); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlCopyTexImage2DCommand::get(target, level, internalformat, x, y, width, height, border));
  		else
-@@ -1409,6 +1558,7 @@ namespace opengl {
+@@ -1409,6 +2102,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDebugMessageCallback(GLDEBUGPROC callback, const void *userParam)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrDebugMessageCallback(callback, userParam); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDebugMessageCallbackCommand::get(callback, userParam));
  		else
-@@ -1417,6 +1567,7 @@ namespace opengl {
+@@ -1417,6 +2115,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrDebugMessageControl(GLenum source, GLenum type, GLenum severity, GLsizei count, const GLuint *ids, GLboolean enabled)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrDebugMessageControl(source, type, severity, count, ids, enabled); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlDebugMessageControlCommand::get(source, type, severity, count, ids, enabled));
  		else
-@@ -1425,6 +1576,7 @@ namespace opengl {
+@@ -1425,6 +2128,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrEGLImageTargetTexture2DOES(GLenum target, void* image)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrEGLImageTargetTexture2DOES(target, image); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlEGLImageTargetTexture2DOESCommand::get(target, image));
  		else
-@@ -1433,6 +1585,7 @@ namespace opengl {
+@@ -1433,6 +2141,11 @@ namespace opengl {
  
  	void FunctionWrapper::wrEGLImageTargetRenderbufferStorageOES(GLenum target, void* image)
  	{
 +		flushDraws();
++		if (split::active()) {
++			split::sync([=] { ptrEGLImageTargetRenderbufferStorageOES(target, image); });
++			return;
++		}
  		if (m_threaded_wrapper)
  			executeCommand(GlEGLImageTargetRenderbufferStorageOESCommand::get(target, image));
  		else
-@@ -1526,6 +1679,7 @@ namespace opengl {
+@@ -1526,6 +2239,7 @@ namespace opengl {
  
  	void FunctionWrapper::CoreVideo_GL_SwapBuffers()
  	{
@@ -2063,7 +3022,7 @@ index ab7bca3..14a8115 100644
  		++m_swapBuffersQueued;
  
  		if (m_threaded_wrapper)
-@@ -1686,3 +1840,8 @@ namespace opengl {
+@@ -1686,3 +2400,8 @@ namespace opengl {
  		return textureSize;
  	}
  }
@@ -2073,23 +3032,29 @@ index ab7bca3..14a8115 100644
 +	opengl::FunctionWrapper::flushDraws();
 +}
 diff --git a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.h b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.h
-index f433259..f1d4203 100644
+index f433259..e47963c 100644
 --- a/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.h
 +++ b/GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.h
-@@ -28,6 +28,10 @@ namespace opengl {
+@@ -28,6 +28,13 @@ namespace opengl {
  		static BlockingReaderWriterQueue<std::shared_ptr<OpenGlCommand>> m_commandQueue;
  		static BlockingReaderWriterQueue<std::shared_ptr<OpenGlCommand>> m_commandQueueHighPriority;
  
 +		static void _drawArrays(GLenum mode, GLint first, GLsizei count);
 +		static void _flushDraws();
++		template<typename F>
++		static void _splitPixels(GLenum format, GLenum type, GLsizei width, GLsizei height, const void * pixels, const F & call);
++		static GLuint m_boundPack, m_boundUnpack;
 +		static GLint m_pendingFirst;
 +		static GLsizei m_pendingCount;
  		static bool m_threaded_wrapper;
  		static bool m_shutdown;
  		static int m_swapBuffersQueued;
-@@ -83,6 +87,18 @@ namespace opengl {
+@@ -82,7 +89,21 @@ namespace opengl {
+ 
  		static void wrReadPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void *pixels);
  		static void wrTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels);
++		// Like wrDrawArrays, for vertices in memory that stays as it is until the driver has carried out the draw
++		static void drawKeptArrays(GLenum mode, GLint first, GLsizei count);
  		static void wrDrawArrays(GLenum mode, GLint first, GLsizei count);
 +		// Draws whole triangles. Those that follow each other in the vertex memory, with no other call between them, go
 +		// to the driver as one draw, because each call into it takes much longer than a few more triangles. The vertex
@@ -2106,6 +3071,35 @@ index f433259..f1d4203 100644
          static GLenum wrGetError();
  		static void wrDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices);
  		static void wrLineWidth(GLfloat width);
+diff --git a/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp b/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp
+index c6a41fd..5187682 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/mupen64plus/mupen64plus_DisplayWindow.cpp
+@@ -4,6 +4,7 @@
+ #include <Graphics/OpenGLContext/GLFunctions.h>
+ #include <Graphics/OpenGLContext/opengl_Utils.h>
+ #include <Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.h>
++#include <Graphics/OpenGLContext/ThreadedOpenGl/opengl_Split.h>
+ #include <mupenplus/GLideN64_mupenplus.h>
+ #include <GLideN64.h>
+ #include <Config.h>
+@@ -78,8 +79,14 @@ bool DisplayWindowMupen64plus::_start()
+ 
+ #ifdef EGL
+ 	// A frontend that made its own display current owns it
+-	if (eglGetCurrentDisplay() == EGL_NO_DISPLAY)
+-		eglInitialize(eglGetDisplay(EGL_DEFAULT_DISPLAY), nullptr, nullptr);
++	auto openDisplay = [] {
++		if (eglGetCurrentDisplay() == EGL_NO_DISPLAY)
++			eglInitialize(eglGetDisplay(EGL_DEFAULT_DISPLAY), nullptr, nullptr);
++	};
++	if (split::active())
++		split::sync(openDisplay);
++	else
++		openDisplay();
+ #endif // EGL
+ 
+ 	LOG(LOG_VERBOSE, "[GlideN64]: Create setting videomode %dx%d", m_screenWidth, m_screenHeight);
 diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp
 index bf781a2..2d3bc62 100644
 --- a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp
@@ -2124,13 +3118,42 @@ index bf781a2..2d3bc62 100644
  		}
  
 diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_UnbufferedDrawer.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_UnbufferedDrawer.cpp
-index 0737b9e..1c2a7c4 100644
+index 0737b9e..d348e2a 100644
 --- a/GLideN64/src/Graphics/OpenGLContext/opengl_UnbufferedDrawer.cpp
 +++ b/GLideN64/src/Graphics/OpenGLContext/opengl_UnbufferedDrawer.cpp
-@@ -42,8 +42,65 @@ bool UnbufferedDrawer::_updateAttribPointer(u32 _index, const void * _ptr)
+@@ -3,6 +3,7 @@
+ #include "opengl_Attributes.h"
+ #include "opengl_CachedFunctions.h"
+ #include "opengl_UnbufferedDrawer.h"
++#include "ThreadedOpenGl/opengl_Split.h"
+ 
+ using namespace opengl;
+ 
+@@ -42,8 +43,90 @@ bool UnbufferedDrawer::_updateAttribPointer(u32 _index, const void * _ptr)
  	return true;
  }
  
++u32 UnbufferedDrawer::_place(u32 _pos, u32 _count, u32 _size, PartsDone & _done)
++{
++	const u32 partSize = _size / Parts;
++	const u32 part = _pos / partSize;
++	// Still room in this part. A position at the start of a part has not been waited for yet.
++	if (_pos % partSize != 0 && _pos % partSize + _count <= partSize)
++		return _pos;
++
++	FunctionWrapper::flushDraws();
++	u32 next = part;
++	if (_pos % partSize != 0) {
++		_done[part] = split::written();
++		next = part + 1;
++	} else {
++		_done[(part + Parts - 1) % Parts] = split::written();
++	}
++	next %= Parts;
++	split::waitFor(_done[next]);
++	return next * partSize;
++}
++
 +void UnbufferedDrawer::_joinTriangles(const graphics::Context::DrawTriangleParameters & _params)
 +{
 +	auto attrib = [this](u32 _index, bool _enable, GLint _size, GLenum _type, const void * _ptr) {
@@ -2154,10 +3177,14 @@ index 0737b9e..1c2a7c4 100644
 +		glVertexAttrib1f(triangleAttrib::numlights, GLfloat(_params.vertices[0].HWLight));
 +
 +	// Start again at the front when nothing waits any more: this memory is then still in the cache
-+	if (m_keptPos + _params.verticesCount > m_kept.size())
-+		FunctionWrapper::flushDraws();
-+	if (!FunctionWrapper::drawsWait())
-+		m_keptPos = 0;
++	if (split::active())
++		m_keptPos = _place(m_keptPos, _params.verticesCount, m_kept.size(), m_keptDone);
++	else {
++		if (m_keptPos + _params.verticesCount > m_kept.size() / 2)
++			FunctionWrapper::flushDraws();
++		if (!FunctionWrapper::drawsWait())
++			m_keptPos = 0;
++	}
 +
 +	Vertex * dst = m_kept.data() + m_keptPos;
 +	for (const SPVertex * src = _params.vertices, * end = src + _params.verticesCount; src != end; ++src, ++dst) {
@@ -2184,7 +3211,7 @@ index 0737b9e..1c2a7c4 100644
  void UnbufferedDrawer::drawTriangles(const graphics::Context::DrawTriangleParameters & _params)
  {
 +	if (_params.elements == nullptr && _params.mode == graphics::drawmode::TRIANGLES &&
-+		_params.verticesCount % 3 == 0 && _params.verticesCount <= m_kept.size() && !FunctionWrapper::isThreaded() &&
++		_params.verticesCount % 3 == 0 && _params.verticesCount <= m_kept.size() / (split::active() ? Parts : 2) && !FunctionWrapper::isThreaded() &&
 +		config.frameBufferEmulation.N64DepthCompare != Config::dcCompatible) {
 +		_joinTriangles(_params);
 +		return;
@@ -2193,11 +3220,80 @@ index 0737b9e..1c2a7c4 100644
  	{
  		m_cachedAttribArray->enableVertexAttribArray(triangleAttrib::position, true);
  		const void * ptr = &_params.vertices->x;
+@@ -125,16 +208,28 @@ void UnbufferedDrawer::drawTriangles(const graphics::Context::DrawTriangleParame
+ 
+ void UnbufferedDrawer::drawRects(const graphics::Context::DrawRectParameters & _params)
+ {
++	const RectVertex * vertices = _params.vertices;
++	u32 first = 0;
++	const bool keep = split::active() && _params.verticesCount <= m_keptRects.size() / Parts;
++	if (keep) {
++		first = m_keptRectsPos = _place(m_keptRectsPos, _params.verticesCount, m_keptRects.size(), m_keptRectsDone);
++		std::copy_n(_params.vertices, _params.verticesCount, m_keptRects.data() + first);
++		m_keptRectsPos += _params.verticesCount;
++		if (m_keptRectsPos == m_keptRects.size())
++			m_keptRectsPos = 0;
++		vertices = m_keptRects.data();
++	}
++
+ 	{
+ 		m_cachedAttribArray->enableVertexAttribArray(rectAttrib::position, true);
+-		const void * ptr = &_params.vertices->x;
++		const void * ptr = &vertices->x;
+ 		if (_updateAttribPointer(rectAttrib::position, ptr))
+ 			glVertexAttribPointer(rectAttrib::position, 4, GL_FLOAT, GL_FALSE, sizeof(RectVertex), ptr);
+ 	}
+ 
+ 	if (_params.texrect && _params.combiner->usesTile(0)) {
+ 		m_cachedAttribArray->enableVertexAttribArray(rectAttrib::texcoord0, true);
+-		const void * ptr = &_params.vertices->s0;
++		const void * ptr = &vertices->s0;
+ 		if (_updateAttribPointer(rectAttrib::texcoord0, ptr))
+ 			glVertexAttribPointer(rectAttrib::texcoord0, 2, GL_FLOAT, GL_FALSE, sizeof(RectVertex), ptr);
+ 	} else
+@@ -142,7 +237,7 @@ void UnbufferedDrawer::drawRects(const graphics::Context::DrawRectParameters & _
+ 
+ 	if (_params.texrect && _params.combiner->usesTile(1)) {
+ 		m_cachedAttribArray->enableVertexAttribArray(rectAttrib::texcoord1, true);
+-		const void * ptr = &_params.vertices->s1;
++		const void * ptr = &vertices->s1;
+ 		if (_updateAttribPointer(rectAttrib::texcoord1, ptr))
+ 			glVertexAttribPointer(rectAttrib::texcoord1, 2, GL_FLOAT, GL_FALSE, sizeof(RectVertex), ptr);
+ 	} else
+@@ -150,7 +245,7 @@ void UnbufferedDrawer::drawRects(const graphics::Context::DrawRectParameters & _
+ 
+ 	if (m_useCoverage) {
+ 		m_cachedAttribArray->enableVertexAttribArray(rectAttrib::barycoords, true);
+-		const void * ptr = &_params.vertices->bc0;
++		const void * ptr = &vertices->bc0;
+ 		if (_updateAttribPointer(rectAttrib::barycoords, ptr))
+ 			glVertexAttribPointer(rectAttrib::barycoords, 2, GL_FLOAT, GL_FALSE, sizeof(RectVertex), ptr);
+ 	}
+@@ -162,7 +257,10 @@ void UnbufferedDrawer::drawRects(const graphics::Context::DrawRectParameters & _
+ 	if (m_useCoverage)
+ 		m_cachedAttribArray->enableVertexAttribArray(triangleAttrib::barycoords, false);
+ 
+-	glDrawArrays(GLenum(_params.mode), 0, _params.verticesCount);
++	if (keep)
++		FunctionWrapper::drawKeptArrays(GLenum(_params.mode), first, _params.verticesCount);
++	else
++		glDrawArrays(GLenum(_params.mode), 0, _params.verticesCount);
+ }
+ 
+ void UnbufferedDrawer::drawLine(f32 _width, SPVertex * _vertices)
 diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_UnbufferedDrawer.h b/GLideN64/src/Graphics/OpenGLContext/opengl_UnbufferedDrawer.h
-index 547cb83..145fcca 100644
+index 547cb83..1615138 100644
 --- a/GLideN64/src/Graphics/OpenGLContext/opengl_UnbufferedDrawer.h
 +++ b/GLideN64/src/Graphics/OpenGLContext/opengl_UnbufferedDrawer.h
-@@ -20,11 +20,24 @@ namespace opengl {
+@@ -2,6 +2,7 @@
+ #include <array>
+ #include "opengl_GraphicsDrawer.h"
+ #include "opengl_GLInfo.h"
++#include <GraphicsDrawer.h>
+ 
+ namespace opengl {
+ 	class CachedVertexAttribArray;
+@@ -20,11 +21,34 @@ namespace opengl {
  
  	private:
  		bool _updateAttribPointer(u32 _index, const void * _ptr);
@@ -2217,11 +3313,43 @@ index 547cb83..145fcca 100644
  		std::array<const void*, MaxAttribIndex> m_attribsData;
  		bool m_useCoverage = false;
 +		// Copies of the vertices of draws that are not done yet, see FunctionWrapper::joinTriangles
-+		std::array<Vertex, 1536> m_kept;
++		std::array<Vertex, 3072> m_kept;
 +		u32 m_keptPos = 0;
++		std::array<RectVertex, 512> m_keptRects;
++		u32 m_keptRectsPos = 0;
++
++		// With the driver on another thread (opengl_Split.h) the memory above is used in quarters. A quarter is only
++		// written again when the draws that read it are done.
++		static const u32 Parts = 4;
++		typedef std::array<u64, Parts> PartsDone;
++		PartsDone m_keptDone{};
++		PartsDone m_keptRectsDone{};
++		u32 _place(u32 _pos, u32 _count, u32 _size, PartsDone & _done);
  	};
  
  }
+diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_Utils.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_Utils.cpp
+index c9bc364..2a81e3e 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_Utils.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_Utils.cpp
+@@ -1,3 +1,4 @@
++#include "ThreadedOpenGl/opengl_Split.h"
+ #include <assert.h>
+ #include <Types.h>
+ #include <Log.h>
+@@ -55,7 +56,11 @@ bool Utils::isEGLExtensionSupported(const char * extension)
+ 	if (where || *extension == '\0')
+ 		return false;
+ 
+-	EGLDisplay display = eglGetCurrentDisplay();
++	EGLDisplay display;
++	if (split::active())
++		split::sync([&display] { display = eglGetCurrentDisplay(); });
++	else
++		display = eglGetCurrentDisplay();
+ 	if (display == EGL_NO_DISPLAY)
+ 		display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+ 
 diff --git a/GLideN64/src/GraphicsDrawer.cpp b/GLideN64/src/GraphicsDrawer.cpp
 index a2fb0af..09ec6e6 100644
 --- a/GLideN64/src/GraphicsDrawer.cpp
@@ -2631,6 +3759,56 @@ index 013f13d..cb7d683 100644
  	u32 * mb = (u32*)(RDRAM + gDP.textureImage.address); //pointer to the first macro block
  	u16 * dst = (u16*)(RDRAM + gDP.colorImage.address);
  	dst += ulx + uly * ci_width;
+diff --git a/Makefile.common b/Makefile.common
+index 72aef3a..f2f45e7 100644
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -304,6 +304,7 @@ SOURCES_CXX   += \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/ObjectHandle.cpp                                            \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/GLFunctions.cpp                               \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Wrapper.cpp             \
++    $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Split.cpp               \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_WrappedFunctions.cpp    \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Command.cpp             \
+     $(VIDEODIR_GLIDEN64)/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_ObjectPool.cpp          \
+diff --git a/custom/mupen64plus-core/plugin/audio_libretro/audio_backend_libretro.c b/custom/mupen64plus-core/plugin/audio_libretro/audio_backend_libretro.c
+index 15a490f..1209f6f 100644
+--- a/custom/mupen64plus-core/plugin/audio_libretro/audio_backend_libretro.c
++++ b/custom/mupen64plus-core/plugin/audio_libretro/audio_backend_libretro.c
+@@ -46,6 +46,22 @@
+ 
+ extern retro_audio_sample_batch_t audio_batch_cb;
+ 
++/* With the console on a thread of its own (opengl_Split.h) the frontend is still called on its own one */
++bool gln64_split_active(void);
++void gln64_split_post(void (*function)(void *, size_t), const void *data, size_t size);
++
++static void play(void *samples, size_t size)
++{
++   int16_t *out  = (int16_t*)samples;
++   size_t frames = size / 4;
++   while (frames)
++   {
++      size_t ret = audio_batch_cb(out, frames);
++      frames    -= ret;
++      out       += ret * 2;
++   }
++}
++
+ static unsigned MAX_AUDIO_FRAMES = 2048;
+ 
+ #define VI_INTR_TIME 500000
+@@ -387,7 +403,9 @@ audio_batch:
+ 
+    out                    = audio_out_buffer_s16;
+ 
+-   while (data.output_frames)
++   if (gln64_split_active())
++      gln64_split_post(play, out, data.output_frames * 4);
++   else while (data.output_frames)
+    {
+       size_t ret          = audio_batch_cb(out, data.output_frames);
+       data.output_frames -= ret;
 diff --git a/libretro-common/libco/aarch64.c b/libretro-common/libco/aarch64.c
 index 516443f..cbf3dd4 100644
 --- a/libretro-common/libco/aarch64.c
@@ -2666,7 +3844,7 @@ index 516443f..cbf3dd4 100644
  }
  
 diff --git a/libretro/libretro.c b/libretro/libretro.c
-index 4a9f129..e4c3816 100644
+index 4a9f129..d99dc4a 100644
 --- a/libretro/libretro.c
 +++ b/libretro/libretro.c
 @@ -134,6 +134,7 @@ static unsigned audio_buffer_size   = 2048;
@@ -2677,7 +3855,78 @@ index 4a9f129..e4c3816 100644
  static bool     load_game_successful = false;
  
  static bool     context_setup_first_init = false;
-@@ -2033,6 +2034,9 @@ void retro_unload_game(void)
+@@ -202,6 +203,7 @@ uint32_t EnableTxCacheCompression = 0;
+ uint32_t EnableNativeResFactor = 0;
+ uint32_t EnableN64DepthCompare = 0;
+ uint32_t EnableThreadedRenderer = 0;
++static uint32_t EnableSplitGraphics = 1;
+ uint32_t EnableCopyAuxToRDRAM = 0;
+ uint32_t GLideN64IniBehaviour = 0;
+ 
+@@ -445,6 +447,28 @@ static void emu_step_initialize(void)
+     plugin_connect_all();
+ }
+ 
++// The console on a thread of its own, GLideN64/src/Graphics/OpenGLContext/ThreadedOpenGl/opengl_Split.h
++extern bool gln64_split_on;
++bool gln64_split_resume(void (*console)(void));
++void gln64_split_close(void);
++void gln64_split_yield(void);
++
++static void* EmuThreadFunction(void* param);
++
++static void emu_run_console(void)
++{
++    EmuThreadFunction(NULL);
++}
++
++// Lets the console run until it comes back to the frontend
++static void emu_resume(void)
++{
++    if (gln64_split_on)
++        gln64_split_on = gln64_split_resume(emu_run_console);
++    if (!gln64_split_on)
++        co_switch(game_thread);
++}
++
+ static void* EmuThreadFunction(void* param)
+ {
+     uint32_t netplay_port = 0;
+@@ -741,7 +765,9 @@ void retro_deinit(void)
+        if(!(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer))
+        {
+            CoreDoCommand(M64CMD_STOP, 0, NULL);
+-           co_switch(game_thread); /* Let the core thread finish */
++           emu_resume(); /* Let the core thread finish */
++           gln64_split_close();
++           gln64_split_on = false;
+            CoreDoCommand(M64CMD_ROM_CLOSE, 0, NULL);
+        }
+     }
+@@ -1025,6 +1051,13 @@ static void update_variables(bool startup)
+           EnableThreadedRenderer = !strcmp(var.value, "True") ? 1 : 0;
+        }
+ 	    
++       var.key = CORE_NAME "-SplitGraphics";
++       var.value = NULL;
++       if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
++       {
++          EnableSplitGraphics = !strcmp(var.value, "False") ? 0 : 1;
++       }
++
+        if(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer)
+        {
+           unsigned poll_type_early      = 1; /* POLL_TYPE_EARLY */
+@@ -1959,6 +1992,8 @@ bool retro_load_game(const struct retro_game_info *game)
+        game_thread = co_create(65536 * sizeof(void*) * 16, gln64_thr_gl_invoke_command_loop);
+     }
+ 
++    gln64_split_on = current_rdp_type == RDP_PLUGIN_GLIDEN64 && !EnableThreadedRenderer && EnableSplitGraphics;
++
+     init_audio_libretro(audio_buffer_size);
+ 
+     params.context_reset         = context_reset;
+@@ -2033,6 +2068,9 @@ void retro_unload_game(void)
         CoreDoCommand(M64CMD_ROM_CLOSE, 0, NULL);
      }
  
@@ -2687,7 +3936,19 @@ index 4a9f129..e4c3816 100644
      cleanup_global_paths();
      
      emu_initialized = false;
-@@ -2071,6 +2075,14 @@ void retro_run (void)
+@@ -2064,13 +2102,25 @@ void retro_run (void)
+        glsm_ctl(GLSM_CTL_STATE_BIND, NULL);
+     }
+ 
+-    co_switch(game_thread);
++    emu_resume();
++
++    // The console asks for this at the end of a frame, so on a thread of its own the state for the next one is the same
++    if (gln64_split_on)
++       poll_cb();
+ 
+     if(current_rdp_type == RDP_PLUGIN_GLIDEN64)
+     {
         glsm_ctl(GLSM_CTL_STATE_UNBIND, NULL);
      }
      
@@ -2702,7 +3963,16 @@ index 4a9f129..e4c3816 100644
      if (libretro_swap_buffer)
      {
         if(current_rdp_type == RDP_PLUGIN_GLIDEN64)
-@@ -2171,7 +2183,17 @@ bool retro_serialize(void *data, size_t size)
+@@ -2157,7 +2207,7 @@ bool retro_serialize(void *data, size_t size)
+ 
+    while (!retro_savestate_complete)
+    {
+-      co_switch(game_thread);
++      emu_resume();
+    }
+ 
+    if (current_rdp_type == RDP_PLUGIN_GLIDEN64)
+@@ -2171,7 +2221,17 @@ bool retro_serialize(void *data, size_t size)
  bool retro_unserialize(const void *data, size_t size)
  {
     if (initializing)
@@ -2721,7 +3991,16 @@ index 4a9f129..e4c3816 100644
  
     retro_savestate_complete = false;
     retro_savestate_result = 0;
-@@ -2277,8 +2299,13 @@ void retro_cheat_set(unsigned index, bool enabled, const char* codeLine)
+@@ -2190,7 +2250,7 @@ bool retro_unserialize(const void *data, size_t size)
+ 
+    while (!retro_savestate_complete)
+    {
+-      co_switch(game_thread);
++      emu_resume();
+    }
+ 
+    if (current_rdp_type == RDP_PLUGIN_GLIDEN64)
+@@ -2277,9 +2337,16 @@ void retro_cheat_set(unsigned index, bool enabled, const char* codeLine)
      cheat_set_enabled(&g_cheat_ctx, name, enabled);
  }
  
@@ -2730,11 +4009,67 @@ index 4a9f129..e4c3816 100644
 +
  void retro_return(void)
  {
+-    if(!(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer))
 +    gln64_flush_draws();
 +
-     if(!(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer))
++    if (gln64_split_on)
++       gln64_split_yield();
++    else if(!(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer))
      {
         co_switch(retro_thread);
+     }
+diff --git a/libretro/libretro_core_options.h b/libretro/libretro_core_options.h
+index fb39aa9..38cce6f 100644
+--- a/libretro/libretro_core_options.h
++++ b/libretro/libretro_core_options.h
+@@ -188,6 +188,20 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+         },
+         "False"
+     },
++    {
++        CORE_NAME "-SplitGraphics",
++        "Split Graphics Driver (Restart)",
++        NULL,
++        "(GLN64) The console and the graphics driver work at the same time on two processor cores. Same pictures, no added input lag. Not used together with the Threaded Renderer.",
++        "The console and the graphics driver work at the same time on two processor cores. Same pictures, no added input lag. Not used together with the Threaded Renderer.",
++        "gliden64",
++        {
++            {"True", "Enabled"},
++            {"False", "Disabled"},
++            { NULL, NULL },
++        },
++        "True"
++    },
+     {
+         CORE_NAME "-BilinearMode",
+         "Bilinear filtering mode",
+@@ -449,7 +463,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+     },
+     {
+         CORE_NAME "-EnableTexCoordBounds",
+-        "Enable native-res boundaries for texture coordinates",
++        "Native-res Texture Boundaries",
+         NULL,
+         "(GLN64) Bound texture rectangle texture coordinates to the values they take in native resolutions. It prevents garbage due to fetching out of texture bounds, but can result in hard edges.",
+         "Bound texture rectangle texture coordinates to the values they take in native resolutions. It prevents garbage due to fetching out of texture bounds, but can result in hard edges.",
+@@ -939,7 +953,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+     },
+     {
+         CORE_NAME "-txCacheCompression",
+-        "Use High-Res Texture Cache Compression",
++        "High-Res Cache Compression",
+         NULL,
+         "(GLN64) Compress created texture caches.",
+         "Compress created texture caches.",
+@@ -981,7 +995,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+     },
+     {
+         CORE_NAME "-EnableHiResAltCRC",
+-        "Use alternative method for High-Res Checksums",
++        "Alternative High-Res Checksums",
+         NULL,
+         "(GLN64) Use an alternative method for High-Res paletted textures CRC calculations.",
+         "Use an alternative method for High-Res paletted textures CRC calculations.",
 diff --git a/mupen64plus-core/src/device/r4300/new_dynarec/new_dynarec.c b/mupen64plus-core/src/device/r4300/new_dynarec/new_dynarec.c
 index 1e8f261..36c4527 100644
 --- a/mupen64plus-core/src/device/r4300/new_dynarec/new_dynarec.c
@@ -2787,6 +4122,32 @@ index 1e8f261..36c4527 100644
      return head->vaddr;
    else
      return 0;
+diff --git a/mupen64plus-core/src/main/main.c b/mupen64plus-core/src/main/main.c
+index 620f4ce..16accea 100644
+--- a/mupen64plus-core/src/main/main.c
++++ b/mupen64plus-core/src/main/main.c
+@@ -259,7 +259,9 @@ static void main_check_inputs(void)
+     if(!(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer))
+     {
+         // Input Polling will be forced to early if Threaded GLideN64
+-        poll_cb();
++        extern bool gln64_split_on;
++        if (!gln64_split_on)
++            poll_cb();
+     }
+ }
+ 
+@@ -1769,7 +1771,9 @@ m64p_error main_run(void)
+     extern cothread_t retro_thread;
+ 
+     // For GLN64 Threaded GL we just sanely return, exit sync is handled elsewhere
+-    if(!(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer))
++    // The same with the console on a thread of its own, see gln64_split_resume
++    extern bool gln64_split_on;
++    if(!(current_rdp_type == RDP_PLUGIN_GLIDEN64 && EnableThreadedRenderer) && !gln64_split_on)
+     {
+         co_switch(retro_thread);
+     }
 diff --git a/mupen64plus-rsp-hle/src/alist.c b/mupen64plus-rsp-hle/src/alist.c
 index 84860e7..3ee6caa 100644
 --- a/mupen64plus-rsp-hle/src/alist.c

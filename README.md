@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 19 cores** (all tested on an RG35XX SP)
+**Total: 20 cores** (18 tested on an RG35XX SP, 2 on a PC only)
 
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus one patch, with a script that builds it.
@@ -16,7 +16,6 @@ Each core is here once, in its newest version.
 | System and core | Result there | Get it |
 |---|---|---|
 | **Dreamcast**<br>[Flycast](cores/dreamcast-flycast/README.md) | Score 989 of 1000 in version 2 of our benchmark. With the version before, no slowdown was seen in Tony Hawk 2 and Marvel vs. Capcom 2, but a heavier game (Mat Hoffman's Pro BMX) slowed down | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-2.zip) |
-| **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | Score 929 of 1000 in version 3 of our benchmark. Its split screen scene is still too heavy (82 % speed). Part of the speed needs our own player | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-3.zip) |
 | **PlayStation Portable**<br>[PPSSPP](cores/psp-ppsspp/README.md) | Score 983 of 1000 in version 2 of our benchmark, 98 to 99 % speed in every scene | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-3.zip) |
 | **3DO**<br>[Opera](cores/3do-opera/README.md) | 99 % speed. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-2.zip) |
 | **NEC PC-FX**<br>[Beetle PC-FX](cores/pcfx-beetle/README.md) | 98 % speed | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pcfx-beetle-2.zip) |
@@ -37,7 +36,12 @@ Each core is here once, in its newest version.
 
 ### Tested on a PC only
 
-None at the moment.
+Older versions or test builds of these cores ran on the RG35XX SP. The newest ones haven't yet.
+
+| System and core | Result | Get it |
+|---|---|---|
+| **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | Version before, on the RG35XX SP: score 929 of 1000 in version 3 of our benchmark, its split screen scene still too heavy (82 % speed). This one uses two processor cores and needs 63 % of the busiest one there instead of 88 %, by calculation. Part of the speed needs our own player | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-4.zip) |
+| **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | Test build, on the RG35XX SP: 93 % speed in version 2 of our benchmark, the usual core 65 %. Saved states repaired in this version | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-1.zip) |
 
 ## Untested
 
@@ -61,13 +65,14 @@ of every scene.
 | BBC Micro, b2 | version 1 | not measured | **100 %** speed | 51 to 56 % |
 | BBC Micro, b2 | version 2 | not measured | **100 %** speed | at most 56 % |
 | Dreamcast, Flycast | version 2 | not measured | score **989** of 1000, 29.2 to 30 of 30 pictures a second | not measured |
-| Nintendo 64, Mupen64Plus-Next (version before) | version 3 | not measured | score **830**, 20.2 to 28.4 of 30 pictures a second | 90 to 98 % |
+| Nintendo 64, Mupen64Plus-Next (the one before that) | version 3 | not measured | score **830**, 20.2 to 28.4 of 30 pictures a second | 90 to 98 % |
 | PlayStation Portable, PPSSPP (version before) | version 2 | score 995 in the easier version 1 | score **851**, 34.5 to 59.1 of 60 pictures a second | 79 to 89 % |
 | 3DO, Opera | version 1 | not measured | **99 %** speed | up to 51 % |
 | Atari Jaguar, Virtual Jaguar | version 2 | not measured | **99 %** speed | up to 89 % |
 | Quake, TyrQuake | version 1 | not measured | **about 98 %** speed | up to 99 % |
 | Quake II, vitaQuakeII (version before) | version 1 | not measured | **about 92 %** speed | up to 100 % |
-| Nintendo 64, Mupen64Plus-Next | version 3 | not measured | score **929**, 82 to 99 % speed | up to 99 % |
+| Doom, PrBoom (test build) | version 2 | 65 % speed (the usual core, an older version) | **93 %** speed | up to 97 % |
+| Nintendo 64, Mupen64Plus-Next (version before) | version 3 | not measured | score **929**, 82 to 99 % speed | up to 99 % |
 | PlayStation Portable, PPSSPP | version 2 | score 995 in the easier version 1 | score **983**, 98 to 99 % speed | up to 98 % |
 | Quake II, vitaQuakeII | version 1 | not measured | **about 92 %** speed | 93 to 100 % |
 | NEC PC-FX, Beetle PC-FX | version 2 | not measured | **98 %** speed | up to 89 % |
@@ -99,7 +104,8 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Cassette Vision, PD777 | version 1 | 71 to 78 % | 15 to 16 % |
 | Commodore 128, VICE x128 | version 1 | 80 to 82 % | 43 to 45 % |
 | Commodore 128, VICE x128 | version 2 | about 80 % | 45 %, slowest picture 55 % |
-| Nintendo 64, Mupen64Plus-Next | version 3 | 57 to 97 % (version before) | 54 to 88 % |
+| Nintendo 64, Mupen64Plus-Next | version 3 | 54 to 88 % (version before) | 41 to 63 %, and 14 to 24 % of another core |
+| Doom, PrBoom | version 2 | 36 to 207 % (the original core) | 36 to 108 % |
 | PlayStation Portable, PPSSPP | version 2 | 86 to 99 % (without the new option, only WORLD) | 65 to 74 % |
 | 3DO, Opera | version 1 | 32 to 74 %, slowest pictures 32 to 170 % | 29 to 52 %, slowest pictures 30 to 102 % |
 | Atari Jaguar, Virtual Jaguar | version 2 | 68 to 107 % (version before) | 61 to 80 % |
@@ -132,6 +138,7 @@ The Dreamcast core was measured in another way, see [its page](cores/dreamcast-f
 | BBC Micro, b2 | [13a9eb9](https://github.com/zoltanvb/b2-libretro) | GPL-3.0 | inside | no | build it yourself |
 | Atari Jaguar, Virtual Jaguar | [972d654](https://github.com/libretro/virtualjaguar-libretro) | GPL-3.0 | inside | no | build it yourself |
 | 3DO, Opera | [ad9d717](https://github.com/libretro/opera-libretro) | FreeDO license, no commercial use | not needed for our benchmark | no | 0.4 MB |
+| Doom, PrBoom | [c444e6e](https://github.com/libretro/libretro-prboom) | GPL-2.0-or-later | not needed, but the free file `prboom.wad` | no | 1.6 MB |
 | Quake, TyrQuake | [cb8e54f](https://github.com/libretro/tyrquake) | GPL-2.0-or-later | not needed | no | 0.7 MB |
 | Quake II, vitaQuakeII | [dcacaf5](https://github.com/libretro/vitaquake2) | GPL-2.0-or-later | not needed | no | 1.6 MB |
 | Uzebox, Uzem | [d991ee9](https://github.com/libretro/libretro-uzem) | MIT | not needed | no | 0.1 MB |
