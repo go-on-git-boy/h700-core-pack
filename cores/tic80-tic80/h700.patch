@@ -1,0 +1,590 @@
+diff --git a/src/core/core.c b/src/core/core.c
+index add253c..a66e8ee 100644
+--- a/src/core/core.c
++++ b/src/core/core.c
+@@ -617,6 +617,7 @@ static inline void updpal(tic_mem* tic, tic_blitpal* pal0, tic_blitpal* pal1)
+ static inline void updbdr(tic_mem* tic, s32 row, u32* ptr, tic_blit_callback clb, tic_blitpal* pal0, tic_blitpal* pal1)
+ {
+     tic_core* core = (tic_core*)tic;
++    const tic_palette old0 = vbank0(core)->palette, old1 = vbank1(core)->palette;
+ 
+     if(clb.border) clb.border(tic, row, clb.data);
+ 
+@@ -627,7 +628,9 @@ static inline void updbdr(tic_mem* tic, s32 row, u32* ptr, tic_blit_callback clb
+             clb.scanline(tic, row - TIC80_MARGIN_TOP, clb.data);
+     }
+ 
+-    if(clb.border || clb.scanline)
++    // the callbacks may have changed the colors
++    if((clb.border || clb.scanline)
++        && (MEMCMP(vbank0(core)->palette, old0) == 0 || MEMCMP(vbank1(core)->palette, old1) == 0))
+         updpal(tic, pal0, pal1);
+ 
+     memset4(ptr, pal0->data[vbank0(core)->vars.border], TIC80_FULLWIDTH);
+@@ -643,6 +646,39 @@ static inline u32 blitpix(tic_mem* tic, s32 offset0, s32 offset1, const tic_blit
+         : pal0->data[tic_tool_peek4(vbank0(core)->screen.data, offset0)];
+ }
+ 
++#if defined(__ARM_NEON) && defined(__aarch64__)
++#include <arm_neon.h>
++
++// A line without XY offsets, 16 pixels at a time. The four bytes of the
++// colors are looked up in tables of their own.
++static inline void blitLine(tic_mem* tic, s32 y, u32* dst, const tic_blitpal* pal0, const tic_blitpal* pal1)
++{
++    tic_core* core = (tic_core*)tic;
++    const uint8x16x4_t t0 = vld4q_u8((const u8*)pal0->data), t1 = vld4q_u8((const u8*)pal1->data);
++    const uint8x16_t clear = vdupq_n_u8(vbank1(core)->vars.clear);
++    const uint8x8_t mask = vdup_n_u8(15);
++    const u8* src0 = vbank0(core)->screen.data + y * TIC80_WIDTH / 2;
++    const u8* src1 = vbank1(core)->screen.data + y * TIC80_WIDTH / 2;
++
++    static_assert(TIC80_WIDTH % 16 == 0, "tic80_width");
++
++    for(s32 x = 0; x != TIC80_WIDTH; x += 16, src0 += 8, src1 += 8, dst += 16)
++    {
++        const uint8x8_t p0 = vld1_u8(src0), p1 = vld1_u8(src1);
++        const uint8x8x2_t z0 = vzip_u8(vand_u8(p0, mask), vshr_n_u8(p0, 4)), z1 = vzip_u8(vand_u8(p1, mask), vshr_n_u8(p1, 4));
++        const uint8x16_t i0 = vcombine_u8(z0.val[0], z0.val[1]), i1 = vcombine_u8(z1.val[0], z1.val[1]);
++        const uint8x16_t below = vceqq_u8(i1, clear);
++        uint8x16x4_t out;
++
++        for(s32 i = 0; i != 4; ++i)
++            out.val[i] = vbslq_u8(below, vqtbl1q_u8(t0.val[i], i0), vqtbl1q_u8(t1.val[i], i1));
++
++        vst4q_u8((u8*)dst, out);
++    }
++}
++#define BLIT_LINE
++#endif
++
+ void tic_core_blit_ex(tic_mem* tic, tic_blit_callback clb)
+ {
+     tic_core* core = (tic_core*)tic;
+@@ -666,8 +702,13 @@ void tic_core_blit_ex(tic_mem* tic, tic_blit_callback clb)
+         if(*(u16*)&vbank0(core)->vars.offset == 0 && *(u16*)&vbank1(core)->vars.offset == 0)
+         {
+             // render line without XY offsets
++#if defined(BLIT_LINE)
++            blitLine(tic, row - TIC80_MARGIN_TOP, rowPtr, &pal0, &pal1);
++            rowPtr += TIC80_WIDTH;
++#else
+             for(s32 x = (row - TIC80_MARGIN_TOP) * TIC80_WIDTH, end = x + TIC80_WIDTH; x != end; ++x)
+                 *rowPtr++ = blitpix(tic, x, x, &pal0, &pal1);
++#endif
+         }
+         else
+         {
+diff --git a/src/core/draw.c b/src/core/draw.c
+index bcb0226..c668114 100644
+--- a/src/core/draw.c
++++ b/src/core/draw.c
+@@ -65,19 +65,40 @@ static inline u8 mapColor(tic_mem* tic, u8 color)
+     return tic_tool_peek4(tic->ram->vram.mapping, color & 0xf);
+ }
+ 
+-static inline void setPixel(tic_core* core, s32 x, s32 y, u8 color)
++// The screen is at the start of the RAM and the clip rectangle never reaches
++// beyond the screen, so clipped pixels are written without further checks.
++static inline void pokePixel(tic_core* core, s32 pixel, u8 color)
+ {
+-    const tic_vram* vram = &core->memory.ram->vram;
++    u8* val = (u8*)core->memory.ram + (pixel >> 1);
++    *val = pixel & 1 ? (*val & 0x0f) | (color << 4) : (*val & 0xf0) | (color & 0x0f);
++}
+ 
++// pixels from start to end - 1
++static inline void pokeRun(tic_core* core, s32 start, s32 end, u8 color)
++{
++    if (start >= end) return;
++    if (start & 1) pokePixel(core, start++, color);
++    if (end & 1 && start < end) pokePixel(core, --end, color);
++
++    u8* val = (u8*)core->memory.ram + (start >> 1);
++    s32 count = (end - start) >> 1;
++    color = (color & 0x0f) * 0x11;
++
++    if (count < 16) while (count-- > 0) *val++ = color;
++    else memset(val, color, count);
++}
++
++static inline void setPixel(tic_core* core, s32 x, s32 y, u8 color)
++{
+     if (x < core->state.clip.l || y < core->state.clip.t || x >= core->state.clip.r || y >= core->state.clip.b) return;
+ 
+-    tic_api_poke4((tic_mem*)core, y * TIC80_WIDTH + x, color);
++    pokePixel(core, y * TIC80_WIDTH + x, color);
+ }
+ 
+ static inline void setPixelFast(tic_core* core, s32 x, s32 y, u8 color)
+ {
+     // does not do any CLIP checking, the caller needs to do that first
+-    tic_api_poke4((tic_mem*)core, y * TIC80_WIDTH + x, color);
++    pokePixel(core, y * TIC80_WIDTH + x, color);
+ }
+ 
+ static inline u8 getPixel(tic_core* core, s32 x, s32 y)
+@@ -105,8 +126,7 @@ static void drawHLine(tic_core* core, s32 x, s32 y, s32 width, u8 color)
+     s32 xr = MIN(x + width, core->state.clip.r);
+     s32 start = y * TIC80_WIDTH;
+ 
+-    for(s32 i = start + xl, end = start + xr; i < end; ++i)
+-        tic_api_poke4((tic_mem*)core, i, color);
++    pokeRun(core, start + xl, start + xr, color);
+ }
+ 
+ static void drawVLine(tic_core* core, s32 x, s32 y, s32 height, u8 color)
+@@ -723,49 +743,43 @@ typedef union
+     double d[3];
+ } Vec3;
+ 
+-typedef struct
+-{
+-    void* data;
+-    const Vec2* v[3];
+-    Vec3 w;
+-} ShaderAttr;
+-
+-typedef tic_color(*PixelShader)(const ShaderAttr* a, s32 pixel);
+-
+ static inline double edgeFn(const Vec2* a, const Vec2* b, const Vec2* c)
+ {
+     return (b->x - a->x) * (c->y - a->y) - (b->y - a->y) * (c->x - a->x);
+ }
+ 
+-static void drawTri(tic_mem* tic, const Vec2* v0, const Vec2* v1, const Vec2* v2, PixelShader shader, void* data)
++typedef struct
+ {
+-    ShaderAttr a = {data, v0, v1, v2};
++    const Vec2* v[3];
++    tic_point min, max;
++    Vec2 d[3];  // change of the weights to the right and down
++    Vec3 s;     // weights of the first pixel
++} Triangle;
+ 
+-    tic_core* core = (tic_core*)tic;
++static bool initTri(tic_core* core, Triangle* t, const Vec2* v0, const Vec2* v1, const Vec2* v2)
++{
+     const struct ClipRect* clip = &core->state.clip;
++    t->v[0] = v0; t->v[1] = v1; t->v[2] = v2;
+ 
+-    tic_point min = {floor(MIN3(a.v[0]->x, a.v[1]->x, a.v[2]->x)), floor(MIN3(a.v[0]->y, a.v[1]->y, a.v[2]->y))};
+-    tic_point max = {ceil(MAX3(a.v[0]->x, a.v[1]->x, a.v[2]->x)), ceil(MAX3(a.v[0]->y, a.v[1]->y, a.v[2]->y))};
++    tic_point min = {floor(MIN3(v0->x, v1->x, v2->x)), floor(MIN3(v0->y, v1->y, v2->y))};
++    tic_point max = {ceil(MAX3(v0->x, v1->x, v2->x)), ceil(MAX3(v0->y, v1->y, v2->y))};
+ 
+     min.x = MAX(min.x, clip->l);
+     min.y = MAX(min.y, clip->t);
+     max.x = MIN(max.x, clip->r);
+     max.y = MIN(max.y, clip->b);
+ 
+-    if(min.x >= max.x || min.y >= max.y) return;
++    if(min.x >= max.x || min.y >= max.y) return false;
+ 
+-    double area = edgeFn(a.v[0], a.v[1], a.v[2]);
+-    if((s32)floor(area) == 0) return;
++    double area = edgeFn(v0, v1, v2);
++    if((s32)floor(area) == 0) return false;
+     if(area < 0.0)
+     {
+-        SWAP(a.v[1], a.v[2], const Vec2*);
++        SWAP(t->v[1], t->v[2], const Vec2*);
+         area = -area;
+     }
+ 
+-    Vec2 d[3];
+-    Vec3 s;
+-
+-    for(s32 i = 0; i != COUNT_OF(s.d); ++i)
++    for(s32 i = 0; i != COUNT_OF(t->s.d); ++i)
+     {
+         // pixel center
+         const double Center = 0.5 - FLT_EPSILON;
+@@ -773,44 +787,135 @@ static void drawTri(tic_mem* tic, const Vec2* v0, const Vec2* v1, const Vec2* v2
+ 
+         s32 c = (i + 1) % 3, n = (i + 2) % 3;
+ 
+-        d[i].x = (a.v[c]->y - a.v[n]->y) / area;
+-        d[i].y = (a.v[n]->x - a.v[c]->x) / area;
+-        s.d[i] = edgeFn(a.v[c], a.v[n], &p) / area;
++        t->d[i].x = (t->v[c]->y - t->v[n]->y) / area;
++        t->d[i].y = (t->v[n]->x - t->v[c]->x) / area;
++        t->s.d[i] = edgeFn(t->v[c], t->v[n], &p) / area;
+     }
+ 
+-    for(s32 y = min.y, start = min.y * TIC80_WIDTH + min.x; y < max.y; ++y, start += TIC80_WIDTH)
++    t->min = min;
++    t->max = max;
++
++    return true;
++}
++
++// A pixel belongs to the triangle if all three weights are above -DBL_EPSILON.
++// Along a row each weight only rises or only falls, so these pixels are one run.
++#define INSIDE(W) ((W) > -DBL_EPSILON)
++
++// Calculates where the weight w (w, w + d, w + d + d ...) crosses the limit and
++// narrows the run from *l to *r - 1. Returns false if it is too close to call,
++// because the sums of the slow way are rounded each time.
++static inline bool cutRun(double w, double d, double inv, s32 count, s32* l, s32* r)
++{
++    if(d == 0)
++    {
++        if(!INSIDE(w)) *r = 0;
++        return true;
++    }
++
++    const double margin = (fabs(w) + count * fabs(d)) * 1e-12;
++    double k = ceil((-DBL_EPSILON - w) * inv);
++
++    // the other way round for NaN
++    if(!(k > 0)) k = 0;
++    if(!(k < count)) k = count;
++
++    const s32 n = k;
++    const double before = w + (n - 1) * d + DBL_EPSILON, at = w + n * d + DBL_EPSILON;
++
++    if(d > 0)
++    {
++        if((n == 0 || before < -margin) && (n == count || at > margin))
++        {
++            *l = MAX(*l, n);
++            return true;
++        }
++    }
++    else if((n == 0 || before > margin) && (n == count || at < -margin))
++    {
++        *r = MIN(*r, n);
++        return true;
++    }
++
++    return false;
++}
++
++// Finds the run by adding up. The weights are those of its first pixel afterwards.
++static inline bool findRun(double w[3], const Triangle* t, s32* x)
++{
++    const double d0 = t->d[0].x, d1 = t->d[1].x, d2 = t->d[2].x;
++    double w0 = w[0], w1 = w[1], w2 = w[2];
++    s32 i = *x;
++
++    for(;; ++i)
+     {
+-        for(s32 i = 0; i != COUNT_OF(a.w.d); ++i)
+-            a.w.d[i] = s.d[i];
++        if(i >= t->max.x) return false;
++        bool in0 = INSIDE(w0), in1 = INSIDE(w1), in2 = INSIDE(w2);
++        if(in0 && in1 && in2) break;
++
++        // it can't come back
++        if((!in0 && !(d0 > 0)) || (!in1 && !(d1 > 0)) || (!in2 && !(d2 > 0))) return false;
++
++        w0 += d0, w1 += d1, w2 += d2;
++    }
++
++    w[0] = w0, w[1] = w1, w[2] = w2;
++    *x = i;
++    return true;
++}
+ 
+-        for(s32 x = min.x, pixel = start; x < max.x; ++x, ++pixel)
++static void drawColorTri(tic_core* core, const Vec2* v0, const Vec2* v1, const Vec2* v2, u8 color)
++{
++    Triangle t;
++    if(!initTri(core, &t, v0, v1, v2)) return;
++
++    enum{Short = 8};
++    const s32 count = t.max.x - t.min.x;
++    double inv[3];
++
++    if(count > Short)
++        for(s32 i = 0; i != COUNT_OF(inv); ++i)
++            inv[i] = 1.0 / t.d[i].x;
++
++    for(s32 y = t.min.y, start = t.min.y * TIC80_WIDTH; y < t.max.y; ++y, start += TIC80_WIDTH)
++    {
++        s32 l = 0, r = count;
++
++        if(count > Short
++            && cutRun(t.s.d[0], t.d[0].x, inv[0], count, &l, &r)
++            && cutRun(t.s.d[1], t.d[1].x, inv[1], count, &l, &r)
++            && cutRun(t.s.d[2], t.d[2].x, inv[2], count, &l, &r))
++            pokeRun(core, start + t.min.x + l, start + t.min.x + r, color);
++        else
+         {
+-            if(a.w.x > -DBL_EPSILON && a.w.y > -DBL_EPSILON && a.w.z > -DBL_EPSILON)
++            double w[3] = {t.s.d[0], t.s.d[1], t.s.d[2]};
++            s32 x = t.min.x;
++
++            if(findRun(w, &t, &x))
+             {
+-                u8 color = shader(&a, pixel);
+-                if(color != TRANSPARENT_COLOR)
+-                    tic_api_poke4(tic, pixel, color);
+-            }
++                double w0 = w[0], w1 = w[1], w2 = w[2];
++                s32 end = x;
+ 
+-            for(s32 i = 0; i != COUNT_OF(a.w.d); ++i)
+-                a.w.d[i] += d[i].x;
++                do ++end, w0 += t.d[0].x, w1 += t.d[1].x, w2 += t.d[2].x;
++                while(end < t.max.x && INSIDE(w0) && INSIDE(w1) && INSIDE(w2));
++
++                pokeRun(core, start + x, start + end, color);
++            }
+         }
+ 
+-        for(s32 i = 0; i != COUNT_OF(s.d); ++i)
+-            s.d[i] += d[i].y;
++        for(s32 i = 0; i != COUNT_OF(t.s.d); ++i)
++            t.s.d[i] += t.d[i].y;
+     }
+ }
+ 
+-static tic_color triColorShader(const ShaderAttr* a, s32 pixel){return *(u8*)a->data;}
+-
+ void tic_api_tri(tic_mem* tic, float x1, float y1, float x2, float y2, float x3, float y3, u8 color)
+ {
+     color = mapColor(tic, color);
+-    drawTri(tic,
++    drawColorTri((tic_core*)tic,
+         &(Vec2){x1, y1},
+         &(Vec2){x2, y2},
+         &(Vec2){x3, y3},
+-        triColorShader, &color);
++        color);
+ }
+ 
+ void tic_api_trib(tic_mem* tic, float x1, float y1, float x2, float y2, float x3, float y3, u8 color)
+@@ -836,97 +941,123 @@ typedef struct
+     u8* mapping;
+     const u8* map;
+     const tic_vram* vram;
+-    bool depth;
++    const u8* tiles; // first tile of the bank, if a point has 4 bits
+ } TexData;
+ 
+-static inline bool shaderStart(const ShaderAttr* a, Vec3* vars, s32 pixel)
++static inline tic_color sampleMap(const TexData* data, s32 x, s32 y)
+ {
+-    TexData* data = a->data;
++    enum { MapWidth = TIC_MAP_WIDTH * TIC_SPRITESIZE, MapHeight = TIC_MAP_HEIGHT * TIC_SPRITESIZE,
++        WMask = TIC_SPRITESIZE - 1, HMask = TIC_SPRITESIZE - 1 };
+ 
+-    if(data->depth)
+-    {
+-        vars->z = 0;
+-        for(s32 i = 0; i != COUNT_OF(a->v); ++i)
+-        {
+-            const TexVert* t = (TexVert*)a->v[i];
+-            vars->z += a->w.d[i] * t->d.z;
+-        }
++    s32 iu = (u32)x < MapWidth ? x : tic_modulo(x, MapWidth);
++    s32 iv = (u32)y < MapHeight ? y : tic_modulo(y, MapHeight);
+ 
+-        if(ZBuffer[pixel] < vars->z);
+-        else return false;
+-    }
++    u8 idx = data->map[(iv >> 3) * TIC_MAP_WIDTH + (iu >> 3)];
+ 
+-    vars->x = vars->y = 0;
+-    for(s32 i = 0; i != COUNT_OF(a->v); ++i)
+-    {
+-        const TexVert* t = (TexVert*)a->v[i];
+-        vars->x += a->w.d[i] * t->d.x;
+-        vars->y += a->w.d[i] * t->d.y;
+-    }
++    if(data->tiles)
++        return data->mapping[tic_tool_peek4(data->tiles + idx * sizeof(tic_tile), (iu & WMask) + (iv & HMask) * TIC_SPRITESIZE)];
+ 
+-    if(data->depth)
+-        vars->x /= vars->z,
+-        vars->y /= vars->z;
++    tic_tileptr tile = tic_tilesheet_gettile(&data->sheet, idx, true);
+ 
+-    return true;
++    return data->mapping[tic_tilesheet_gettilepix(&tile, iu & WMask, iv & HMask)];
+ }
+ 
+-static inline tic_color shaderEnd(const ShaderAttr* a, const Vec3* vars, s32 pixel, tic_color color)
++static inline tic_color sampleTiles(const TexData* data, s32 x, s32 y)
+ {
+-    TexData* data = a->data;
++    enum { WMask = TIC_SPRITESHEET_SIZE - 1, HMask = TIC_SPRITESHEET_SIZE * TIC_SPRITE_BANKS - 1 };
+ 
+-    if(data->depth && color != TRANSPARENT_COLOR)
+-        ZBuffer[pixel] = vars->z;
++    x &= WMask, y &= HMask;
+ 
+-    return color;
++    if(data->tiles)
++        return data->mapping[tic_tool_peek4(data->sheet.ptr + ((y >> 3) * TIC_SPRITESHEET_COLS + (x >> 3)) * sizeof(tic_tile),
++            (x & 7) + (y & 7) * TIC_SPRITESIZE)];
++
++    return data->mapping[tic_tilesheet_getpix(&data->sheet, x, y)];
+ }
+ 
+-static tic_color triTexMapShader(const ShaderAttr* a, s32 pixel)
++static inline tic_color sampleVbank(const TexData* data, s32 x, s32 y)
+ {
+-    TexData* data = a->data;
+-
+-    Vec3 vars;
+-    if(!shaderStart(a, &vars, pixel))
+-        return TRANSPARENT_COLOR;
++    s32 iu = tic_modulo(x, TIC80_WIDTH);
++    s32 iv = tic_modulo(y, TIC80_HEIGHT);
+ 
+-    enum { MapWidth = TIC_MAP_WIDTH * TIC_SPRITESIZE, MapHeight = TIC_MAP_HEIGHT * TIC_SPRITESIZE,
+-        WMask = TIC_SPRITESIZE - 1, HMask = TIC_SPRITESIZE - 1 };
++    return data->mapping[tic_tool_peek4(data->vram->data, iv * TIC80_WIDTH + iu)];
++}
+ 
+-    s32 iu = tic_modulo(floor(vars.x), MapWidth);
+-    s32 iv = tic_modulo(floor(vars.y), MapHeight);
++// floor(a / z) for two numbers. A quick division is enough
++// unless the result is close to a whole number.
++static inline void floorDiv(double a, double b, double z, s32* x, s32* y)
++{
++    const double inv = 1.0f / (float)z;
++    const double qa = a * inv, qb = b * inv;
++    const double na = floor(qa), nb = floor(qb);
++    const double fa = qa - na, fb = qb - nb;
++    const double ma = fabs(qa) * 1e-6 + 1e-9, mb = fabs(qb) * 1e-6 + 1e-9;
+ 
+-    u8 idx = data->map[(iv >> 3) * TIC_MAP_WIDTH + (iu >> 3)];
+-    tic_tileptr tile = tic_tilesheet_gettile(&data->sheet, idx, true);
++    if(fa > ma && fa < 1.0 - ma) *x = na;
++    else *x = floor(a / z);
+ 
+-    return shaderEnd(a, &vars, pixel, data->mapping[tic_tilesheet_gettilepix(&tile, iu & WMask, iv & HMask)]);
++    if(fb > mb && fb < 1.0 - mb) *y = nb;
++    else *y = floor(b / z);
+ }
+ 
+-static tic_color triTexTileShader(const ShaderAttr* a, s32 pixel)
++static inline __attribute__((always_inline)) void drawTexTri(tic_core* core, Triangle* t, const TexData* data, tic_texture_src src, bool depth)
+ {
+-    TexData* data = a->data;
++    const TexVert *v0 = (const TexVert*)t->v[0], *v1 = (const TexVert*)t->v[1], *v2 = (const TexVert*)t->v[2];
++    const double d0 = t->d[0].x, d1 = t->d[1].x, d2 = t->d[2].x;
+ 
+-    Vec3 vars;
+-    if(!shaderStart(a, &vars, pixel))
+-        return TRANSPARENT_COLOR;
++    for(s32 row = t->min.y, start = t->min.y * TIC80_WIDTH; row < t->max.y; ++row, start += TIC80_WIDTH)
++    {
++        double w[3] = {t->s.d[0], t->s.d[1], t->s.d[2]};
++        s32 x = t->min.x;
+ 
+-    enum { WMask = TIC_SPRITESHEET_SIZE - 1, HMask = TIC_SPRITESHEET_SIZE * TIC_SPRITE_BANKS - 1 };
++        if(findRun(w, t, &x))
++        {
++            double w0 = w[0], w1 = w[1], w2 = w[2];
++            s32 pixel = start + x, end = start + t->max.x;
+ 
+-    return shaderEnd(a, &vars, pixel, data->mapping[tic_tilesheet_getpix(&data->sheet,
+-                     (s32)floor(vars.x) & WMask, (s32)floor(vars.y) & HMask)]);
+-}
++            do
++            {
++                double z = 0, u = 0, v = 0;
+ 
+-static tic_color triTexVbankShader(const ShaderAttr* a, s32 pixel)
+-{
+-    TexData* data = a->data;
++                if(depth)
++                {
++                    z += w0 * v0->d.z;
++                    z += w1 * v1->d.z;
++                    z += w2 * v2->d.z;
++                }
+ 
+-    Vec3 vars;
+-    if(!shaderStart(a, &vars, pixel))
+-        return TRANSPARENT_COLOR;
++                if(!depth || ZBuffer[pixel] < z)
++                {
++                    u += w0 * v0->d.x;
++                    v += w0 * v0->d.y;
++                    u += w1 * v1->d.x;
++                    v += w1 * v1->d.y;
++                    u += w2 * v2->d.x;
++                    v += w2 * v2->d.y;
++
++                    s32 iu, iv;
++                    if(depth) floorDiv(u, v, z, &iu, &iv);
++                    else iu = floor(u), iv = floor(v);
++
++                    tic_color color = src == tic_tiles_texture ? sampleTiles(data, iu, iv)
++                        : src == tic_map_texture ? sampleMap(data, iu, iv)
++                        : sampleVbank(data, iu, iv);
++
++                    if(color != TRANSPARENT_COLOR)
++                    {
++                        if(depth) ZBuffer[pixel] = z;
++                        pokePixel(core, pixel, color);
++                    }
++                }
+ 
+-    s32 iu = tic_modulo(floor(vars.x), TIC80_WIDTH);
+-    s32 iv = tic_modulo(floor(vars.y), TIC80_HEIGHT);
++                w0 += d0, w1 += d1, w2 += d2;
++            }
++            while(++pixel < end && INSIDE(w0) && INSIDE(w1) && INSIDE(w2));
++        }
+ 
+-    return shaderEnd(a, &vars, pixel, data->mapping[tic_tool_peek4(data->vram->data, iv * TIC80_WIDTH + iu)]);
++        for(s32 i = 0; i != COUNT_OF(t->s.d); ++i)
++            t->s.d[i] += t->d[i].y;
++    }
+ }
+ 
+ void tic_api_ttri(tic_mem* tic,
+@@ -949,7 +1080,6 @@ void tic_api_ttri(tic_mem* tic,
+         .mapping = getPalette(tic, colors, count),
+         .map = tic->ram->map.data,
+         .vram = &((tic_core*)tic)->state.vbank.mem,
+-        .depth = depth,
+     };
+ 
+     TexVert t[] =
+@@ -965,19 +1095,27 @@ void tic_api_ttri(tic_mem* tic,
+             t[i].d.y /= t[i].d.z,
+             t[i].d.z = 1.0 / t[i].d.z;
+ 
+-    static const PixelShader Shaders[] =
++    if(texData.sheet.segment->peek == tic_tool_peek4)
++        texData.tiles = texData.sheet.ptr + texData.sheet.segment->bank_orig * TIC_BANK_SPRITES * sizeof(tic_tile);
++
++    Triangle tri;
++    if(texsrc < 0 || texsrc > tic_vbank_texture
++        || !initTri((tic_core*)tic, &tri, (const Vec2*)&t[0], (const Vec2*)&t[1], (const Vec2*)&t[2]))
++        return;
++
++#define DRAW_TEX_TRI(SRC) case SRC: \
++    if(depth) drawTexTri((tic_core*)tic, &tri, &texData, SRC, true); \
++    else drawTexTri((tic_core*)tic, &tri, &texData, SRC, false); \
++    break
++
++    switch(texsrc)
+     {
+-        [tic_tiles_texture] = triTexTileShader,
+-        [tic_map_texture]   = triTexMapShader,
+-        [tic_vbank_texture] = triTexVbankShader,
+-    };
++    DRAW_TEX_TRI(tic_tiles_texture);
++    DRAW_TEX_TRI(tic_map_texture);
++    DRAW_TEX_TRI(tic_vbank_texture);
++    }
+ 
+-    if(texsrc >= 0 && texsrc < COUNT_OF(Shaders))
+-        drawTri(tic,
+-            (const Vec2*)&t[0],
+-            (const Vec2*)&t[1],
+-            (const Vec2*)&t[2],
+-            Shaders[texsrc], &texData);
++#undef DRAW_TEX_TRI
+ }
+ 
+ void tic_api_map(tic_mem* memory, s32 x, s32 y, s32 width, s32 height, s32 sx, s32 sy, u8* colors, u8 count, s32 scale, RemapFunc remap, void* data)

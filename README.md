@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 25 cores** (16 tested on an RG35XX SP, 9 on a PC only)
+**Total: 26 cores** (16 tested on an RG35XX SP, 10 on a PC only)
 
 **[ZIP builder](https://go-on-git-boy.github.io/h700-core-pack/)**: pick the cores and benchmark ROMs you want and get them in one ZIP.
 
@@ -36,7 +36,7 @@ Each core is here once, in its newest version. The Game Boy Advance has two diff
 
 ### Tested on a PC only
 
-The versions before of these cores ran on the RG35XX SP, except for the Super Nintendo, the Game Boy Advance and the Neo Geo CD, which are new here. The newest ones haven't yet.
+The versions before of these cores ran on the RG35XX SP, except for the Super Nintendo, the Game Boy Advance, the Neo Geo CD and TIC-80, which are new here. The newest ones haven't yet.
 
 | System and core | Result | Get it |
 |---|---|---|
@@ -45,6 +45,7 @@ The versions before of these cores ran on the RG35XX SP, except for the Super Ni
 | **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | Version before, on the RG35XX SP: about 92 % speed. This one shares the drawing between three processor cores and needs 64 to 68 % of the busiest one in the heaviest scene instead of 91 to 96 %, by calculation. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-3.zip) |
 | **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | Version before, on the RG35XX SP: 94 % speed in version 2 of our benchmark, the usual core 65 %. This one uses up to four processor cores and needs 85 % of the busiest one in the heaviest scene instead of 107 %, by calculation. Saved states repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-2.zip) |
 | **PICO-8**<br>[FAKE-08](cores/pico8-fake08/README.md) | Version before, on the RG35XX SP: 98 % speed in version 2 of our benchmark, the usual core 76 %. This one is as fast by calculation. New: saved states bring the game back, which they never do in the usual core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pico8-fake08-2.zip) |
+| **TIC-80**<br>[TIC-80](cores/tic80-tic80/README.md) | Needs 46 to 56 % of a processor core in our benchmark instead of 73 to 116 %, by calculation. So the usual core should be too slow for two of the four scenes, and this one fast enough for all. The gain is for games in Lua, Moonscript and Fennel | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-tic80-tic80-1.zip) |
 | **Super Nintendo**<br>[Snes9x](cores/snes-snes9x/README.md) | For games with the Super FX chip: needs 26 to 58 % of a processor core in our benchmark instead of 26 to 74 %, by calculation. The usual core already runs it at about full speed on the RG35XX SP, so this one only leaves more room. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-snes-snes9x-1.zip) |
 | **Game Boy Advance**<br>[gpSP](cores/gba-gpsp/README.md) | gpSP's own translator to ARM code switched on, the source is unchanged. Needs 5 to 12 % of a processor core in our benchmark, by calculation, libretro's own arm64 build without the translator 29 to 35 %. Both are fast enough, so this one only leaves more room. **A gpSP that comes with a firmware can already have the translator**, as on our RG35XX SP. Then this one brings nothing new | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-gpsp-1.zip) |
 | **Game Boy Advance**, also Game Boy and Game Boy Color<br>[mGBA](cores/gba-mgba/README.md) | The more exact of the two emulators, gpSP is the lighter one. Needs 24 to 40 % of a processor core in our benchmark instead of 30 to 54 %, by calculation. The usual core is fast enough too, so this one only leaves more room | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-mgba-1.zip) |
@@ -115,6 +116,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Nintendo 64, Mupen64Plus-Next | version 3 | 54 to 88 % (release 3) | 41 to 63 %, and 14 to 24 % of another core |
 | Doom, PrBoom | version 2 | 106 to 207 % (the original core), 71 to 107 % (version before), only FLIGHT and RACE | 53 to 85 % (only FLIGHT and RACE), and 7 to 18 % of three other cores |
 | PICO-8, FAKE-08 | version 2 | 41 to 73 % (the original core, at three places) | 20 to 33 % |
+| TIC-80 | version 2 | 73 to 116 %, slowest pictures 84 to 140 % (the usual core) | 46 to 56 %, slowest pictures 50 to 67 % |
 | PlayStation Portable, PPSSPP | version 2 | 86 to 99 % (without the new option, only WORLD) | 65 to 74 % |
 | Super Nintendo, Snes9x | version 2 | 26 to 74 % (the original core) | 26 to 58 % |
 | Game Boy Advance, gpSP | version 2 | 29 to 35 %, slowest pictures 30 to 85 % (libretro's build without the translator) | 5 to 12 %, slowest pictures 6 to 12 % |
@@ -154,6 +156,7 @@ The Dreamcast core was measured in another way, see [its page](cores/dreamcast-f
 | Game Boy Advance, mGBA | [0756cfb](https://github.com/libretro/mgba) | MPL-2.0 | not needed | no | 0.5 MB |
 | Super Nintendo, Snes9x | [af870e0](https://github.com/libretro/snes9x) | Snes9x license, no commercial use | not needed | no | 1.2 MB |
 | Neo Geo CD, NeoCD | [b1e04c7](https://github.com/libretro/neocd_libretro) | LGPL-3.0, one part for noncommercial use only | not needed | no | 0.7 MB |
+| TIC-80 | [ae1195a](https://github.com/nesbox/TIC-80) | MIT, parts under other free licenses | not needed | no | 2.3 MB |
 | 3DO, Opera | [ad9d717](https://github.com/libretro/opera-libretro) | FreeDO license, no commercial use | not needed for our benchmark | no | 0.4 MB |
 | Doom, PrBoom | [c444e6e](https://github.com/libretro/libretro-prboom) | GPL-2.0-or-later | not needed, but the free file `prboom.wad` | no | 1.6 MB |
 | PICO-8, FAKE-08 | [814991a](https://github.com/jtothebell/fake-08) | MIT, a small part CC BY-SA 3.0 | not needed | no | 0.6 MB |
@@ -233,7 +236,7 @@ We are happy to see our work come along with a console or a game, also with one 
 for our work. What that means for each part:
 
 - **Cores:** each core's own license decides, and we can't change it. The cores under the GPL may be bundled, if the
-  license text and the source, with our changes, come along or are offered as the GPL asks. mGBA (MPL) asks for the same. The X16 core (BSD) needs only its
+  license text and the source, with our changes, come along or are offered as the GPL asks. mGBA (MPL) and TIC-80 (a part of it is under the LGPL) ask for the same. The X16 core (BSD) needs only its
   license text. **The 3DO core, the CD-i core, the Super Nintendo core and the Neo Geo CD core may not be bundled with anything that is sold.** For Apple II, BBC Micro and Jaguar, a core that
   you build contains system programs of others, and we can't allow you to pass those on.
 - **Our test programs:** allowed by an [extra permission](cores/dreamcast-flycast/benchmark/BUNDLING.md).
