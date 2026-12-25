@@ -32,6 +32,7 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 
 | System and core | Result | Get it |
 |---|---|---|
+| **Nintendo 64**<br>[Mupen64Plus-Next, release 3](cores/n64-mupen64plus-next/release-3/README.md) | Made for the split screen scene that was still too heavy: 94 drawing orders for half a picture instead of 772. By calculation 88 % of a processor core there instead of 97 % | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-3.zip) |
 | **PlayStation Portable**<br>[PPSSPP, release 3](cores/psp-ppsspp/release-3/README.md) | Made for the scene that was still too heavy: 424,752 drawing orders became 8,526. By calculation its drawing part needs 15 % of a processor core there instead of 99 % | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-3.zip) |
 | **Uzebox**<br>[Uzem](cores/uzebox-uzem/README.md) | By calculation 34 % of a processor core instead of 148 %, which is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-uzebox-uzem-1.zip) |
 | **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | By calculation 18 to 35 % of a processor core. The original needs 86 to 108 % in two of the scenes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
@@ -77,6 +78,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | MicroW8, uw8 | version 1 | 86 to 108 % (the original core, in two scenes) | 18 to 35 % |
 | P/ECE, piece-emu | version 2 | 118 % | 21 to 32 % |
 | Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not calculated | 57 to 91 % |
+| Nintendo 64, Mupen64Plus-Next, release 3 | version 3 | 57 to 97 % (release 2, in a newer calculation that gives higher loads) | 54 to 88 % |
 | PlayStation Portable, PPSSPP, release 2 | version 2 | not calculated | 66 to 93 % |
 | PlayStation Portable, PPSSPP, release 3 | version 2 | not calculated | 65 to 74 %, in a newer calculation that gives higher loads |
 | 3DO, Opera, release 2 | version 1 | 32 to 74 %, slowest pictures 32 to 170 % | 29 to 52 %, slowest pictures 30 to 102 % |

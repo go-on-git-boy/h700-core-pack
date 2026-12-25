@@ -6,7 +6,7 @@ The next version of our [Nintendo 64 core](../README.md), from the same original
 
 **[Download](../../../downloads/h700-n64-mupen64plus-next-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: RG35XX SP.** This is the version we recommend now.
+**Tested on: RG35XX SP.** This is the version we recommend now. A newer one, [release 3](../release-3/README.md), has only been tested on a PC so far.
 
 ## Results
 
