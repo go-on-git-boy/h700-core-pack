@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 26 cores** (21 tested on an RG35XX SP, 5 on a PC only)
+**Total: 26 cores** (22 tested on an RG35XX SP, 4 on a PC only)
 
 **[ZIP builder](https://go-on-git-boy.github.io/h700-core-pack/)**: pick the cores and benchmark ROMs you want and get them in one ZIP.
 
@@ -42,6 +42,7 @@ Each core is here once, in its newest version. The Game Boy Advance has two diff
 | **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | About 95 % speed, not full speed yet. By calculation the original is far too heavy for the handheld. Uses three processor cores. No saved states, "Restart" does nothing. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-3.zip) |
 | **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | 94 % speed in version 2 of our benchmark, the usual core 65 %. Uses up to four processor cores. Saved states repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-2.zip) |
 | **PICO-8**<br>[FAKE-08](cores/pico8-fake08/README.md) | 99 % speed in version 2 of our benchmark, the usual core 76 %. Saved states bring the game back, which they never do in the usual core | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pico8-fake08-2.zip) |
+| **Neo Geo CD**<br>[NeoCD](cores/neo-geo-cd-neocd/README.md) | Full speed with at most 27 % of one processor core. By calculation the usual core is fast enough too, so this one leaves more room, most of all for games that change sprites on every line. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-neo-geo-cd-neocd-1.zip) |
 
 ### Tested on a PC only
 
@@ -53,7 +54,6 @@ These cores are new here and haven't run on the RG35XX SP yet.
 | **Super Nintendo**<br>[Snes9x](cores/snes-snes9x/README.md) | For games with the Super FX chip: needs 26 to 58 % of a processor core in our benchmark instead of 26 to 74 %, by calculation. The usual core already runs it at about full speed on the RG35XX SP, so this one only leaves more room. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-snes-snes9x-1.zip) |
 | **Game Boy Advance**<br>[gpSP](cores/gba-gpsp/README.md) | gpSP's own translator to ARM code switched on, the source is unchanged. Needs 5 to 12 % of a processor core in our benchmark, by calculation, libretro's own arm64 build without the translator 29 to 35 %. Both are fast enough, so this one only leaves more room. **A gpSP that comes with a firmware can already have the translator**, as on our RG35XX SP. Then this one brings nothing new | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-gpsp-1.zip) |
 | **Game Boy Advance**, also Game Boy and Game Boy Color<br>[mGBA](cores/gba-mgba/README.md) | The more exact of the two emulators, gpSP is the lighter one. Needs 24 to 40 % of a processor core in our benchmark instead of 30 to 54 %, by calculation. The usual core is fast enough too, so this one only leaves more room | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-mgba-1.zip) |
-| **Neo Geo CD**<br>[NeoCD](cores/neo-geo-cd-neocd/README.md) | Needs 20 to 23 % of a processor core in our benchmark instead of 27 to 84 %, by calculation. The usual core should be fast enough there too, so this one leaves more room, most of all for games that change sprites on every line. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-neo-geo-cd-neocd-1.zip) |
 
 ## Untested
 
@@ -92,6 +92,7 @@ of every scene.
 | Commodore 128, VICE x128 | version 1 | full speed, up to 92 % load | **full** speed | up to 53 % |
 | Commodore 128, VICE x128 | version 2 | not measured | **99 %** speed | up to 53 % |
 | Uzebox, Uzem | version 1 | not measured | **98 %** speed | up to 47 % |
+| Neo Geo CD, NeoCD | version 2 | not measured | **full** speed | up to 27 % |
 | MicroW8, uw8 | version 1 | not measured | **99 %** speed | up to 33 % |
 | MicroW8, uw8 | version 2 | not measured | **99 %** speed | up to 74 % |
 | Dingoo A320, DingooEmu | version 2 | not measured | **99 %** speed | up to 30 % |

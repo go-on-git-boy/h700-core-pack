@@ -7,6 +7,7 @@ and nearly no core can reach it. Points are only given for what was calculated, 
 | Core | Before | After | After on the RG35XX SP |
 |---|---|---|---|
 | [Arduboy, Arduous](cores/arduboy-arduous/README.md) | 33 | **91** | **91** |
+| [Neo Geo CD, NeoCD](cores/neo-geo-cd-neocd/README.md) | 78 | **91** | **90** |
 | [Dingoo A320, DingooEmu](cores/dingoo-a320-dingooemu/README.md) | 71 | **87** | **88** |
 | [PICO-8, FAKE-08](cores/pico8-fake08/README.md) | 38 | **87** | **84** |
 | [3DO, Opera](cores/3do-opera/README.md) | 38 | **75** | **84** |
@@ -26,7 +27,6 @@ and nearly no core can reach it. Points are only given for what was calculated, 
 | [Quake, TyrQuake](cores/quake-tyrquake/README.md) | 40 | **65** | **62** |
 | [PlayStation Portable, PPSSPP](cores/psp-ppsspp/README.md) | not measured | **70** | **59** |
 | [Quake II, vitaQuakeII](cores/quake2-vitaquake2/README.md) | 11 | **54** | **53** |
-| [Neo Geo CD, NeoCD](cores/neo-geo-cd-neocd/README.md) | 78 | **91** | **not run yet** |
 | [Game Boy Advance, gpSP](cores/gba-gpsp/README.md) | 77 | **85** | **not run yet** |
 | [Game Boy Advance, mGBA](cores/gba-mgba/README.md) | 84 | **84** | **not run yet** |
 | [Super Nintendo, Snes9x](cores/snes-snes9x/README.md) | 82 | **83** | **not run yet** |
@@ -71,7 +71,7 @@ In this order: before / after / after on the RG35XX SP. "–" is not measured.
 | Super Nintendo, Snes9x | 10 / 10 / – | 15 / 15 / – | 25 / 25 / – | 8 / 10 / – | 8 / 10 / – | 16 / 13 / – | Not run on the handheld yet. |
 | Game Boy Advance, gpSP | 10 / 10 / – | 11 / 11 / – | 25 / 25 / – | 6 / 15 / – | 12 / 14 / – | 13 / 10 / – | Four free games crash. Timing a little off, so not every picture is the same. |
 | Game Boy Advance, mGBA | 10 / 10 / – | 15 / 15 / – | 25 / 25 / – | 9 / 11 / – | 9 / 10 / – | 16 / 13 / – | Not run on the handheld yet. |
-| Neo Geo CD, NeoCD | 10 / 10 / – | 15 / 15 / – | 25 / 25 / – | 6 / 15 / – | 9 / 13 / – | 13 / 13 / – | Not run on the handheld yet. |
+| Neo Geo CD, NeoCD | 10 / 10 / 10 | 15 / 15 / 15 | 25 / 25 / 25 | 6 / 15 / 15 | 9 / 13 / 12 | 13 / 13 / 13 | No other game tried. Saved states not tried on the handheld. |
 | 3DO, Opera | 10 / 10 / 10 | 15 / 15 / 15 | 0 / 25 / 25 | 0 / 3 / 11 | 0 / 9 / 10 | 13 / 13 / 13 | Slowest pictures in CROWD. |
 | Atari Jaguar, Virtual Jaguar | 10 / 10 / 10 | 13 / 15 / 15 | 0 / 25 / 25 | 0 / 2 / 5 | 0 / 8 / 6 | 13 / 13 / 13 | Processor use and the slowest pictures in FLIGHT and BATTLE. |
 | NEC PC-FX, Beetle PC-FX | 10 / 10 / 10 | 8 / 13 / 13 | 11 / 25 / 24 | 0 / 6 / 5 | 3 / 7 / 7 | 10 / 10 / 10 | Processor use. The thin strips in CROWD. |
@@ -134,7 +134,7 @@ In this order: before / after / after on the RG35XX SP. "–" is not measured.
 
 - Before: calculated, version 2. Faults: none known.
 - After: calculated, version 2. Faults: none known.
-- After on the RG35XX SP: not run yet.
+- After on the RG35XX SP: version 2: 42.4 s instead of 42.3. Faults: none known.
 
 **3DO, Opera**
 

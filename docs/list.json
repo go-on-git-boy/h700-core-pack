@@ -160,7 +160,7 @@
       "downloads/h700-n64-mupen64plus-next-5.zip"
      ],
      "noSale": false,
-     "size": 1590414
+     "size": 1590435
     },
     {
      "id": "downloads/h700-quake-tyrquake-2.zip",
@@ -172,7 +172,7 @@
       "downloads/h700-quake-tyrquake-2.zip"
      ],
      "noSale": false,
-     "size": 672390
+     "size": 672411
     },
     {
      "id": "downloads/h700-quake2-vitaquake2-3.zip",
@@ -184,7 +184,7 @@
       "downloads/h700-quake2-vitaquake2-3.zip"
      ],
      "noSale": false,
-     "size": 1629818
+     "size": 1629840
     },
     {
      "id": "downloads/h700-doom-prboom-2.zip",
@@ -196,7 +196,7 @@
       "downloads/h700-doom-prboom-2.zip"
      ],
      "noSale": false,
-     "size": 1575755
+     "size": 1575777
     },
     {
      "id": "downloads/h700-pico8-fake08-2.zip",
@@ -208,7 +208,19 @@
       "downloads/h700-pico8-fake08-2.zip"
      ],
      "noSale": false,
-     "size": 613317
+     "size": 613339
+    },
+    {
+     "id": "downloads/h700-neo-geo-cd-neocd-1.zip",
+     "kind": "core",
+     "name": "Neo Geo CD",
+     "detail": "NeoCD",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/neo-geo-cd-neocd",
+     "paths": [
+      "downloads/h700-neo-geo-cd-neocd-1.zip"
+     ],
+     "noSale": true,
+     "size": 699597
     }
    ]
   },
@@ -263,18 +275,6 @@
      ],
      "noSale": false,
      "size": 464096
-    },
-    {
-     "id": "downloads/h700-neo-geo-cd-neocd-1.zip",
-     "kind": "core",
-     "name": "Neo Geo CD",
-     "detail": "NeoCD",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/neo-geo-cd-neocd",
-     "paths": [
-      "downloads/h700-neo-geo-cd-neocd-1.zip"
-     ],
-     "noSale": true,
-     "size": 699597
     }
    ]
   },
@@ -495,7 +495,7 @@
      "id": "consoles/colecovision/ColecoVision Benchmark.col",
      "kind": "game",
      "name": "ColecoVision",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/colecovision",
      "paths": [
       "consoles/colecovision/ColecoVision Benchmark.col",
@@ -719,7 +719,7 @@
      "id": "consoles/neo-geo-cd/Neo Geo CD Benchmark.zip",
      "kind": "game",
      "name": "Neo Geo CD",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/neo-geo-cd",
      "paths": [
       "consoles/neo-geo-cd/Neo Geo CD Benchmark.zip",
@@ -752,7 +752,7 @@
       "consoles/n64/README.md"
      ],
      "noSale": false,
-     "size": 1053454
+     "size": 1053384
     },
     {
      "id": "consoles/switch/Switch Benchmark.zip",
@@ -2915,7 +2915,7 @@
      "id": "computers/msx/MSX Benchmark.rom",
      "kind": "game",
      "name": "MSX",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/msx",
      "paths": [
       "computers/msx/MSX Benchmark.rom",
@@ -4036,7 +4036,7 @@
       "engines/doom/README.md"
      ],
      "noSale": false,
-     "size": 13539485
+     "size": 13539445
     },
     {
      "id": "engines/flashback/Flashback Engine Benchmark.zip",
@@ -4101,7 +4101,7 @@
       "engines/pico8/README.md"
      ],
      "noSale": false,
-     "size": 45820
+     "size": 45834
     },
     {
      "id": "engines/quake/Quake Engine Benchmark.zip",
@@ -4114,7 +4114,7 @@
       "engines/quake/README.md"
      ],
      "noSale": false,
-     "size": 1558435
+     "size": 1558453
     },
     {
      "id": "engines/quake2/Quake II Engine Benchmark.zip",
@@ -4127,7 +4127,7 @@
       "engines/quake2/README.md"
      ],
      "noSale": false,
-     "size": 2074604
+     "size": 2074652
     },
     {
      "id": "engines/scummvm/ScummVM Engine Benchmark.zip",

@@ -5,11 +5,22 @@
 
 **[Download](../../downloads/h700-neo-geo-cd-neocd-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [Neo Geo CD Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/neo-geo-cd), version 2.
+
+### On an RG35XX SP
+
+It ran the whole benchmark at **full speed:** 42.4 seconds instead of 42.3, with 30 pictures a second in every scene and the right check number.
+
+- The busiest part took 25 % of one processor core on average, and at most 27 %.
+- The time was taken from pictures of the screen, to about half a second. The sound output was running, but nobody has listened to it yet.
+- **Saved states, continuing later and "Restart" weren't tried there.** The usual core wasn't measured there.
+- This run was made with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+### On a computer
 
 By calculation, load at one place in each scene as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
 
@@ -22,11 +33,14 @@ By calculation, load at one place in each scene as a share of one processor core
 
 - **This core probably won't look faster in the benchmark.** By calculation the usual core already reaches full speed there. The gain is room for a lower clock, for the battery, and for games that change their sprites on every line of the picture.
 - A smaller part of the gain comes from the compiler: the original source, built in the same way, needs 66, 53, 49 and 22 %.
-- **It hasn't run on the handheld yet.**
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,500 pictures and the sound were exactly the same as from the original core, with the right check number `1E1F7785`.
 - Saved states work in a fresh start, also between this core and the original one in both directions. Pictures and sound after that were the same as without a stop.
 - 2,322 pictures with random sprites, changed at random moments, were the same in both cores.
 - **No bought game, no save inside a game and no real BIOS was tried.**
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
