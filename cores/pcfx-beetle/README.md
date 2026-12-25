@@ -22,6 +22,8 @@ The original core wasn't measured on the handheld. **By an older calculation, wh
 
 Some figures in the scene CROWD showed thin horizontal strips on the handheld. We don't know yet if the emulator or the screenshot did that.
 
+The newest version, [release 2](release-2/README.md), needs about 9 to 13 points less of a processor core by calculation, but it has only been tested on a PC.
+
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `969C429F`.
 
 The file that ran on the handheld was an earlier build from the same patch, which also wrote its speed into a log. The download is a fresh, clean build without that and hasn't run on the handheld itself.
