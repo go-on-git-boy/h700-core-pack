@@ -51,7 +51,7 @@
       "downloads/h700-gba-mgba-1.zip"
      ],
      "noSale": false,
-     "size": 464096
+     "size": 464116
     },
     {
      "id": "downloads/h700-dreamcast-flycast-2.zip",
@@ -400,14 +400,14 @@
     {
      "id": "downloads/h700-odyssey2-o2em-1.zip",
      "kind": "core",
-     "name": "Odyssey 2",
+     "name": "Odyssey 2 and Videopac+",
      "detail": "O2EM",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/odyssey2-o2em",
      "paths": [
       "downloads/h700-odyssey2-o2em-1.zip"
      ],
      "noSale": false,
-     "size": 150126
+     "size": 150141
     },
     {
      "id": "downloads/h700-channelf-freechaf-1.zip",
@@ -470,16 +470,76 @@
      "size": 120509
     },
     {
+     "id": "downloads/h700-supergrafx-beetle-1.zip",
+     "kind": "core",
+     "name": "SuperGrafx",
+     "detail": "Beetle SuperGrafx",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/supergrafx-beetle",
+     "paths": [
+      "downloads/h700-supergrafx-beetle-1.zip"
+     ],
+     "noSale": false,
+     "size": 641335
+    },
+    {
+     "id": "downloads/h700-casio-loopy-gloopy-1.zip",
+     "kind": "core",
+     "name": "Casio Loopy",
+     "detail": "Gloopy",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/casio-loopy-gloopy",
+     "paths": [
+      "downloads/h700-casio-loopy-gloopy-1.zip"
+     ],
+     "noSale": false,
+     "size": 763229
+    },
+    {
+     "id": "downloads/h700-super-cassette-vision-emuscv-1.zip",
+     "kind": "core",
+     "name": "Super Cassette Vision",
+     "detail": "EmuSCV",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/super-cassette-vision-emuscv",
+     "paths": [
+      "downloads/h700-super-cassette-vision-emuscv-1.zip"
+     ],
+     "noSale": false,
+     "size": 629206
+    },
+    {
+     "id": "downloads/h700-playdia-playdiaemu-1.zip",
+     "kind": "core",
+     "name": "Playdia",
+     "detail": "PlaydiaEmu",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/playdia-playdiaemu",
+     "paths": [
+      "downloads/h700-playdia-playdiaemu-1.zip"
+     ],
+     "noSale": false,
+     "size": 319361
+    },
+    {
+     "id": "downloads/h700-gametank-gametank-1.zip",
+     "kind": "core",
+     "name": "GameTank",
+     "detail": "GameTank",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gametank-gametank",
+     "paths": [
+      "downloads/h700-gametank-gametank-1.zip"
+     ],
+     "noSale": false,
+     "size": 29389
+    },
+    {
      "id": "downloads/h700-creativision-jollycv-1.zip",
      "kind": "core",
-     "name": "CreatiVision",
+     "name": "CreatiVision and My Vision",
      "detail": "JollyCV",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/creativision-jollycv",
      "paths": [
       "downloads/h700-creativision-jollycv-1.zip"
      ],
      "noSale": false,
-     "size": 59321
+     "size": 59330
     }
    ]
   },
@@ -636,7 +696,7 @@
       "consoles/ps1/README.md"
      ],
      "noSale": false,
-     "size": 7797359
+     "size": 7795341
     },
     {
      "id": "consoles/ps2/PlayStation 2 Benchmark.elf",
@@ -781,7 +841,7 @@
       "consoles/saturn/README.md"
      ],
      "noSale": false,
-     "size": 295863
+     "size": 296027
     },
     {
      "id": "consoles/dreamcast/Dreamcast Benchmark.zip",
@@ -847,7 +907,7 @@
       "consoles/supergrafx/README.md"
      ],
      "noSale": false,
-     "size": 267450
+     "size": 267664
     },
     {
      "id": "consoles/turbografx-cd/TurboGrafx-CD Benchmark.zip",
@@ -991,7 +1051,7 @@
       "consoles/amiga-cd32/README.md"
      ],
      "noSale": false,
-     "size": 2146386
+     "size": 2146621
     },
     {
      "id": "consoles/amiga-cdtv/Amiga CDTV Benchmark.zip",
@@ -1004,7 +1064,7 @@
       "consoles/amiga-cdtv/README.md"
      ],
      "noSale": false,
-     "size": 26619
+     "size": 26854
     },
     {
      "id": "consoles/pippin/pippin.zip",
@@ -1043,7 +1103,7 @@
       "consoles/playdia/README.md"
      ],
      "noSale": false,
-     "size": 7161405
+     "size": 7161605
     },
     {
      "id": "consoles/tandy-vis/Tandy VIS Benchmark.zip",
@@ -1082,7 +1142,7 @@
       "consoles/apf-mp1000/README.md"
      ],
      "noSale": false,
-     "size": 11135
+     "size": 11343
     },
     {
      "id": "consoles/arcadia2001/Arcadia 2001 Benchmark.bin",
@@ -1095,7 +1155,7 @@
       "consoles/arcadia2001/README.md"
      ],
      "noSale": false,
-     "size": 11172
+     "size": 11377
     },
     {
      "id": "consoles/astrocade/Bally Astrocade Benchmark.zip",
@@ -1108,7 +1168,7 @@
       "consoles/astrocade/README.md"
      ],
      "noSale": false,
-     "size": 15140
+     "size": 15348
     },
     {
      "id": "consoles/super-vision-8000/Super Vision 8000 Benchmark.bin",
@@ -1134,7 +1194,7 @@
       "consoles/casio-loopy/README.md"
      ],
      "noSale": false,
-     "size": 220721
+     "size": 220933
     },
     {
      "id": "consoles/pv-1000/Casio PV-1000 Benchmark.bin",
@@ -1147,7 +1207,7 @@
       "consoles/pv-1000/README.md"
      ],
      "noSale": false,
-     "size": 36396
+     "size": 36606
     },
     {
      "id": "consoles/channelf/Channel F Benchmark.chf",
@@ -1227,7 +1287,7 @@
       "consoles/super-cassette-vision/README.md"
      ],
      "noSale": false,
-     "size": 21399
+     "size": 21455
     },
     {
      "id": "consoles/gametank/GameTank Benchmark.gtr",
@@ -1240,7 +1300,7 @@
       "consoles/gametank/README.md"
      ],
      "noSale": false,
-     "size": 36683
+     "size": 36886
     },
     {
      "id": "consoles/intellivision/Intellivision Benchmark.int",
@@ -1318,7 +1378,7 @@
       "consoles/my-vision/README.md"
      ],
      "noSale": false,
-     "size": 27838
+     "size": 28051
     },
     {
      "id": "consoles/odyssey2/Odyssey 2 Benchmark.bin",
@@ -1344,7 +1404,7 @@
       "consoles/videopac-plus/README.md"
      ],
      "noSale": false,
-     "size": 13154
+     "size": 13356
     },
     {
      "id": "consoles/studio2/Studio II Benchmark.zip",
@@ -1357,7 +1417,7 @@
       "consoles/studio2/README.md"
      ],
      "noSale": false,
-     "size": 8024
+     "size": 8234
     },
     {
      "id": "consoles/roku/Roku Benchmark.zip",
@@ -1396,7 +1456,7 @@
       "consoles/tv-boy/README.md"
      ],
      "noSale": false,
-     "size": 527545
+     "size": 527753
     },
     {
      "id": "consoles/champion-2711/Champion 2711 Benchmark.zip",
@@ -1449,7 +1509,7 @@
       "consoles/videobrain/README.md"
      ],
      "noSale": false,
-     "size": 9493
+     "size": 9703
     },
     {
      "id": "consoles/socrates/Socrates Benchmark.zip",
@@ -3797,7 +3857,7 @@
       "computers/p2000t/m2000-overflow-flag.patch"
      ],
      "noSale": false,
-     "size": 31541
+     "size": 31771
     },
     {
      "id": "computers/vg5000/VG 5000 Benchmark.bin",
@@ -4482,7 +4542,7 @@
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/bbc-b2"
   },
   {
-   "system": "Commodore Amiga",
+   "system": "Commodore Amiga, CD32 and CDTV",
    "core": "PUAE 2021",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/amiga-puae2021"
   },
@@ -4525,6 +4585,16 @@
    "system": "Commodore PET",
    "core": "VICE xpet",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pet-vice-xpet"
+  },
+  {
+   "system": "Arcadia 2001",
+   "core": "AmiArcadia",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/arcadia2001-amiarcadia"
+  },
+  {
+   "system": "Philips P2000T",
+   "core": "M2000",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/p2000t-m2000"
   }
  ]
 }
