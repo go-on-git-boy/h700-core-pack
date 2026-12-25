@@ -5,11 +5,27 @@
 
 **[Download](../../downloads/h700-pico8-fake08-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [PICO-8 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/pico8), version 2.
+
+### On an RG35XX SP
+
+| | Usual FAKE-08 core | This core |
+|---|---|---|
+| Time for the whole run (42 seconds is full speed) | 55.1 seconds | **42.7 seconds** |
+| Speed | 76 % | **98 %** |
+| Highest load of one processor core | 57 % | 47 % |
+
+- The check number was right (`E079A451`).
+- "Restart" started the same game again.
+- **Saved states don't bring a game back yet,** and neither do those of the usual core. The program's own memory is missing in them. So don't rely on them for your progress.
+
+The usual core used only about half of a processor core and was slow all the same: a game with 30 pictures a second does all its work in every second call, and that call took too long.
+
+### On a computer
 
 By calculation, average load at three places of the run, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.**
 
@@ -19,11 +35,14 @@ By calculation, average load at three places of the run, as a share of one proce
 | RACE, from picture 900 | 41 % | **20 %** |
 | CROWD, from picture 1,800 | 45 % | **23 %** |
 
-- **It hasn't run on the handheld yet.** The original core needs 52 to 55 seconds there instead of 42, about 76 to 81 % speed, although it uses less than half of a processor core on average. A game with 30 pictures a second does all its work in every second call, and that call took too long.
 - On a computer, all 3,300 pictures and the sound of the benchmark were the same as from the original core.
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `E079A451`, also after a restart in the middle.
 - 150 random test programs, with sums, loops, tables and texts, gave the same pictures and values as the original, apart from the repair of `cos` below.
-- **Not tried:** other PICO-8 games, saved states of older versions of the core, and the option for double size.
+- **Not tried:** other PICO-8 games and the option for double size.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
