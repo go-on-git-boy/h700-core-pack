@@ -62,7 +62,7 @@ function show() {
   for (const group of list.groups) {
     if (group.kind !== kind) {
       kind = group.kind;
-      $('groups').append(el('h2', { textContent: kind === 'core' ? 'Cores' : 'Benchmark ROMs' }));
+      $('groups').append(el('h2', { textContent: kind === 'core' ? 'Cores' : 'PurMark Emulation Benchmarks' }));
     }
     const box = el('input', { type: 'checkbox', ariaLabel: `All: ${group.name}` });
     const count = el('span', { className: 'count' });
@@ -154,7 +154,7 @@ function about(items) {
     lines.push('');
   }
   if (games.length) {
-    lines.push('BENCHMARK ROMS (folder "benchmarks")',
+    lines.push('PURMARK EMULATION BENCHMARKS (folder "benchmarks")',
       'Copy a game to the folder of its system and start it. Don\'t press anything, and wait for the results.',
       'If a game is a .zip, read its page first: some emulators need it unpacked, others need the .zip as it is.',
       'They are free and not for sale, see LICENSE.txt and BUNDLING.txt there.', '');

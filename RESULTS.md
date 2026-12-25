@@ -2,7 +2,7 @@
 
 [Back to the main page](README.md) · [Scores out of 100](SCORES.md) · [All games on the RG35XX SP](https://github.com/go-on-git-boy/emulator-benchmark-roms/blob/main/RG35XXSP.md)
 
-All numbers come from our [Emulator benchmark ROMs](https://github.com/go-on-git-boy/emulator-benchmark-roms), free test games that play the same on
+All numbers come from our [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/emulator-benchmark-roms), free test games that play the same on
 every run. Compare only numbers of the same game and version. Each core's page has the numbers of every scene.
 
 - [In short](#in-short)
