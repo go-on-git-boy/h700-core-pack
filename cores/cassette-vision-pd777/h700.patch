@@ -1,0 +1,441 @@
+diff --git a/source/core/Decoder.cpp b/source/core/Decoder.cpp
+index 3a2eb52..9aa0343 100644
+--- a/source/core/Decoder.cpp
++++ b/source/core/Decoder.cpp
+@@ -3,10 +3,22 @@
+ void
+ Decoder::execute(const u16 pc, const u16 code)
+ {
+-    for(const auto& matchPattern : matchPatterns) {
+-        if((code & matchPattern.mask) == matchPattern.value) {
+-            (this->*matchPattern.execute)(pc, code);
+-            break;
++    // The first matching entry of matchPatterns for every code (12 bits) was
++    // looked up once in the constructor.
++    if(const auto index = matchIndex[code & 0xFFF]; index != NO_MATCH) [[likely]] {
++        (this->*matchPatterns[index].execute)(pc, code);
++    }
++}
++
++Decoder::Decoder()
++{
++    for(u32 code = 0; code < 0x1000; ++code) {
++        matchIndex[code] = NO_MATCH;
++        for(u32 i = 0; i < sizeof(matchPatterns) / sizeof(matchPatterns[0]); ++i) {
++            if((code & matchPatterns[i].mask) == matchPatterns[i].value) {
++                matchIndex[code] = (u8)i;
++                break;
++            }
+         }
+     }
+ }
+diff --git a/source/core/Decoder.h b/source/core/Decoder.h
+index 224d4d3..6078950 100644
+--- a/source/core/Decoder.h
++++ b/source/core/Decoder.h
+@@ -365,7 +365,15 @@ protected:
+     //
+     virtual void execJP(const u16 pc, const u16 code) {}
+     virtual void execJS(const u16 pc, const u16 code) {}
++private:
++    static constexpr u8 NO_MATCH = 0xFF;
++    static_assert(sizeof(matchPatterns) / sizeof(matchPatterns[0]) < NO_MATCH);
++    /**
++     * @brief   index into matchPatterns for every 12 bit code
++     */
++    u8 matchIndex[0x1000];
+ public:
++    Decoder();
+     virtual ~Decoder() {}
+ 
+     /**
+diff --git a/source/core/GraphCommandBuffer.h b/source/core/GraphCommandBuffer.h
+index 9a32475..28c59b5 100644
+--- a/source/core/GraphCommandBuffer.h
++++ b/source/core/GraphCommandBuffer.h
+@@ -430,6 +430,88 @@ public:
+         dotInfo.rgb         = hitCmd ? hitCmd->getSpriteColor() : 0;
+     }
+ 
++    /**
++     * @brief   getDotInfo() for a whole line at once
++     *
++     * Of the sprites that cover a dot only the last five count, and the last
++     * one with a set dot gives the color. So the sprites are walked from the
++     * last to the first, and each one is finished before the next.
++     *
++     * @param[in]   patternRom  7x7 patterns
++     * @param[in]   patternRom8 8x7 patterns
++     * @param[in]   bent        whether a pattern is bent, for each of the 0x80 patterns
++     * @param[in]   prio        priority (0 or 1)
++     * @param[out]  dotInfos    CRT::DOT_WIDTH dots
++     * @return  false if the line has no dot (dotInfos is not filled then)
++     */
++    bool getLineDotInfo(const u8* patternRom, const u8* patternRom8, const bool* bent, const u8 prio, DotInfo* dotInfos) const
++    {
++        static const u8 repeatEnd[4] = {64+5, 72+5, 80+5, 91};
++        u8   cover[CRT::DOT_WIDTH];
++        bool filled = false;
++
++        for(s32 i = 0; i < currentIndex; ++i) {
++            // PRIO:0 is drawn from the first to the last, PRIO:1 the other way round
++            const auto& cmd = buffer[(prio == 0) ? currentIndex - 1 - i : i];
++            if(cmd.getSpritePrio() != prio) { continue; }
++            const u32 no = cmd.getSpritePattern();
++            if((no & 7) == 7) [[unlikely]] { continue; } // 0x?7 and 0x?F are not shown
++
++            const bool repeat = cmd.isRepeatX(); // 8x7 patterns repeat, 7x7 don't
++            const s32 startX  = repeat ? cmd.getSpriteX() - 1 : cmd.getSpriteX();
++            const s32 endX    = repeat ? repeatEnd[no & 3] : startX + 7;
++            const s32 x0      = (startX > 0) ? startX : 0;
++            const s32 x1      = (endX < CRT::DOT_WIDTH) ? endX : CRT::DOT_WIDTH;
++            if(x0 >= x1) { continue; }
++
++            if(!filled) {
++                filled = true;
++                for(s32 x = 0; x < CRT::DOT_WIDTH; ++x) {
++                    cover[x] = 0;
++                    dotInfos[x] = DotInfo {};
++                }
++            }
++
++            u32 offset = cmd.getSpritePatternRomAddressOffset();
++            if(const u32 Y = cmd.getDrawLine(), spriteY = cmd.getSpriteY(); spriteY < Y) { offset += Y - spriteY; }
++            const u32 base    = (repeat ? no - 0x70 - (no - 0x70) / 8 : no - no / 8) * 7;
++            const u8* rom     = repeat ? patternRom8 : patternRom;
++            const u32 pattern = rom[base + offset % 7];
++            const u32 width   = repeat ? 8 : 7;
++            const u8  color   = cmd.getSpriteColor();
++            const u8  type    = (cmd.getSpriteBentType() == 0) ? 1 : 2;
++            const bool isBentPattern = bent[no];
++
++            u32  bit  = width - 1 - (x0 - startX) % width; // bit of the pattern for this dot
++            bool prev = false;
++            for(s32 x = x0; x < x1; ++x) {
++                const bool hit = (pattern >> bit) & 1;
++                bit = (bit == 0) ? width - 1 : bit - 1;
++                if(cover[x]++ < 5 && hit) {
++                    auto& dot = dotInfos[x];
++                    if(!dot.colorEnable) {
++                        dot.colorEnable = true;
++                        dot.rgb = color;
++                    }
++                    if(isBentPattern) {
++                        dot.bentEnable = true;
++                        if(!prev) { dot.bentRisingEdge |= type; }
++                        if(x + 1 >= x1 || !((pattern >> bit) & 1)) { dot.bentFallingEdge |= type; }
++                    }
++                }
++                prev = hit;
++            }
++        }
++        return filled;
++    }
++
++    /**
++     * @brief   isBent() for all patterns
++     */
++    void getBentTable(const u8* characterAttribute, bool* bent) const {
++        for(u32 no = 0; no < 0x80; ++no) { bent[no] = isBent(characterAttribute, (u8)no); }
++    }
++
+ #if false // for DEBUG
+     void
+     dump(const u8* patternRom, const u8* patternRom8, const u8* characterAttribute)
+diff --git a/source/core/PD777.cpp b/source/core/PD777.cpp
+index 439e597..978694e 100644
+--- a/source/core/PD777.cpp
++++ b/source/core/PD777.cpp
+@@ -2068,7 +2068,12 @@ PD777::term()
+ {
+ }
+ 
+-void PD777::execute()
++void PD777::executePicture()
++{
++    while(!execute()) {}
++}
++
++bool PD777::execute()
+ {
+     // CPU処理
+     if(!regs.isSkip()) [[likely]] {
+@@ -2134,6 +2139,7 @@ void PD777::execute()
+ 
+     // サウンド生成用のカウンタを加算
+     sound.updateCounter();
++    return vblk;
+ }
+ 
+ u8
+diff --git a/source/core/PD777.h b/source/core/PD777.h
+index 79eb718..96b37e3 100644
+--- a/source/core/PD777.h
++++ b/source/core/PD777.h
+@@ -83,6 +83,17 @@ protected:
+      * @brief presentで使うフレームバッファ
+      */
+     u32 frameBuffer[frameBufferHeight*frameBufferWidth];
++    /**
++     * @brief what frameBuffer holds: background color, lines with sprites
++     */
++    bool frameBufferFilled = false;
++    u32  frameBufferBgColor = 0;
++    bool frameBufferLineUsed[GraphCommandBuffer::LineSize] {};
++    /**
++     * @brief whether a pattern is bent, made from bentTableSource (a copy of characterBent)
++     */
++    bool bentTable[0x80] {};
++    u8   bentTableSource[0x80*2] {};
+     /**
+      * @brief 描画コマンドバッファ
+      */
+@@ -526,6 +537,11 @@ public:
+ 
+     /**
+      * @brief １命令実行する
++     * @return  true if a picture was finished and shown with present()
++     */
++    bool execute();
++    /**
++     * @brief   runs until the next picture is finished
+      */
+-    void execute();
++    void executePicture();
+ };
+diff --git a/source/core/PD777Graphics.cpp b/source/core/PD777Graphics.cpp
+index 5eadf9b..5dcdc15 100644
+--- a/source/core/PD777Graphics.cpp
++++ b/source/core/PD777Graphics.cpp
+@@ -1,5 +1,8 @@
+ ﻿#include "PD777.h"
+ 
++#include <algorithm>
++#include <cstring>
++
+ namespace {
+ 
+ #define MakeRGB(r,g,b) ((b) | ((g) << 8) | ((r) << 16))
+@@ -575,7 +578,20 @@ PD777::makePresentImage()
+     // 背景色
+     // -------------
+     const auto bgColor = tblBGtoRGB[bgRGB | bgBlackPrio | modeHUE | modeBrightness]; // @todo パラメータの反映、色の調整
+-    for(auto& m : frameBuffer) { m = bgColor; }
++    // Lines without a sprite in this and in the last picture stay as they are.
++    if(config.debugDrawHorizontalLines || config.debugDrawVerticalLines) { frameBufferFilled = false; }
++    if(!frameBufferFilled || frameBufferBgColor != bgColor) {
++        for(auto& m : frameBuffer) { m = bgColor; }
++        for(auto& used : frameBufferLineUsed) { used = false; }
++        frameBufferFilled  = true;
++        frameBufferBgColor = bgColor;
++    }
++
++    // characterBent only changes when a game is loaded
++    if(std::memcmp(bentTableSource, characterBent, sizeof(characterBent)) != 0) {
++        std::memcpy(bentTableSource, characterBent, sizeof(characterBent));
++        graphBuffer.lineBuffers[0].getBentTable(characterBent, bentTable);
++    }
+ 
+     // -------------
+     // スプライト描画
+@@ -588,13 +604,18 @@ PD777::makePresentImage()
+     DotInfo dotInfos[CRT::DOT_WIDTH]; // １ライン分のドット情報
+     for(s32 drawLine = 0; drawLine < GraphCommandBuffer::LineSize; ++drawLine) {
+         const auto& lineBuffer = graphBuffer.lineBuffers[drawLine];
++        if(frameBufferLineUsed[drawLine]) {
++            u32* line = &frameBuffer[drawLine * dotHeight * frameBufferWidth];
++            std::fill(line, line + dotHeight * frameBufferWidth, bgColor);
++            frameBufferLineUsed[drawLine] = false;
++        }
+         for(u8 prio = 0; prio < 2; ++prio) {
+             // ドットの情報を取得（色情報、ベント情報）
+-            for(s32 x = 0; x < CRT::DOT_WIDTH; ++x) {
+-                lineBuffer.getDotInfo(patternCGRom7x7, patternCGRom8x7, characterBent, prio, x, dotInfos[x]);
++            if(lineBuffer.getLineDotInfo(patternCGRom7x7, patternCGRom8x7, bentTable, prio, dotInfos)) {
++                // ドットの情報を元に描画
++                dotRender(dotInfos, drawLine, bgColor);
++                frameBufferLineUsed[drawLine] = true;
+             }
+-            // ドットの情報を元に描画
+-            dotRender(dotInfos, drawLine, bgColor);
+         }
+     }
+     graphBuffer.reset();
+diff --git a/source/libretro/LibretroPD777.cpp b/source/libretro/LibretroPD777.cpp
+index e6b3a58..ca125d8 100644
+--- a/source/libretro/LibretroPD777.cpp
++++ b/source/libretro/LibretroPD777.cpp
+@@ -123,15 +123,20 @@ void LibretroPD777::updateKey(void) {
+         // like aiming pitching in New Baseball.
+         // メモ）コーススイッチをデジタルパッドの上下で切り替える
+         {
++            // One step when it is pressed, then one in four pictures while it is held
++            const bool up   = input_state_cb((pad), RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP);
++            const bool down = input_state_cb((pad), RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN);
++            const bool step = (up || down) && (courseSwitchHeld[pad]++ % 4 == 0);
++            if(!up && !down) { courseSwitchHeld[pad] = 0; }
+             u8 courseSwitch = getCourseSwitch();
+-            if (input_state_cb((pad), RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP)) {
++            if (step && up) {
+                 if(courseSwitch < 5) {
+                     courseSwitch++;
+                     setCourseSwitch(courseSwitch);
+                     announceCourseSwitch(courseSwitch);
+                 }
+             }
+-            if (input_state_cb((pad), RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN)) {
++            if (step && down) {
+                 if(courseSwitch > 1) {
+                     courseSwitch--;
+                     setCourseSwitch(courseSwitch);
+diff --git a/source/libretro/LibretroPD777.h b/source/libretro/LibretroPD777.h
+index 6f6f981..972f511 100644
+--- a/source/libretro/LibretroPD777.h
++++ b/source/libretro/LibretroPD777.h
+@@ -116,6 +116,7 @@ class LibretroPD777 : public PD777 {
+          * @brief コーススイッチ（1～5）
+          */
+         u8 courseSwitch = 3;
++        u32 courseSwitchHeld[2] = {}; // pictures since up or down was pressed, for each pad
+         u8 getCourseSwitch() const { return courseSwitch; }
+         /**
+          * @brief コーススイッチを設定する
+diff --git a/source/libretro/cat/catAudio.cpp b/source/libretro/cat/catAudio.cpp
+index cff7811..e2ab1cc 100644
+--- a/source/libretro/cat/catAudio.cpp
++++ b/source/libretro/cat/catAudio.cpp
+@@ -3,7 +3,7 @@
+ #include "catAudio.h"
+ #include "../libretro.h"
+ 
+-extern retro_audio_sample_t audio_cb;
++extern retro_audio_sample_batch_t audio_batch_cb;
+ 
+ extern unsigned phase;
+ 
+@@ -42,7 +42,10 @@ void CatAudio::present() {
+     float masterVolume = 0.5; // 0.3;
+     float v = 0.0;
+     float value = 0.0;
+-    const u16 len = samplesPerSec / 60;
++    // samples of one picture (91 * 263 clocks), the remainder goes to the next one
++    sampleRest += samplesPerSec * (91 * 263 * 2.5) / 3579545.0;
++    const u16 len = (u16)sampleRest;
++    sampleRest -= len;
+ 
+     for(u16 index = 0; index < len; ++index) {
+         value = 0.0;
+@@ -70,8 +73,13 @@ void CatAudio::present() {
+         }
+         value *= masterVolume;
+         u16 sample = 0x800 * value;
+-        audio_cb(sample, sample);
+-
++        samples[index * 2 + 0] = sample;
++        samples[index * 2 + 1] = sample;
++    }
++    for(size_t sent = 0; sent < len; ) {
++        const size_t n = audio_batch_cb(samples + sent * 2, len - sent);
++        if(n == 0) { break; }
++        sent += n;
+     }
+ 
+ 
+diff --git a/source/libretro/cat/catAudio.h b/source/libretro/cat/catAudio.h
+index cf0783d..e34fdc3 100644
+--- a/source/libretro/cat/catAudio.h
++++ b/source/libretro/cat/catAudio.h
+@@ -21,6 +21,9 @@ class CatAudio {
+         void writeFLS(const u8 code, const bool reverberatedSoundEffect);
+         void writeFRS(const u8 code, const bool reverberatedSoundEffect);
+ 
++        double sampleRest = 0.0;
++        s16 samples[1024 * 2];
++
+         SourceInfo sourceInfo[2];  // TODO (mittonk): dynamic allocation?
+ 
+         const float samplesPerSec = 48000.0;
+diff --git a/source/libretro/libretro.cpp b/source/libretro/libretro.cpp
+index 2ff84fb..06c0096 100644
+--- a/source/libretro/libretro.cpp
++++ b/source/libretro/libretro.cpp
+@@ -27,7 +27,6 @@
+ static uint8_t *frame_buf;
+ static struct retro_log_callback logging;
+ static retro_log_printf_t log_cb;
+-static bool use_audio_cb;
+ static float last_aspect;
+ static float last_sample_rate;
+ char retro_base_directory[4096];
+@@ -185,15 +184,15 @@ void retro_get_system_info(struct retro_system_info *info)
+ }
+ 
+ retro_video_refresh_t video_cb;
+-retro_audio_sample_t audio_cb;
+-static retro_audio_sample_batch_t audio_batch_cb;
++static retro_audio_sample_t audio_cb;
++retro_audio_sample_batch_t audio_batch_cb;
+ static retro_input_poll_t input_poll_cb;
+ retro_input_state_t input_state_cb;
+ 
+ void retro_get_system_av_info(struct retro_system_av_info *info)
+ {
+     float aspect                = 0.0f;
+-    float sampling_rate         = 30000.0f;
++    float sampling_rate         = 48000.0f; // CatAudio::samplesPerSec
+ 
+ 
+     info->geometry.base_width   = VIDEO_WIDTH;
+@@ -202,6 +201,10 @@ void retro_get_system_av_info(struct retro_system_av_info *info)
+     info->geometry.max_height   = VIDEO_HEIGHT;
+     info->geometry.aspect_ratio = aspect;
+ 
++    // CPU clock / (91 clocks * 263 lines)
++    info->timing.fps            = 3579545.0 / 2.5 / (91 * 263);
++    info->timing.sample_rate    = sampling_rate;
++
+     last_aspect                 = aspect;
+     last_sample_rate            = sampling_rate;
+ }
+@@ -291,26 +294,15 @@ static void check_variables(void)
+    }
+ }
+ 
+-static void audio_callback(void)
+-{
+-    catAudio->present();
+-
+-}
+-
+-static void audio_set_state(bool enable)
+-{
+-    (void)enable;
+-}
+-
+ void retro_run(void)
+ {
++    input_poll_cb();
+     update_input();
+ 
+-    s32 clock = 100000;  // TODO (mittonk)
++    // One picture and its sound for every call
+     if(cpu) [[likely]] {
+-        for(s32 i = 0; i < clock; ++i) {
+-            cpu->execute();
+-        }
++        cpu->executePicture();
++        catAudio->present();
+     }
+ 
+     bool updated = false;
+@@ -463,10 +455,6 @@ bool retro_load_game(const struct retro_game_info *info)
+     }
+ 
+ 
+-    struct retro_audio_callback audio_cb = { audio_callback, audio_set_state };
+-    use_audio_cb = environ_cb(RETRO_ENVIRONMENT_SET_AUDIO_CALLBACK, &audio_cb);
+-
+-
+     check_variables();
+ 
+     (void)info;

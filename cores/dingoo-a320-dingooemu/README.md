@@ -1,0 +1,52 @@
+# Dingoo A320: DingooEmu for the H700
+
+[DingooEmu](https://github.com/AloysHF/DingooEmu) by Aloys (AloysHF), at commit
+`c0b994fa64c53bf66cc0beffe3dc1cbcbc25602f`, plus [h700.patch](h700.patch).
+
+**[Download](../../downloads/h700-dingoo-a320-dingooemu-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+
+**Tested on: PC**
+
+## Results
+
+**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [Dingoo A320 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dingoo-a320), as a share of one processor core at 1512 MHz, with 20 pictures of each scene:
+
+| Scene | Original, average | Original, slowest picture | This core, average | This core, slowest picture |
+|---|---|---|---|---|
+| FLIGHT | 88 % | 389 % | **11 %** | **28 %** |
+| RACE | 58 % | 219 % | **13 %** | **41 %** |
+| CROWD | not calculated | not calculated | **11 %** | **30 %** |
+| BATTLE | not calculated | not calculated | **15 %** | **40 %** |
+
+- Above 100 % the handheld can't keep up. The game shows a new picture only in every third 60th of a second, so the slowest pictures decide.
+- A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,000 pictures and the sound were exactly the same as from the original core, and the check number was right.
+- 1,800 random test programs ended exactly as in the emulator's own slow and exact mode. The test is part of the patch.
+- **No Dingoo game that was sold has been tried,** and no program for the Gemei X760+ or A330.
+
+## What was changed
+
+- **Emulated processor:** a new translator turns the Dingoo's program into ARM code. It writes the code itself, which takes much less time than the original way, keeps the most used values in the real processor's registers, and needs fewer steps to reach the memory.
+- It works only on 64-bit ARM with Linux. Everywhere else the core works as the original. The part for the Gemei A330, which has another processor, is unchanged.
+- **Known difference:** a faulty program that uses certain addresses that don't exist isn't stopped with an error, but reaches the normal memory.
+
+## Install in RetroArch
+
+1. Unpack the download.
+2. Copy `dingooemu_h700_libretro.so` to the folder of RetroArch's cores and `dingooemu_h700_libretro.info` to its core info folder. RetroArch
+   shows both under Settings > Directory. The core that is already there stays as it is.
+3. Choose Load Core, then "Dingoo A320 (DingooEmu for H700)", then your game.
+
+These steps are untested on a handheld. Make a backup of your saves first.
+
+It opens `.app` files, and `.cc`, `.c2m`, `.c2s` and `.c3s` files for the Gemei handhelds. No other files are needed.
+
+## Build
+
+`./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/dingooemu_libretro.so`.
+What it needs is on the [main page](../../README.md#build).
+
+## License
+
+The core and our changes to it: BSD 3-Clause ([text](LICENSE)). Parts by others: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+
+This isn't a release by the makers of DingooEmu. Please don't report problems with it to them.

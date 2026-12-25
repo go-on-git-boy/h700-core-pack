@@ -39,6 +39,8 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 | **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | By calculation 18 to 35 % of a processor core. The original needs 86 to 108 % in two of the scenes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
 | **P/ECE**<br>[piece-emu](cores/p-ece-piece-emu/README.md) | By calculation 21 to 32 % of a processor core instead of 118 %, which is too heavy for the handheld. Starts in NextUI's own player, where the original crashes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-p-ece-piece-emu-1.zip) |
 | **Philips CD-i**<br>[CDi 2015](cores/cdi-mame2015/README.md) | By calculation 52 to 54 % of a processor core instead of 149 to 152 %, which is too heavy for the handheld. Starts in NextUI's own player, where the original crashes. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cdi-mame2015-1.zip) |
+| **Dingoo A320**<br>[DingooEmu](cores/dingoo-a320-dingooemu/README.md) | By calculation the slowest pictures need 28 to 41 % of a processor core. The original needs 219 to 389 % for them, which is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dingoo-a320-dingooemu-1.zip) |
+| **Cassette Vision**<br>[PD777](cores/cassette-vision-pd777/README.md) | By calculation 15 to 16 % of a processor core instead of 71 to 78 %. Speed, sound and buttons repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cassette-vision-pd777-1.zip) |
 
 ## Untested
 
@@ -81,6 +83,8 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | MicroW8, uw8 | version 1 | 86 to 108 % (the original core, in two scenes) | 18 to 35 % |
 | P/ECE, piece-emu | version 2 | 118 % | 21 to 32 % |
 | Philips CD-i, CDi 2015 | version 1 | 149 to 152 % | 52 to 54 % |
+| Dingoo A320, DingooEmu | version 1 | 58 to 88 %, slowest pictures 219 to 389 % (the original core, FLIGHT and RACE) | 11 to 15 %, slowest pictures 28 to 41 % |
+| Cassette Vision, PD777 | version 1 | 71 to 78 % | 15 to 16 % |
 | Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not calculated | 57 to 91 % |
 | Nintendo 64, Mupen64Plus-Next, release 3 | version 3 | 57 to 97 % (release 2, in a newer calculation that gives higher loads) | 54 to 88 % |
 | PlayStation Portable, PPSSPP, release 2 | version 2 | not calculated | 66 to 93 % |
@@ -122,6 +126,8 @@ Dreamcast update 7 was measured in another way, see [its page](cores/dreamcast-f
 | MicroW8, uw8 | [1a64f4b](https://github.com/libretro/uw8-libretro) | Unlicense, parts MIT and Apache-2.0 | not needed | no | 0.2 MB |
 | P/ECE, piece-emu | [7396eaf](https://github.com/autch/piece-emu) | MIT | not needed | no | 0.2 MB |
 | Philips CD-i, CDi 2015 | [7adbf44](https://github.com/libretro/mame2015-libretro) | MAME license, no commercial use | `cdimono1.zip`, not needed for our benchmark | no | 1.5 MB |
+| Dingoo A320, DingooEmu | [c0b994f](https://github.com/AloysHF/DingooEmu) | BSD-3-Clause | not needed | no | 1.4 MB |
+| Cassette Vision, PD777 | [27a1daa](https://github.com/W88DodPECuThLOl/PD777) | MIT | not needed | no | 0.2 MB |
 | PlayStation Portable, PPSSPP | [facf1f4](https://github.com/hrydgard/ppsspp) | GPL-2.0-or-later, with a part under GPL-3.0-or-later (libkirk) | not needed, but PPSSPP's data files | 2 or 3 | 8.2 MB |
 
 ---
@@ -167,6 +173,8 @@ On Debian or Ubuntu:
 sudo apt install git make cmake ninja-build xxd python3-venv binutils-aarch64-linux-gnu libgles-dev libegl-dev
 ./cores/dreamcast-flycast/build.sh     # or another core's folder, result in out/
 ```
+
+The Dingoo A320 core also needs [rustup](https://rustup.rs).
 
 The scripts download the compiler and the exact version of the original source.
 
