@@ -9,6 +9,8 @@
 
 ## Results
 
+**There is a newer version, [release 3](release-3/README.md).** It should be much faster in scenes with many objects, but it has only been tested on a PC.
+
 This is release 2. On the handheld it ran the whole [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp), version 2, with a **score of 851 of 1000**. The check number was right.
 
 | Scene | Speed | Pictures a second (lowest) |
