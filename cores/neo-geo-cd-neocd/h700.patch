@@ -1,0 +1,456 @@
+diff --git a/src/hlebios.cpp b/src/hlebios.cpp
+index 15a7c25..1460248 100644
+--- a/src/hlebios.cpp
++++ b/src/hlebios.cpp
+@@ -1661,6 +1661,7 @@ int HleBios::trap(uint32_t pc)
+ 
+             // Left as the routine leaves them: the step it set, and the
+             // address just past the last block it wrote.
++            neocd->video.allSpritesChanged();
+             neocd->video.videoramModulo = 1;
+             neocd->video.videoramOffset = 0x8600;
+         }
+diff --git a/src/memory_video.cpp b/src/memory_video.cpp
+index 05772a5..f87d1ec 100644
+--- a/src/memory_video.cpp
++++ b/src/memory_video.cpp
+@@ -49,10 +49,15 @@ static void videoRamWriteWord(uint32_t address, uint32_t data)
+         */
+         if (neocd->video.videoramOffset < 0x8800)
+         {
++            const bool changed = neocd->memory.videoRam[neocd->video.videoramOffset] != (data & 0xFFFF);
+             neocd->memory.videoRam[neocd->video.videoramOffset] = data;
+             if ((neocd->video.videoramOffset & 0xFE00) >= 0x8000
+                 && (neocd->video.videoramOffset & 0xFE00) < 0x8600)
++            {
++                if (changed)
++                    neocd->video.spriteChanged(neocd->video.videoramOffset & 0x1FF);
+                 neocd->video.spriteIndexDirty = true;
++            }
+         }
+         neocd->video.videoramOffset = (neocd->video.videoramOffset & 0x8000) | ((neocd->video.videoramOffset + neocd->video.videoramModulo) & 0x7FFF);
+         neocd->video.videoramData = neocd->memory.videoRam[neocd->video.videoramOffset];
+diff --git a/src/video.cpp b/src/video.cpp
+index 2495814..c678c8f 100644
+--- a/src/video.cpp
++++ b/src/video.cpp
+@@ -13,6 +13,11 @@
+ #include "timer.h"
+ #include "video.h"
+ 
++#if defined(__aarch64__) && defined(__ARM_NEON) && !defined(MSB_FIRST)
++#define VIDEO_NEON
++#include <arm_neon.h>
++#endif
++
+ static const std::array<uint32_t, 256> SPR_DECODE_TABLE {
+     0x00000000, 0x00000001, 0x00000010, 0x00000011,
+     0x00000100, 0x00000101, 0x00000110, 0x00000111,
+@@ -128,6 +133,7 @@ Video::Video() :
+     paletteRamPc(nullptr),
+     fixUsageMap(nullptr),
+     frameBuffer(nullptr),
++    frameBufferMemory(nullptr),
+     activePaletteBank(0),
+     autoAnimationCounter(0),
+     autoAnimationSpeed(0),
+@@ -157,13 +163,14 @@ Video::Video() :
+     fixUsageMap = reinterpret_cast<uint8_t*>(std::malloc(Memory::FIXRAM_SIZE / 32));
+ 
+     // 304x224 RGB565 framebuffer
+-    frameBuffer = reinterpret_cast<uint16_t*>(std::malloc(FRAMEBUFFER_WIDTH * FRAMEBUFFER_HEIGHT * sizeof(uint16_t)));
++    frameBufferMemory = reinterpret_cast<uint16_t*>(std::calloc(FRAMEBUFFER_WIDTH * FRAMEBUFFER_HEIGHT + 32, sizeof(uint16_t)));
++    frameBuffer = frameBufferMemory + 16;
+ }
+ 
+ Video::~Video()
+ {
+-    if (frameBuffer)
+-        std::free(frameBuffer);
++    if (frameBufferMemory)
++        std::free(frameBufferMemory);
+ 
+     if (fixUsageMap)
+         std::free(fixUsageMap);
+@@ -175,6 +182,7 @@ Video::~Video()
+ void Video::reset()
+ {
+     spriteIndexDirty = true;
++    allSpritesChanged();
+ 
+     std::memset(paletteRamPc, 0, Memory::PALETTERAM_SIZE);
+     std::memset(fixUsageMap, 0, Memory::FIXRAM_SIZE / 32);
+@@ -327,10 +335,10 @@ void Video::rebuildSpriteIndex()
+     /* One walk over the sprite bank in hardware order resolves every
+        sprite's place: chain position accumulates for each in turn, a
+        chained sprite taking its x from the sum of everything before
+-       it. None of it depends on the line, so the walk happens once,
+-       and each visible line collects the sprites whose height covers
+-       it, in bank order, stopping at the chip's ninety six as the
+-       chip's own scan stops.
++       it. None of it depends on the line, so the walk happens once.
++       It starts at the first sprite that was written and goes on past
++       the last one for as long as sprites are chained to it; what lies
++       outside of that comes out the same as before.
+     */
+ #if VIDEO_STATS
+     ++stats.rebuilds;
+@@ -341,13 +349,24 @@ void Video::rebuildSpriteIndex()
+     const uint16_t* scb2 = &neocd->memory.videoRam[0x8200];
+     const uint16_t* scb4 = &neocd->memory.videoRam[0x8400];
+ 
++    uint32_t spriteNumber = std::max<uint32_t>(changedFirst, 1);
++
+     uint32_t x = 0;
+     uint32_t y = 0;
+     uint32_t zoomX = 0xF;
+     uint32_t zoomY = 0xFF;
+     uint32_t clipping = 0;
+ 
+-    for (uint16_t spriteNumber = 1; spriteNumber <= MAX_SPRITES_PER_SCREEN; ++spriteNumber)
++    if (spriteNumber > 1 && spriteNumber <= MAX_SPRITES_PER_SCREEN)
++    {
++        x = resolvedX[spriteNumber - 1];
++        y = resolvedY[spriteNumber - 1];
++        zoomX = resolvedZoomX[spriteNumber - 1];
++        zoomY = resolvedZoomY[spriteNumber - 1];
++        clipping = resolvedClipping[spriteNumber - 1];
++    }
++
++    for (; spriteNumber <= MAX_SPRITES_PER_SCREEN; ++spriteNumber)
+     {
+         uint32_t attributes1 = scb3[spriteNumber];
+         uint32_t attributes2 = scb2[spriteNumber];
+@@ -359,6 +378,9 @@ void Video::rebuildSpriteIndex()
+         }
+         else
+         {
++            if (spriteNumber > changedLast)
++                break;
++
+             zoomY = attributes1 & 0xFF;
+             zoomX = (attributes1 >> 8) & 0xF;
+             clipping = attributes2 & 0x3F;
+@@ -371,59 +393,12 @@ void Video::rebuildSpriteIndex()
+         resolvedZoomX[spriteNumber] = static_cast<uint8_t>(zoomX);
+         resolvedZoomY[spriteNumber] = static_cast<uint8_t>(zoomY);
+         resolvedClipping[spriteNumber] = static_cast<uint8_t>(clipping);
++        // The lines it covers: from y on in the chip's nine bit space.
++        resolvedHeight[spriteNumber] = static_cast<uint16_t>(clipping >= 0x20 ? 0x200 : clipping * 0x10);
+     }
+ 
+-    std::memset(lineSpriteCount, 0, sizeof(lineSpriteCount));
+-
+-    for (uint16_t spriteNumber = 1; spriteNumber <= MAX_SPRITES_PER_SCREEN; ++spriteNumber)
+-    {
+-        uint32_t c = resolvedClipping[spriteNumber];
+-
+-        if (!c)
+-            continue;
+-
+-        auto take = [&](uint32_t from, uint32_t to) {
+-            for (uint32_t line = from; line < to; ++line)
+-            {
+-                uint8_t& count = lineSpriteCount[line - Timer::ACTIVE_AREA_TOP];
+-                if (count < MAX_SPRITES_PER_LINE)
+-                    lineSprites[line - Timer::ACTIVE_AREA_TOP][count++] = spriteNumber;
+-            }
+-        };
+-
+-        if (c >= 0x20)
+-        {
+-            take(Timer::ACTIVE_AREA_TOP, Timer::ACTIVE_AREA_BOTTOM);
+-            continue;
+-        }
+-
+-        // The covered lines: y to y + height, wrapped in the chip's
+-        // nine bit space, clipped to the visible area.
+-        uint32_t sy = resolvedY[spriteNumber];
+-        uint32_t height = c * 0x10;
+-        uint32_t end = (sy + height) & 0x1FF;
+-
+-        auto clamp = [&](uint32_t from, uint32_t to) {
+-            from = std::max<uint32_t>(from, Timer::ACTIVE_AREA_TOP);
+-            to = std::min<uint32_t>(to, Timer::ACTIVE_AREA_BOTTOM);
+-            if (from < to)
+-                take(from, to);
+-        };
+-
+-        if (sy < end)
+-            clamp(sy, end);
+-        else
+-        {
+-            clamp(sy, 0x200);
+-            clamp(0, end);
+-        }
+-    }
+-
+-#if VIDEO_STATS
+-    for (uint32_t line = 0; line < FRAMEBUFFER_HEIGHT; ++line)
+-        stats.bucketEntries += lineSpriteCount[line];
+-#endif
+-
++    changedFirst = MAX_SPRITES_PER_SCREEN + 1;
++    changedLast = 0;
+     spriteIndexDirty = false;
+ }
+ 
+@@ -436,14 +411,11 @@ uint16_t Video::renderScanlineSprites(uint32_t scanline, uint16_t *spriteList)
+     ++stats.lines;
+ #endif
+ 
+-    const uint32_t row = scanline - Timer::ACTIVE_AREA_TOP;
+-    const uint16_t activeCount = lineSpriteCount[row];
++    uint16_t activeCount = 0;
+ 
+-    for (uint16_t at = 0; at < activeCount; ++at)
+-    {
+-        uint16_t spriteNumber = lineSprites[row][at];
+-
+-        *spriteList++ = spriteNumber;
++    auto draw = [&](uint32_t spriteNumber) {
++        *spriteList++ = static_cast<uint16_t>(spriteNumber);
++        ++activeCount;
+ 
+         drawSprite(spriteNumber,
+                    resolvedX[spriteNumber],
+@@ -452,14 +424,143 @@ uint16_t Video::renderScanlineSprites(uint32_t scanline, uint16_t *spriteList)
+                    resolvedZoomY[spriteNumber],
+                    scanline,
+                    resolvedClipping[spriteNumber]);
++    };
++
++    /* Every sprite whose height covers this line, in bank order, stopping
++       at the chip's ninety six as the chip's own scan stops.
++    */
++    uint32_t spriteNumber = 1;
++
++#ifdef VIDEO_NEON
++    const uint16x8_t line = vdupq_n_u16(scanline);
++    const uint16x8_t nineBits = vdupq_n_u16(0x1FF);
++
++    for (; spriteNumber + 7 <= MAX_SPRITES_PER_SCREEN; spriteNumber += 8)
++    {
++        const uint16x8_t from = vandq_u16(vsubq_u16(line, vld1q_u16(&resolvedY[spriteNumber])), nineBits);
++        const uint16x8_t covered = vcltq_u16(from, vld1q_u16(&resolvedHeight[spriteNumber]));
++        uint64_t left = vget_lane_u64(vreinterpret_u64_u8(vmovn_u16(covered)), 0);
++
++        while (left)
++        {
++            const uint32_t at = __builtin_ctzll(left) / 8;
++            left &= ~(UINT64_C(0xFF) << (at * 8));
++            draw(spriteNumber + at);
++
++            if (activeCount == MAX_SPRITES_PER_LINE)
++                goto full;
++        }
++    }
++#endif
++
++    for (; spriteNumber <= MAX_SPRITES_PER_SCREEN && activeCount < MAX_SPRITES_PER_LINE; ++spriteNumber)
++    {
++        if (((scanline - resolvedY[spriteNumber]) & 0x1FF) < resolvedHeight[spriteNumber])
++            draw(spriteNumber);
+     }
+ 
++#ifdef VIDEO_NEON
++full:
++#endif
++#if VIDEO_STATS
++    stats.bucketEntries += activeCount;
++#endif
++
+     // Fill the rest of the sprite list with 0, including one extra entry
+     std::memset(spriteList, 0, sizeof(uint16_t) * (MAX_SPRITES_PER_LINE - activeCount + 1));
+ 
+     return activeCount;
+ }
+ 
++#ifdef VIDEO_NEON
++/* Where each of the sixteen places on screen takes its pixel from, for every
++   width and for both directions, worked out from the table above. Places past
++   the width take none (0xFF looks up a zero, which is transparent).
++*/
++struct SpriteShuffles
++{
++    uint8_t from[2][16][16];
++
++    SpriteShuffles()
++    {
++        std::memset(from, 0xFF, sizeof(from));
++
++        for (int width = 0; width < 16; ++width)
++        {
++            int count = 0;
++
++            for (int i = 0; i < 16; ++i)
++                if (X_ZOOM_TABLE[width * 16 + i])
++                {
++                    from[0][width][count] = i;
++                    from[1][width][width - count] = i;
++                    ++count;
++                }
++        }
++    }
++};
++
++static const SpriteShuffles SPRITE_SHUFFLES;
++
++alignas(16) static const uint8_t SPRITE_CLIP[48] = {
++    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
++    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
++    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
++};
++
++static ALWAYS_INLINE void drawSpriteLineNeon(
++    uint32_t zoomX,
++    bool flip,
++    const uint8_t* spriteBase,
++    const uint16_t* paletteBase,
++    uint16_t* line,
++    int32_t column)
++{
++    if (column >= int32_t(Video::FRAMEBUFFER_WIDTH))
++        return;
++
++    static const uint8_t BIT[16] = { 1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128 };
++    static const uint8_t PLANE[4][16] = {
++        { 1, 1, 1, 1, 1, 1, 1, 1, 5, 5, 5, 5, 5, 5, 5, 5 },
++        { 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 4, 4, 4, 4, 4, 4 },
++        { 3, 3, 3, 3, 3, 3, 3, 3, 7, 7, 7, 7, 7, 7, 7, 7 },
++        { 2, 2, 2, 2, 2, 2, 2, 2, 6, 6, 6, 6, 6, 6, 6, 6 }
++    };
++
++    uint32_t left, right;
++    std::memcpy(&left, spriteBase + 64, sizeof(left));
++    std::memcpy(&right, spriteBase, sizeof(right));
++
++    if (!(left | right))
++        return;
++
++    const uint8x16_t planes = vreinterpretq_u8_u64(vdupq_n_u64(left | (uint64_t(right) << 32)));
++    const uint8x16_t bit = vld1q_u8(BIT);
++
++    uint8x16_t index = vandq_u8(vtstq_u8(vqtbl1q_u8(planes, vld1q_u8(PLANE[0])), bit), vdupq_n_u8(1));
++    index = vorrq_u8(index, vandq_u8(vtstq_u8(vqtbl1q_u8(planes, vld1q_u8(PLANE[1])), bit), vdupq_n_u8(2)));
++    index = vorrq_u8(index, vandq_u8(vtstq_u8(vqtbl1q_u8(planes, vld1q_u8(PLANE[2])), bit), vdupq_n_u8(4)));
++    index = vorrq_u8(index, vandq_u8(vtstq_u8(vqtbl1q_u8(planes, vld1q_u8(PLANE[3])), bit), vdupq_n_u8(8)));
++    index = vqtbl1q_u8(index, vld1q_u8(SPRITE_SHUFFLES.from[flip][zoomX]));
++
++    // Hold it inside the line
++    if (column < 0)
++        index = vandq_u8(index, vld1q_u8(&SPRITE_CLIP[16 + column]));
++    else if (column > int32_t(Video::FRAMEBUFFER_WIDTH) - 16)
++        index = vandq_u8(index, vld1q_u8(&SPRITE_CLIP[16 + column - (Video::FRAMEBUFFER_WIDTH - 16)]));
++
++    const uint8x16x2_t palette = vld2q_u8(reinterpret_cast<const uint8_t*>(paletteBase));
++    const uint8x16_t low = vqtbl1q_u8(palette.val[0], index);
++    const uint8x16_t high = vqtbl1q_u8(palette.val[1], index);
++    const uint8x16_t opaque = vtstq_u8(index, index);
++
++    uint16_t* out = line + column;
++    const uint16x8_t mask0 = vreinterpretq_u16_u8(vzip1q_u8(opaque, opaque));
++    const uint16x8_t mask1 = vreinterpretq_u16_u8(vzip2q_u8(opaque, opaque));
++    vst1q_u16(out, vbslq_u16(mask0, vreinterpretq_u16_u8(vzip1q_u8(low, high)), vld1q_u16(out)));
++    vst1q_u16(out + 8, vbslq_u16(mask1, vreinterpretq_u16_u8(vzip2q_u8(low, high)), vld1q_u16(out + 8)));
++}
++#else
+ inline void drawSpriteLine(
+     uint32_t zoomX,
+     int increment,
+@@ -680,6 +781,8 @@ inline void drawSpriteLineClipped(
+     frameBufferPtr = out;
+ }
+ 
++#endif // VIDEO_NEON
++
+ void Video::drawSprite(uint32_t spriteNumber, uint32_t x, uint32_t y, uint32_t zoomX, uint32_t zoomY, uint32_t scanline, uint32_t clipping)
+ {
+     uint32_t spriteLine = (scanline - y) & 0x1FF;
+@@ -762,6 +865,15 @@ void Video::drawSprite(uint32_t spriteNumber, uint32_t x, uint32_t y, uint32_t z
+     const uint16_t* paletteBase = &paletteRamPc[(activePaletteBank * 0x1000) + ((tileControl >> 8) * 16)];
+     const uint8_t* spriteBase = &neocd->memory.sprRam[(tileIndex & 0x7FFF) * 128 + (tileLine * 4)];
+ 
++#ifdef VIDEO_NEON
++    drawSpriteLineNeon(
++        zoomX,
++        tileControl & 1,
++        spriteBase,
++        paletteBase,
++        frameBuffer + (scanline - 16) * FRAMEBUFFER_WIDTH,
++        int32_t(x) - (x > 0x1F0 ? 0x200 : 0) - int32_t(Video::LEFT_BORDER));
++#else
+     uint16_t* frameBufferPtr = frameBuffer;
+ 
+     frameBufferPtr += x;
+@@ -807,6 +919,7 @@ void Video::drawSprite(uint32_t spriteNumber, uint32_t x, uint32_t y, uint32_t z
+     }
+     else
+         drawSpriteLine(zoomX, increment, pixelData, pixelDataB, paletteBase, frameBufferPtr);
++#endif // VIDEO_NEON
+ 
+ #if VIDEO_STATS
+     /* Slots put on screen, transparent ones included: the zoom decides how
+@@ -941,6 +1054,7 @@ DataPacker& operator>>(DataPacker& in, Video& video)
+     video.sprite_zoomY      &= 0xFF;
+ 
+     video.spriteIndexDirty = true;
++    video.allSpritesChanged();
+ 
+     return in;
+ }
+diff --git a/src/video.h b/src/video.h
+index c3bc8ee..d74405a 100644
+--- a/src/video.h
++++ b/src/video.h
+@@ -68,8 +68,8 @@ public:
+        until the sprite attributes change. Everything in the resolved
+        arrays is line-invariant - the walk over the bank computes the
+        same positions and sizes for every line - so it is done once and
+-       each line takes its own list, in bank order, capped at the
+-       chip's per line limit. Derived from video RAM, rebuilt on load,
++       each line looks for its own sprites in them, in bank order, up to
++       the chip's per line limit. Derived from video RAM, rebuilt on load,
+        never saved.
+     */
+     bool     spriteIndexDirty = true;
+@@ -78,8 +78,29 @@ public:
+     uint8_t  resolvedZoomX[MAX_SPRITES_PER_SCREEN + 1];
+     uint8_t  resolvedZoomY[MAX_SPRITES_PER_SCREEN + 1];
+     uint8_t  resolvedClipping[MAX_SPRITES_PER_SCREEN + 1];
+-    uint16_t lineSprites[224][MAX_SPRITES_PER_LINE];
+-    uint8_t  lineSpriteCount[224];
++    uint16_t resolvedHeight[MAX_SPRITES_PER_SCREEN + 1];
++
++    /* The sprites whose attributes were written since the last walk. A game
++       that moves a few sprites from a raster interrupt has only those, and
++       what is chained to them, worked out again, not the whole bank.
++    */
++    uint32_t changedFirst = 1;
++    uint32_t changedLast = MAX_SPRITES_PER_SCREEN;
++
++    void spriteChanged(uint32_t spriteNumber)
++    {
++        if (spriteNumber < changedFirst)
++            changedFirst = spriteNumber;
++        if (spriteNumber > changedLast)
++            changedLast = spriteNumber;
++    }
++
++    void allSpritesChanged()
++    {
++        changedFirst = 1;
++        changedLast = MAX_SPRITES_PER_SCREEN;
++    }
++
+     void drawSprite(uint32_t spriteNumber,
+                     uint32_t x,
+                     uint32_t y,
+@@ -102,6 +123,7 @@ public:
+     uint16_t* paletteRamPc;
+     uint8_t* fixUsageMap;
+     uint16_t* frameBuffer;
++    uint16_t* frameBufferMemory; // frameBuffer with room for one sprite's width on both sides
+ 
+     // Variables to save in savestate
+     uint32_t activePaletteBank;

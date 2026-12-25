@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 24 cores** (16 tested on an RG35XX SP, 8 on a PC only)
+**Total: 25 cores** (16 tested on an RG35XX SP, 9 on a PC only)
 
 Emulator cores made faster for handhelds with the **Allwinner H700** chip, such as the Anbernic RG35XX SP.
 Each core is the original emulator plus one patch, with a script that builds it. Only gpSP needs no patch.
@@ -34,7 +34,7 @@ Each core is here once, in its newest version. The Game Boy Advance has two diff
 
 ### Tested on a PC only
 
-The versions before of these cores ran on the RG35XX SP, except for the Super Nintendo and the Game Boy Advance, which are new here. The newest ones haven't yet.
+The versions before of these cores ran on the RG35XX SP, except for the Super Nintendo, the Game Boy Advance and the Neo Geo CD, which are new here. The newest ones haven't yet.
 
 | System and core | Result | Get it |
 |---|---|---|
@@ -46,6 +46,7 @@ The versions before of these cores ran on the RG35XX SP, except for the Super Ni
 | **Super Nintendo**<br>[Snes9x](cores/snes-snes9x/README.md) | For games with the Super FX chip: needs 26 to 58 % of a processor core in our benchmark instead of 26 to 74 %, by calculation. The usual core already runs it at about full speed on the RG35XX SP, so this one only leaves more room. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-snes-snes9x-1.zip) |
 | **Game Boy Advance**<br>[gpSP](cores/gba-gpsp/README.md) | gpSP's own translator to ARM code switched on, the source is unchanged. Needs 5 to 12 % of a processor core in our benchmark instead of 29 to 35 %, by calculation. The usual core already runs it at full speed on the RG35XX SP, so this one only leaves more room | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-gpsp-1.zip) |
 | **Game Boy Advance**, also Game Boy and Game Boy Color<br>[mGBA](cores/gba-mgba/README.md) | The more exact of the two emulators, gpSP is the lighter one. Needs 24 to 40 % of a processor core in our benchmark instead of 30 to 54 %, by calculation. The usual core is fast enough too, so this one only leaves more room | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-mgba-1.zip) |
+| **Neo Geo CD**<br>[NeoCD](cores/neo-geo-cd-neocd/README.md) | Needs 20 to 23 % of a processor core in our benchmark instead of 27 to 84 %, by calculation. The usual core should be fast enough there too, so this one leaves more room, most of all for games that change sprites on every line. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-neo-geo-cd-neocd-1.zip) |
 
 ## Untested
 
@@ -116,6 +117,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Super Nintendo, Snes9x | version 2 | 26 to 74 % (the original core) | 26 to 58 % |
 | Game Boy Advance, gpSP | version 2 | 29 to 35 %, slowest pictures 30 to 85 % (the usual core) | 5 to 12 %, slowest pictures 6 to 12 % |
 | Game Boy Advance, mGBA | version 2 | 30 to 54 % (the original core) | 24 to 40 % |
+| Neo Geo CD, NeoCD | version 2 | 27 to 84 % (the usual core, at four places) | 20 to 23 % |
 | 3DO, Opera | version 1 | 32 to 74 %, slowest pictures 32 to 170 % | 29 to 52 %, slowest pictures 30 to 102 % |
 | Atari Jaguar, Virtual Jaguar | version 2 | 68 to 107 % (version before) | 61 to 80 % |
 
@@ -149,6 +151,7 @@ The Dreamcast core was measured in another way, see [its page](cores/dreamcast-f
 | Game Boy Advance, gpSP | [b14830e](https://github.com/libretro/gpsp) | GPL-2.0 | not needed | no | 0.3 MB |
 | Game Boy Advance, mGBA | [0756cfb](https://github.com/libretro/mgba) | MPL-2.0 | not needed | no | 0.5 MB |
 | Super Nintendo, Snes9x | [af870e0](https://github.com/libretro/snes9x) | Snes9x license, no commercial use | not needed | no | 1.2 MB |
+| Neo Geo CD, NeoCD | [b1e04c7](https://github.com/libretro/neocd_libretro) | LGPL-3.0, one part for noncommercial use only | not needed | no | 0.7 MB |
 | 3DO, Opera | [ad9d717](https://github.com/libretro/opera-libretro) | FreeDO license, no commercial use | not needed for our benchmark | no | 0.4 MB |
 | Doom, PrBoom | [c444e6e](https://github.com/libretro/libretro-prboom) | GPL-2.0-or-later | not needed, but the free file `prboom.wad` | no | 1.6 MB |
 | PICO-8, FAKE-08 | [814991a](https://github.com/jtothebell/fake-08) | MIT, a small part CC BY-SA 3.0 | not needed | no | 0.6 MB |
@@ -217,7 +220,7 @@ This pack is free. We make no money with it, and nobody should.
 
 Every core keeps the license of the original emulator, and our changes to it are under the same license. The text is in
 each core's folder. Most of them (GPL and BSD) let anyone pass copies on, even for money, and don't allow us to forbid that. **The
-3DO core, the CD-i core and the Super Nintendo core are the exceptions: their licenses forbid every commercial use.**
+3DO core, the CD-i core, the Super Nintendo core and the Neo Geo CD core are the exceptions: their licenses, or the license of a part in them, forbid every commercial use.**
 The build scripts in `scripts/` belong to the source of the cores, so they stay under a license that fits all of them, the
 [MIT license](scripts/LICENSE). Our own test programs, such as the Fight Test, are free for any noncommercial use and not for
 sale: [PolyForm Noncommercial 1.0.0](cores/dreamcast-flycast/benchmark/LICENSE).
@@ -229,8 +232,8 @@ for our work. What that means for each part:
 
 - **Cores:** each core's own license decides, and we can't change it. The cores under the GPL may be bundled, if the
   license text and the source, with our changes, come along or are offered as the GPL asks. mGBA (MPL) asks for the same. The X16 core (BSD) needs only its
-  license text. **The 3DO core, the CD-i core and the Super Nintendo core may not be bundled with anything that is sold.** For Apple II, BBC Micro and Jaguar, a core that
+  license text. **The 3DO core, the CD-i core, the Super Nintendo core and the Neo Geo CD core may not be bundled with anything that is sold.** For Apple II, BBC Micro and Jaguar, a core that
   you build contains system programs of others, and we can't allow you to pass those on.
 - **Our test programs:** allowed by an [extra permission](cores/dreamcast-flycast/benchmark/BUNDLING.md).
 
-This project isn't connected to Anbernic, Allwinner, Sega, Nintendo, Sony, NEC, Apple, Acorn, Atari, Philips, Lexaloffle, or the makers of the firmwares and emulators named here.
+This project isn't connected to Anbernic, Allwinner, Sega, Nintendo, Sony, NEC, Apple, Acorn, Atari, Philips, SNK, Lexaloffle, or the makers of the firmwares and emulators named here.
