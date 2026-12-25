@@ -9,7 +9,7 @@
 
 ## Results
 
-**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [Dingoo A320 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dingoo-a320), as a share of one processor core at 1512 MHz, with 20 pictures of each scene:
+**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the [Dingoo A320 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dingoo-a320), version 1, as a share of one processor core at 1512 MHz, with 20 pictures of each scene:
 
 | Scene | Original, average | Original, slowest picture | This core, average | This core, slowest picture |
 |---|---|---|---|---|
@@ -18,8 +18,10 @@
 | CROWD | not calculated | not calculated | **11 %** | **30 %** |
 | BATTLE | not calculated | not calculated | **15 %** | **40 %** |
 
-- Above 100 % the handheld can't keep up. The game shows a new picture only in every third 60th of a second, so the slowest pictures decide.
-- A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,000 pictures and the sound were exactly the same as from the original core, and the check number was right.
+With version 2 of the benchmark, which is about twice as hard, this core needs 21, 22, 19 and 26 % on average (FLIGHT, RACE, CROWD, BATTLE), and 38 % for the slowest picture. That is calculated too. Version 2 also ran whole in it on a computer, with the right check number `13BCAE70`.
+
+- Above 100 % the handheld can't keep up. Version 1 shows a new picture only in every third 60th of a second, so the slowest pictures decide.
+- A clean build of what is here (the same file as in the download) ran version 1 of the benchmark whole on a computer, as ARM code in a simulated processor (qemu). All 3,000 pictures and the sound were exactly the same as from the original core, and the check number was right.
 - 1,800 random test programs ended exactly as in the emulator's own slow and exact mode. The test is part of the patch.
 - **No Dingoo game that was sold has been tried,** and no program for the Gemei X760+ or A330.
 
