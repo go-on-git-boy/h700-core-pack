@@ -5,13 +5,24 @@
 
 **[Download](../../downloads/h700-doom-prboom-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC only. An earlier test build ran on an RG35XX SP**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [Doom Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/doom), version 2, at 320 x 200.
 
-### This version, on a computer
+### On an RG35XX SP
+
+| | Usual PrBoom core | This core |
+|---|---|---|
+| Time for the four scenes (45.3 seconds is full speed) | 70.2 seconds | **48.1 seconds** |
+| Speed | 65 % | **94 %** |
+
+- **So it isn't full speed yet.** The core took up to 99 % of one processor core.
+- The numbers on the result page were right.
+- Saving and loading a state worked, also after the game had been closed completely.
+
+### On a computer
 
 By calculation, load of one processor core at 1512 MHz. **These numbers are calculated, not measured.** They come from short parts of each scene, so they can be off by a few per cent.
 
@@ -28,11 +39,9 @@ By calculation, load of one processor core at 1512 MHz. **These numbers are calc
 - A state saved in the middle of the run or on the result page could be loaded in a fresh start. In the middle of the run, a wall far away was black for a moment, and later the pictures were the same again.
 - **Not tried:** the games Doom, Heretic and Hexen themselves, maps with floors above each other or portals, true colour, larger pictures and the option for several threads.
 
-### Earlier test build, on an RG35XX SP
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
 
-It took 48.5 seconds for the four scenes, which is **93 % speed.** The usual PrBoom core took 70.2 seconds, or 65 % speed. At full speed it is 45.3 seconds. The numbers on the result page were right. That build wasn't released: it could crash, and its saved states didn't work after a fresh start. Both are repaired in this version.
-
-This run was made with our own system. Other firmwares are untested, see the [main page](../../README.md).
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

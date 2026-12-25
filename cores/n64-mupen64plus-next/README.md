@@ -5,13 +5,26 @@
 
 **[Download](../../downloads/h700-n64-mupen64plus-next-4.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC only. The version before ran on an RG35XX SP**
+**Tested on: RG35XX SP**
 
 ## Results
 
 Everything here is for the [N64 Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64). Its version 3 is much harder than versions 1 and 2, so compare only numbers of the same version.
 
-### This version, on a computer
+### On an RG35XX SP
+
+This version scores **977 of 1000** in version 3 of the benchmark, and 976 in a second run. The version before had 929, the one before that 830. The check number was right each time (`EA819064`).
+
+| Scene | This version | Version before | The one before that |
+|---|---|---|---|
+| WORLD | **99 % speed** | 97 % | 88 % |
+| CROWD | **99 %** | 99 % | 95 % |
+| EFFECTS | **94 %** | 94 % | 84 % |
+| SPLIT | **98 %** | 82 % | 68 % |
+
+EFFECTS is the slowest scene now. The busiest part took up to 82 % of one processor core, in the version before up to 99 %. The sound output was running, but nobody has listened to it yet.
+
+### On a computer
 
 The console and the graphics driver now work at the same time, on two processor cores. By calculation, load of the busiest part in version 3 of the benchmark, as a share of one processor core at 1512 MHz.
 **These numbers are calculated, not measured,** and the graphics chip isn't counted.
@@ -27,18 +40,7 @@ The console and the graphics driver now work at the same time, on two processor 
 - A saved state of the version before can be loaded, and goes on with the same pictures.
 - No real games were tried.
 
-### Versions before, on an RG35XX SP
-
-The version before scored **929 of 1000** in version 3 of the benchmark, and 918 in a second run. The one before that scored 830. The check number was right each time (`EA819064`).
-
-| Scene | Version before | The one before that |
-|---|---|---|
-| WORLD | 97 % speed | 88 % |
-| CROWD | 99 % | 95 % |
-| EFFECTS | 94 % | 84 % |
-| SPLIT | **82 %** | 68 % |
-
-In the version before, the busiest part took up to 99 % of one processor core. The sound output was running, but nobody has listened to it yet.
+### First version and original core, on an RG35XX SP
 
 The first version was compared with the original core. Versions 1 and 2 of the benchmark have the same scenes:
 
@@ -52,11 +54,14 @@ The first version was compared with the original core. Versions 1 and 2 of the b
 
 - The console itself makes 30 pictures a second in these scenes.
 - **Part of the speed comes from our own changed player,** which leaves a picture out when the graphics chip is late. The player isn't in this pack. How fast the core is in RetroArch wasn't measured.
-- Saving and loading a state worked.
+- Saving and loading a state and "Restart" worked, also in this version.
 - The original core wasn't measured with version 3.
-- These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 The file in the download ran the whole benchmark (version 3) on a computer, as ARM code in a simulated processor (qemu), and had the right check number `EA819064` in its memory. The drawing was left out in that run.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
