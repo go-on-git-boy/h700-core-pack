@@ -35,7 +35,7 @@ Everything here is for the [PSP Benchmark](https://github.com/go-on-git-boy/PurM
 
 ### This version, on an RG35XX SP
 
-**Score 983 of 1000** in version 2 of the benchmark, and 979 in a second run, in which the load was measured too. The check number was right (`CDA7AD13`).
+**Score 983 of 1000** in version 2 of the benchmark, and 979 in a second run, in which the load was measured too. The check number was right (`CDA7AD13`). Version 4 of the benchmark is online now. It hasn't run on the handheld yet, and its numbers can't be compared with these.
 
 | Scene | Speed | Version before |
 |---|---|---|
