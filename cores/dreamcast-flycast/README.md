@@ -41,6 +41,7 @@ run. The check number was right (`AD7C3860`).
 | TEAM | 99 % | 29.7 (28) |
 | SUPER | 99 % | 29.5 (28) |
 
+- Version 3 of the benchmark is out. It is heavier and wants 60 pictures a second, and it hasn't run on the handheld yet.
 - In a later run on battery it scored 982, and took up to 88 % of one processor core.
 - **The original Flycast scored 738 there,** in our own player and with our settings: 66, 68, 84 and 78 % speed, with 19.8 to 25.2 pictures a second.
 - The sound output was running, but nobody has listened to it yet.

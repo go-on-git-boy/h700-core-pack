@@ -95,8 +95,8 @@ Measured from start to end on the handheld.
 | **CreatiVision and My Vision**<br>[JollyCV](cores/creativision-jollycv/README.md) | **83** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-creativision-jollycv-1.zip) |
 <!-- /usual -->
 
-**Not in this pack, though they ran on the handheld:** MAME, which played Bally Astrocade, RCA Studio II, APF MP1000, Casio PV-1000, VideoBrain and TV Boy at full
-speed. Its file has 321 MB, too much for this place, so get it [from libretro](https://buildbot.libretro.com/nightly/linux/aarch64/latest/). And the Sega Saturn core YabaSanshiro, which
+**Not in this pack, though they ran on the handheld:** MAME, which played Bally Astrocade, RCA Studio II, APF MP1000, Casio PV-1000, VideoBrain, TV Boy, VC 4000,
+Adventure Vision and VideoArt at full speed (VideoArt starts only two times in three). Its file has 321 MB, too much for this place, so get it [from libretro](https://buildbot.libretro.com/nightly/linux/aarch64/latest/). And the Sega Saturn core YabaSanshiro, which
 is still too slow (57 % speed).
 
 ### Tested on a PC only
