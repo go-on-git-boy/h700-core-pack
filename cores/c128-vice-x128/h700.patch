@@ -1,0 +1,1153 @@
+diff --git a/libretro/libretro-core.c b/libretro/libretro-core.c
+index 48b5338064..06911d1ded 100644
+--- a/libretro/libretro-core.c
++++ b/libretro/libretro-core.c
+@@ -50,6 +50,7 @@
+ /* Main CPU loop */
+ long retro_now = 0;
+ unsigned retro_renderloop = 1;
++extern unsigned retro_maincpu_run; /* 1 = maincpu_mainloop() runs until the frame is finished */
+ bool retro_sound_keep_alive = false;
+ 
+ /* VKBD */
+@@ -8498,8 +8499,10 @@ void retro_run(void)
+    retro_poll_event();
+ 
+    /* Main loop */
++   retro_maincpu_run = 1;
+    while (retro_renderloop)
+       maincpu_mainloop();
++   retro_maincpu_run = 0;
+    retro_renderloop = 1;
+    retro_now += 1000000 / retro_refresh;
+ 
+diff --git a/vice/src/c128/c128mem.c b/vice/src/c128/c128mem.c
+index 3a32007ed4..6ee202786a 100644
+--- a/vice/src/c128/c128mem.c
++++ b/vice/src/c128/c128mem.c
+@@ -2010,12 +2010,15 @@ void mem_get_basic_text(uint16_t *start, uint16_t *end)
+ 
+ void mem_set_basic_text(uint16_t start, uint16_t end)
+ {
+-    mem_ram[0x2b] = mem_ram[0xac] = start & 0xff;
+-    mem_ram[0x2c] = mem_ram[0xad] = start >> 8;
+     if (mmu_is_c64config()) {
++        mem_ram[0x2b] = mem_ram[0xac] = start & 0xff;
++        mem_ram[0x2c] = mem_ram[0xad] = start >> 8;
+         mem_ram[0x2d] = mem_ram[0x2f] = mem_ram[0x31] = mem_ram[0xae] = end & 0xff;
+         mem_ram[0x2e] = mem_ram[0x30] = mem_ram[0x32] = mem_ram[0xaf] = end >> 8;
+     } else {
++        /* BASIC 7 has its start pointer at $2d.  $ac/$ad must not be changed:
++           an autostart may put the program into memory while the KERNAL still
++           looks for a boot disk, and it reads the boot sector through $ac.  */
+         mem_ram[0x1210] = end & 0xff;
+         mem_ram[0x1211] = end >> 8;
+     }
+diff --git a/vice/src/main65816cpu.c b/vice/src/main65816cpu.c
+index 7a3bacdc42..5c7fba4ca5 100644
+--- a/vice/src/main65816cpu.c
++++ b/vice/src/main65816cpu.c
+@@ -278,6 +278,9 @@ void maincpu_resync_limits(void)
+ }
+ 
+ #ifdef __LIBRETRO__
++extern unsigned retro_renderloop;   /* 0 = the frame is finished */
++unsigned retro_maincpu_run = 0;     /* 1 = run until the frame is finished, 0 = one instruction */
++
+ void maincpu_mainloop(void)
+ {
+     /* Notice that using a struct for these would make it a lot slower (at
+@@ -327,7 +330,7 @@ if (!retro_mainloop)
+ 
+     machine_trigger_reset(MACHINE_RESET_MODE_RESET_CPU);
+ }
+-    /*while (1)*/ {
++    do {
+ 
+ #define CLK maincpu_clk
+ #define LAST_OPCODE_INFO last_opcode_info
+@@ -397,7 +400,7 @@ if (!retro_mainloop)
+         if (CLK > 246171754)
+             debug.maincpu_traceflg = 1;
+ #endif
+-    }
++    } while (retro_maincpu_run && retro_renderloop);
+ }
+ 
+ #else /* __LIBRETRO__ */
+diff --git a/vice/src/mainc64cpu.c b/vice/src/mainc64cpu.c
+index 99360d7683..f89ab63fe9 100644
+--- a/vice/src/mainc64cpu.c
++++ b/vice/src/mainc64cpu.c
+@@ -729,18 +729,28 @@ void maincpu_resync_limits(void)
+ }
+ 
+ #ifdef __LIBRETRO__
++extern unsigned retro_renderloop;   /* 0 = the frame is finished */
++unsigned retro_maincpu_run = 0;     /* 1 = run until the frame is finished, 0 = one instruction */
++
+ void maincpu_mainloop(void)
+ {
+ #define ORIGIN_MEMSPACE (e_comp_space)
+     /* Notice that using a struct for these would make it a lot slower (at
+        least, on gcc 2.7.2.x).  */
+-    static uint8_t reg_a = 0;
+-    static uint8_t reg_x = 0;
+-    static uint8_t reg_y = 0;
+-    static uint8_t reg_p = 0;
+-    static uint8_t reg_sp = 0;
+-    static uint8_t flag_n = 0;
+-    static uint8_t flag_z = 0;
++    static uint8_t saved_a = 0;
++    uint8_t reg_a = saved_a;
++    static uint8_t saved_x = 0;
++    uint8_t reg_x = saved_x;
++    static uint8_t saved_y = 0;
++    uint8_t reg_y = saved_y;
++    static uint8_t saved_p = 0;
++    uint8_t reg_p = saved_p;
++    static uint8_t saved_sp = 0;
++    uint8_t reg_sp = saved_sp;
++    static uint8_t saved_n = 0;
++    uint8_t flag_n = saved_n;
++    static uint8_t saved_z = 0;
++    uint8_t flag_z = saved_z;
+ #ifndef NEED_REG_PC
+     /* FIXME: this should really be uint16_t, but it breaks things (eg trap17.prg) */
+     static unsigned int reg_pc;
+@@ -760,7 +770,7 @@ if (!retro_mainloop)
+ 
+     machine_trigger_reset(MACHINE_RESET_MODE_RESET_CPU);
+ }
+-    /*while (1)*/ {
++    do {
+ #define CPU_LOG_ID maincpu_log
+ #define ANE_LOG_LEVEL ane_log_level
+ #define LXA_LOG_LEVEL lxa_log_level
+@@ -827,7 +837,15 @@ if (!retro_mainloop)
+             debug.maincpu_traceflg = 1;
+         }
+ #endif
+-    }
++    } while (retro_maincpu_run && retro_renderloop);
++
++    saved_a = reg_a;
++    saved_x = reg_x;
++    saved_y = reg_y;
++    saved_p = reg_p;
++    saved_sp = reg_sp;
++    saved_n = flag_n;
++    saved_z = flag_z;
+ }
+ 
+ #else /* __LIBRETRO__ */
+diff --git a/vice/src/maincpu.c b/vice/src/maincpu.c
+index 14cf0b1320..72448380c3 100644
+--- a/vice/src/maincpu.c
++++ b/vice/src/maincpu.c
+@@ -524,15 +524,21 @@ void maincpu_resync_limits(void)
+ }
+ 
+ #ifdef __LIBRETRO__
++extern unsigned retro_renderloop;   /* 0 = the frame is finished */
++unsigned retro_maincpu_run = 0;     /* 1 = run until the frame is finished, 0 = one instruction */
++
+ void maincpu_mainloop(void)
+ {
+ #define ORIGIN_MEMSPACE (e_comp_space)
+ #ifndef C64DTV
+     /* Notice that using a struct for these would make it a lot slower (at
+        least, on gcc 2.7.2.x).  */
+-    static uint8_t reg_a = 0;
+-    static uint8_t reg_x = 0;
+-    static uint8_t reg_y = 0;
++    static uint8_t saved_a = 0;
++    static uint8_t saved_x = 0;
++    static uint8_t saved_y = 0;
++    uint8_t reg_a = saved_a;
++    uint8_t reg_x = saved_x;
++    uint8_t reg_y = saved_y;
+ #else
+     static int reg_a_read_idx = 0;
+     static int reg_a_write_idx = 0;
+@@ -565,10 +571,14 @@ void maincpu_mainloop(void)
+     } while (0);
+ #define reg_y_read dtv_registers[reg_y_idx]
+ #endif
+-    static uint8_t reg_p = 0;
+-    static uint8_t reg_sp = 0;
+-    static uint8_t flag_n = 0;
+-    static uint8_t flag_z = 0;
++    static uint8_t saved_p = 0;
++    static uint8_t saved_sp = 0;
++    static uint8_t saved_n = 0;
++    static uint8_t saved_z = 0;
++    uint8_t reg_p = saved_p;
++    uint8_t reg_sp = saved_sp;
++    uint8_t flag_n = saved_n;
++    uint8_t flag_z = saved_z;
+ #ifndef NEED_REG_PC
+     static unsigned int reg_pc;
+ #endif
+@@ -587,7 +597,7 @@ if (!retro_mainloop)
+ 
+     machine_trigger_reset(MACHINE_RESET_MODE_RESET_CPU);
+ }
+-    /*while (1)*/ {
++    do {
+ #define CPU_LOG_ID maincpu_log
+ #define ANE_LOG_LEVEL ane_log_level
+ #define LXA_LOG_LEVEL lxa_log_level
+@@ -654,7 +664,17 @@ if (!retro_mainloop)
+             debug.maincpu_traceflg = 1;
+         }
+ #endif
+-    }
++    } while (retro_maincpu_run && retro_renderloop);
++
++#ifndef C64DTV
++    saved_a = reg_a;
++    saved_x = reg_x;
++    saved_y = reg_y;
++#endif
++    saved_p = reg_p;
++    saved_sp = reg_sp;
++    saved_n = flag_n;
++    saved_z = flag_z;
+ }
+ 
+ #else /* __LIBRETRO__ */
+diff --git a/vice/src/mainviccpu.c b/vice/src/mainviccpu.c
+index b30e05748e..3ff953beee 100644
+--- a/vice/src/mainviccpu.c
++++ b/vice/src/mainviccpu.c
+@@ -556,18 +556,28 @@ void maincpu_resync_limits(void)
+ }
+ 
+ #ifdef __LIBRETRO__
++extern unsigned retro_renderloop;   /* 0 = the frame is finished */
++unsigned retro_maincpu_run = 0;     /* 1 = run until the frame is finished, 0 = one instruction */
++
+ void maincpu_mainloop(void)
+ {
+ #define ORIGIN_MEMSPACE (e_comp_space)
+     /* Notice that using a struct for these would make it a lot slower (at
+        least, on gcc 2.7.2.x).  */
+-    static uint8_t reg_a = 0;
+-    static uint8_t reg_x = 0;
+-    static uint8_t reg_y = 0;
+-    static uint8_t reg_p = 0;
+-    static uint8_t reg_sp = 0;
+-    static uint8_t flag_n = 0;
+-    static uint8_t flag_z = 0;
++    static uint8_t saved_a = 0;
++    uint8_t reg_a = saved_a;
++    static uint8_t saved_x = 0;
++    uint8_t reg_x = saved_x;
++    static uint8_t saved_y = 0;
++    uint8_t reg_y = saved_y;
++    static uint8_t saved_p = 0;
++    uint8_t reg_p = saved_p;
++    static uint8_t saved_sp = 0;
++    uint8_t reg_sp = saved_sp;
++    static uint8_t saved_n = 0;
++    uint8_t flag_n = saved_n;
++    static uint8_t saved_z = 0;
++    uint8_t flag_z = saved_z;
+ #ifndef NEED_REG_PC
+     /* FIXME: this should really be uint16_t, but it breaks things (eg trap17.prg) */
+     static unsigned int reg_pc;
+@@ -587,7 +597,7 @@ if (!retro_mainloop)
+ 
+     machine_trigger_reset(MACHINE_RESET_MODE_RESET_CPU);
+ }
+-    /*while (1)*/ {
++    do {
+ #define CPU_LOG_ID maincpu_log
+ #define ANE_LOG_LEVEL ane_log_level
+ #define LXA_LOG_LEVEL lxa_log_level
+@@ -654,7 +664,15 @@ if (!retro_mainloop)
+             debug.maincpu_traceflg = 1;
+         }
+ #endif
+-    }
++    } while (retro_maincpu_run && retro_renderloop);
++
++    saved_a = reg_a;
++    saved_x = reg_x;
++    saved_y = reg_y;
++    saved_p = reg_p;
++    saved_sp = reg_sp;
++    saved_n = flag_n;
++    saved_z = flag_z;
+ }
+ 
+ #else /* __LIBRETRO__ */
+diff --git a/vice/src/raster/raster-line.c b/vice/src/raster/raster-line.c
+index 6fe8cf4bbc..ab66bd3591 100644
+--- a/vice/src/raster/raster-line.c
++++ b/vice/src/raster/raster-line.c
+@@ -736,3 +736,36 @@ void raster_line_emulate(raster_t *raster)
+ 
+     raster->blank_this_line = 0;
+ }
++
++#ifdef __LIBRETRO__
++/* Count a line of a picture that isn't shown: raster_line_emulate() without
++   the drawing.  For a raster without sprites and without changes in the line
++   (the VDC).  */
++void raster_line_skip(raster_t *raster)
++{
++    if (raster->current_line == raster->display_ystart && (!raster->blank || raster->blank_off)) {
++        raster->blank_enabled = 0;
++    }
++    if (raster->current_line == raster->display_ystop) {
++        raster->blank_enabled = 1;
++    }
++
++    raster->current_line++;
++
++    if (raster->current_line == raster->geometry->screen_size.height) {
++        raster->current_line = 0;
++        if (raster->geometry->screen_size.height > raster->geometry->last_displayed_line) {
++            raster_canvas_handle_end_of_frame(raster);
++        }
++    }
++
++    if (raster->geometry->screen_size.height <= raster->geometry->last_displayed_line
++        && raster->current_line == raster->geometry->last_displayed_line - raster->geometry->screen_size.height + 1) {
++        raster_canvas_handle_end_of_frame(raster);
++    }
++
++    raster->open_left_border = raster->open_right_border;
++    raster->open_right_border = 0;
++    raster->blank_this_line = 0;
++}
++#endif
+diff --git a/vice/src/raster/raster-line.h b/vice/src/raster/raster-line.h
+index b03db9d9bb..aeafade069 100644
+--- a/vice/src/raster/raster-line.h
++++ b/vice/src/raster/raster-line.h
+@@ -34,5 +34,8 @@ void raster_line_draw_borders(struct raster_s *raster);
+ void raster_line_fill_xsmooth_region(struct raster_s *raster);
+ void raster_line_draw_blank(struct raster_s *raster, unsigned int start, unsigned int end);
+ void raster_line_emulate(struct raster_s *raster);
++#ifdef __LIBRETRO__
++void raster_line_skip(struct raster_s *raster);
++#endif
+ 
+ #endif
+diff --git a/vice/src/resid/filter8580new.h b/vice/src/resid/filter8580new.h
+index ea1b24c711..cd7fe52720 100644
+--- a/vice/src/resid/filter8580new.h
++++ b/vice/src/resid/filter8580new.h
+@@ -663,10 +663,36 @@ private:
+     public:
+         Randomnoise()
+         {
++            index = 0;
+             for (int i=0; i<1024; i++)
+                 buffer[i] = rand() % (1<<19);
+         }
+         int getNoise() const { index = (index + 1) & 0x3ff; return buffer[index]; }
++        // getNoise() for three voices and k cycles.
++        void getNoise(int k, int* n1, int* n2, int* n3) const
++        {
++            int t = 0;
++            while (t < k) {
++                const int* b = buffer + index + 1;
++                int n = (1023 - index)/3; // whole cycles before the end of the buffer
++                if (n > k - t) {
++                    n = k - t;
++                }
++                for (int i = 0; i < n; i++) {
++                    n1[t + i] = b[3*i];
++                    n2[t + i] = b[3*i + 1];
++                    n3[t + i] = b[3*i + 2];
++                }
++                index += 3*n;
++                t += n;
++                if (t < k) {
++                    n1[t] = getNoise();
++                    n2[t] = getNoise();
++                    n3[t] = getNoise();
++                    t++;
++                }
++            }
++        }
+     };
+ 
+     Randomnoise rnd;
+diff --git a/vice/src/resid/sid-block.h b/vice/src/resid/sid-block.h
+new file mode 100644
+index 0000000000..5b78950288
+--- /dev/null
++++ b/vice/src/resid/sid-block.h
+@@ -0,0 +1,427 @@
++//  ---------------------------------------------------------------------------
++//  This file is part of reSID, a MOS6581 SID emulator engine.
++//
++//  This program is free software; you can redistribute it and/or modify
++//  it under the terms of the GNU General Public License as published by
++//  the Free Software Foundation; either version 2 of the License, or
++//  (at your option) any later version.
++//
++//  This program is distributed in the hope that it will be useful,
++//  but WITHOUT ANY WARRANTY; without even the implied warranty of
++//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++//  GNU General Public License for more details.
++//  ---------------------------------------------------------------------------
++
++// SID::clock_block(): many single cycles at once.
++//
++// The result and the state afterwards are exactly those of calling
++//   clock(); *out++ = clip(output());
++// n times. Between two register writes the parts of the chip mostly don't
++// depend on each other, so each part is run for the whole block before the
++// next one, in loops a compiler can turn into vector code:
++//
++//   envelopes -> oscillators -> voices -> filter -> mixer -> external filter
++//
++// - An envelope only counts for most of the time; those cycles are skipped.
++// - Oscillators with hard sync, the test bit or combined waveforms that write
++//   back into the chip are run cycle by cycle with the original functions.
++// - A filter without a voice on its input soon stands still or repeats itself.
++//   This is detected, the rest of the block then needs no calculation.
++// - The last cycle of a block is a normal clock(). It leaves everything that
++//   is calculated anew in every cycle (OSC3, ENV3, ...) as it has to be.
++
++#ifndef RESID_SID_BLOCK_H
++#define RESID_SID_BLOCK_H
++
++namespace reSID
++{
++
++// ----------------------------------------------------------------------------
++// Envelope: k cycles, the DAC output for each of them.
++// ----------------------------------------------------------------------------
++static inline void block_fill(short* out, int k, short v)
++{
++  for (int t = 0; t < k; t++) {
++    out[t] = v;
++  }
++}
++
++void SID::block_envelope(EnvelopeGenerator& e, int k, short* out)
++{
++  int t = 0;
++  while (t < k) {
++    if (!(e.state_pipeline | e.envelope_pipeline | e.exponential_pipeline) && !e.reset_rate_counter) {
++      // Only the rate counter moves until it reaches the period, or 0x7fff if
++      // it is above the period already (ADSR delay bug).
++      int n = int(e.rate_counter <= e.rate_period ? e.rate_period : 0x7fff) - int(e.rate_counter);
++      if (n > k - t) {
++        n = k - t;
++      }
++      if (n > 0) {
++        block_fill(out + t, n, e.output());
++        e.env3 = e.envelope_counter;
++        e.rate_counter += n;
++        t += n;
++        continue;
++      }
++    }
++    e.clock();
++    out[t++] = e.output();
++  }
++}
++
++// ----------------------------------------------------------------------------
++// Oscillator without influence on others or on itself: k cycles.
++// acc and acc_source are the accumulators before the block.
++// ----------------------------------------------------------------------------
++bool SID::block_wave_simple(const WaveformGenerator& w, int k) const
++{
++  return
++    !w.test && !w.sync && w.waveform <= 8
++    // Combined waveforms with sawtooth change the accumulator of the 6581.
++    && !((w.waveform & 0x2) && (w.waveform & 0xd) && w.sid_model == MOS6581)
++    // No waveform: the output fades away one day.
++    && (w.waveform || !w.floating_output_ttl || w.floating_output_ttl > k);
++}
++
++void SID::block_wave(WaveformGenerator& w, reg24 acc, reg24 acc_source, reg24 freq_source, int k, short* out)
++{
++  const unsigned short* const dac = w.model_dac[w.sid_model];
++  const reg24 freq = w.freq;
++  const unsigned int pw = w.pw;
++
++  switch (w.waveform) {
++  case 0:
++    block_fill(out, k, dac[w.waveform_output]);
++    if (w.floating_output_ttl) {
++      w.floating_output_ttl -= k;
++    }
++    break;
++  case 1: case 2: case 3:
++    if (w.ring_msb_mask) {
++      reg24 a = acc, s = acc_source;
++      for (int t = 0; t < k; t++) {
++        a += freq;
++        s += freq_source;
++        out[t] = dac[w.wave[((a ^ (~s & w.ring_msb_mask)) & 0xffffff) >> 12]];
++      }
++    }
++    else {
++      const unsigned short* const wave = w.wave;
++      reg24 a = acc;
++      for (int t = 0; t < k; t++) {
++        a += freq;
++        out[t] = dac[wave[(a & 0xffffff) >> 12]];
++      }
++    }
++    break;
++  case 4: {
++    const short high = dac[0xfff], low = dac[0];
++    out[0] = w.pulse_output ? high : low;
++    for (int t = 1; t < k; t++) {
++      out[t] = (((acc + freq*(unsigned int)t) & 0xffffff) >> 12) >= pw ? high : low;
++    }
++    break;
++  }
++  case 5: case 6: case 7: {
++    reg24 a = acc, s = acc_source;
++    unsigned int pulse = w.pulse_output;
++    for (int t = 0; t < k; t++) {
++      a += freq;
++      s += freq_source;
++      out[t] = dac[w.wave[((a ^ (~s & w.ring_msb_mask)) & 0xffffff) >> 12] & pulse];
++      pulse = -(((a & 0xffffff) >> 12) >= pw) & 0xfff;
++    }
++    break;
++  }
++  }
++
++  // Noise shift register: shifted two cycles after bit 19 of the accumulator
++  // is set high. This happens whether the noise is heard or not.
++  int filled = 0;
++  int shift = w.shift_pipeline; // cycle of the next shift, 0 = none
++  int rise = 0;                 // cycle of the last rising bit
++  w.shift_pipeline = 0;
++  for (;;) {
++    if (shift) {
++      if (shift > k) {
++        w.shift_pipeline = shift - k;
++        break;
++      }
++      if (w.waveform == 8) {
++        block_fill(out + filled, shift - 1 - filled, dac[w.no_noise_or_noise_output]);
++        filled = shift - 1;
++      }
++      w.clock_shift_register();
++    }
++    if (!freq) {
++      break;
++    }
++    const reg24 a = acc + freq*(unsigned int)rise;
++    const reg24 distance = ((0x080000 - 1 - a) & 0x0fffff) + 1;
++    rise += (distance + freq - 1)/freq;
++    if (rise > k) {
++      break;
++    }
++    shift = rise + 2;
++  }
++  if (w.waveform == 8) {
++    block_fill(out + filled, k - filled, dac[w.no_noise_or_noise_output]);
++  }
++
++  // State after the block.
++  w.accumulator = (acc + freq*(unsigned int)k) & 0xffffff;
++  w.pulse_output = -((w.accumulator >> 12) >= pw) & 0xfff;
++  if ((w.waveform & 3) && w.sid_model == MOS8580) {
++    const reg24 s = acc_source + freq_source*(unsigned int)k;
++    w.tri_saw_pipeline = w.wave[((w.accumulator ^ (~s & w.ring_msb_mask)) & 0xffffff) >> 12];
++  }
++}
++
++// ----------------------------------------------------------------------------
++// Filter: k cycles. vi is the input including the offset of the summer table.
++// vo gets the sum of the filter outputs selected with the bits 4 to 6 of mix.
++// ----------------------------------------------------------------------------
++void SID::block_filter(const int* vi, int k, bool constant_input, int* vo)
++{
++  Filter::model_filter_t& f = filter.model_filter[filter.sid_model];
++  const unsigned short* const opamp_rev = f.opamp_rev;
++  const unsigned short* const resonance = f.resonance[filter.res];
++  const unsigned short* const summer = f.summer;
++  const int use_lp = (filter.mix & 0x10) ? -1 : 0;
++  const int use_bp = (filter.mix & 0x20) ? -1 : 0;
++  const int use_hp = (filter.mix & 0x40) ? -1 : 0;
++
++  int Vhp = filter.Vhp;
++  int Vbp = filter.Vbp, Vbp_x = filter.Vbp_x, Vbp_vc = filter.Vbp_vc;
++  int Vlp = filter.Vlp, Vlp_x = filter.Vlp_x, Vlp_vc = filter.Vlp_vc;
++
++  // For the detection of a repeated state (Brent's algorithm).
++  int m_hp = Vhp, m_bp = Vbp, m_bp_x = Vbp_x, m_bp_vc = Vbp_vc;
++  int m_lp = Vlp, m_lp_x = Vlp_x, m_lp_vc = Vlp_vc;
++  int m_t = 0, m_next = 1;
++
++  // Constants of the 6581.
++  const int kVddt = f.kVddt;
++  const int n_snake = filter.n_snake;
++  const unsigned int Vddt_Vw_2 = filter.Vddt_Vw_2;
++  const unsigned short* const kVg_table = filter.vcr_kVg;
++  const unsigned short* const Ids_term = filter.vcr_n_Ids_term;
++  // Constants of the 8580.
++  const int nVgt = filter.nVgt;
++  const int n_dac = filter.n_dac;
++
++// See Filter::solve_integrate_6581() and Filter::solve_integrate_8580().
++#define BLOCK_INTEGRATE_6581(vi, vx, vc, vo)                                 \
++  do {                                                                       \
++    const unsigned int Vgst = kVddt - vx;                                    \
++    const unsigned int Vgdt = kVddt - vi;                                    \
++    const unsigned int Vgdt_2 = Vgdt*Vgdt;                                   \
++    const int n_I_snake = n_snake*(int(Vgst*Vgst - Vgdt_2) >> 15);           \
++    const int kVg = int(kVg_table[(Vddt_Vw_2 + (Vgdt_2 >> 1)) >> 16]) + (1 << 15); \
++    const int n_I_vcr = int(unsigned(Ids_term[kVg - vx] - Ids_term[kVg - vi]) << 15); \
++    vc -= n_I_snake + n_I_vcr;                                               \
++    vx = opamp_rev[(vc >> 15) + (1 << 15)];                                  \
++    vo = vx + (vc >> 14);                                                    \
++  } while (0)
++
++#define BLOCK_INTEGRATE_8580(vi, vx, vc, vo)                                 \
++  do {                                                                       \
++    const unsigned int Vgst = nVgt - vx;                                     \
++    const unsigned int Vgdt = (vi < nVgt) ? nVgt - vi : 0;                   \
++    vc -= (n_dac*(int(Vgst*Vgst - Vgdt*Vgdt) >> 15)) >> 4;                   \
++    vx = opamp_rev[(vc >> 15) + (1 << 15)];                                  \
++    vo = vx + (vc >> 14);                                                    \
++  } while (0)
++
++#define BLOCK_FILTER_LOOP(INTEGRATE)                                         \
++  for (int t = 0; t < k; t++) {                                              \
++    int lp, bp;                                                              \
++    INTEGRATE(Vbp, Vlp_x, Vlp_vc, lp);                                       \
++    INTEGRATE(Vhp, Vbp_x, Vbp_vc, bp);                                       \
++    Vlp = lp;                                                                \
++    Vbp = bp;                                                                \
++    Vhp = summer[vi[t] + resonance[Vbp] + Vlp];                              \
++    vo[t] = (Vlp & use_lp) + (Vbp & use_bp) + (Vhp & use_hp);                \
++    if (constant_input) {                                                    \
++      if (Vlp_vc == m_lp_vc && Vbp_vc == m_bp_vc && Vhp == m_hp              \
++          && Vbp == m_bp && Vlp == m_lp && Vbp_x == m_bp_x && Vlp_x == m_lp_x) { \
++        /* The state is that of m_t cycles after the start. */               \
++        const int period = t + 1 - m_t;                                      \
++        const int rest = (k - (t + 1)) % period;                             \
++        for (int i = t + 1; i < k; i++) {                                    \
++          vo[i] = vo[i - period];                                            \
++        }                                                                    \
++        k = rest;                                                            \
++        t = -1;                                                              \
++        vo = scratch;                                                        \
++        constant_input = false;                                              \
++      }                                                                      \
++      else if (t + 1 == m_next) {                                            \
++        m_hp = Vhp; m_bp = Vbp; m_bp_x = Vbp_x; m_bp_vc = Vbp_vc;            \
++        m_lp = Vlp; m_lp_x = Vlp_x; m_lp_vc = Vlp_vc;                        \
++        m_t = t + 1;                                                         \
++        m_next = 2*m_next + 1;                                               \
++      }                                                                      \
++    }                                                                        \
++  }
++
++  int scratch[BLOCK_SIZE];
++  if (filter.sid_model == MOS6581) {
++    BLOCK_FILTER_LOOP(BLOCK_INTEGRATE_6581)
++  }
++  else {
++    BLOCK_FILTER_LOOP(BLOCK_INTEGRATE_8580)
++  }
++
++#undef BLOCK_FILTER_LOOP
++#undef BLOCK_INTEGRATE_6581
++#undef BLOCK_INTEGRATE_8580
++
++  filter.Vhp = Vhp;
++  filter.Vbp = Vbp; filter.Vbp_x = Vbp_x; filter.Vbp_vc = Vbp_vc;
++  filter.Vlp = Vlp; filter.Vlp_x = Vlp_x; filter.Vlp_vc = Vlp_vc;
++}
++
++// ----------------------------------------------------------------------------
++// n cycles with their output.
++// ----------------------------------------------------------------------------
++void SID::clock_block(int n, short* out)
++{
++  static const int summer_offsets[5] = {
++    summer_offset<0>::value, summer_offset<1>::value, summer_offset<2>::value,
++    summer_offset<3>::value, summer_offset<4>::value
++  };
++  static const int mixer_offsets[8] = {
++    mixer_offset<0>::value, mixer_offset<1>::value, mixer_offset<2>::value, mixer_offset<3>::value,
++    mixer_offset<4>::value, mixer_offset<5>::value, mixer_offset<6>::value, mixer_offset<7>::value
++  };
++  static const unsigned char bits[16] = { 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4 };
++
++  while (n > 0) {
++    if (n < 8 || unlikely(write_pipeline) || unlikely(raw_debug_output)) {
++      clock();
++      *out++ = clip(output());
++      n--;
++      continue;
++    }
++
++    // Cycles in this block without the last one.
++    const int k = (n > BLOCK_SIZE ? BLOCK_SIZE : n) - 1;
++    short wave_out[3][BLOCK_SIZE];
++    short envelope_out[3][BLOCK_SIZE];
++    int v[3][BLOCK_SIZE];
++    int filter_out[BLOCK_SIZE];
++    int sum[BLOCK_SIZE];
++
++    // Envelopes and oscillators.
++    for (int i = 0; i < 3; i++) {
++      block_envelope(voice[i].envelope, k, envelope_out[i]);
++    }
++    if (likely(block_wave_simple(voice[0].wave, k) && block_wave_simple(voice[1].wave, k) && block_wave_simple(voice[2].wave, k))) {
++      const reg24 acc[3] = { voice[0].wave.accumulator, voice[1].wave.accumulator, voice[2].wave.accumulator };
++      for (int i = 0; i < 3; i++) {
++        const int source = i ? i - 1 : 2;
++        block_wave(voice[i].wave, acc[i], acc[source], voice[source].wave.freq, k, wave_out[i]);
++      }
++    }
++    else {
++      for (int t = 0; t < k; t++) {
++        for (int i = 0; i < 3; i++) {
++          voice[i].wave.clock();
++        }
++        for (int i = 0; i < 3; i++) {
++          voice[i].wave.synchronize();
++        }
++        for (int i = 0; i < 3; i++) {
++          voice[i].wave.set_waveform_output();
++          wave_out[i][t] = voice[i].wave.output();
++        }
++      }
++    }
++
++    // Voices as the filter and the mixer get them.
++    Filter::model_filter_t& f = filter.model_filter[filter.sid_model];
++    {
++      const int scale = f.voice_scale_s14;
++      const int dc = f.voice_DC;
++      int noise[3][BLOCK_SIZE];
++      filter.rnd.getNoise(k, noise[0], noise[1], noise[2]);
++      for (int i = 0; i < 3; i++) {
++        const short zero = voice[i].wave_zero;
++        const short* const w = wave_out[i];
++        const short* const e = envelope_out[i];
++        for (int t = 0; t < k; t++) {
++          v[i][t] = ((short(w[t] - zero)*e[t]*scale + noise[i][t]) >> 18) + dc;
++        }
++      }
++    }
++
++    // Filter.
++    const unsigned int filter_in = filter.sum & 0xf;
++    block_sum(v, filter_in, summer_offsets[bits[filter_in]] + ((filter_in & 0x8) ? filter.ve : 0), k, sum);
++    block_filter(sum, k, !(filter_in & 0x7), filter_out);
++
++    // Mixer.
++    const unsigned int mix = filter.mix & 0x7f;
++    block_sum(v, mix & 0xf, mixer_offsets[bits[mix & 0xf] + bits[mix >> 4]] + ((mix & 0x8) ? filter.ve : 0), k, sum);
++    if (mix & 0x70) {
++      const int gain = f.filterGain;
++      const int dc_offset = 32767*((1 << 12) - gain);
++      for (int t = 0; t < k; t++) {
++        sum[t] += (filter_out[t]*gain + dc_offset) >> 12;
++      }
++    }
++
++    // Volume and external filter.
++    {
++      const unsigned short* const mixer = f.mixer;
++      const unsigned short* const gain = f.gain[filter.vol];
++      if (likely(extfilt.enabled)) {
++        int Vlp = extfilt.Vlp, Vhp = extfilt.Vhp;
++        const int w0lp = extfilt.w0lp_1_s7, w0hp = extfilt.w0hp_1_s17;
++        for (int t = 0; t < k; t++) {
++          const int Vi = int(gain[mixer[sum[t]]]) - (1 << 15);
++          const int dVlp = w0lp*int((unsigned(Vi) << 11) - unsigned(Vlp)) >> 7;
++          const int dVhp = w0hp*(Vlp - Vhp) >> 17;
++          Vlp += dVlp;
++          Vhp += dVhp;
++          const int o = (Vlp - Vhp) >> 11;
++          out[t] = o > 32767 ? 32767 : o < -32768 ? -32768 : o;
++        }
++        extfilt.Vlp = Vlp;
++        extfilt.Vhp = Vhp;
++      }
++      else {
++        for (int t = 0; t < k; t++) {
++          extfilt.clock(short(int(gain[mixer[sum[t]]]) - (1 << 15)));
++          out[t] = clip(output());
++        }
++      }
++    }
++
++    // Age bus value.
++    if (unlikely(bus_value_ttl > 0 && bus_value_ttl <= k)) {
++      bus_value = 0;
++    }
++    bus_value_ttl -= k;
++
++    clock();
++    out[k] = clip(output());
++    out += k + 1;
++    n -= k + 1;
++  }
++}
++
++// Sum of the voices selected with the bits 0 to 2 and a constant.
++void SID::block_sum(const int v[3][BLOCK_SIZE], unsigned int select, int constant, int k, int* sum)
++{
++  const int s0 = (select & 1) ? -1 : 0, s1 = (select & 2) ? -1 : 0, s2 = (select & 4) ? -1 : 0;
++  for (int t = 0; t < k; t++) {
++    sum[t] = constant + (v[0][t] & s0) + (v[1][t] & s1) + (v[2][t] & s2);
++  }
++}
++
++} // namespace reSID
++
++#endif // not RESID_SID_BLOCK_H
+diff --git a/vice/src/resid/sid.cc b/vice/src/resid/sid.cc
+index cf90da66a6..976ca65ed4 100644
+--- a/vice/src/resid/sid.cc
++++ b/vice/src/resid/sid.cc
+@@ -25,6 +25,7 @@
+ #endif
+ 
+ #include "sid.h"
++#include <string.h>
+ #include <cmath>
+ #include <cassert>
+ 
+@@ -51,6 +52,13 @@ inline short clip(int input)
+     return (short)input;
+ }
+ 
++} // namespace reSID
++
++#include "sid-block.h"
++
++namespace reSID
++{
++
+ inline short amplify(int input, int scaleFactor)
+ {
+     return clip((scaleFactor * input) / 2);
+@@ -938,6 +946,45 @@ int SID::clock_interpolate(cycle_count& delta_t, short* buf, int n, int interlea
+ }
+ 
+ 
++// ----------------------------------------------------------------------------
++// The cycles that n samples take, at most delta_t.
++// ----------------------------------------------------------------------------
++int SID::cycles_for_samples(int n, cycle_count delta_t) const
++{
++  if (n <= 0) {
++    return 0;
++  }
++  const long long cycles = ((long long)n*cycles_per_sample + sample_offset) >> FIXP_SHIFT;
++  return cycles < delta_t ? int(cycles) : delta_t;
++}
++
++// ----------------------------------------------------------------------------
++// Clock the chip until at least "wanted" cycles are in the ring buffer behind
++// sample_index. As many cycles as possible are done at once, "limit" is the
++// number of cycles that will be used for certain.
++// ----------------------------------------------------------------------------
++void SID::clock_ahead(int& ahead, int wanted, int limit)
++{
++  while (ahead < wanted) {
++    const int start = (sample_index + ahead) & RINGMASK;
++    int n = BLOCK_SIZE;
++    if (n > limit - ahead) {
++      n = limit - ahead;
++    }
++    if (n > RINGSIZE - start) {
++      n = RINGSIZE - start;
++    }
++    // Samples the FIR filter still needs have to stay.
++    if (n > RINGSIZE - 2 - fir_N - ahead && n > wanted - ahead) {
++      n = wanted - ahead < RINGSIZE - start ? wanted - ahead : RINGSIZE - start;
++    }
++    clock_block(n, sample + start);
++    memcpy(sample + start + RINGSIZE, sample + start, n*sizeof(short));
++    ahead += n;
++  }
++}
++
++
+ // ----------------------------------------------------------------------------
+ // SID clocking with audio sampling - cycle based with audio resampling.
+ //
+@@ -977,6 +1024,8 @@ int SID::clock_interpolate(cycle_count& delta_t, short* buf, int n, int interlea
+ int SID::clock_resample(cycle_count& delta_t, short* buf, int n, int interleave)
+ {
+   int s;
++  int ahead = 0; // cycles in the ring buffer behind sample_index
++  int cycles_left = cycles_for_samples(n, delta_t);
+ 
+   for (s = 0; s < n; s++) {
+     cycle_count next_sample_offset = sample_offset + cycles_per_sample;
+@@ -986,11 +1035,10 @@ int SID::clock_resample(cycle_count& delta_t, short* buf, int n, int interleave)
+       delta_t_sample = delta_t;
+     }
+ 
+-    for (int i = 0; i < delta_t_sample; i++) {
+-      clock();
+-      sample[sample_index] = sample[sample_index + RINGSIZE] = clip(output());
+-      ++sample_index &= RINGMASK;
+-    }
++    clock_ahead(ahead, delta_t_sample, cycles_left);
++    ahead -= delta_t_sample;
++    cycles_left -= delta_t_sample;
++    sample_index = (sample_index + delta_t_sample) & RINGMASK;
+ 
+     if ((delta_t -= delta_t_sample) == 0) {
+       sample_offset -= delta_t_sample << FIXP_SHIFT;
+@@ -1005,23 +1053,23 @@ int SID::clock_resample(cycle_count& delta_t, short* buf, int n, int interleave)
+     short* sample_start = sample + sample_index - fir_N - 1 + RINGSIZE;
+ 
+     // Convolution with filter impulse response.
+-    int v1 = 0;
+-    for (int j = 0; j < fir_N; j++) {
+-      v1 += sample_start[j]*fir_start[j];
+-    }
+-
+-    // Use next FIR table, wrap around to first FIR table using
+-    // next sample.
+-    if (unlikely(++fir_offset == fir_RES)) {
+-      fir_offset = 0;
+-      ++sample_start;
++    int v1 = 0, v2 = 0;
++    if (likely(fir_offset + 1 < fir_RES)) {
++      // This and the next FIR table in one go.
++      const int N = fir_N;
++      for (int j = 0; j < N; j++) {
++        v1 += sample_start[j]*fir_start[j];
++        v2 += sample_start[j]*fir_start[j + N];
++      }
+     }
+-    fir_start = fir + fir_offset*fir_N;
+-
+-    // Convolution with filter impulse response.
+-    int v2 = 0;
+-    for (int k = 0; k < fir_N; k++) {
+-      v2 += sample_start[k]*fir_start[k];
++    else {
++      for (int j = 0; j < fir_N; j++) {
++        v1 += sample_start[j]*fir_start[j];
++      }
++      // Wrap around to first FIR table using next sample.
++      for (int k = 0; k < fir_N; k++) {
++        v2 += sample_start[k + 1]*fir[k];
++      }
+     }
+ 
+     // Linear interpolation.
+@@ -1044,6 +1092,8 @@ int SID::clock_resample(cycle_count& delta_t, short* buf, int n, int interleave)
+ int SID::clock_resample_fastmem(cycle_count& delta_t, short* buf, int n, int interleave)
+ {
+   int s;
++  int ahead = 0; // cycles in the ring buffer behind sample_index
++  int cycles_left = cycles_for_samples(n, delta_t);
+ 
+   for (s = 0; s < n; s++) {
+     cycle_count next_sample_offset = sample_offset + cycles_per_sample;
+@@ -1053,11 +1103,10 @@ int SID::clock_resample_fastmem(cycle_count& delta_t, short* buf, int n, int int
+       delta_t_sample = delta_t;
+     }
+ 
+-    for (int i = 0; i < delta_t_sample; i++) {
+-      clock();
+-      sample[sample_index] = sample[sample_index + RINGSIZE] = clip(output());
+-      ++sample_index &= RINGMASK;
+-    }
++    clock_ahead(ahead, delta_t_sample, cycles_left);
++    ahead -= delta_t_sample;
++    cycles_left -= delta_t_sample;
++    sample_index = (sample_index + delta_t_sample) & RINGMASK;
+ 
+     if ((delta_t -= delta_t_sample) == 0) {
+       sample_offset -= delta_t_sample << FIXP_SHIFT;
+diff --git a/vice/src/resid/sid.h b/vice/src/resid/sid.h
+index 5d2c7309b1..7e2f64d333 100644
+--- a/vice/src/resid/sid.h
++++ b/vice/src/resid/sid.h
+@@ -111,6 +111,17 @@ public:
+   int clock_resample_fastmem(cycle_count& delta_t, short* buf, int n, int interleave);
+   void write();
+ 
++  // Many single cycles at once, see sid-block.h.
++  enum { BLOCK_SIZE = 256 };
++  void clock_block(int n, short* out);
++  void clock_ahead(int& ahead, int wanted, int limit);
++  int cycles_for_samples(int n, cycle_count delta_t) const;
++  static void block_envelope(EnvelopeGenerator& e, int k, short* out);
++  bool block_wave_simple(const WaveformGenerator& w, int k) const;
++  static void block_wave(WaveformGenerator& w, reg24 acc, reg24 acc_source, reg24 freq_source, int k, short* out);
++  static void block_sum(const int v[3][BLOCK_SIZE], unsigned int select, int constant, int k, int* sum);
++  void block_filter(const int* vi, int k, bool constant_input, int* vo);
++
+   chip_model sid_model;
+   Voice voice[3];
+   Filter filter;
+diff --git a/vice/src/sid/sid.c b/vice/src/sid/sid.c
+index 1b8a0b5538..0433900262 100644
+--- a/vice/src/sid/sid.c
++++ b/vice/src/sid/sid.c
+@@ -638,8 +638,23 @@ GETBUFx(7)
+ 
+ #endif
+ 
++/* Only reSID with interpolation or resampling calculates every cycle for
++   itself, so that its sound doesn't depend on how many cycles it gets at once.  */
++static void sid_set_sound_can_wait(void)
++{
++#ifdef __LIBRETRO__
++    int sampling = 0;
++
++    if (sidengine != SID_ENGINE_RESID || resources_get_int("SidResidSampling", &sampling) < 0) {
++        sampling = 0;
++    }
++    sound_can_wait = sampling != 0;
++#endif
++}
++
+ int sid_sound_machine_init_vbr(sound_t *psid, int speed, int cycles_per_sec, int factor)
+ {
++    sid_set_sound_can_wait();
+     return sid_engine.init(psid, speed * factor / 1000, cycles_per_sec, factor);
+ }
+ 
+@@ -648,6 +663,7 @@ int sid_sound_machine_init(sound_t *psid, int speed, int cycles_per_sec)
+     #ifdef HAVE_USBSID
+     usbsid_open();
+     #endif
++    sid_set_sound_can_wait();
+     return sid_engine.init(psid, speed, cycles_per_sec, 1000);
+ }
+ 
+diff --git a/vice/src/sound.c b/vice/src/sound.c
+index 22eb78c07b..f57f87fd65 100644
+--- a/vice/src/sound.c
++++ b/vice/src/sound.c
+@@ -1504,6 +1504,20 @@ void sound_reset(void)
+     }
+ }
+ 
++#ifdef __LIBRETRO__
++/* Nonzero if the sound chip gives the same samples for a few long and for many
++   short runs, set by the emulation of the chip. */
++int sound_can_wait = 0;
++
++/* Nonzero if sound_flush() has more to do than to calculate samples, or if the
++   samples would be others when they are calculated later. */
++int sound_flush_is_urgent(void)
++{
++    return !sound_can_wait || !playback_enabled || !sdev_open || sound_state_changed
++           || sound_playdev_reopen || sid_state_changed || warp_mode_enabled;
++}
++#endif
++
+ /* flush all generated samples from buffer to sounddevice. */
+ bool sound_flush(void)
+ {
+diff --git a/vice/src/sound.h b/vice/src/sound.h
+index 47e1d2908a..a6b29d1af1 100644
+--- a/vice/src/sound.h
++++ b/vice/src/sound.h
+@@ -260,6 +260,10 @@ sound_desc_t *sound_get_valid_devices(int type, int sort);
+ void sound_init(unsigned int clock_rate, unsigned int ticks_per_frame);
+ void sound_reset(void);
+ bool sound_flush(void);
++#ifdef __LIBRETRO__
++extern int sound_can_wait;
++int sound_flush_is_urgent(void);
++#endif
+ void sound_suspend(void);
+ void sound_resume(void);
+ int sound_open(void);
+diff --git a/vice/src/vdc/vdc.c b/vice/src/vdc/vdc.c
+index 2bba27a8c0..62e4842056 100644
+--- a/vice/src/vdc/vdc.c
++++ b/vice/src/vdc/vdc.c
+@@ -62,6 +62,10 @@ vdc_t vdc;
+ 
+ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data);
+ 
++#ifdef __LIBRETRO__
++extern int c128_vdc;    /* 1 = the core shows the VDC, 0 = the VIC-II */
++#endif
++
+ /* return pixel aspect ratio for current video mode
+  * Based on http://codebase64.com/doku.php?id=base:pixel_aspect_ratio
+    ..but modified for VDC timing with VDC pixel clock of 16MHz.
+@@ -845,6 +849,16 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
+         (vdc.attribute_adr + vdc.mem_counter) & vdc.vdc_address_mask, (vdc.screen_adr + vdc.bitmap_counter) & vdc.vdc_address_mask, vdc.frame_counter); */
+ 
+     /* actually draw the current raster line */
++#ifdef __LIBRETRO__
++    /* The core shows either the VIC-II or the VDC.  While the VDC isn't shown
++       its lines only have to be counted; everything the program can see
++       (display enable, vsync, row counters, addresses) is handled above.  */
++    if (!c128_vdc) {
++        vdc.raster.dont_cache = 1;      /* every line is new when it is shown again */
++        vdc.raster.num_cached_lines = 0;
++        raster_line_skip(&vdc.raster);
++    } else
++#endif
+     raster_line_emulate(&vdc.raster);
+ 
+ 
+diff --git a/vice/src/vsync.c b/vice/src/vsync.c
+index 4c668741c4..d885ec4c92 100644
+--- a/vice/src/vsync.c
++++ b/vice/src/vsync.c
+@@ -68,6 +68,10 @@
+ #include "types.h"
+ #include "videoarch.h"
+ #include "vsync.h"
++
++#ifdef __LIBRETRO__
++extern unsigned retro_renderloop; /* 0 = the frame is finished */
++#endif
+ #include "vsyncapi.h"
+ 
+ #include "ui.h"
+@@ -533,6 +537,20 @@ void vsync_do_end_of_line(void)
+         return;
+     }
+ 
++#ifdef __LIBRETRO__
++    /* The frontend gets the sound after a whole frame, so there is no need to
++       calculate it for every single line: a sound chip that can work on many
++       cycles at once is faster with 16 lines. Reads and writes of the sound
++       chip bring it up to date themselves. */
++    {
++        static unsigned int lines;
++
++        if (retro_renderloop && (++lines & 15) && !sound_flush_is_urgent()) {
++            return;
++        }
++    }
++#endif
++
+     /* deal with any accumulated sound immediately */
+     tick_based_sync_timing = sound_flush();
+ 
+@@ -686,6 +704,11 @@ void vsync_do_vsync(struct video_canvas_s *c)
+     tick_t now;
+     tick_t network_hook_time = 0;
+ 
++#ifdef __LIBRETRO__
++    /* The lines vsync_do_end_of_line() left out belong to this frame. */
++    sound_flush();
++#endif
++
+     monitor_vsync_hook();
+ 
+     /*

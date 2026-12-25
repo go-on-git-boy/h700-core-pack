@@ -1,0 +1,52 @@
+# Commodore 128: VICE x128 for the H700
+
+[VICE x128](https://github.com/libretro/vice-libretro) by the VICE team and the libretro team, at commit
+`cd72607de795d70fee50b77b8ada053c7847ef55`, plus [h700.patch](h700.patch).
+
+**There is no finished core to download.** The original source and every finished core of it contain system programs that belong to Commodore's successors. So we publish only our changes. If you build the core, the result contains those programs and may not be passed on.
+
+**Tested on: PC**
+
+## Results
+
+**It hasn't run on the handheld yet.** Its load was calculated, not measured, for the C128 game of our [C64 and C128 Benchmarks](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128), as a share of one processor core at 1512 MHz. The second number is the slowest of 20 pictures of the scene.
+
+| Scene | Original | This core |
+|---|---|---|
+| FLIGHT | 81 / 86 % | **44 / 48 %** |
+| RACE | 82 / 88 % | **45 / 49 %** |
+| CROWD | 81 / 87 % | **44 / 49 %** |
+| BATTLE | 80 / 83 % | **43 / 46 %** |
+
+The original core reaches full speed in this game on the handheld, with up to 92 % of one processor core. This one leaves more room.
+
+- All 2,800 pictures and the whole sound of the benchmark were the same as from the original core. For this test both got a fixed clock, and the noise fault below was repaired in both.
+- After a restart in the middle of a run, this core reached the result page with the right check number, and the original stopped at garbled letters.
+- **Not tried:** disk and tape games, cartridges, CP/M and two sound chips. Nobody has listened to the sound. When you switch to the 80 column picture, the first picture may show old lines.
+
+A clean build of what is here ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `EF53E96C`.
+
+## What was changed
+
+- **Sound chip:** it works on up to 256 clock steps at once instead of one by one, and the sound is calculated for 16 picture lines together.
+- **Picture:** the second picture with 80 columns isn't drawn while the one with 40 columns is shown. Its timing goes on.
+- **Processor:** it runs a whole picture without leaving its loop.
+- **Repair:** "Restart" could leave garbled letters instead of the game. The program was put into memory while the computer was still looking for a disk to start from.
+- **Repair:** a counter for the noise of the newer sound chip (8580) had no set value at the start.
+
+## Install in RetroArch
+
+Build it as below, and copy the result from `out/` to the folder of RetroArch's cores. Make a backup of the core that is there.
+
+No other file is needed.
+
+## Build
+
+`./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/vice_x128_libretro.so`.
+What it needs is on the [main page](../../README.md#build).
+
+## License
+
+The core and our changes to it: GPL-2.0-or-later ([text](LICENSE)).
+
+This isn't a release by the makers of VICE x128. Please don't report problems with it to them.

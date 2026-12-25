@@ -41,6 +41,7 @@ the handheld. Nothing here has been tested on another handheld or another firmwa
 | **Philips CD-i**<br>[CDi 2015](cores/cdi-mame2015/README.md) | By calculation 52 to 54 % of a processor core instead of 149 to 152 %, which is too heavy for the handheld. Starts in NextUI's own player, where the original crashes. **No commercial use** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cdi-mame2015-1.zip) |
 | **Dingoo A320**<br>[DingooEmu](cores/dingoo-a320-dingooemu/README.md) | By calculation the slowest pictures need 28 to 41 % of a processor core. The original needs 219 to 389 % for them, which is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dingoo-a320-dingooemu-1.zip) |
 | **Cassette Vision**<br>[PD777](cores/cassette-vision-pd777/README.md) | By calculation 15 to 16 % of a processor core instead of 71 to 78 %. Speed, sound and buttons repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cassette-vision-pd777-1.zip) |
+| **Commodore 128**<br>[VICE x128](cores/c128-vice-x128/README.md) | By calculation 43 to 45 % of a processor core instead of 80 to 82 %. "Restart" repaired | [patch and build script only](cores/c128-vice-x128/README.md) |
 
 ## Untested
 
@@ -85,6 +86,7 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | Philips CD-i, CDi 2015 | version 1 | 149 to 152 % | 52 to 54 % |
 | Dingoo A320, DingooEmu | version 1 | 58 to 88 %, slowest pictures 219 to 389 % (the original core, FLIGHT and RACE) | 11 to 15 %, slowest pictures 28 to 41 % |
 | Cassette Vision, PD777 | version 1 | 71 to 78 % | 15 to 16 % |
+| Commodore 128, VICE x128 | version 1 | 80 to 82 % | 43 to 45 % |
 | Nintendo 64, Mupen64Plus-Next, release 2 | version 3 | not calculated | 57 to 91 % |
 | Nintendo 64, Mupen64Plus-Next, release 3 | version 3 | 57 to 97 % (release 2, in a newer calculation that gives higher loads) | 54 to 88 % |
 | PlayStation Portable, PPSSPP, release 2 | version 2 | not calculated | 66 to 93 % |
@@ -128,13 +130,14 @@ Dreamcast update 7 was measured in another way, see [its page](cores/dreamcast-f
 | Philips CD-i, CDi 2015 | [7adbf44](https://github.com/libretro/mame2015-libretro) | MAME license, no commercial use | `cdimono1.zip`, not needed for our benchmark | no | 1.5 MB |
 | Dingoo A320, DingooEmu | [c0b994f](https://github.com/AloysHF/DingooEmu) | BSD-3-Clause | not needed | no | 1.4 MB |
 | Cassette Vision, PD777 | [27a1daa](https://github.com/W88DodPECuThLOl/PD777) | MIT | not needed | no | 0.2 MB |
+| Commodore 128, VICE x128 | [cd72607](https://github.com/libretro/vice-libretro) | GPL-2.0-or-later | inside | no | build it yourself |
 | PlayStation Portable, PPSSPP | [facf1f4](https://github.com/hrydgard/ppsspp) | GPL-2.0-or-later, with a part under GPL-3.0-or-later (libkirk) | not needed, but PPSSPP's data files | 2 or 3 | 8.2 MB |
 
 ---
 
 Most results come from our [Emulator benchmark ROMs](https://github.com/go-on-git-boy/emulator-benchmark-roms), free test games that play
-the same on every run. **No games and no BIOS files are included**, and you can't get them here. Apple II, BBC Micro and Jaguar have no
-finished core here, because it would contain system programs of Apple, Acorn and Atari. Check sums of the downloads:
+the same on every run. **No games and no BIOS files are included**, and you can't get them here. Apple II, BBC Micro, Commodore 128
+and Jaguar have no finished core here, because it would contain system programs of Apple, Acorn, Commodore and Atari. Check sums of the downloads:
 [SHA256SUMS.txt](downloads/SHA256SUMS.txt).
 
 [<img src="cores/dreamcast-flycast/benchmark/fight-test.png" width="640" alt="Two pictures of the Fight Test, the test program for the Dreamcast core">](cores/dreamcast-flycast/README.md)
