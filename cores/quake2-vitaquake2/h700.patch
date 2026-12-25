@@ -36,6 +36,20 @@ index e214b14..306a993 100644
 +# does not allow it in a program under the GPL.)
 +SOURCES_C += $(BASEQ2) $(ROGUE) $(XATRIX) $(CTF)
  
+diff --git a/client/cl_fx.c b/client/cl_fx.c
+index bff85c3..d83726f 100644
+--- a/client/cl_fx.c
++++ b/client/cl_fx.c
+@@ -2196,6 +2196,9 @@ void CL_AddParticles (void)
+ 	for (p=active_particles ; p ; p=next)
+ 	{
+ 		next = p->next;
++#if defined(__GNUC__) || defined(__clang__)
++		__builtin_prefetch (next);	/* (they are all over the memory) */
++#endif
+ 
+ 		// PMM - added INSTANT_PARTICLE handling for heat beam
+ 		if (p->alphavel != INSTANT_PARTICLE)
 diff --git a/libretro/libretro.c b/libretro/libretro.c
 index b9d7a25..bc22121 100644
 --- a/libretro/libretro.c
@@ -271,14 +285,219 @@ index 6170d44..a19eacc 100644
  }
  
  int			SWimp_Init( void *hInstance, void *wndProc )
+diff --git a/ref_soft/r_aclip.c b/ref_soft/r_aclip.c
+index c724881..612b266 100644
+--- a/ref_soft/r_aclip.c
++++ b/ref_soft/r_aclip.c
+@@ -21,19 +21,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ 
+ #include "r_local.h"
+ 
+-static finalvert_t		fv[2][8];
+-
+-void R_AliasProjectAndClipTestFinalVert (finalvert_t *fv);
+-void R_Alias_clip_top (finalvert_t *pfv0, finalvert_t *pfv1,
+-	finalvert_t *out);
+-void R_Alias_clip_bottom (finalvert_t *pfv0, finalvert_t *pfv1,
+-	finalvert_t *out);
+-void R_Alias_clip_left (finalvert_t *pfv0, finalvert_t *pfv1,
+-	finalvert_t *out);
+-void R_Alias_clip_right (finalvert_t *pfv0, finalvert_t *pfv1,
+-	finalvert_t *out);
+-
+-
++void R_AliasProjectAndClipTestFinalVert (const figure_t *f, finalvert_t *fv);
+ /*
+ ================
+ R_Alias_clip_z
+@@ -41,7 +29,7 @@ R_Alias_clip_z
+ pfv0 is the unclipped vertex, pfv1 is the z-clipped vertex
+ ================
+ */
+-void R_Alias_clip_z (finalvert_t *pfv0, finalvert_t *pfv1, finalvert_t *out)
++static void R_Alias_clip_z (const figure_t *f, const finalvert_t *pfv0, const finalvert_t *pfv1, finalvert_t *out)
+ {
+ 	float		scale;
+ 
+@@ -56,10 +44,11 @@ void R_Alias_clip_z (finalvert_t *pfv0, finalvert_t *pfv1, finalvert_t *out)
+ 	out->t =	pfv0->t + (pfv1->t - pfv0->t) * scale;
+ 	out->l =	pfv0->l + (pfv1->l - pfv0->l) * scale;
+ 
+-	R_AliasProjectAndClipTestFinalVert (out);
++	out->flags = 0;
++	R_AliasProjectAndClipTestFinalVert (f, out);
+ }
+ 
+-void R_Alias_clip_left (finalvert_t *pfv0, finalvert_t *pfv1, finalvert_t *out)
++static void R_Alias_clip_left (const figure_t *f, const finalvert_t *pfv0, const finalvert_t *pfv1, finalvert_t *out)
+ {
+ 	float		scale;
+ 
+@@ -88,7 +77,7 @@ void R_Alias_clip_left (finalvert_t *pfv0, finalvert_t *pfv1, finalvert_t *out)
+ }
+ 
+ 
+-void R_Alias_clip_right (finalvert_t *pfv0, finalvert_t *pfv1, finalvert_t *out)
++static void R_Alias_clip_right (const figure_t *f, const finalvert_t *pfv0, const finalvert_t *pfv1, finalvert_t *out)
+ {
+ 	float		scale;
+ 
+@@ -117,7 +106,7 @@ void R_Alias_clip_right (finalvert_t *pfv0, finalvert_t *pfv1, finalvert_t *out)
+ }
+ 
+ 
+-void R_Alias_clip_top (finalvert_t *pfv0, finalvert_t *pfv1, finalvert_t *out)
++static void R_Alias_clip_top (const figure_t *f, const finalvert_t *pfv0, const finalvert_t *pfv1, finalvert_t *out)
+ {
+ 	float		scale;
+ 
+@@ -146,8 +135,7 @@ void R_Alias_clip_top (finalvert_t *pfv0, finalvert_t *pfv1, finalvert_t *out)
+ }
+ 
+ 
+-void R_Alias_clip_bottom (finalvert_t *pfv0, finalvert_t *pfv1,
+-	finalvert_t *out)
++static void R_Alias_clip_bottom (const figure_t *f, const finalvert_t *pfv0, const finalvert_t *pfv1, finalvert_t *out)
+ {
+ 	float		scale;
+ 
+@@ -177,8 +165,8 @@ void R_Alias_clip_bottom (finalvert_t *pfv0, finalvert_t *pfv1,
+ 	}
+ }
+ 
+-int R_AliasClip (finalvert_t *in, finalvert_t *out, int flag, int count,
+-	void(*clip)(finalvert_t *pfv0, finalvert_t *pfv1, finalvert_t *out) )
++static int R_AliasClip (const figure_t *f, const finalvert_t *in, finalvert_t *out, int flag, int count,
++	void(*clip)(const figure_t *f, const finalvert_t *pfv0, const finalvert_t *pfv1, finalvert_t *out) )
+ {
+ 	int			i,j,k;
+ 	int			flags, oldflags;
+@@ -194,7 +182,7 @@ int R_AliasClip (finalvert_t *in, finalvert_t *out, int flag, int count,
+ 			continue;
+ 		if (oldflags ^ flags)
+ 		{
+-			clip (&in[j], &in[i], &out[k]);
++			clip (f, &in[j], &in[i], &out[k]);
+ 			out[k].flags = 0;
+ 			if (out[k].u < r_refdef.aliasvrect.x)
+ 				out[k].flags |= ALIAS_LEFT_CLIP;
+@@ -222,8 +210,9 @@ int R_AliasClip (finalvert_t *in, finalvert_t *out, int flag, int count,
+ R_AliasClipTriangle
+ ================
+ */
+-void R_AliasClipTriangle (finalvert_t *index0, finalvert_t *index1, finalvert_t *index2)
++void R_AliasClipTriangle (const figure_t *f, const finalvert_t *index0, const finalvert_t *index1, const finalvert_t *index2, int st[3][2])
+ {
++	finalvert_t		fv[2][8];
+ 	int				i, k, pingpong;
+ 	unsigned		clipflags;
+ 
+@@ -231,13 +220,18 @@ void R_AliasClipTriangle (finalvert_t *index0, finalvert_t *index1, finalvert_t
+ 	fv[0][0] = *index0;
+ 	fv[0][1] = *index1;
+ 	fv[0][2] = *index2;
++	for (i=0 ; i<3 ; i++)
++	{
++		fv[0][i].s = st[i][0];
++		fv[0][i].t = st[i][1];
++	}
+ 
+ // clip
+ 	clipflags = fv[0][0].flags | fv[0][1].flags | fv[0][2].flags;
+ 
+ 	if (clipflags & ALIAS_Z_CLIP)
+ 	{
+-		k = R_AliasClip (fv[0], fv[1], ALIAS_Z_CLIP, 3, R_Alias_clip_z);
++		k = R_AliasClip (f, fv[0], fv[1], ALIAS_Z_CLIP, 3, R_Alias_clip_z);
+ 		if (k == 0)
+ 			return;
+ 
+@@ -252,7 +246,7 @@ void R_AliasClipTriangle (finalvert_t *index0, finalvert_t *index1, finalvert_t
+ 
+ 	if (clipflags & ALIAS_LEFT_CLIP)
+ 	{
+-		k = R_AliasClip (fv[pingpong], fv[pingpong ^ 1],
++		k = R_AliasClip (f, fv[pingpong], fv[pingpong ^ 1],
+ 							ALIAS_LEFT_CLIP, k, R_Alias_clip_left);
+ 		if (k == 0)
+ 			return;
+@@ -262,7 +256,7 @@ void R_AliasClipTriangle (finalvert_t *index0, finalvert_t *index1, finalvert_t
+ 
+ 	if (clipflags & ALIAS_RIGHT_CLIP)
+ 	{
+-		k = R_AliasClip (fv[pingpong], fv[pingpong ^ 1],
++		k = R_AliasClip (f, fv[pingpong], fv[pingpong ^ 1],
+ 							ALIAS_RIGHT_CLIP, k, R_Alias_clip_right);
+ 		if (k == 0)
+ 			return;
+@@ -272,7 +266,7 @@ void R_AliasClipTriangle (finalvert_t *index0, finalvert_t *index1, finalvert_t
+ 
+ 	if (clipflags & ALIAS_BOTTOM_CLIP)
+ 	{
+-		k = R_AliasClip (fv[pingpong], fv[pingpong ^ 1],
++		k = R_AliasClip (f, fv[pingpong], fv[pingpong ^ 1],
+ 							ALIAS_BOTTOM_CLIP, k, R_Alias_clip_bottom);
+ 		if (k == 0)
+ 			return;
+@@ -282,7 +276,7 @@ void R_AliasClipTriangle (finalvert_t *index0, finalvert_t *index1, finalvert_t
+ 
+ 	if (clipflags & ALIAS_TOP_CLIP)
+ 	{
+-		k = R_AliasClip (fv[pingpong], fv[pingpong ^ 1],
++		k = R_AliasClip (f, fv[pingpong], fv[pingpong ^ 1],
+ 							ALIAS_TOP_CLIP, k, R_Alias_clip_top);
+ 		if (k == 0)
+ 			return;
+@@ -308,10 +302,9 @@ void R_AliasClipTriangle (finalvert_t *index0, finalvert_t *index1, finalvert_t
+ // draw triangles
+ 	for (i=1 ; i<k-1 ; i++)
+ 	{
+-		aliastriangleparms.a = &fv[pingpong][0];
+-		aliastriangleparms.b = &fv[pingpong][i];
+-		aliastriangleparms.c = &fv[pingpong][i+1];
+-		R_DrawTriangle();
++		const finalvert_t	*a = &fv[pingpong][0], *b = &fv[pingpong][i], *c = &fv[pingpong][i+1];
++		int					places[3][2] = { { a->s, a->t }, { b->s, b->t }, { c->s, c->t } };
++
++		R_DrawTriangle (f, a, b, c, places);
+ 	}
+ }
+-
 diff --git a/ref_soft/r_alias.c b/ref_soft/r_alias.c
-index 98cde0c..38c0e09 100644
+index 98cde0c..b5c7f5a 100644
 --- a/ref_soft/r_alias.c
 +++ b/ref_soft/r_alias.c
-@@ -52,6 +52,41 @@ float	aliastransform[3][4];
+@@ -24,24 +24,18 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ */
+ #include "r_local.h"
+ #include "../ref_common/r_ghoul.h"
++#include <limits.h>
+ 
+ #define LIGHT_MIN	5		/* lowest light value we'll allow, to avoid the
+ 							    *  need for inner-loop light clamping */
+ 
+-//PGM
+-extern byte iractive;
+-//PGM
+-
+ int				r_amodels_drawn;
+ 
+-affinetridesc_t	r_affinetridesc;
+-
+ vec3_t			r_plightvec;
+ vec3_t          r_lerped[1024];
+ vec3_t          r_lerp_frontv, r_lerp_backv, r_lerp_move;
+ 
+ int				r_ambientlight;
+-int				r_aliasblendcolor;
+ float			r_shadelight;
+ 
+ 
+@@ -52,7 +46,45 @@ float	aliastransform[3][4];
  float   aliasworldtransform[3][4];
  float   aliasoldworldtransform[3][4];
  
+-static float	s_ziscale;
 +/*
 + * What turns a model's packed points into points on the screen, and what comes
 + * out of it. It reads nothing else that changes within a frame, so another
@@ -294,8 +513,9 @@ index 98cde0c..38c0e09 100644
 +	float			lightvec[3];
 +	int				ambient;
 +	float			shade;
-+	float			xscale, yscale, xcenter, ycenter, ziscale;
 +	qboolean		shell, mirrored;
++	figure_t		figure;
++	int				top, bottom;	/* the rows it is on: from, to (left out) */
 +
 +	finalvert_t		*verts;
 +	unsigned short	*tris;			/* those to draw; TRI_CLIPPED if partly outside */
@@ -314,18 +534,24 @@ index 98cde0c..38c0e09 100644
 +static aliaswork_t	r_aliaswork[MAX_ENTITIES];	/* by entity */
 +static int			r_numaliaswork;				/* entities they stand for */
 +
- static float	s_ziscale;
++static aliaswork_t	*r_added[MAX_ENTITIES];		/* those to be drawn together, in this order */
++static int			r_numadded, r_addedtris;
++
  static vec3_t	s_alias_forward, s_alias_right, s_alias_up;
  
-@@ -62,7 +97,6 @@ void R_AliasSetUpTransform (void);
+ extern float	r_avertexnormals[162][3];
+@@ -60,9 +92,8 @@ extern float	r_avertexnormals[162][3];
+ void R_AliasSetUpLerpData( dmdl_t *pmdl, float backlerp );
+ void R_AliasSetUpTransform (void);
  void R_AliasTransformVector (vec3_t in, vec3_t out, float m[3][4] );
- void R_AliasProjectAndClipTestFinalVert (finalvert_t *fv);
+-void R_AliasProjectAndClipTestFinalVert (finalvert_t *fv);
++void R_AliasProjectAndClipTestFinalVert (const figure_t *f, finalvert_t *fv);
  
 -void R_AliasTransformFinalVerts( int numpoints, finalvert_t *fv, dtrivertx_t *oldv, dtrivertx_t *newv );
  
  void R_AliasLerpFrames( dmdl_t *paliashdr, float backlerp );
  
-@@ -219,127 +253,87 @@ void R_AliasTransformVector(vec3_t in, vec3_t out, float xf[3][4] )
+@@ -219,128 +250,108 @@ void R_AliasTransformVector(vec3_t in, vec3_t out, float xf[3][4] )
  
  /*
  ================
@@ -369,16 +595,17 @@ index 98cde0c..38c0e09 100644
 -	// put work vertexes on stack, cache aligned
 -	pfinalverts = (finalvert_t *)
 -			(((uintptr_t)&finalverts[0] + CACHE_SIZE - 1) & ~(CACHE_SIZE - 1));
-+	const dtriangle_t	*ptri = (const dtriangle_t *)((const byte *)work->mdl + work->mdl->ofs_tris);
-+	const finalvert_t	*pfv[3];
-+	const int			first = work->mirrored ? 2 : 0, last = 2 - first;	/* seen in a mirror the corners go round the other way */
-+	int					i, flags, count = 0;
- 
+-
 -	aliasbatchedtransformdata.num_points = s_pmdl->num_xyz;
 -	aliasbatchedtransformdata.last_verts = r_lastframe->verts;
 -	aliasbatchedtransformdata.this_verts = r_thisframe->verts;
 -	aliasbatchedtransformdata.dest_verts = pfinalverts;
--
++	const dtriangle_t	*ptri = (const dtriangle_t *)((const byte *)work->mdl + work->mdl->ofs_tris);
++	const finalvert_t	*pfv[3];
++	const int			first = work->mirrored ? 2 : 0, last = 2 - first;	/* seen in a mirror the corners go round the other way */
++	int					i, k, flags, count = 0, top = INT_MAX, bottom = INT_MIN;
++	qboolean			clipped = false;
+ 
 -	R_AliasTransformFinalVerts( aliasbatchedtransformdata.num_points,
 -		                        aliasbatchedtransformdata.dest_verts,
 -								aliasbatchedtransformdata.last_verts,
@@ -397,45 +624,52 @@ index 98cde0c..38c0e09 100644
 -			pfv[0] = &pfinalverts[ptri->index_xyz[0]];
 -			pfv[1] = &pfinalverts[ptri->index_xyz[1]];
 -			pfv[2] = &pfinalverts[ptri->index_xyz[2]];
+-
+-			if ( pfv[0]->flags & pfv[1]->flags & pfv[2]->flags )
+-				continue;		// completely clipped
 +		pfv[first] = &work->verts[ptri->index_xyz[0]];
 +		pfv[1] = &work->verts[ptri->index_xyz[1]];
 +		pfv[last] = &work->verts[ptri->index_xyz[2]];
  
--			if ( pfv[0]->flags & pfv[1]->flags & pfv[2]->flags )
--				continue;		// completely clipped
-+		if ( pfv[0]->flags & pfv[1]->flags & pfv[2]->flags )
-+			continue;		// completely clipped
- 
 -			// insert s/t coordinates
 -			pfv[0]->s = pstverts[ptri->index_st[0]].s << 16;
 -			pfv[0]->t = pstverts[ptri->index_st[0]].t << 16;
-+		flags = pfv[0]->flags | pfv[1]->flags | pfv[2]->flags;
++		if ( pfv[0]->flags & pfv[1]->flags & pfv[2]->flags )
++			continue;		// completely clipped
  
 -			pfv[1]->s = pstverts[ptri->index_st[1]].s << 16;
 -			pfv[1]->t = pstverts[ptri->index_st[1]].t << 16;
++		flags = pfv[0]->flags | pfv[1]->flags | pfv[2]->flags;
+ 
+-			pfv[2]->s = pstverts[ptri->index_st[2]].s << 16;
+-			pfv[2]->t = pstverts[ptri->index_st[2]].t << 16;
 +		if ( !flags )
 +		{	// R_DrawTriangle would turn away what is seen from behind
 +			int	dv0_ab = pfv[0]->u - pfv[1]->u, dv1_ab = pfv[0]->v - pfv[1]->v;
 +			int	dv0_ac = pfv[0]->u - pfv[2]->u, dv1_ac = pfv[0]->v - pfv[2]->v;
  
--			pfv[2]->s = pstverts[ptri->index_st[2]].s << 16;
--			pfv[2]->t = pstverts[ptri->index_st[2]].t << 16;
--
 -			if ( ! (pfv[0]->flags | pfv[1]->flags | pfv[2]->flags) )
 -			{	// totally unclipped
 -				aliastriangleparms.a = pfv[2];
 -				aliastriangleparms.b = pfv[1];
 -				aliastriangleparms.c = pfv[0];
--
++			if ( ( dv0_ac * dv1_ab ) - ( dv0_ab * dv1_ac ) >= 0 )
++				continue;
+ 
 -				R_DrawTriangle();
 -			}
 -			else
--			{
++			for (k=0 ; k<3 ; k++)
+ 			{
 -				R_AliasClipTriangle (pfv[2], pfv[1], pfv[0]);
--			}
-+			if ( ( dv0_ac * dv1_ab ) - ( dv0_ab * dv1_ac ) >= 0 )
-+				continue;
++				if (pfv[k]->v < top)
++					top = pfv[k]->v;
++				if (pfv[k]->v > bottom)
++					bottom = pfv[k]->v;
+ 			}
  		}
++		else
++			clipped = true;
 +		work->tris[count++] = flags ? i | TRI_CLIPPED : i;
  	}
 -	else
@@ -446,50 +680,49 @@ index 98cde0c..38c0e09 100644
 -			pfv[1] = &pfinalverts[ptri->index_xyz[1]];
 -			pfv[2] = &pfinalverts[ptri->index_xyz[2]];
 +	work->numtris = count;
++	work->top = clipped ? INT_MIN : top;
++	work->bottom = clipped ? INT_MAX : bottom;
 +}
-+
-+/*
-+================
-+R_AliasDrawTriangles
-+================
-+*/
-+static void R_AliasDrawTriangles (aliaswork_t *work)
-+{
-+	const dstvert_t		*pstverts = (const dstvert_t *)((const byte *)work->mdl + work->mdl->ofs_st);
-+	const dtriangle_t	*tris = (const dtriangle_t *)((const byte *)work->mdl + work->mdl->ofs_tris);
-+	const int			first = work->mirrored ? 2 : 0, last = 2 - first;
-+	finalvert_t			*pfv[3];
-+	int					i, k;
  
 -			if ( pfv[0]->flags & pfv[1]->flags & pfv[2]->flags )
 -				continue;		// completely clipped
-+//PGM
-+	iractive = (r_refsoft_newrefdef.rdflags & RDF_IRGOGGLES && refsoft_currententity->flags & RF_IR_VISIBLE);
-+//PGM
++/*
++================
++R_AliasDrawTriangles
  
 -			// insert s/t coordinates
 -			pfv[0]->s = pstverts[ptri->index_st[0]].s << 16;
 -			pfv[0]->t = pstverts[ptri->index_st[0]].t << 16;
-+	for (i=0 ; i<work->numtris ; i++)
-+	{
-+		const dtriangle_t	*ptri = &tris[work->tris[i] & ~TRI_CLIPPED];
++The rows between top and bottom of them
++================
++*/
++static void R_AliasDrawTriangles (const aliaswork_t *work, int top, int bottom)
++{
++	const dstvert_t		*pstverts = (const dstvert_t *)((const byte *)work->mdl + work->mdl->ofs_st);
++	const dtriangle_t	*tris = (const dtriangle_t *)((const byte *)work->mdl + work->mdl->ofs_tris);
++	const finalvert_t	*verts = work->verts;
++	const int			first = work->mirrored ? 2 : 0, last = 2 - first;
++	figure_t			f = work->figure;
++	int					i;
++
++	if (work->top >= bottom || work->bottom <= top)
++		return;
++	f.top = top;
++	f.bottom = bottom;
  
 -			pfv[1]->s = pstverts[ptri->index_st[1]].s << 16;
 -			pfv[1]->t = pstverts[ptri->index_st[1]].t << 16;
-+		// insert s/t coordinates
-+		for (k=0 ; k<3 ; k++)
-+		{
-+			finalvert_t			*v = &work->verts[ptri->index_xyz[k]];
-+			const dstvert_t	*st = &pstverts[ptri->index_st[k]];
++	for (i=0 ; i<work->numtris ; i++)
++	{
++		const dtriangle_t	*ptri = &tris[work->tris[i] & ~TRI_CLIPPED];
++		const finalvert_t	*pfv[3];
++		int					k, st[3][2];
  
 -			pfv[2]->s = pstverts[ptri->index_st[2]].s << 16;
 -			pfv[2]->t = pstverts[ptri->index_st[2]].t << 16;
-+			v->s = st->s << 16;
-+			v->t = st->t << 16;
-+		}
-+		pfv[first] = &work->verts[ptri->index_xyz[0]];
-+		pfv[1] = &work->verts[ptri->index_xyz[1]];
-+		pfv[last] = &work->verts[ptri->index_xyz[2]];
++		pfv[first] = &verts[ptri->index_xyz[0]];
++		pfv[1] = &verts[ptri->index_xyz[1]];
++		pfv[last] = &verts[ptri->index_xyz[2]];
  
 -			if ( ! (pfv[0]->flags | pfv[1]->flags | pfv[2]->flags) )
 -			{	// totally unclipped
@@ -497,10 +730,12 @@ index 98cde0c..38c0e09 100644
 -				aliastriangleparms.b = pfv[1];
 -				aliastriangleparms.c = pfv[2];
 +		if ( !( work->tris[i] & TRI_CLIPPED ) )
-+		{	// totally unclipped
-+			aliastriangleparms.a = pfv[0];
-+			aliastriangleparms.b = pfv[1];
-+			aliastriangleparms.c = pfv[2];
++		{
++			if (pfv[0]->v >= bottom && pfv[1]->v >= bottom && pfv[2]->v >= bottom)
++				continue;
++			if (pfv[0]->v <= top && pfv[1]->v <= top && pfv[2]->v <= top)
++				continue;
++		}
  
 -				R_DrawTriangle();
 -			}
@@ -508,15 +743,24 @@ index 98cde0c..38c0e09 100644
 -			{	// partially clipped
 -				R_AliasClipTriangle (pfv[0], pfv[1], pfv[2]);
 -			}
-+			R_DrawTriangle();
-+		}
-+		else
-+		{	// partially clipped
-+			R_AliasClipTriangle (pfv[0], pfv[1], pfv[2]);
++		// insert s/t coordinates
++		for (k=0 ; k<3 ; k++)
++		{
++			const dstvert_t	*at = &pstverts[ptri->index_st[k]];
++			int				corner = k == 0 ? first : k == 2 ? last : 1;
++
++			st[corner][0] = at->s << 16;
++			st[corner][1] = at->t << 16;
  		}
++
++		if ( !( work->tris[i] & TRI_CLIPPED ) )
++			R_DrawTriangle (&f, pfv[0], pfv[1], pfv[2], st);		// totally unclipped
++		else
++			R_AliasClipTriangle (&f, pfv[0], pfv[1], pfv[2], st);	// partially clipped
  	}
  }
-@@ -419,59 +413,99 @@ void R_AliasSetUpTransform (void)
+ 
+@@ -419,59 +430,99 @@ void R_AliasSetUpTransform (void)
  R_AliasTransformFinalVerts
  ================
  */
@@ -533,8 +777,8 @@ index 98cde0c..38c0e09 100644
 +	const float	back0 = work->backv[0], back1 = work->backv[1], back2 = work->backv[2];
 +	const float	front0 = work->frontv[0], front1 = work->frontv[1], front2 = work->frontv[2];
 +	const float	light0 = work->lightvec[0], light1 = work->lightvec[1], light2 = work->lightvec[2];
-+	const float	xscale = work->xscale, yscale = work->yscale, ziscale = work->ziscale;
-+	const float	xcenter = work->xcenter, ycenter = work->ycenter;
++	const float	xscale = work->figure.xscale, yscale = work->figure.yscale, ziscale = work->figure.ziscale;
++	const float	xcenter = work->figure.xcenter, ycenter = work->figure.ycenter;
 +	const int	ambient = work->ambient;
 +	const float	shade = work->shade;
 +	const int	left = r_refdef.aliasvrect.x, top = r_refdef.aliasvrect.y;
@@ -637,10 +881,209 @@ index 98cde0c..38c0e09 100644
  		}
  	}
  }
-@@ -888,6 +922,163 @@ static void R_AliasDrawGhoul (const rghoul_t *r)
- 		R_AliasDrawGhoulPiece (r, i);
+@@ -481,7 +532,7 @@ void R_AliasTransformFinalVerts( int numpoints, finalvert_t *fv, dtrivertx_t *ol
+ R_AliasProjectAndClipTestFinalVert
+ ================
+ */
+-void R_AliasProjectAndClipTestFinalVert( finalvert_t *fv )
++void R_AliasProjectAndClipTestFinalVert (const figure_t *f, finalvert_t *fv)
+ {
+ 	float	zi;
+ 	float	x, y, z;
+@@ -492,10 +543,10 @@ void R_AliasProjectAndClipTestFinalVert( finalvert_t *fv )
+ 	z = fv->xyz[2];
+ 	zi = 1.0 / z;
+ 
+-	fv->zi = zi * s_ziscale;
++	fv->zi = zi * f->ziscale;
+ 
+-	fv->u = (x * aliasxscale * zi) + aliasxcenter;
+-	fv->v = (y * aliasyscale * zi) + aliasycenter;
++	fv->u = (x * f->xscale * zi) + f->xcenter;
++	fv->v = (y * f->yscale * zi) + f->ycenter;
+ 
+ 	if (fv->u < r_refdef.aliasvrect.x)
+ 		fv->flags |= ALIAS_LEFT_CLIP;
+@@ -512,7 +563,7 @@ void R_AliasProjectAndClipTestFinalVert( finalvert_t *fv )
+ R_AliasSetupSkin
+ ===============
+ */
+-static qboolean R_AliasSetupSkin (void)
++static qboolean R_AliasSetupSkin (figure_t *f)
+ {
+ 	int				skinnum;
+ 	image_t			*pskindesc;
+@@ -540,11 +591,9 @@ static qboolean R_AliasSetupSkin (void)
+ 	if (pskindesc->width < s_pmdl->skinwidth || pskindesc->height < s_pmdl->skinheight)
+ 		return false;
+ 
+-	r_affinetridesc.pskin = pskindesc->pixels[0];
+-	r_affinetridesc.skinwidth = pskindesc->width;
+-	r_affinetridesc.skinheight = pskindesc->height;
+-
+-	R_PolysetUpdateTables ();		// FIXME: precalc edge lookups
++	f->skin = pskindesc->pixels[0];
++	f->skinwidth = pskindesc->width;
++	f->skinheight = pskindesc->height;
+ 
+ 	return true;
+ }
+@@ -716,6 +765,31 @@ void R_AliasSetUpLerpData( dmdl_t *pmdl, float backlerp )
+ 	}
  }
  
++/*
++================
++R_AliasSetUpFigure
++
++What refsoft_currententity's triangles have in common, but for the skin
++================
++*/
++static void R_AliasSetUpFigure (figure_t *f)
++{
++	f->look = FIGURE_OPAQUE;
++	f->color = 0;
++//PGM
++	f->infrared = (r_refsoft_newrefdef.rdflags & RDF_IRGOGGLES && refsoft_currententity->flags & RF_IR_VISIBLE);
++//PGM
++	f->xscale = aliasxscale;
++	f->yscale = aliasyscale;
++	f->xcenter = aliasxcenter;
++	f->ycenter = aliasycenter;
++	f->ziscale = (float)0x8000 * (float)0x10000;
++	if (refsoft_currententity->flags & RF_DEPTHHACK)
++		f->ziscale = (float)0x8000 * (float)0x10000 * 3.0;
++	f->top = INT_MIN;
++	f->bottom = INT_MAX;
++}
++
+ /*
+ ================
+ R_AliasDrawGhoul
+@@ -725,12 +799,8 @@ is there in this one, in each of the pictures it wears. What has no picture
+ has the palette's colour nearest its own.
+ ================
+ */
+-static void R_AliasDrawGhoulPiece (const rghoul_t *r, int piece)
++static void R_AliasDrawGhoulPiece (const rghoul_t *r, int piece, figure_t *f)
+ {
+-	extern void	(*d_pdrawspans)(void *);
+-	extern void R_PolysetDrawSpans8_Opaque( void * );
+-	extern void R_PolysetDrawSpans8_33( void * );
+-	extern void R_PolysetDrawSpans8_66( void * );
+ 	static finalvert_t	verts[GHOUL_MAX_CORNERS];
+ 	static byte		plain[64*64];
+ 	const ghoul_t	*g = r->kit.pieces[piece].g;
+@@ -772,7 +842,7 @@ static void R_AliasDrawGhoulPiece (const rghoul_t *r, int piece)
+ 		if (fv->xyz[2] < ALIAS_Z_CLIP_PLANE)
+ 			fv->flags |= ALIAS_Z_CLIP;
+ 		else
+-			R_AliasProjectAndClipTestFinalVert (fv);
++			R_AliasProjectAndClipTestFinalVert (f, fv);
+ 	}
+ 
+ 	for (i=0 ; i<g->numsurfs ; i++)
+@@ -788,9 +858,9 @@ static void R_AliasDrawGhoulPiece (const rghoul_t *r, int piece)
+ 		image = R_GhoulImage (r, piece, s->material, frame, refsoft_currententity->skinnum);
+ 		if (image)
+ 		{
+-			r_affinetridesc.pskin = image->pixels[0];
+-			r_affinetridesc.skinwidth = image->width;
+-			r_affinetridesc.skinheight = image->height;
++			f->skin = image->pixels[0];
++			f->skinwidth = image->width;
++			f->skinheight = image->height;
+ 		}
+ 		else
+ 		{
+@@ -799,17 +869,17 @@ static void R_AliasDrawGhoulPiece (const rghoul_t *r, int piece)
+ 			for (j=0 ; j<3 ; j++)
+ 				color[j] = (byte)(m->color[j] < 0 ? 0 : m->color[j] > 1 ? 255 : m->color[j]*255);
+ 			memset (plain, R_ColorFor (color), sizeof(plain));
+-			r_affinetridesc.pskin = plain;
+-			r_affinetridesc.skinwidth = r_affinetridesc.skinheight = 64;
++			f->skin = plain;
++			f->skinwidth = f->skinheight = 64;
+ 		}
+-		R_PolysetUpdateTables ();
+ 		if (m->additive && a > 0.5f)
+ 			a = 0.5f;
+-		d_pdrawspans = a > 0.66f ? R_PolysetDrawSpans8_Opaque : a > 0.33f ? R_PolysetDrawSpans8_66 : R_PolysetDrawSpans8_33;
++		f->look = a > 0.66f ? FIGURE_OPAQUE : a > 0.33f ? FIGURE_66 : FIGURE_33;
+ 
+ 		for (n=0 ; n<s->numindexes ; n+=3, index+=3)
+ 		{
+ 			float	uv[3][2], low;
++			int		place[3][2];
+ 
+ 			for (j=0 ; j<3 ; j++)
+ 			{
+@@ -822,7 +892,7 @@ static void R_AliasDrawGhoulPiece (const rghoul_t *r, int piece)
+ 			 * where the triangle begins on it) */
+ 			for (j=0 ; j<2 ; j++)
+ 			{
+-				float	size = (float)(j ? r_affinetridesc.skinheight : r_affinetridesc.skinwidth);
++				float	size = (float)(j ? f->skinheight : f->skinwidth);
+ 				int		k;
+ 
+ 				low = uv[0][j];
+@@ -839,25 +909,19 @@ static void R_AliasDrawGhoulPiece (const rghoul_t *r, int piece)
+ 						at = 0;
+ 					if (at > size - 1)
+ 						at = size - 1;
+-					if (j)
+-						p[k]->t = (int)(at*65536);
+-					else
+-						p[k]->s = (int)(at*65536);
++					place[k][j] = (int)(at*65536);
+ 				}
+ 			}
+ 			for (j=0 ; j<=(m->twosided ? 1 : 0) ; j++)
+ 			{
+-				finalvert_t	*a0 = p[(left ^ j) ? 2 : 0], *a2 = p[(left ^ j) ? 0 : 2];
++				const int	first = (left ^ j) ? 2 : 0, last = 2 - first;
++				int			st[3][2] = { { place[first][0], place[first][1] },
++						{ place[1][0], place[1][1] }, { place[last][0], place[last][1] } };
+ 
+ 				if (!(p[0]->flags | p[1]->flags | p[2]->flags))
+-				{
+-					aliastriangleparms.a = a0;
+-					aliastriangleparms.b = p[1];
+-					aliastriangleparms.c = a2;
+-					R_DrawTriangle ();
+-				}
++					R_DrawTriangle (f, p[first], p[1], p[last], st);
+ 				else
+-					R_AliasClipTriangle (a0, p[1], a2);
++					R_AliasClipTriangle (f, p[first], p[1], p[last], st);
+ 			}
+ 		}
+ 	}
+@@ -866,7 +930,8 @@ static void R_AliasDrawGhoulPiece (const rghoul_t *r, int piece)
+ static void R_AliasDrawGhoul (const rghoul_t *r)
+ {
+ 	static daliasframe_t	box;
+-	int		i;
++	figure_t	f;
++	int			i;
+ 
+ 	for (i=0 ; i<3 ; i++)
+ 	{
+@@ -879,13 +944,239 @@ static void R_AliasDrawGhoul (const rghoul_t *r)
+ 		return;
+ 	r_amodels_drawn++;
+ 	R_AliasSetupLighting ();
+-	iractive = (r_refsoft_newrefdef.rdflags & RDF_IRGOGGLES && refsoft_currententity->flags & RF_IR_VISIBLE);
+-	if (refsoft_currententity->flags & RF_DEPTHHACK)
+-		s_ziscale = (float)0x8000 * (float)0x10000 * 3.0;
+-	else
+-		s_ziscale = (float)0x8000 * (float)0x10000;
++	R_AliasSetUpFigure (&f);
+ 	for (i=0 ; i<r->kit.numpieces ; i++)
+-		R_AliasDrawGhoulPiece (r, i);
++		R_AliasDrawGhoulPiece (r, i, &f);
++}
++
 +/*
 +================
 +R_AliasSetUpWork
@@ -678,13 +1121,7 @@ index 98cde0c..38c0e09 100644
 +	VectorCopy (r_plightvec, work->lightvec);
 +	work->ambient = r_ambientlight;
 +	work->shade = r_shadelight;
-+	work->xscale = aliasxscale;
-+	work->yscale = aliasyscale;
-+	work->xcenter = aliasxcenter;
-+	work->ycenter = aliasycenter;
-+	work->ziscale = (float)0x8000 * (float)0x10000;
-+	if (refsoft_currententity->flags & RF_DEPTHHACK)
-+		work->ziscale = (float)0x8000 * (float)0x10000 * 3.0;
++	R_AliasSetUpFigure (&work->figure);
 +	work->shell = ( refsoft_currententity->flags & ( RF_SHELL_RED | RF_SHELL_GREEN | RF_SHELL_BLUE | RF_SHELL_DOUBLE | RF_SHELL_HALF_DAM) ) != 0;
 +	work->mirrored = ( refsoft_currententity->flags & RF_WEAPONMODEL ) && ( r_refsoft_lefthand->value == 1.0F );
 +	work->state = WORK_WAITS;
@@ -798,23 +1235,107 @@ index 98cde0c..38c0e09 100644
 +	R_StartAliasWork (count);
 +}
 +
++/*
++================
++R_AddAliasModel
++
++False if refsoft_currententity is not a prepared model that covers what is
++behind it: then it has to be drawn by itself, after R_DrawAddedModels.
++================
++*/
++qboolean R_AddAliasModel (void)
++{
++	const int		entity = refsoft_currententity - r_refsoft_newrefdef.entities;
++	aliaswork_t		*work = &r_aliaswork[entity];
++
++	if (entity >= r_numaliaswork)
++		return false;
++	refsoft_currentmodel = refsoft_currententity->model;
++	switch (__atomic_load_n (&work->state, __ATOMIC_ACQUIRE))
++	{
++	case WORK_NONE:
++		return false;
++	case WORK_REJECTED:
++		return true;
++	}
++	if (refsoft_currententity->flags & ( RF_TRANSLUCENT | RF_SHELL_RED | RF_SHELL_GREEN | RF_SHELL_BLUE | RF_SHELL_DOUBLE | RF_SHELL_HALF_DAM))
++		return false;
++
++	s_pmdl = (dmdl_t *)refsoft_currentmodel->extradata;
++	if ( !R_AliasSetupSkin (&work->figure) )
++	{
++		ri.Con_Printf( PRINT_ALL, "R_AliasDrawModel %s: NULL skin found\n",
++			refsoft_currentmodel->name);
++		return true;
++	}
++
++	r_amodels_drawn++;
++	r_added[r_numadded++] = work;
++	r_addedtris += work->mdl->num_tris;
++	return true;
++}
++
++/*
++================
++R_DrawAddedModels
++
++In parts of the picture's rows, each by whatever thread is free
++================
++*/
++#define MODEL_PARTS		8
++
++static void R_DrawModelRows (int part)
++{
++	const int	top = r_refdef.aliasvrect.y, rows = r_refdef.aliasvrectbottom + 1 - top;
++	const int	from = top + rows * part / MODEL_PARTS, to = top + rows * (part + 1) / MODEL_PARTS;
++	int			i;
++
++	for (i=0 ; i<r_numadded ; i++)
++	{
++		R_AliasFinishWork (r_added[i]);
++		R_AliasDrawTriangles (r_added[i], from, to);
++	}
++}
++
++void R_DrawAddedModels (void)
++{
++	int		i;
++
++	if (r_addedtris >= 300)		/* (fewer are not worth waking anyone) */
++		R_DoInParts (R_DrawModelRows, MODEL_PARTS);
++	else
++	{
++		for (i=0 ; i<r_numadded ; i++)
++		{
++			R_AliasFinishWork (r_added[i]);
++			R_AliasDrawTriangles (r_added[i], INT_MIN, INT_MAX);
++		}
++	}
++	r_numadded = r_addedtris = 0;
+ }
+ 
  /*
- ================
- R_AliasDrawModel
-@@ -901,6 +1092,12 @@ void R_AliasDrawModel (void)
- 	extern void R_PolysetDrawSpans8_66( void * );
- 	extern void R_PolysetDrawSpansConstant8_33( void * );
- 	extern void R_PolysetDrawSpansConstant8_66( void * );
+@@ -895,12 +1186,13 @@ R_AliasDrawModel
+ */
+ void R_AliasDrawModel (void)
+ {
+-	extern void	(*d_pdrawspans)(void *);
+-	extern void R_PolysetDrawSpans8_Opaque( void * );
+-	extern void R_PolysetDrawSpans8_33( void * );
+-	extern void R_PolysetDrawSpans8_66( void * );
+-	extern void R_PolysetDrawSpansConstant8_33( void * );
+-	extern void R_PolysetDrawSpansConstant8_66( void * );
 +	/* off the stack for low-stack consoles */
 +	static finalvert_t		verts[MAXALIASVERTS];
 +	static unsigned short	tris[MAX_TRIANGLES];
 +	static aliaswork_t		now;
 +	aliaswork_t				*work;
++	figure_t				*f;
 +	int						state;
  
  	s_pmdl = (dmdl_t *)refsoft_currentmodel->extradata;
  
-@@ -923,16 +1120,22 @@ void R_AliasDrawModel (void)
+@@ -923,16 +1215,22 @@ void R_AliasDrawModel (void)
  		return;
  	}
  
@@ -846,18 +1367,120 @@ index 98cde0c..38c0e09 100644
  	{
  		if ( ( refsoft_currententity->flags & RF_WEAPONMODEL ) && ( r_refsoft_lefthand->value == 1.0F ) )
  		{
-@@ -950,7 +1153,6 @@ void R_AliasDrawModel (void)
+@@ -942,7 +1240,7 @@ void R_AliasDrawModel (void)
+ 	}
+ 
+ 	// set up the skin and verify it exists
+-	if ( !R_AliasSetupSkin () )
++	if ( !R_AliasSetupSkin (&work->figure) )
+ 	{
+ 		ri.Con_Printf( PRINT_ALL, "R_AliasDrawModel %s: NULL skin found\n",
+ 			refsoft_currentmodel->name);
+@@ -950,10 +1248,10 @@ void R_AliasDrawModel (void)
  	}
  
  	r_amodels_drawn++;
 -	R_AliasSetupLighting ();
++	f = &work->figure;
  
  	/*
- 	** select the proper span routine based on translucency
-@@ -1031,17 +1233,9 @@ void R_AliasDrawModel (void)
- 		d_pdrawspans = R_PolysetDrawSpans8_Opaque;
- 	}
+-	** select the proper span routine based on translucency
++	** select how to draw it based on translucency
+ 	*/
+ 	// PMM - added double damage shell
+ 	// PMM - reordered to handle blending
+@@ -966,82 +1264,69 @@ void R_AliasDrawModel (void)
+ 		// PMM - reordered, old code first
+ /*
+ 		if ( color == RF_SHELL_RED )
+-			r_aliasblendcolor = SHELL_RED_COLOR;
++			f->color = SHELL_RED_COLOR;
+ 		else if ( color == RF_SHELL_GREEN )
+-			r_aliasblendcolor = SHELL_GREEN_COLOR;
++			f->color = SHELL_GREEN_COLOR;
+ 		else if ( color == RF_SHELL_BLUE )
+-			r_aliasblendcolor = SHELL_BLUE_COLOR;
++			f->color = SHELL_BLUE_COLOR;
+ 		else if ( color == (RF_SHELL_RED | RF_SHELL_GREEN) )
+-			r_aliasblendcolor = SHELL_RG_COLOR;
++			f->color = SHELL_RG_COLOR;
+ 		else if ( color == (RF_SHELL_RED | RF_SHELL_BLUE) )
+-			r_aliasblendcolor = SHELL_RB_COLOR;
++			f->color = SHELL_RB_COLOR;
+ 		else if ( color == (RF_SHELL_BLUE | RF_SHELL_GREEN) )
+-			r_aliasblendcolor = SHELL_BG_COLOR;
++			f->color = SHELL_BG_COLOR;
+ 		// PMM - added this .. it's yellowish
+ 		else if ( color == (RF_SHELL_DOUBLE) )
+-			r_aliasblendcolor = SHELL_DOUBLE_COLOR;
++			f->color = SHELL_DOUBLE_COLOR;
+ 		else if ( color == (RF_SHELL_HALF_DAM) )
+-			r_aliasblendcolor = SHELL_HALF_DAM_COLOR;
++			f->color = SHELL_HALF_DAM_COLOR;
+ 		// pmm
+ 		else
+-			r_aliasblendcolor = SHELL_WHITE_COLOR;
++			f->color = SHELL_WHITE_COLOR;
+ */
+ 		if ( color & RF_SHELL_RED )
+ 		{
+ 			if ( ( color & RF_SHELL_BLUE) && ( color & RF_SHELL_GREEN) )
+-				r_aliasblendcolor = SHELL_WHITE_COLOR;
++				f->color = SHELL_WHITE_COLOR;
+ 			else if ( color & (RF_SHELL_BLUE | RF_SHELL_DOUBLE))
+-				r_aliasblendcolor = SHELL_RB_COLOR;
++				f->color = SHELL_RB_COLOR;
+ 			else
+-				r_aliasblendcolor = SHELL_RED_COLOR;
++				f->color = SHELL_RED_COLOR;
+ 		}
+ 		else if ( color & RF_SHELL_BLUE)
+ 		{
+ 			if ( color & RF_SHELL_DOUBLE )
+-				r_aliasblendcolor = SHELL_CYAN_COLOR;
++				f->color = SHELL_CYAN_COLOR;
+ 			else
+-				r_aliasblendcolor = SHELL_BLUE_COLOR;
++				f->color = SHELL_BLUE_COLOR;
+ 		}
+ 		else if ( color & (RF_SHELL_DOUBLE) )
+-			r_aliasblendcolor = SHELL_DOUBLE_COLOR;
++			f->color = SHELL_DOUBLE_COLOR;
+ 		else if ( color & (RF_SHELL_HALF_DAM) )
+-			r_aliasblendcolor = SHELL_HALF_DAM_COLOR;
++			f->color = SHELL_HALF_DAM_COLOR;
+ 		else if ( color & RF_SHELL_GREEN )
+-			r_aliasblendcolor = SHELL_GREEN_COLOR;
++			f->color = SHELL_GREEN_COLOR;
+ 		else
+-			r_aliasblendcolor = SHELL_WHITE_COLOR;
++			f->color = SHELL_WHITE_COLOR;
  
+ 
+ 		if ( refsoft_currententity->alpha > 0.33 )
+-			d_pdrawspans = R_PolysetDrawSpansConstant8_66;
++			f->look = FIGURE_COLOR66;
+ 		else
+-			d_pdrawspans = R_PolysetDrawSpansConstant8_33;
++			f->look = FIGURE_COLOR33;
+ 	}
+ 	else if ( refsoft_currententity->flags & RF_TRANSLUCENT )
+ 	{
+ 		if ( refsoft_currententity->alpha > 0.66 )
+-			d_pdrawspans = R_PolysetDrawSpans8_Opaque;
++			f->look = FIGURE_OPAQUE;
+ 		else if ( refsoft_currententity->alpha > 0.33 )
+-			d_pdrawspans = R_PolysetDrawSpans8_66;
++			f->look = FIGURE_66;
+ 		else
+-			d_pdrawspans = R_PolysetDrawSpans8_33;
++			f->look = FIGURE_33;
+ 	}
+-	else
+-	{
+-		d_pdrawspans = R_PolysetDrawSpans8_Opaque;
+-	}
+-
 -	/*
 -	** compute this_frame and old_frame addresses
 -	*/
@@ -867,19 +1490,290 @@ index 98cde0c..38c0e09 100644
 -		s_ziscale = (float)0x8000 * (float)0x10000 * 3.0;
 -	else
 -		s_ziscale = (float)0x8000 * (float)0x10000;
--
+ 
 -	R_AliasPreparePoints ();
-+	s_ziscale = work->ziscale;
 +	R_AliasFinishWork (work);
-+	R_AliasDrawTriangles (work);
++	R_AliasDrawTriangles (work, INT_MIN, INT_MAX);
  
  	if ( ( refsoft_currententity->flags & RF_WEAPONMODEL ) && ( r_refsoft_lefthand->value == 1.0F ) )
  	{
+diff --git a/ref_soft/r_bsp.c b/ref_soft/r_bsp.c
+index 3e10d28..f077851 100644
+--- a/ref_soft/r_bsp.c
++++ b/ref_soft/r_bsp.c
+@@ -528,6 +528,8 @@ c_drawnode++;
+ 		{
+ 			do
+ 			{
++				if (c > 4)
++					R_FETCH (mark[4]);
+ 				(*mark)->visframe = r_framecount;
+ 				mark++;
+ 			} while (--c);
+@@ -542,6 +544,8 @@ c_drawnode++;
+ 
+ 	// find which side of the node we are on
+ 		plane = node->plane;
++		R_FETCH (node->children[0]);
++		R_FETCH (node->children[1]);
+ 
+ 		switch (plane->type)
+ 		{
+@@ -564,6 +568,10 @@ c_drawnode++;
+ 		else
+ 			side = 1;
+ 
++		R_FETCH (node->children[!side]);
++		if (node->numsurfaces)
++			R_FETCH (r_refsoft_worldmodel->surfaces + node->firstsurface);
++
+       /* recurse down the children, front side first */
+ 		SWR_RecursiveWorldNode (node->children[side], clipflags);
+ 
+@@ -578,6 +586,7 @@ c_drawnode++;
+ 			{
+ 				do
+ 				{
++					R_FETCH (surf + 2);
+ 					if ((surf->flags & SURF_PLANEBACK) &&
+ 						(surf->visframe == r_framecount))
+ 					{
+@@ -591,6 +600,7 @@ c_drawnode++;
+ 			{
+ 				do
+ 				{
++					R_FETCH (surf + 2);
+ 					if (!(surf->flags & SURF_PLANEBACK) &&
+ 						(surf->visframe == r_framecount))
+ 					{
 diff --git a/ref_soft/r_edge.c b/ref_soft/r_edge.c
-index 0d1fdac..0cb2f46 100644
+index 0d1fdac..f73ae55 100644
 --- a/ref_soft/r_edge.c
 +++ b/ref_soft/r_edge.c
-@@ -1018,7 +1018,9 @@ void D_SolidSurf (surf_t *s)
+@@ -33,7 +33,6 @@ void R_EdgeCodeEnd (void)
+ {
+ }
+ 
+-extern void (*D_DrawSpans)(espan_t *pspan);
+ 
+ edge_t	*auxedges;
+ edge_t	*r_edges, *edge_p, *edge_max;
+@@ -67,7 +66,6 @@ float	fv;
+ static int	miplevel;
+ 
+ float		scale_for_mip;
+-int			ubasestep, errorterm, erroradjustup, erroradjustdown;
+ 
+ // FIXME: should go away
+ extern void			R_RotateBmodel (void);
+@@ -766,7 +764,7 @@ void D_FlatFillSurface (surf_t *surf, int color)
+ D_CalcGradients
+ ==============
+ */
+-void D_CalcGradients (msurface_t *pface)
++static void D_CalcGradients (spandraw_t *sd, const surf_t *s, const msurface_t *pface)
+ {
+ 	float		mipscale;
+ 	vec3_t		p_temp1;
+@@ -780,25 +778,25 @@ void D_CalcGradients (msurface_t *pface)
+ 	TransformVector (pface->texinfo->vecs[1], p_taxis);
+ 
+ 	t = xscaleinv * mipscale;
+-	d_sdivzstepu = p_saxis[0] * t;
+-	d_tdivzstepu = p_taxis[0] * t;
++	sd->sdivzstepu = p_saxis[0] * t;
++	sd->tdivzstepu = p_taxis[0] * t;
+ 
+ 	t = yscaleinv * mipscale;
+-	d_sdivzstepv = -p_saxis[1] * t;
+-	d_tdivzstepv = -p_taxis[1] * t;
++	sd->sdivzstepv = -p_saxis[1] * t;
++	sd->tdivzstepv = -p_taxis[1] * t;
+ 
+-	d_sdivzorigin = p_saxis[2] * mipscale - xcenter * d_sdivzstepu -
+-			ycenter * d_sdivzstepv;
+-	d_tdivzorigin = p_taxis[2] * mipscale - xcenter * d_tdivzstepu -
+-			ycenter * d_tdivzstepv;
++	sd->sdivzorigin = p_saxis[2] * mipscale - xcenter * sd->sdivzstepu -
++			ycenter * sd->sdivzstepv;
++	sd->tdivzorigin = p_taxis[2] * mipscale - xcenter * sd->tdivzstepu -
++			ycenter * sd->tdivzstepv;
+ 
+ 	VectorScale (transformed_modelorg, mipscale, p_temp1);
+ 
+ 	t = 0x10000*mipscale;
+-	sadjust = ((fixed16_t)(DotProduct (p_temp1, p_saxis) * 0x10000 + 0.5)) -
++	sd->sadjust = ((fixed16_t)(DotProduct (p_temp1, p_saxis) * 0x10000 + 0.5)) -
+ 			((pface->texturemins[0] * 0x10000) >> miplevel)
+ 			+ pface->texinfo->vecs[0][3]*t;
+-	tadjust = ((fixed16_t)(DotProduct (p_temp1, p_taxis) * 0x10000 + 0.5)) -
++	sd->tadjust = ((fixed16_t)(DotProduct (p_temp1, p_taxis) * 0x10000 + 0.5)) -
+ 			((pface->texturemins[1] * 0x10000) >> miplevel)
+ 			+ pface->texinfo->vecs[1][3]*t;
+ 
+@@ -806,17 +804,21 @@ void D_CalcGradients (msurface_t *pface)
+ 	if (pface->texinfo->flags & SURF_FLOWING)
+ 	{
+ 		if(pface->texinfo->flags & SURF_WARP)
+-			sadjust += 0x10000 * (-128 * ( (r_refsoft_newrefdef.time * 0.25) - (int)(r_refsoft_newrefdef.time * 0.25) ));
++			sd->sadjust += 0x10000 * (-128 * ( (r_refsoft_newrefdef.time * 0.25) - (int)(r_refsoft_newrefdef.time * 0.25) ));
+ 		else
+-			sadjust += 0x10000 * (-128 * ( (r_refsoft_newrefdef.time * 0.77) - (int)(r_refsoft_newrefdef.time * 0.77) ));
++			sd->sadjust += 0x10000 * (-128 * ( (r_refsoft_newrefdef.time * 0.77) - (int)(r_refsoft_newrefdef.time * 0.77) ));
+ 	}
+ 	// PGM
+ 
++	sd->ziorigin = s->d_ziorigin;
++	sd->zistepu = s->d_zistepu;
++	sd->zistepv = s->d_zistepv;
++
+ //
+ // -1 (-epsilon) so we never wander off the edge of the texture
+ //
+-	bbextents = ((pface->extents[0] << 16) >> miplevel) - 1;
+-	bbextentt = ((pface->extents[1] << 16) >> miplevel) - 1;
++	sd->bbextents = ((pface->extents[0] << 16) >> miplevel) - 1;
++	sd->bbextentt = ((pface->extents[1] << 16) >> miplevel) - 1;
+ }
+ 
+ 
+@@ -829,14 +831,11 @@ The grey background filler seen when there is a hole in the map
+ */
+ void D_BackgroundSurf (surf_t *s)
+ {
+-// set up a gradient for the background surface that places it
+-// effectively at infinity distance from the viewpoint
+-	d_zistepu = 0;
+-	d_zistepv = 0;
+-	d_ziorigin = -0.9;
++	spandraw_t	sd = { s->spans, SPANS_FLAT };
+ 
++	sd.faraway = true;
+ 	D_FlatFillSurface (s, (int)sw_clearcolor->value & 0xFF);
+-	D_DrawZSpans (s->spans);
++	R_AddSpans (&sd);
+ }
+ 
+ /*
+@@ -846,14 +845,12 @@ D_TurbulentSurf
+ */
+ void D_TurbulentSurf (surf_t *s)
+ {
+-	d_zistepu = s->d_zistepu;
+-	d_zistepv = s->d_zistepv;
+-	d_ziorigin = s->d_ziorigin;
++	spandraw_t	sd = { s->spans, SPANS_TURBULENT };
+ 
+ 	pface = s->msurf;
+ 	miplevel = 0;
+-	cacheblock = pface->texinfo->image->pixels[0];
+-	cachewidth = 64;
++	sd.texels = pface->texinfo->image->pixels[0];
++	sd.width = 64;
+ 
+ 	if (s->insubmodel)
+ 	{
+@@ -869,19 +866,19 @@ void D_TurbulentSurf (surf_t *s)
+ 							// make entity passed in
+ 	}
+ 
+-	D_CalcGradients (pface);
++	D_CalcGradients (&sd, s, pface);
+ 
+ //============
+ //PGM
+-	// textures that aren't warping are just flowing. Use NonTurbulent8 instead
++	// textures that aren't warping are just flowing: turbulence is 0
+ 	if(!(pface->texinfo->flags & SURF_WARP))
+-		NonTurbulent8 (s->spans);
++		sd.turb = blanktable;
+ 	else
+-		Turbulent8 (s->spans);
++		sd.turb = sintable + ((int)(r_refsoft_newrefdef.time*SPEED)&(CYCLE-1));
+ //PGM
+ //============
+ 
+-	D_DrawZSpans (s->spans);
++	R_AddSpans (&sd);
+ 
+ 	if (s->insubmodel)
+ 	{
+@@ -900,6 +897,13 @@ void D_TurbulentSurf (surf_t *s)
+ 	}
+ }
+ 
++/* mipmaps shouldn't be dithered */
++static int D_IndexedKind (void)
++{
++	return sw_texfilt->value == 1 && pcurrentcache && pcurrentcache->mipscale >= 1.0f
++			? SPANS_DITHERED : SPANS_INDEXED;
++}
++
+ /*
+ ==============
+ D_SkySurf
+@@ -909,18 +913,17 @@ extern mtexinfo_t r_skytexinfo[6];
+ 
+ void D_SkySurf (surf_t *s)
+ {
++	spandraw_t	sd = { s->spans };
++
+ 	pface = s->msurf;
+ 	miplevel = 0;
+ 	if (!pface->texinfo->image)
+ 		return;
+-	cacheblock = pface->texinfo->image->pixels[0];
+-	cachewidth = 256;
++	sd.texels = pface->texinfo->image->pixels[0];
++	sd.width = 256;
++	sd.faraway = true;
+ 
+-	d_zistepu = s->d_zistepu;
+-	d_zistepv = s->d_zistepv;
+-	d_ziorigin = s->d_ziorigin;
+-
+-	D_CalcGradients (pface);
++	D_CalcGradients (&sd, s, pface);
+ 
+ 	/* Truecolor sky: when this face has an RGB565 texture loaded and we are
+ 	 * rendering straight into vid.buffer (not the underwater warp buffer, which
+@@ -945,20 +948,14 @@ void D_SkySurf (surf_t *s)
+ 
+ 		if (face >= 0 && sw_sky565[face])
+ 		{
+-			sw_sky565_cur = sw_sky565[face];
+-			D_DrawSkyOverlaySpans (s->spans);
++			sd.texels565 = sw_sky565[face];
++			sd.kind = SPANS_OVERLAY;
+ 		}
+ 		else
+-			D_DrawSpans (s->spans);
++			sd.kind = D_IndexedKind ();
+ 	}
+ 
+-// set up a gradient for the background surface that places it
+-// effectively at infinity distance from the viewpoint
+-	d_zistepu = 0;
+-	d_zistepv = 0;
+-	d_ziorigin = -0.9;
+-
+-	D_DrawZSpans (s->spans);
++	R_AddSpans (&sd);
+ }
+ 
+ /*
+@@ -970,9 +967,7 @@ Normal surface cached, texture mapped surface
+ */
+ void D_SolidSurf (surf_t *s)
+ {
+-	d_zistepu = s->d_zistepu;
+-	d_zistepv = s->d_zistepv;
+-	d_ziorigin = s->d_ziorigin;
++	spandraw_t	sd = { s->spans };
+ 
+ 	if (s->insubmodel)
+ 	{
+@@ -1018,12 +1013,16 @@ void D_SolidSurf (surf_t *s)
  
  // FIXME: make this passed in to D_CacheSurface
  	miplevel = D_FitMipLevel (pface, miplevel);
@@ -888,56 +1782,86 @@ index 0d1fdac..0cb2f46 100644
 +	pcurrentcache = D_CacheSurface (pface, miplevel,
 +			!(sw_sky_overlay && (pixel_t *)d_viewbuffer == vid.buffer));
  
- 	cacheblock = (pixel_t *)pcurrentcache->data;
- 	cachewidth = pcurrentcache->width;
-@@ -1084,6 +1086,37 @@ void D_DrawflatSurfaces (void)
+-	cacheblock = (pixel_t *)pcurrentcache->data;
+-	cachewidth = pcurrentcache->width;
++	R_KeepForSpans (pcurrentcache);
++	sd.lit = pcurrentcache->job;
++	sd.texels = pcurrentcache->data;
++	sd.width = pcurrentcache->width;
+ 
+-	D_CalcGradients (pface);
++	D_CalcGradients (&sd, s, pface);
+ 
+ 	/* Colored surfaces carry a parallel RGB565 cache. When rendering straight
+ 	 * into vid.buffer (not the underwater warp buffer, which the overlay does
+@@ -1032,13 +1031,13 @@ void D_SolidSurf (surf_t *s)
+ 	if (pcurrentcache->colored && sw_sky_overlay
+ 	    && (pixel_t *)d_viewbuffer == vid.buffer)
+ 	{
+-		cacheblock565 = (unsigned short *)(pcurrentcache->data + pcurrentcache->texels);
+-		D_DrawSpansRGB (s->spans);
++		sd.texels565 = (unsigned short *)(pcurrentcache->data + pcurrentcache->texels);
++		sd.kind = SPANS_OVERLAY;
+ 	}
+ 	else
+-		D_DrawSpans (s->spans);
++		sd.kind = D_IndexedKind ();
+ 
+-	D_DrawZSpans (s->spans);
++	R_AddSpans (&sd);
+ 
+ 	if (s->insubmodel)
+ 	{
+@@ -1066,6 +1065,7 @@ To allow developers to see the polygon carving of the world
+ */
+ void D_DrawflatSurfaces (void)
+ {
++	spandraw_t		sd = { NULL, SPANS_FLAT };
+ 	surf_t			*s;
+ 
+ 	for (s = &surfaces[1] ; s<surface_p ; s++)
+@@ -1073,14 +1073,15 @@ void D_DrawflatSurfaces (void)
+ 		if (!s->spans)
+ 			continue;
+ 
+-		d_zistepu = s->d_zistepu;
+-		d_zistepv = s->d_zistepv;
+-		d_ziorigin = s->d_ziorigin;
++		sd.spans = s->spans;
++		sd.ziorigin = s->d_ziorigin;
++		sd.zistepu = s->d_zistepu;
++		sd.zistepv = s->d_zistepv;
+ 
+ 		// make a stable color for each surface by taking the low
+ 		// bits of the msurface pointer
+ 		D_FlatFillSurface (s, (int)((size_t)s->msurf & 0xFF));
+-		D_DrawZSpans (s->spans);
++		D_DrawSpans (&sd);
  	}
  }
  
-+/*
-+==============
-+D_CacheSurfacesAhead
-+
-+Has other threads start with the surfaces D_SolidSurf is going to ask for: what
-+it asks for, and so what it draws, is the same with this or without.
-+==============
-+*/
-+static void D_CacheSurfacesAhead (void)
-+{
-+	surf_t		*s;
-+	entity_t	*was = refsoft_currententity;
-+
-+	if (!sw_sky_overlay || (pixel_t *)d_viewbuffer != vid.buffer
-+	    || !sw_colored_lighting_enabled || !R_BeginLitSurfaces ())
-+		return;
-+
-+	for (s = &surfaces[1] ; s<surface_p ; s++)
-+	{
-+		if (!s->spans || (s->flags & (SURF_DRAWSKYBOX|SURF_DRAWBACKGROUND|SURF_DRAWTURB)))
-+			continue;
-+
-+		refsoft_currententity = s->insubmodel ? s->entity : &r_worldentity;
-+		D_CacheSurface (s->msurf, D_FitMipLevel (s->msurf,
-+				D_MipLevelForScale (s->nearzi * scale_for_mip * s->msurf->texinfo->mipadjust)), false);
-+	}
-+
-+	refsoft_currententity = was;
-+	R_StartLitSurfaces ();
-+}
-+
- /*
- ==============
- D_DrawSurfaces
-@@ -1103,6 +1136,8 @@ void D_DrawSurfaces (void)
+@@ -1096,6 +1097,8 @@ void D_DrawSurfaces (void)
+ {
+ 	surf_t			*s;
  
- 	if (!sw_drawflat->value)
- 	{
-+		D_CacheSurfacesAhead ();
++	R_FinishAside ();		/* (the lights) */
 +
+ //	refsoft_currententity = NULL;	//&r_worldentity;
+ 	VectorSubtract (r_refsoft_origin, vec3_origin, modelorg);
+ 	TransformVector (modelorg, transformed_modelorg);
+@@ -1105,10 +1108,10 @@ void D_DrawSurfaces (void)
+ 	{
  		for (s = &surfaces[1] ; s<surface_p ; s++)
  		{
++			R_FETCH (s + 4);
  			if (!s->spans)
-@@ -1118,6 +1153,8 @@ void D_DrawSurfaces (void)
+ 				continue;
+ 
+-
+ 			if (! (s->flags & (SURF_DRAWSKYBOX|SURF_DRAWBACKGROUND|SURF_DRAWTURB) ) )
+ 				D_SolidSurf (s);
+ 			else if (s->flags & SURF_DRAWSKYBOX)
+@@ -1118,6 +1121,8 @@ void D_DrawSurfaces (void)
  			else if (s->flags & SURF_DRAWTURB)
  				D_TurbulentSurf (s);
  		}
@@ -947,7 +1871,7 @@ index 0d1fdac..0cb2f46 100644
  	else
  		D_DrawflatSurfaces ();
 diff --git a/ref_soft/r_light.c b/ref_soft/r_light.c
-index a6c015f..5689196 100644
+index a6c015f..b3b7b4b 100644
 --- a/ref_soft/r_light.c
 +++ b/ref_soft/r_light.c
 @@ -35,57 +35,136 @@ DYNAMIC LIGHTS
@@ -1127,7 +2051,7 @@ index a6c015f..5689196 100644
  /*
  =============
  SWR_PushDlights
-@@ -93,15 +172,12 @@ SWR_PushDlights
+@@ -93,15 +172,11 @@ SWR_PushDlights
  */
  void SWR_PushDlights (model_t *model)
  {
@@ -1135,7 +2059,7 @@ index a6c015f..5689196 100644
 -	dlight_t	*l;
 +	int		num = r_refsoft_newrefdef.num_dlights;
  
- 	r_refsoft_dlightframecount = r_framecount;
+-	r_refsoft_dlightframecount = r_framecount;
 -	for (i=0, l = r_refsoft_newrefdef.dlights ; i<r_refsoft_newrefdef.num_dlights ; i++, l++)
 -	{
 -		SWR_MarkLights ( l, 1<<i, 
@@ -1147,7 +2071,7 @@ index a6c015f..5689196 100644
  }
  
  
-@@ -541,20 +617,18 @@ into the three interleaved channels of blocklights[], scaled by the light's
+@@ -541,20 +616,18 @@ into the three interleaved channels of blocklights[], scaled by the light's
  RGB colour.
  ===============
  */
@@ -1170,7 +2094,7 @@ index a6c015f..5689196 100644
  	smax = (surf->extents[0]>>4)+1;
  	tmax = (surf->extents[1]>>4)+1;
  	tex = surf->texinfo;
-@@ -584,12 +658,22 @@ static void SWR_AddDynamicLightsRGB (void)
+@@ -584,12 +657,22 @@ static void SWR_AddDynamicLightsRGB (void)
  		local[0] -= surf->texturemins[0];
  		local[1] -= surf->texturemins[1];
  
@@ -1194,7 +2118,7 @@ index a6c015f..5689196 100644
  			{
  				sd = local[0] - s*16;
  				if (sd < 0)
-@@ -602,9 +686,18 @@ static void SWR_AddDynamicLightsRGB (void)
+@@ -602,9 +685,18 @@ static void SWR_AddDynamicLightsRGB (void)
  				{
  					add = (int)((rad - dist)*256);
  					idx = (t*smax + s)*3;
@@ -1216,7 +2140,7 @@ index a6c015f..5689196 100644
  				}
  			}
  		}
-@@ -618,12 +711,12 @@ SWR_BuildLightMapRGB
+@@ -618,12 +710,12 @@ SWR_BuildLightMapRGB
  
  Colored counterpart of SWR_BuildLightMap. Accumulates the 24bit RGB lightmap
  (surf->samples_rgb) plus colored dynamic lights into three interleaved
@@ -1231,7 +2155,7 @@ index a6c015f..5689196 100644
  {
  	int			smax, tmax;
  	int			t;
-@@ -631,56 +724,56 @@ void SWR_BuildLightMapRGB (void)
+@@ -631,56 +723,56 @@ void SWR_BuildLightMapRGB (void)
  	byte		*lightmap;
  	unsigned	scale;
  	int			maps;
@@ -1301,10 +2225,10 @@ index a6c015f..5689196 100644
  }
 diff --git a/ref_soft/r_lit.c b/ref_soft/r_lit.c
 new file mode 100644
-index 0000000..d6fdb2b
+index 0000000..4110b94
 --- /dev/null
 +++ b/ref_soft/r_lit.c
-@@ -0,0 +1,559 @@
+@@ -0,0 +1,695 @@
 +/*
 + * This program is free software; you can redistribute it and/or modify it
 + * under the terms of the GNU General Public License as published by the Free
@@ -1312,14 +2236,17 @@ index 0000000..d6fdb2b
 + * any later version.
 + */
 +/*
-+ * r_lit.c: draws the RGB565 half of colored surfaces into the surface cache.
++ * r_lit.c: the threads of the renderer, and what they do first: the RGB565 half
++ * of colored surfaces in the surface cache.
 + *
 + * A dynamic light has every surface it is on drawn anew in each frame, and a
 + * fight has many of them: that may be more work than all of the rest of the
-+ * renderer.  So D_DrawSurfaces first asks for all of a frame's surfaces and
-+ * other threads draw them ahead of the spans; what the span drawer needs
-+ * before a thread took it, it draws itself.  Everything a surface is drawn
-+ * from is in its job or stays as it is for the length of a frame.
++ * renderer.  So D_DrawSurfaces only notes what is to be drawn, surface by
++ * surface, and the threads do it: first the surface into the cache, if it has
++ * to be, and then its spans into the picture. No two spans of a picture
++ * overlap, so the order does not matter. When all is noted, the thread that did
++ * so helps with the rest.  Everything a surface is drawn from is in its job or
++ * stays as it is until R_FinishSpans.
 + */
 +#include "r_local.h"
 +
@@ -1586,25 +2513,97 @@ index 0000000..d6fdb2b
 +
 +enum { JOB_WAITS, JOB_TAKEN, JOB_DONE };
 +
-+static litjob_t	jobs[MAX_LITJOBS];
-+static int		numjobs;		/* those asked for */
-+static qboolean	collecting;		/* between R_BeginLitSurfaces and R_StartLitSurfaces */
++static litjob_t		jobs[MAX_LITJOBS];
++static int			numjobs;
++static unsigned		spanround = 1;		/* counts R_FinishSpans */
 +
 +#if SURFACE_THREADS
++#define MAX_SPANJOBS	1024			/* (a power of two) */
++
 +static pthread_t		threads[SURFACE_THREADS];
 +static unsigned			threadlights[SURFACE_THREADS][MAX_BLOCKLIGHTS*3];
 +static int				numthreads;
 +static pthread_mutex_t	lock = PTHREAD_MUTEX_INITIALIZER;
 +static pthread_cond_t	wake = PTHREAD_COND_INITIALIZER;
-+static int				nextjob, lastjob;	/* what the threads may take (under the lock) */
-+static int				nextalias, lastalias;	/* the same for the models' points (under the lock) */
++static int				nextalias, lastalias;	/* the models whose points may be made (under the lock) */
 +static qboolean			quit;				/* (under the lock) */
 +
-+static qboolean R_TakeJob (litjob_t *job)
++static void				(*partwork) (int part);	/* what is drawn in parts now */
++static int				nextpart, lastpart;	/* those nobody has taken (under the lock) */
++static int				doneparts;
++
++static void				(*asidework) (void);	/* what one thread is to do, or NULL (under the lock) */
++static int				asidestate;
++static qboolean			aside;				/* it is to be waited for (only who asked looks) */
++
++/* All that were ever noted, taken and done: the difference counts, and the
++ * job is at the number's place in the ring. Whoever moves nextspans on has the
++ * job; the ring's place is not used again before it is done. */
++static spandraw_t		spanjobs[MAX_SPANJOBS];
++static unsigned			lastspans, nextspans, donespans;
++static int				sleeping;
++
++static void R_FinishLitJob (litjob_t *job, unsigned *lights)
 +{
 +	int		waits = JOB_WAITS;
 +
-+	return __atomic_compare_exchange_n (&job->state, &waits, JOB_TAKEN, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
++	if (__atomic_compare_exchange_n (&job->state, &waits, JOB_TAKEN, 0, __ATOMIC_ACQUIRE, __ATOMIC_ACQUIRE))
++	{
++		R_DrawLitSurface (job, lights);
++		__atomic_store_n (&job->state, JOB_DONE, __ATOMIC_RELEASE);
++	}
++	else if (waits != JOB_DONE)
++		R_WaitForState (&job->state, JOB_DONE);
++}
++
++/* One surface; false if there is none to be drawn */
++static qboolean R_DrawNextSpans (unsigned *lights)
++{
++	unsigned			next = __atomic_load_n (&nextspans, __ATOMIC_RELAXED);
++	const spandraw_t	*sd;
++
++	do
++	{
++		if (next == __atomic_load_n (&lastspans, __ATOMIC_SEQ_CST))
++			return false;
++	} while (!__atomic_compare_exchange_n (&nextspans, &next, next + 1, 1, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED));
++
++	sd = &spanjobs[next & (MAX_SPANJOBS - 1)];
++	if (sd->lit)
++		R_FinishLitJob (&jobs[sd->lit - 1], lights);
++	D_DrawSpans (sd);
++	__atomic_fetch_add (&donespans, 1, __ATOMIC_RELEASE);
++	return true;
++}
++
++/* With the lock, which it gives away meanwhile; false if there is nothing */
++static qboolean R_DoNextPart (void)
++{
++	void	(*work) (int part) = partwork;
++	int		part;
++
++	if (nextpart >= lastpart)
++		return false;
++	part = nextpart++;
++	pthread_mutex_unlock (&lock);
++	work (part);
++	__atomic_fetch_add (&doneparts, 1, __ATOMIC_RELEASE);
++	pthread_mutex_lock (&lock);
++	return true;
++}
++
++static qboolean R_DoAside (void)
++{
++	void	(*work) (void) = asidework;
++
++	if (!work)
++		return false;
++	asidework = NULL;
++	pthread_mutex_unlock (&lock);
++	work ();
++	__atomic_store_n (&asidestate, JOB_DONE, __ATOMIC_RELEASE);
++	pthread_mutex_lock (&lock);
++	return true;
 +}
 +
 +static void *R_LitThread (void *lights)
@@ -1612,7 +2611,13 @@ index 0000000..d6fdb2b
 +	pthread_mutex_lock (&lock);
 +	while (!quit)
 +	{
-+		litjob_t	*job;
++		pthread_mutex_unlock (&lock);
++		while (R_DrawNextSpans (lights))
++			;
++		pthread_mutex_lock (&lock);
++
++		if (R_DoNextPart () || R_DoAside ())
++			continue;
 +
 +		if (nextalias < lastalias)
 +		{
@@ -1627,21 +2632,12 @@ index 0000000..d6fdb2b
 +			continue;
 +		}
 +
-+		if (nextjob >= lastjob)
-+		{
++		/* (who notes a job looks at sleeping after it, and here it is the
++		 * other way round: one of both sees the other) */
++		__atomic_fetch_add (&sleeping, 1, __ATOMIC_SEQ_CST);
++		if (!quit && __atomic_load_n (&nextspans, __ATOMIC_SEQ_CST) == __atomic_load_n (&lastspans, __ATOMIC_SEQ_CST))
 +			pthread_cond_wait (&wake, &lock);
-+			continue;
-+		}
-+
-+		/* (taken under the lock: once R_FinishLitSurfaces emptied the
-+		 * list, no thread is about to take one) */
-+		job = &jobs[nextjob++];
-+		if (!R_TakeJob (job))
-+			continue;
-+		pthread_mutex_unlock (&lock);
-+		R_DrawLitSurface (job, lights);
-+		__atomic_store_n (&job->state, JOB_DONE, __ATOMIC_RELEASE);
-+		pthread_mutex_lock (&lock);
++		__atomic_fetch_sub (&sleeping, 1, __ATOMIC_SEQ_CST);
 +	}
 +	pthread_mutex_unlock (&lock);
 +	return NULL;
@@ -1715,14 +2711,85 @@ index 0000000..d6fdb2b
 +
 +/*
 +================
++R_DoInParts
++
++Calls work for 0 to parts-1, from all threads; it is done afterwards
++================
++*/
++void R_DoInParts (void (*work) (int part), int parts)
++{
++#if SURFACE_THREADS
++	if (R_StartThreads ())
++	{
++		pthread_mutex_lock (&lock);
++		partwork = work;
++		nextpart = doneparts = 0;
++		lastpart = parts;
++		pthread_cond_broadcast (&wake);
++		while (R_DoNextPart ())
++			;
++		pthread_mutex_unlock (&lock);
++		R_WaitForState (&doneparts, parts);
++		return;
++	}
++#endif
++	{
++		int		i;
++
++		for (i=0 ; i<parts ; i++)
++			work (i);
++	}
++}
++
++/*
++================
++R_StartAside, R_FinishAside
++
++Something that another thread may do meanwhile, up to R_FinishAside
++================
++*/
++void R_StartAside (void (*work) (void))
++{
++#if SURFACE_THREADS
++	if (R_StartThreads ())
++	{
++		pthread_mutex_lock (&lock);
++		asidework = work;
++		asidestate = JOB_TAKEN;
++		aside = true;
++		pthread_cond_signal (&wake);
++		pthread_mutex_unlock (&lock);
++		return;
++	}
++#endif
++	work ();
++}
++
++void R_FinishAside (void)
++{
++#if SURFACE_THREADS
++	if (aside)
++	{
++		pthread_mutex_lock (&lock);
++		R_DoAside ();
++		pthread_mutex_unlock (&lock);
++		R_WaitForState (&asidestate, JOB_DONE);
++		aside = false;
++	}
++#endif
++}
++
++/*
++================
 +R_StopLitThreads
 +
-+(they start again with the next surface)
++(they start again with the next picture)
 +================
 +*/
 +void R_StopLitThreads (void)
 +{
 +#if SURFACE_THREADS
++	R_FinishAside ();
 +	R_FinishLitSurfaces ();
 +	R_EndAliasWork ();
 +	pthread_mutex_lock (&lock);
@@ -1737,61 +2804,27 @@ index 0000000..d6fdb2b
 +
 +/*
 +================
-+R_BeginLitSurfaces
-+
-+From here to R_StartLitSurfaces, R_AddLitSurface only notes what is to be
-+drawn.  False if there are no threads to do it.
-+================
-+*/
-+qboolean R_BeginLitSurfaces (void)
-+{
-+#if SURFACE_THREADS
-+	if (R_StartThreads ())
-+		collecting = true;
-+#endif
-+	return collecting;
-+}
-+
-+qboolean R_CollectsLitSurfaces (void)
-+{
-+	return collecting;
-+}
-+
-+void R_StartLitSurfaces (void)
-+{
-+	collecting = false;
-+#if SURFACE_THREADS
-+	if (numjobs)
-+	{
-+		pthread_mutex_lock (&lock);
-+		nextjob = 0;
-+		lastjob = numjobs;
-+		pthread_cond_broadcast (&wake);
-+		pthread_mutex_unlock (&lock);
-+	}
-+#endif
-+}
-+
-+/*
-+================
 +R_AddLitSurface
 +
-+Draws a surface into its place in the cache, or notes it. The cache's image and
-+lightadj are those to draw with; same says that they were when it was last
-+drawn, too.  False if there is no room for a note.
++Notes that a surface is to be drawn into its place in the cache; it is there
++after R_FinishLitSurfaces, or for spans that cache->job goes with. The cache's
++image and lightadj are those to draw with; same says that they were when it was
++last drawn, too.  Without threads it is drawn at once.
 +================
 +*/
-+qboolean R_AddLitSurface (surfcache_t *cache, const msurface_t *surf, int miplevel, qboolean same)
++void R_AddLitSurface (surfcache_t *cache, const msurface_t *surf, int miplevel, qboolean same)
 +{
 +	litjob_t	now, *job = &now;
 +
-+	if (collecting)
++#if SURFACE_THREADS
++	if (R_StartThreads ())
 +	{
 +		if (numjobs >= MAX_LITJOBS)
-+			return false;
++			R_FinishLitSurfaces ();
 +		job = &jobs[numjobs++];
 +		cache->job = numjobs;
 +	}
++#endif
 +
 +	job->cache = cache;
 +	job->surf = surf;
@@ -1799,86 +2832,194 @@ index 0000000..d6fdb2b
 +	job->same = same;
 +	job->state = JOB_WAITS;
 +
-+	if (!collecting)
++	if (job == &now)
 +		R_DrawLitSurface (job, blocklights);
-+	return true;
 +}
 +
 +/*
 +================
-+R_WaitForLitSurface
++R_AddSpans
 +
-+For the cache entry of a job of this frame
++Notes the spans of a surface: they are there after R_FinishSpans. Those from a
++place in the cache need an R_KeepForSpans for it.
 +================
 +*/
-+void R_WaitForLitSurface (surfcache_t *cache)
++void R_AddSpans (const spandraw_t *sd)
 +{
 +#if SURFACE_THREADS
-+	litjob_t	*job = &jobs[cache->job - 1];
-+
-+	if (R_TakeJob (job))
++	if (R_StartThreads ())
 +	{
-+		R_DrawLitSurface (job, blocklights);
-+		__atomic_store_n (&job->state, JOB_DONE, __ATOMIC_RELEASE);
++		if (lastspans - __atomic_load_n (&donespans, __ATOMIC_ACQUIRE) >= MAX_SPANJOBS)
++			R_FinishSpans ();
++		spanjobs[lastspans & (MAX_SPANJOBS - 1)] = *sd;
++		__atomic_store_n (&lastspans, lastspans + 1, __ATOMIC_SEQ_CST);
++		if (__atomic_load_n (&sleeping, __ATOMIC_SEQ_CST))
++		{
++			pthread_mutex_lock (&lock);
++			pthread_cond_broadcast (&wake);
++			pthread_mutex_unlock (&lock);
++		}
++		return;
 +	}
-+	else
-+		R_WaitForState (&job->state, JOB_DONE);
 +#endif
++	D_DrawSpans (sd);
++}
++
++/* What is in the cache there stays until the spans of now are drawn */
++void R_KeepForSpans (surfcache_t *cache)
++{
++	cache->spans = spanround;
++}
++
++/* Before something else goes there */
++void R_FinishSpansFrom (const surfcache_t *cache)
++{
++	if (cache->spans == spanround)
++		R_FinishSpans ();
++}
++
++void R_FinishSpans (void)
++{
++#if SURFACE_THREADS
++	int		turns = 0;
++
++	while (R_DrawNextSpans (blocklights))
++		;
++	while (__atomic_load_n (&donespans, __ATOMIC_ACQUIRE) != lastspans)
++	{
++		if (++turns > 200)
++			sched_yield ();
++	}
++#endif
++	if (!++spanround)
++		spanround = 1;
 +}
 +
 +/*
 +================
 +R_ForgetLitSurface
 +
-+The cache entry goes to another surface
++The cache entry goes to another surface; its spans are drawn
 +================
 +*/
 +void R_ForgetLitSurface (surfcache_t *cache)
 +{
-+	if (collecting)
-+		jobs[cache->job - 1].state = JOB_DONE;	/* (no thread knows of it yet) */
-+	else
-+		R_WaitForLitSurface (cache);
++#if SURFACE_THREADS
++	R_FinishLitJob (&jobs[cache->job - 1], blocklights);
++#endif
 +	jobs[cache->job - 1].cache = NULL;
 +	cache->job = 0;
 +}
 +
++/* The spans too */
 +void R_FinishLitSurfaces (void)
 +{
 +	int		i;
 +
++	R_FinishSpans ();
 +	for (i=0 ; i<numjobs ; i++)
 +	{
-+		if (!jobs[i].cache)
-+			continue;
-+		R_WaitForLitSurface (jobs[i].cache);
-+		jobs[i].cache->job = 0;
++		if (jobs[i].cache)
++			R_ForgetLitSurface (jobs[i].cache);
 +	}
-+#if SURFACE_THREADS
-+	if (numjobs)
-+	{
-+		pthread_mutex_lock (&lock);
-+		nextjob = lastjob = 0;
-+		pthread_mutex_unlock (&lock);
-+	}
-+#endif
 +	numjobs = 0;
 +}
 diff --git a/ref_soft/r_local.h b/ref_soft/r_local.h
-index 743c58d..4d2289e 100644
+index 743c58d..98e81b8 100644
 --- a/ref_soft/r_local.h
 +++ b/ref_soft/r_local.h
-@@ -372,6 +372,9 @@ typedef struct surfcache_s
+@@ -302,20 +302,25 @@ typedef struct finalvert_s {
+ 
+ #endif
+ 
++/* Has memory that is needed in a moment on its way: most of the time that the
++ * walk through a level takes went into waiting for it. */
++#if defined(__GNUC__) || defined(__clang__)
++#define R_FETCH(p)	__builtin_prefetch (p)
++#else
++#define R_FETCH(p)	((void)0)
++#endif
++
++/* What the triangles of a model, or a part of it, have in common */
+ typedef struct
+ {
+-	void                            *pskin;
+-	int                                     pskindesc;
+-	int                                     skinwidth;
+-	int                                     skinheight;
+-	dtriangle_t                     *ptriangles;
+-	finalvert_t                     *pfinalverts;
+-	int                                     numtriangles;
+-	int                                     drawtype;
+-	int                                     seamfixupX16;
+-	qboolean                        do_vis_thresh;
+-	int                                     vis_thresh;
+-} affinetridesc_t;
++	const byte	*skin;
++	int			skinwidth, skinheight;
++	enum { FIGURE_OPAQUE, FIGURE_66, FIGURE_33, FIGURE_COLOR66, FIGURE_COLOR33 } look;
++	int			color;					/* (FIGURE_COLOR66 and 33) */
++	qboolean	infrared;
++	float		xscale, yscale, xcenter, ycenter, ziscale;
++	int			top, bottom;			/* the rows to draw: from, to (left out) */
++} figure_t;
+ 
+ typedef struct
+ {
+@@ -372,6 +377,10 @@ typedef struct surfcache_s
  	float                           mipscale;
  	image_t							*image;
  	int                             colored;        // surface carries a parallel RGB565 cache
 +	int                             indexed;        // the 8bit texels are filled in too (a colored surface seldom needs them)
 +	short                           litblocks[4];   // blocks a dynamic light was on when it was drawn: from, to (left out) in s and t
 +	int                             job;            // who draws it in this frame, see r_lit.c: 0 is nobody
++	unsigned                        spans;          // the last time spans were drawn from it, see r_lit.c
  	int                             texels;         // 8bit block size in texels (RGB565 block starts at data+texels)
  	byte                            data[4];        // width*height 8bit texels, then (when colored) width*height RGB565
  } surfcache_t;
-@@ -498,7 +501,7 @@ void NonTurbulent8 (espan_t *pspan);	//PGM
+@@ -451,15 +460,12 @@ extern float    r_aliasuvscale;         // scale-up factor for screen u and v
+ 									//  on Alias vertices passed to driver
+ extern qboolean r_dowarp;
+ 
+-extern affinetridesc_t  r_affinetridesc;
+-
+ extern vec3_t   r_pright, r_pup, r_ppn;
+ 
+ void D_DrawSurfaces (void);
+ void SWR_DrawParticle( void );
+ void D_ViewChanged (void);
+ void D_WarpScreen (void);
+-void R_PolysetUpdateTables (void);
+ 
+ extern void *acolormap; // FIXME: should go away
+ 
+@@ -490,15 +496,28 @@ extern float    d_sdivzorigin, d_tdivzorigin, d_ziorigin;
+ extern  fixed16_t       sadjust, tadjust;
+ extern  fixed16_t       bbextents, bbextentt;
+ 
+-void D_DrawSpans16 (espan_t *pspans);
+-void D_DrawSpans16_Dither (espan_t *pspans);
+-void D_DrawZSpans (espan_t *pspans);
+-void Turbulent8 (espan_t *pspan);
+-void NonTurbulent8 (espan_t *pspan);	//PGM
++/* The spans of a surface, and all that they are drawn from */
++typedef struct
++{
++	const espan_t	*spans;
++	enum { SPANS_FLAT, SPANS_INDEXED, SPANS_DITHERED, SPANS_OVERLAY, SPANS_TURBULENT } kind;
++	qboolean		faraway;			/* whatever its place, it is behind everything */
++	int				lit;				/* the job that draws its picture (r_lit.c), or 0 */
++	const byte		*texels;
++	const unsigned short	*texels565;	/* (SPANS_OVERLAY) */
++	int				width;
++	const int		*turb;				/* (SPANS_TURBULENT) */
++	float			sdivzstepu, sdivzstepv, sdivzorigin;
++	float			tdivzstepu, tdivzstepv, tdivzorigin;
++	float			zistepu, zistepv, ziorigin;
++	fixed16_t		sadjust, tadjust, bbextents, bbextentt;
++} spandraw_t;
++
++void D_DrawSpans (const spandraw_t *sd);
  
  byte            R_ColorFor (const byte *rgb);	/* the palette's nearest */
  int             D_FitMipLevel (msurface_t *surface, int miplevel);
@@ -1887,7 +3028,18 @@ index 743c58d..4d2289e 100644
  
  extern int      d_vrectx, d_vrecty, d_vrectright_particle, d_vrectbottom_particle;
  
-@@ -542,7 +545,39 @@ void D_DrawSkyOverlaySpans (espan_t *pspan);
+@@ -531,18 +550,51 @@ void SWimp_SetOverlayBlend (const float *color, float left);
+ 
+ extern unsigned short *sw_sky_overlay;   /* full-screen 565, parallel to vid.buffer */
+ extern unsigned short *sw_sky565[6];     /* per-face 256x256 truecolor sky, NULL if none */
+-extern unsigned short *sw_sky565_cur;    /* face currently being rasterized */
+-extern unsigned short *cacheblock565;    /* RGB565 surface cache for the current colored surface */
+-void D_DrawSpansRGB (espan_t *pspan);    /* colored-light span drawer: writes sentinel + 565 overlay */
+ extern int             sw_truecolor_sky_enabled;
+-void D_DrawSkyOverlaySpans (espan_t *pspan);
+ 
+ /* Colored lighting (software renderer): palmap2 snaps a 6-6-6 lit colour to
+  * the nearest palette index; gated by sw_colored_lighting_enabled. */
  extern byte palmap2[64][64][64];
  extern int  sw_colored_lighting_enabled;
  void SWR_BuildPalmap (void);
@@ -1909,16 +3061,21 @@ index 743c58d..4d2289e 100644
 +	int					state;
 +} litjob_t;
 +
-+qboolean R_BeginLitSurfaces (void);
-+qboolean R_CollectsLitSurfaces (void);
-+void R_StartLitSurfaces (void);
-+qboolean R_AddLitSurface (surfcache_t *cache, const msurface_t *surf, int miplevel, qboolean same);
-+void R_WaitForLitSurface (surfcache_t *cache);
++void R_AddLitSurface (surfcache_t *cache, const msurface_t *surf, int miplevel, qboolean same);
 +void R_ForgetLitSurface (surfcache_t *cache);
++void R_AddSpans (const spandraw_t *sd);
++void R_FinishSpans (void);
++void R_KeepForSpans (surfcache_t *cache);
++void R_FinishSpansFrom (const surfcache_t *cache);
 +void R_FinishLitSurfaces (void);
 +void R_StopLitThreads (void);
++void R_DoInParts (void (*work) (int part), int parts);
++void R_StartAside (void (*work) (void));
++void R_FinishAside (void);
 +
 +void R_PrepareAliasModels (void);
++qboolean R_AddAliasModel (void);
++void R_DrawAddedModels (void);
 +qboolean R_TakeAliasWork (int entity);
 +void R_DoAliasWork (int entity);
 +qboolean R_HaveThreads (void);
@@ -1928,7 +3085,7 @@ index 743c58d..4d2289e 100644
  
  
  extern int      *sintable;
-@@ -571,7 +606,12 @@ extern  float   xscale, yscale;
+@@ -571,11 +623,15 @@ extern  float   xscale, yscale;
  extern  float   xscaleinv, yscaleinv;
  extern  float   xscaleshrink, yscaleshrink;
  
@@ -1942,8 +3099,48 @@ index 743c58d..4d2289e 100644
  extern void SetUpForLineScan(fixed8_t startvertu, fixed8_t startvertv,
  	fixed8_t endvertu, fixed8_t endvertv);
  
+-extern int      ubasestep, errorterm, erroradjustup, erroradjustdown;
+ 
+ //===========================================================================
+ 
+@@ -685,7 +741,6 @@ extern void R_RotateBmodel (void);
+ 
+ extern int      r_wholepolycount;
+ 
+-extern int                      ubasestep, errorterm, erroradjustup, erroradjustdown;
+ 
+ extern fixed16_t        sadjust, tadjust;
+ extern fixed16_t        bbextents, bbextentt;
+@@ -715,8 +770,6 @@ extern  edge_t  edge_head;
+ extern  edge_t  edge_tail;
+ extern  edge_t  edge_aftertail;
+ 
+-extern	int	r_aliasblendcolor;
+-
+ extern float    aliasxscale, aliasyscale, aliasxcenter, aliasycenter;
+ 
+ extern int              r_outofsurfaces;
+@@ -725,16 +778,8 @@ extern int              r_outofedges;
+ extern mvertex_t        *r_pcurrentvertbase;
+ extern int                      r_maxvalidedgeoffset;
+ 
+-typedef struct
+-{
+-	finalvert_t *a, *b, *c;
+-} aliastriangleparms_t;
+-
+-extern aliastriangleparms_t aliastriangleparms;
+-
+-void R_DrawTriangle( void );
+-//void R_DrawTriangle (finalvert_t *index0, finalvert_t *index1, finalvert_t *index2);
+-void R_AliasClipTriangle (finalvert_t *index0, finalvert_t *index1, finalvert_t *index2);
++void R_DrawTriangle (const figure_t *f, const finalvert_t *a, const finalvert_t *b, const finalvert_t *c, int st[3][2]);
++void R_AliasClipTriangle (const figure_t *f, const finalvert_t *index0, const finalvert_t *index1, const finalvert_t *index2, int st[3][2]);
+ 
+ 
+ extern int              r_frustum_indexes[4*6];
 diff --git a/ref_soft/r_main.c b/ref_soft/r_main.c
-index 4b17617..21ea5e8 100644
+index 4b17617..e3db757 100644
 --- a/ref_soft/r_main.c
 +++ b/ref_soft/r_main.c
 @@ -371,6 +371,7 @@ SWR_Shutdown
@@ -1954,14 +3151,61 @@ index 4b17617..21ea5e8 100644
  	/* free z buffer */
  	if (d_pzbuffer)
  	{
-@@ -1027,10 +1028,15 @@ static void SWR_RenderFrame (refdef_t *fd)
+@@ -556,6 +557,11 @@ static void SWR_DrawEntitiesOnList (void)
+ 			continue;
+ 		}
  
- 	SWR_PushDlights (r_refsoft_worldmodel);
++		/* the models of a row are drawn together */
++		if (R_AddAliasModel ())
++			continue;
++		R_DrawAddedModels ();
++
+ 		if ( refsoft_currententity->flags & RF_BEAM )
+ 		{
+ 			modelorg[0] = -r_refsoft_origin[0];
+@@ -591,6 +597,7 @@ static void SWR_DrawEntitiesOnList (void)
+ 			}
+ 		}
+ 	}
++	R_DrawAddedModels ();
  
+ 	if ( !translucent_entities )
+ 		return;
+@@ -807,7 +814,6 @@ void R_DrawBEntitiesOnList (void)
+ 
+ 	VectorCopy (modelorg, oldorigin);
+ 	insubmodel = true;
+-	r_refsoft_dlightframecount = r_framecount;
+ 
+ 	for (i=0 ; i<r_refsoft_newrefdef.num_entities ; i++)
+ 	{
+@@ -1005,6 +1011,13 @@ static void SWR_SetLightLevel (void)
+ }
+ 
+ 
++/* (another thread may do it while the world's edges are found: only what is
++ * drawn into the surface cache looks at the marks) */
++static void SWR_PushWorldDlights (void)
++{
++	SWR_PushDlights (r_refsoft_worldmodel);
++}
++
+ /*
+ @@@@@@@@@@@@@@@@
+ SWR_RenderFrame
+@@ -1025,12 +1038,19 @@ static void SWR_RenderFrame (refdef_t *fd)
+ 
+ 	SWR_MarkLeaves ();	// done here so we know if we're in water
+ 
+-	SWR_PushDlights (r_refsoft_worldmodel);
++	r_refsoft_dlightframecount = r_framecount;
++	R_StartAside (SWR_PushWorldDlights);
++
 +	if (r_drawentities->value)
 +		R_PrepareAliasModels ();
-+
+ 
  	R_EdgeDrawing ();
++	R_FinishAside ();
  
  	SWR_DrawEntitiesOnList ();
  
@@ -1970,11 +3214,35 @@ index 4b17617..21ea5e8 100644
  	SWR_DrawParticles ();
  
  	SWR_DrawAlphaSurfaces();
+@@ -1283,7 +1303,6 @@ extern	mtexinfo_t		r_skytexinfo[6];
+  * rasterizer can sample it with the same texcoords. NULL faces fall back to
+  * the paletted PCX path, preserving the original behaviour. */
+ unsigned short *sw_sky565[6] = { 0, 0, 0, 0, 0, 0 };
+-unsigned short *sw_sky565_cur = NULL;
+ extern void LoadTGA (char *name, byte **pic, int *width, int *height);
+ 
+ static void SWR_SetSky (char *name, float rotate, vec3_t axis)
 diff --git a/ref_soft/r_misc.c b/ref_soft/r_misc.c
-index 4a42990..c2fc6b6 100644
+index 4a42990..ca5febc 100644
 --- a/ref_soft/r_misc.c
 +++ b/ref_soft/r_misc.c
-@@ -148,18 +148,6 @@ void R_TransformFrustum (void)
+@@ -28,7 +28,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ cvar_t	*sw_mipcap;
+ cvar_t	*sw_mipscale;
+ 
+-void (*D_DrawSpans)(espan_t *pspan);
+ 
+ surfcache_t		*d_initial_rover;
+ qboolean		d_roverwrapped;
+@@ -37,7 +36,6 @@ float			d_scalemip[NUM_MIPS-1];
+ 
+ static float	basemip[NUM_MIPS-1] = {1.0, 0.5*0.8, 0.25*0.8};
+ 
+-extern int			d_aflatcolor;
+ 
+ int	d_vrectx, d_vrecty, d_vrectright_particle, d_vrectbottom_particle;
+ 
+@@ -148,18 +146,6 @@ void R_TransformFrustum (void)
  }
  
  
@@ -1993,6 +3261,19 @@ index 4a42990..c2fc6b6 100644
  /*
  ================
  R_TransformPlane
+@@ -396,12 +382,6 @@ void SWR_SetupFrame (void)
+ 	for (i=0 ; i<(NUM_MIPS-1) ; i++)
+ 		d_scalemip[i] = basemip[i] * sw_mipscale->value;
+ 
+-	d_aflatcolor = 0;													
+-	
+-	if (sw_texfilt->value == 1)
+-		D_DrawSpans = D_DrawSpans16_Dither;
+-	else
+-		D_DrawSpans = D_DrawSpans16;
+ }
+ 
+ /* 
 diff --git a/ref_soft/r_poly.c b/ref_soft/r_poly.c
 index 38b4a53..0029103 100644
 --- a/ref_soft/r_poly.c
@@ -2007,56 +3288,309 @@ index 38b4a53..0029103 100644
  		r_polydesc.pixels       = scache->data;
  		r_polydesc.pixels565    = scache->colored ? (unsigned short *)(scache->data + scache->texels) : NULL;
 diff --git a/ref_soft/r_polyse.c b/ref_soft/r_polyse.c
-index a67658c..ada03ca 100644
+index a67658c..6798cd5 100644
 --- a/ref_soft/r_polyse.c
 +++ b/ref_soft/r_polyse.c
-@@ -292,62 +292,86 @@ R_PolysetScanLeftEdge_C
+@@ -19,144 +19,75 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  */
- void R_PolysetScanLeftEdge_C(int height)
- {
-+	/* working copies, see R_PolysetDrawSpans8_Opaque */
-+	byte *pdest = d_pdest;
-+	short *pz = d_pz;
-+	int aspancount = d_aspancount;
-+	byte *ptex = d_ptex;
-+	int sfrac = d_sfrac;
-+	int tfrac = d_tfrac;
-+	int light = d_light;
-+	int zi = d_zi;
-+	int error = errorterm;
-+	spanpackage_t *pedgespanpackage = d_pedgespanpackage;
-+	const int	skinw = r_affinetridesc.skinwidth;
+ // d_polyset.c: routines for drawing sets of polygons sharing the same
+ // texture (used for Alias models)
++//
++// Several threads draw the triangles of a picture, each the rows between a
++// figure_t's top and bottom: nothing here is kept outside of the functions.
+ 
+ #include "r_local.h"
+ #include <retro_inline.h>
+ 
+-int	rand1k[] = {
+-#include "rand1k.h"
+-};
+-
+-#define MASK_1K	0x3FF
+-
+-int		rand1k_index = 0;
+-
+-// TODO: put in span spilling to shrink list size
+-// !!! if this is changed, it must be changed in d_polysa.s too !!!
+-#define DPS_MAXSPANS			MAXHEIGHT+1	
+-									// 1 extra for spanpackage that marks end
+-
+-// !!! if this is changed, it must be changed in asm_draw.h too !!!
++/* Which corners the edges go through, from top to bottom. */
+ typedef struct {
+-	void			*pdest;
+-	short			*pz;
+-	int				count;
+-	byte			*ptex;
+-	int				sfrac, tfrac, light, zi;
+-} spanpackage_t;
+-
+-typedef struct {
+-	int		isflattop;
+ 	int		numleftedges;
+-	int		*pleftedgevert0;
+-	int		*pleftedgevert1;
+-	int		*pleftedgevert2;
++	int		left[3];
+ 	int		numrightedges;
+-	int		*prightedgevert0;
+-	int		*prightedgevert1;
+-	int		*prightedgevert2;
++	int		right[3];
+ } edgetable;
+ 
+-aliastriangleparms_t aliastriangleparms;
+-
+-int	r_p0[6], r_p1[6], r_p2[6];
+-
+-byte		*d_pcolormap;
+-
+-int			d_aflatcolor;
+-int			d_xdenom;
+-
+-edgetable	*pedgetable;
+-
+-edgetable	edgetables[12] = {
+-	{0, 1, r_p0, r_p2, NULL, 2, r_p0, r_p1, r_p2 },
+-	{0, 2, r_p1, r_p0, r_p2,   1, r_p1, r_p2, NULL},
+-	{1, 1, r_p0, r_p2, NULL, 1, r_p1, r_p2, NULL},
+-	{0, 1, r_p1, r_p0, NULL, 2, r_p1, r_p2, r_p0 },
+-	{0, 2, r_p0, r_p2, r_p1,   1, r_p0, r_p1, NULL},
+-	{0, 1, r_p2, r_p1, NULL, 1, r_p2, r_p0, NULL},
+-	{0, 1, r_p2, r_p1, NULL, 2, r_p2, r_p0, r_p1 },
+-	{0, 2, r_p2, r_p1, r_p0,   1, r_p2, r_p0, NULL},
+-	{0, 1, r_p1, r_p0, NULL, 1, r_p1, r_p2, NULL},
+-	{1, 1, r_p2, r_p1, NULL, 1, r_p0, r_p1, NULL},
+-	{1, 1, r_p1, r_p0, NULL, 1, r_p2, r_p0, NULL},
+-	{0, 1, r_p0, r_p2, NULL, 1, r_p0, r_p1, NULL},
++static const edgetable	edgetables[12] = {
++	{1, {0, 2},    2, {0, 1, 2}},
++	{2, {1, 0, 2}, 1, {1, 2}},
++	{1, {0, 2},    1, {1, 2}},
++	{1, {1, 0},    2, {1, 2, 0}},
++	{2, {0, 2, 1}, 1, {0, 1}},
++	{1, {2, 1},    1, {2, 0}},
++	{1, {2, 1},    2, {2, 0, 1}},
++	{2, {2, 1, 0}, 1, {2, 0}},
++	{1, {1, 0},    1, {1, 2}},
++	{1, {2, 1},    1, {0, 1}},
++	{1, {1, 0},    1, {2, 0}},
++	{1, {0, 2},    1, {0, 1}},
+ };
+ 
+-// FIXME: some of these can become statics
+-int				a_sstepxfrac, a_tstepxfrac, r_lstepx, a_ststepxwhole;
+-int				r_sstepx, r_tstepx, r_lstepy, r_sstepy, r_tstepy;
++/* A corner: place, s, t, light and 1/z */
++enum { P_U, P_V, P_S, P_T, P_L, P_ZI, NUM_P };
+ 
+-/*
+- * A span is stepped along from its triangle's plane, and at a triangle's
+- * edge that is up to a pixel outside of it: a pixel of a small model is
+- * many texels, and those may be before the skin or behind it.
+- */
+-static INLINE byte R_Texel (const byte *at)
+-{
+-	const byte	*skin = (const byte *)r_affinetridesc.pskin;
+-	int			size = r_affinetridesc.skinwidth * r_affinetridesc.skinheight;
+-	ptrdiff_t	offset = at - skin;
++/* The steps to the next pixel, and to the next row */
++typedef struct {
++	int		sx, sy, tx, ty, lx, ly, zx, zy;
++} gradients_t;
+ 
+-	if ((size_t)offset < (size_t)size)
+-		return *at;
+-	return (offset < 0) ? skin[0] : skin[size - 1];
+-}
+-#define TEXEL(at) R_Texel (at)
++/* An edge: from row to row it goes base pixels, and one more whenever error
++ * is not negative any more */
++typedef struct {
++	int		base, error, up, down;
++} edgewalk_t;
 +
- 	do
- 	{
++/* The place on the skin, light and 1/z at the left edge, or a step of it */
++typedef struct {
++	ptrdiff_t	skin;
++	int			s, t, l, zi;
++} edgestep_t;
+ 
+ /* a + b * c as the edge steps want it: a sliver of a triangle has
+  * gradients whose products do not fit an int, and what is drawn of it
+  * (next to nothing) counts on them wrapping */
+ #define STEP_WRAP(a, b, c) ((int)((unsigned)(a) + (unsigned)(b) * (unsigned)(c)))
+ #define ADD_WRAP(x, y) ((x) = (int)((unsigned)(x) + (unsigned)(y)))
+-int				r_zistepx, r_zistepy;
+-int				d_aspancount, d_countextrastep;
+-
+-spanpackage_t			*a_spans;
+-spanpackage_t			*d_pedgespanpackage;
+-static int				ystart;
+-byte					*d_pdest, *d_ptex;
+-short					*d_pz;
+-int						d_sfrac, d_tfrac, d_light, d_zi;
+-int						d_ptexextrastep, d_sfracextrastep;
+-int						d_tfracextrastep, d_lightextrastep, d_pdestextrastep;
+-int						d_lightbasestep, d_pdestbasestep, d_ptexbasestep;
+-int						d_sfracbasestep, d_tfracbasestep;
+-int						d_ziextrastep, d_zibasestep;
+-int						d_pzextrastep, d_pzbasestep;
+ 
+ typedef struct {
+ 	int		quotient;
+ 	int		remainder;
+ } adivtab_t;
+ 
+-static adivtab_t	adivtab[32*32] = {
++static const adivtab_t	adivtab[32*32] = {
+ #include "adivtab.h"
+ };
+ 
+-byte	*skintable[MAX_LBM_HEIGHT];
+-int		skinwidth;
+-byte	*skinstart;
+-
+-void	(*d_pdrawspans)(spanpackage_t *pspanpackage);
+-
+-void R_PolysetDrawSpans8_33 (spanpackage_t *pspanpackage);
+-void R_PolysetDrawSpans8_66 (spanpackage_t *pspanpackage);
+-void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage);
+-
+-void R_PolysetDrawThreshSpans8 (spanpackage_t *pspanpackage);
+-void R_PolysetCalcGradients (int skinwidth);
+-void R_DrawNonSubdiv (void);
+-void R_PolysetSetEdgeTable (void);
+-void R_RasterizeAliasPolySmooth (void);
+-void R_PolysetScanLeftEdge(int height);
+-void R_PolysetScanLeftEdge_C(int height);
+-
+ // ======================
+ // PGM
+ // 64 65 66 67 68 69 70 71   72 73 74 75 76 77 78 79
+-byte iractive = 0;
+-byte irtable[256] = { 79, 78, 77, 76, 75, 74, 73, 72,		// black/white
++static const byte irtable[256] = { 79, 78, 77, 76, 75, 74, 73, 72,		// black/white
+ 					  71, 70, 69, 68, 67, 66, 65, 64,
+ 					  64, 65, 66, 67, 68, 69, 70, 71,		// dark taupe
+ 					  72, 73, 74, 75, 76, 77, 78, 79,
+@@ -198,158 +129,6 @@ byte irtable[256] = { 79, 78, 77, 76, 75, 74, 73, 72,		// black/white
+ // PGM
+ // ======================
+ 
+-/*
+-================
+-R_PolysetUpdateTables
+-================
+-*/
+-void R_PolysetUpdateTables (void)
+-{
+-	int		i;
+-	byte	*s;
+-	
+-	if (r_affinetridesc.skinwidth != skinwidth ||
+-		r_affinetridesc.pskin != skinstart)
+-	{
+-		skinwidth = r_affinetridesc.skinwidth;
+-		skinstart = r_affinetridesc.pskin;
+-		s = skinstart;
+-		for (i=0 ; i<MAX_LBM_HEIGHT ; i++, s+=skinwidth)
+-			skintable[i] = s;
+-	}
+-}
+-
+-
+-/*
+-================
+-R_DrawTriangle
+-================
+-*/
+-void R_DrawTriangle( void )
+-{
+-	/* ~58 KiB span scratch: keep it off the stack for low-stack consoles.
+-	 * R_DrawTriangle is a non-recursive leaf rasterizer in this
+-	 * single-threaded renderer, so a file-scope buffer is safe. */
+-	static spanpackage_t spans[DPS_MAXSPANS];
+-
+-	int dv1_ab, dv0_ac;
+-	int dv0_ab, dv1_ac;
+-
+-	/*
+-	d_xdenom = ( aliastriangleparms.a->v[1] - aliastriangleparms.b->v[1] ) * ( aliastriangleparms.a->v[0] - aliastriangleparms.c->v[0] ) -
+-			   ( aliastriangleparms.a->v[0] - aliastriangleparms.b->v[0] ) * ( aliastriangleparms.a->v[1] - aliastriangleparms.c->v[1] );
+-	*/
+-
+-	dv0_ab = aliastriangleparms.a->u - aliastriangleparms.b->u;
+-	dv1_ab = aliastriangleparms.a->v - aliastriangleparms.b->v;
+-
+-	if ( !( dv0_ab | dv1_ab ) )
+-		return;
+-
+-	dv0_ac = aliastriangleparms.a->u - aliastriangleparms.c->u;
+-	dv1_ac = aliastriangleparms.a->v - aliastriangleparms.c->v;
+-
+-	if ( !( dv0_ac | dv1_ac ) )
+-		return;
+-
+-	d_xdenom = ( dv0_ac * dv1_ab ) - ( dv0_ab * dv1_ac );
+-
+-	if ( d_xdenom < 0 )
+-	{
+-		a_spans = spans;
+-
+-		r_p0[0] = aliastriangleparms.a->u;		// u
+-		r_p0[1] = aliastriangleparms.a->v;		// v
+-		r_p0[2] = aliastriangleparms.a->s;		// s
+-		r_p0[3] = aliastriangleparms.a->t;		// t
+-		r_p0[4] = aliastriangleparms.a->l;		// light
+-		r_p0[5] = aliastriangleparms.a->zi;		// iz
+-
+-		r_p1[0] = aliastriangleparms.b->u;
+-		r_p1[1] = aliastriangleparms.b->v;
+-		r_p1[2] = aliastriangleparms.b->s;
+-		r_p1[3] = aliastriangleparms.b->t;
+-		r_p1[4] = aliastriangleparms.b->l;
+-		r_p1[5] = aliastriangleparms.b->zi;
+-
+-		r_p2[0] = aliastriangleparms.c->u;
+-		r_p2[1] = aliastriangleparms.c->v;
+-		r_p2[2] = aliastriangleparms.c->s;
+-		r_p2[3] = aliastriangleparms.c->t;
+-		r_p2[4] = aliastriangleparms.c->l;
+-		r_p2[5] = aliastriangleparms.c->zi;
+-
+-		R_PolysetSetEdgeTable ();
+-		R_RasterizeAliasPolySmooth ();
+-	}
+-}
+-
+-
+-/*
+-===================
+-R_PolysetScanLeftEdge_C
+-====================
+-*/
+-void R_PolysetScanLeftEdge_C(int height)
+-{
+-	do
+-	{
 -		d_pedgespanpackage->pdest = d_pdest;
 -		d_pedgespanpackage->pz = d_pz;
 -		d_pedgespanpackage->count = d_aspancount;
 -		d_pedgespanpackage->ptex = d_ptex;
-+		pedgespanpackage->pdest = pdest;
-+		pedgespanpackage->pz = pz;
-+		pedgespanpackage->count = aspancount;
-+		pedgespanpackage->ptex = ptex;
- 
+-
 -		d_pedgespanpackage->sfrac = d_sfrac;
 -		d_pedgespanpackage->tfrac = d_tfrac;
-+		pedgespanpackage->sfrac = sfrac;
-+		pedgespanpackage->tfrac = tfrac;
- 
- 	// FIXME: need to clamp l, s, t, at both ends?
+-
+-	// FIXME: need to clamp l, s, t, at both ends?
 -		d_pedgespanpackage->light = d_light;
 -		d_pedgespanpackage->zi = d_zi;
-+		pedgespanpackage->light = light;
-+		pedgespanpackage->zi = zi;
- 
+-
 -		d_pedgespanpackage++;
-+		pedgespanpackage++;
- 
+-
 -		errorterm += erroradjustup;
 -		if (errorterm >= 0)
-+		error += erroradjustup;
-+		if (error >= 0)
- 		{
+-		{
 -			d_pdest += d_pdestextrastep;
 -			d_pz += d_pzextrastep;
 -			d_aspancount += d_countextrastep;
@@ -2067,31 +3601,16 @@ index a67658c..ada03ca 100644
 -			d_sfrac &= 0xFFFF;
 -			d_tfrac += d_tfracextrastep;
 -			if (d_tfrac & 0x10000)
-+			pdest += d_pdestextrastep;
-+			pz += d_pzextrastep;
-+			aspancount += d_countextrastep;
-+			ptex += d_ptexextrastep;
-+			sfrac += d_sfracextrastep;
-+			ptex += sfrac >> 16;
-+
-+			sfrac &= 0xFFFF;
-+			tfrac += d_tfracextrastep;
-+			if (tfrac & 0x10000)
- 			{
+-			{
 -				d_ptex += r_affinetridesc.skinwidth;
 -				d_tfrac &= 0xFFFF;
-+				ptex += skinw;
-+				tfrac &= 0xFFFF;
- 			}
+-			}
 -			ADD_WRAP(d_light, d_lightextrastep);
 -			ADD_WRAP(d_zi, d_ziextrastep);
 -			errorterm -= erroradjustdown;
-+			ADD_WRAP(light, d_lightextrastep);
-+			ADD_WRAP(zi, d_ziextrastep);
-+			error -= erroradjustdown;
- 		}
- 		else
- 		{
+-		}
+-		else
+-		{
 -			d_pdest += d_pdestbasestep;
 -			d_pz += d_pzbasestep;
 -			d_aspancount += ubasestep;
@@ -2101,83 +3620,519 @@ index a67658c..ada03ca 100644
 -			d_sfrac &= 0xFFFF;
 -			d_tfrac += d_tfracbasestep;
 -			if (d_tfrac & 0x10000)
-+			pdest += d_pdestbasestep;
-+			pz += d_pzbasestep;
-+			aspancount += ubasestep;
-+			ptex += d_ptexbasestep;
-+			sfrac += d_sfracbasestep;
-+			ptex += sfrac >> 16;
-+			sfrac &= 0xFFFF;
-+			tfrac += d_tfracbasestep;
-+			if (tfrac & 0x10000)
- 			{
+-			{
 -				d_ptex += r_affinetridesc.skinwidth;
 -				d_tfrac &= 0xFFFF;
-+				ptex += skinw;
-+				tfrac &= 0xFFFF;
- 			}
+-			}
 -			ADD_WRAP(d_light, d_lightbasestep);
 -			ADD_WRAP(d_zi, d_zibasestep);
-+			ADD_WRAP(light, d_lightbasestep);
-+			ADD_WRAP(zi, d_zibasestep);
- 		}
- 	} while (--height);
-+
-+	d_pdest = pdest;
-+	d_pz = pz;
-+	d_aspancount = aspancount;
-+	d_ptex = ptex;
-+	d_sfrac = sfrac;
-+	d_tfrac = tfrac;
-+	d_light = light;
-+	d_zi = zi;
-+	errorterm = error;
-+	d_pedgespanpackage = pedgespanpackage;
- }
+-		}
+-	} while (--height);
+-}
+-
+ /*
+ ===================
+ FloorDivMod
+@@ -360,7 +139,7 @@ quotient must fit in 32 bits.
+ FIXME: GET RID OF THIS! (FloorDivMod)
+ ====================
+ */
+-void FloorDivMod (float numer, float denom, int *quotient,
++static void FloorDivMod (float numer, float denom, int *quotient,
+ 		int *rem)
+ {
+ 	int		q, r;
+@@ -395,506 +174,155 @@ void FloorDivMod (float numer, float denom, int *quotient,
  
  /*
-@@ -792,71 +816,82 @@ void R_PolysetDrawSpansConstant8_66( spanpackage_t *pspanpackage)
+ ===================
+-R_PolysetSetUpForLineScan
++R_SetUpEdge
++
++From one corner down to another
+ ====================
+ */
+-void R_PolysetSetUpForLineScan(fixed8_t startvertu, fixed8_t startvertv,
+-		fixed8_t endvertu, fixed8_t endvertv)
++static INLINE void R_SetUpEdge (edgewalk_t *e, const int *from, const int *to)
+ {
+-	float		dm, dn;
+-	int			tm, tn;
+-	adivtab_t	*ptemp;
+-
+-// TODO: implement x86 version
+-
+-	errorterm = -1;
++	const int	tm = to[P_U] - from[P_U];
++	const int	tn = to[P_V] - from[P_V];
  
- void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
+-	tm = endvertu - startvertu;
+-	tn = endvertv - startvertv;
++	e->error = -1;
+ 
+ 	if (((tm <= 16) && (tm >= -15)) &&
+ 		((tn <= 16) && (tn >= -15)))
+ 	{
+-		ptemp = &adivtab[((tm+15) << 5) + (tn+15)];
+-		ubasestep = ptemp->quotient;
+-		erroradjustup = ptemp->remainder;
+-		erroradjustdown = tn;
+-	}
+-	else
+-	{
+-		dm = tm;
+-		dn = tn;
++		const adivtab_t	*ptemp = &adivtab[((tm+15) << 5) + (tn+15)];
+ 
+-		FloorDivMod (dm, dn, &ubasestep, &erroradjustup);
+-
+-		erroradjustdown = dn;
++		e->base = ptemp->quotient;
++		e->up = ptemp->remainder;
+ 	}
++	else
++		FloorDivMod (tm, tn, &e->base, &e->up);
++	e->down = tn;
+ }
+ 
+-
+-
+ /*
+ ================
+ R_PolysetCalcGradients
+ ================
+ */
+-void R_PolysetCalcGradients (int skinwidth)
++static INLINE void R_PolysetCalcGradients (gradients_t *g, int p[3][NUM_P], int xdenom)
+ {
+ 	float	xstepdenominv, ystepdenominv, t0, t1;
+ 	float	p01_minus_p21, p11_minus_p21, p00_minus_p20, p10_minus_p20;
+ 
+-	p00_minus_p20 = r_p0[0] - r_p2[0];
+-	p01_minus_p21 = r_p0[1] - r_p2[1];
+-	p10_minus_p20 = r_p1[0] - r_p2[0];
+-	p11_minus_p21 = r_p1[1] - r_p2[1];
++	p00_minus_p20 = p[0][P_U] - p[2][P_U];
++	p01_minus_p21 = p[0][P_V] - p[2][P_V];
++	p10_minus_p20 = p[1][P_U] - p[2][P_U];
++	p11_minus_p21 = p[1][P_V] - p[2][P_V];
+ 
+-	xstepdenominv = 1.0 / (float)d_xdenom;
++	xstepdenominv = 1.0 / (float)xdenom;
+ 
+ 	ystepdenominv = -xstepdenominv;
+ 
+ // ceil () for light so positive steps are exaggerated, negative steps
+ // diminished,  pushing us away from underflow toward overflow. Underflow is
+ // very visible, overflow is very unlikely, because of ambient lighting
+-	t0 = r_p0[4] - r_p2[4];
+-	t1 = r_p1[4] - r_p2[4];
+-	r_lstepx = (int)
++	t0 = p[0][P_L] - p[2][P_L];
++	t1 = p[1][P_L] - p[2][P_L];
++	g->lx = (int)
+ 			ceil((t1 * p01_minus_p21 - t0 * p11_minus_p21) * xstepdenominv);
+-	r_lstepy = (int)
++	g->ly = (int)
+ 			ceil((t1 * p00_minus_p20 - t0 * p10_minus_p20) * ystepdenominv);
+ 
+-	t0 = r_p0[2] - r_p2[2];
+-	t1 = r_p1[2] - r_p2[2];
+-	r_sstepx = (int)((t1 * p01_minus_p21 - t0 * p11_minus_p21) *
+-			xstepdenominv);
+-	r_sstepy = (int)((t1 * p00_minus_p20 - t0* p10_minus_p20) *
+-			ystepdenominv);
+-
+-	t0 = r_p0[3] - r_p2[3];
+-	t1 = r_p1[3] - r_p2[3];
+-	r_tstepx = (int)((t1 * p01_minus_p21 - t0 * p11_minus_p21) *
+-			xstepdenominv);
+-	r_tstepy = (int)((t1 * p00_minus_p20 - t0 * p10_minus_p20) *
+-			ystepdenominv);
+-
+-	t0 = r_p0[5] - r_p2[5];
+-	t1 = r_p1[5] - r_p2[5];
+-	r_zistepx = (int)((t1 * p01_minus_p21 - t0 * p11_minus_p21) *
+-			xstepdenominv);
+-	r_zistepy = (int)((t1 * p00_minus_p20 - t0 * p10_minus_p20) *
+-			ystepdenominv);
++	t0 = p[0][P_S] - p[2][P_S];
++	t1 = p[1][P_S] - p[2][P_S];
++	g->sx = (int)((t1 * p01_minus_p21 - t0 * p11_minus_p21) * xstepdenominv);
++	g->sy = (int)((t1 * p00_minus_p20 - t0 * p10_minus_p20) * ystepdenominv);
+ 
+-	{
+-		a_sstepxfrac = r_sstepx & 0xFFFF;
+-		a_tstepxfrac = r_tstepx & 0xFFFF;
+-	}
++	t0 = p[0][P_T] - p[2][P_T];
++	t1 = p[1][P_T] - p[2][P_T];
++	g->tx = (int)((t1 * p01_minus_p21 - t0 * p11_minus_p21) * xstepdenominv);
++	g->ty = (int)((t1 * p00_minus_p20 - t0 * p10_minus_p20) * ystepdenominv);
+ 
+-	a_ststepxwhole = skinwidth * (r_tstepx >> 16) + (r_sstepx >> 16);
++	t0 = p[0][P_ZI] - p[2][P_ZI];
++	t1 = p[1][P_ZI] - p[2][P_ZI];
++	g->zx = (int)((t1 * p01_minus_p21 - t0 * p11_minus_p21) * xstepdenominv);
++	g->zy = (int)((t1 * p00_minus_p20 - t0 * p10_minus_p20) * ystepdenominv);
+ }
+ 
+-/*
+-================
+-R_PolysetDrawThreshSpans8
+-
+-Random fizzle fade rasterizer
+-================
+-*/
+-void R_PolysetDrawThreshSpans8 (spanpackage_t *pspanpackage)
++/* What a row further down, and u pixels to the right, makes of it */
++static INLINE void R_SetUpEdgeStep (edgestep_t *step, const gradients_t *g, int u, int skinwidth)
  {
 -	int		lcount;
+-	byte	*lpdest;
+-	byte	*lptex;
+-	int		lsfrac, ltfrac;
+-	int		llight;
+-	int		lzi;
+-	short	*lpz;
+-
+-	do
+-	{
+-		lcount = d_aspancount - pspanpackage->count;
+-
+-		errorterm += erroradjustup;
+-		if (errorterm >= 0)
+-		{
+-			d_aspancount += d_countextrastep;
+-			errorterm -= erroradjustdown;
+-		}
+-		else
+-		{
+-			d_aspancount += ubasestep;
+-		}
+-
+-		if (lcount)
+-		{
+-			lpdest = pspanpackage->pdest;
+-			lptex = pspanpackage->ptex;
+-			lpz = pspanpackage->pz;
+-			lsfrac = pspanpackage->sfrac;
+-			ltfrac = pspanpackage->tfrac;
+-			llight = pspanpackage->light;
+-			lzi = pspanpackage->zi;
+-
+-			do
+-			{
+-				if ((lzi >> 16) >= *lpz)
+-				{
+-					rand1k_index = (rand1k_index + 1) & MASK_1K;
++	const int	s = STEP_WRAP(g->sy, g->sx, u), t = STEP_WRAP(g->ty, g->tx, u);
+ 
+-					if (rand1k[rand1k_index] <= r_affinetridesc.vis_thresh)
+-					{
+-						*lpdest = ((byte *)vid.colormap)[TEXEL (lptex) + (llight & 0xFF00)];
+-						*lpz = lzi >> 16;
+-					}
+-				}
+-
+-				lpdest++;
+-				ADD_WRAP(lzi, r_zistepx);
+-				lpz++;
+-				ADD_WRAP(llight, r_lstepx);
+-				lptex += a_ststepxwhole;
+-				lsfrac += a_sstepxfrac;
+-				lptex += lsfrac >> 16;
+-				lsfrac &= 0xFFFF;
+-				ltfrac += a_tstepxfrac;
+-				if (ltfrac & 0x10000)
+-				{
+-					lptex += r_affinetridesc.skinwidth;
+-					ltfrac &= 0xFFFF;
+-				}
+-			} while (--lcount);
+-		}
+-
+-		pspanpackage++;
+-	} while (pspanpackage->count != -999999);
++	step->skin = (s >> 16) + (t >> 16) * skinwidth;
++	step->s = s & 0xFFFF;
++	step->t = t & 0xFFFF;
++	step->zi = STEP_WRAP(g->zy, g->zx, u);
+ }
+ 
+-
+ /*
+ ================
+-R_PolysetDrawSpans8
++R_DrawFigureSpan
++
++One row of a triangle
+ ================
+ */
+-void R_PolysetDrawSpans8_33( spanpackage_t *pspanpackage)
+-{
+-	int		lcount;
+-	byte	*lpdest;
+-	byte	*lptex;
+-	int		lsfrac, ltfrac;
+-	int		llight;
+-	int		lzi;
+-	short	*lpz;
+-
+-	do
+-	{
+-		lcount = d_aspancount - pspanpackage->count;
+-
+-		errorterm += erroradjustup;
+-		if (errorterm >= 0)
+-		{
+-			d_aspancount += d_countextrastep;
+-			errorterm -= erroradjustdown;
+-		}
+-		else
+-		{
+-			d_aspancount += ubasestep;
+-		}
+-
+-		if (lcount)
+-		{
+-			lpdest = pspanpackage->pdest;
+-			lptex = pspanpackage->ptex;
+-			lpz = pspanpackage->pz;
+-			lsfrac = pspanpackage->sfrac;
+-			ltfrac = pspanpackage->tfrac;
+-			llight = pspanpackage->light;
+-			lzi = pspanpackage->zi;
+-
+-			do
+-			{
+-				if ((lzi >> 16) >= *lpz)
+-				{
+-					int temp = vid.colormap[TEXEL (lptex) + ( llight & 0xFF00 )];
+-
+-					*lpdest = vid.alphamap[temp+ *lpdest*256];
+-				}
+-				lpdest++;
+-				ADD_WRAP(lzi, r_zistepx);
+-				lpz++;
+-				ADD_WRAP(llight, r_lstepx);
+-				lptex += a_ststepxwhole;
+-				lsfrac += a_sstepxfrac;
+-				lptex += lsfrac >> 16;
+-				lsfrac &= 0xFFFF;
+-				ltfrac += a_tstepxfrac;
+-				if (ltfrac & 0x10000)
+-				{
+-					lptex += r_affinetridesc.skinwidth;
+-					ltfrac &= 0xFFFF;
+-				}
+-			} while (--lcount);
+-		}
+-
+-		pspanpackage++;
+-	} while (pspanpackage->count != -999999);
+-}
+-
+-void R_PolysetDrawSpansConstant8_33( spanpackage_t *pspanpackage)
+-{
+-	int		lcount;
+-	byte	*lpdest;
+-	int		lzi;
+-	short	*lpz;
+-
+-	do
+-	{
+-		lcount = d_aspancount - pspanpackage->count;
+-
+-		errorterm += erroradjustup;
+-		if (errorterm >= 0)
+-		{
+-			d_aspancount += d_countextrastep;
+-			errorterm -= erroradjustdown;
+-		}
+-		else
+-		{
+-			d_aspancount += ubasestep;
+-		}
+-
+-		if (lcount)
+-		{
+-			lpdest = pspanpackage->pdest;
+-			lpz = pspanpackage->pz;
+-			lzi = pspanpackage->zi;
+-
+-			do
+-			{
+-				if ((lzi >> 16) >= *lpz)
+-				{
+-					*lpdest = vid.alphamap[r_aliasblendcolor + *lpdest*256];
+-				}
+-				lpdest++;
+-				ADD_WRAP(lzi, r_zistepx);
+-				lpz++;
+-			} while (--lcount);
+-		}
+-
+-		pspanpackage++;
+-	} while (pspanpackage->count != -999999);
+-}
+-
+-void R_PolysetDrawSpans8_66(spanpackage_t *pspanpackage)
+-{
+-	int		lcount;
+-	byte	*lpdest;
+-	byte	*lptex;
+-	int		lsfrac, ltfrac;
+-	int		llight;
+-	int		lzi;
+-	short	*lpz;
+-
+-	do
+-	{
+-		lcount = d_aspancount - pspanpackage->count;
+-
+-		errorterm += erroradjustup;
+-		if (errorterm >= 0)
+-		{
+-			d_aspancount += d_countextrastep;
+-			errorterm -= erroradjustdown;
+-		}
+-		else
+-		{
+-			d_aspancount += ubasestep;
+-		}
+-
+-		if (lcount)
+-		{
+-			lpdest = pspanpackage->pdest;
+-			lptex = pspanpackage->ptex;
+-			lpz = pspanpackage->pz;
+-			lsfrac = pspanpackage->sfrac;
+-			ltfrac = pspanpackage->tfrac;
+-			llight = pspanpackage->light;
+-			lzi = pspanpackage->zi;
+-
+-			do
+-			{
+-				if ((lzi >> 16) >= *lpz)
+-				{
+-					int temp = vid.colormap[TEXEL (lptex) + ( llight & 0xFF00 )];
+-
+-					*lpdest = vid.alphamap[temp*256 + *lpdest];
+-					*lpz = lzi >> 16;
+-				}
+-				lpdest++;
+-				ADD_WRAP(lzi, r_zistepx);
+-				lpz++;
+-				ADD_WRAP(llight, r_lstepx);
+-				lptex += a_ststepxwhole;
+-				lsfrac += a_sstepxfrac;
+-				lptex += lsfrac >> 16;
+-				lsfrac &= 0xFFFF;
+-				ltfrac += a_tstepxfrac;
+-				if (ltfrac & 0x10000)
+-				{
+-					lptex += r_affinetridesc.skinwidth;
+-					ltfrac &= 0xFFFF;
+-				}
+-			} while (--lcount);
+-		}
+-
+-		pspanpackage++;
+-	} while (pspanpackage->count != -999999);
+-}
+-
+-void R_PolysetDrawSpansConstant8_66( spanpackage_t *pspanpackage)
++static INLINE void R_DrawFigureSpan (const figure_t *f, const gradients_t *g, const edgestep_t *at,
++		byte *pdest, short *pz, int count, const int look, const qboolean infrared)
+ {
+-	int		lcount;
+-	byte	*lpdest;
+-	int		lzi;
+-	short	*lpz;
 +	/* copies the compiler can keep in registers: a write to the picture
 +	 * could change the originals for all it knows */
-+	const byte	*colormap = (const byte *)vid.colormap;
-+	const qboolean	infrared = r_refsoft_newrefdef.rdflags & RDF_IRGOGGLES && refsoft_currententity->flags & RF_IR_VISIBLE;
-+	const int	sstepxfrac = a_sstepxfrac, tstepxfrac = a_tstepxfrac;
-+	const int	width = r_affinetridesc.skinwidth;
-+	const byte	*skin = (const byte *)r_affinetridesc.pskin;
-+	const size_t	size = r_affinetridesc.skinwidth * r_affinetridesc.skinheight;
-+	const unsigned	zistepx = r_zistepx, lstepx = r_lstepx;
-+	const int	ststepxwhole = a_ststepxwhole;
-+	const int	adjustup = erroradjustup, adjustdown = erroradjustdown;
-+	const int	extrastep = d_countextrastep, basestep = ubasestep;
-+	int			aspancount = d_aspancount, error = errorterm;
++	const byte		*skin = f->skin;
++	const byte		*colormap = (const byte *)vid.colormap, *alphamap = (const byte *)vid.alphamap;
++	const int		width = f->skinwidth;
++	const size_t	size = f->skinwidth * f->skinheight;
++	const int		color = f->color;
++	const int		sstepxfrac = g->sx & 0xFFFF, tstepxfrac = g->tx & 0xFFFF;
++	const int		ststepxwhole = width * (g->tx >> 16) + (g->sx >> 16);
++	const unsigned	zistepx = g->zx, lstepx = g->lx;
++	ptrdiff_t		offset = at->skin;
++	unsigned		sfrac = at->s, tfrac = at->t, light = at->l, zi = at->zi;
  
  	do
  	{
 -		lcount = d_aspancount - pspanpackage->count;
-+		int		lcount = aspancount - pspanpackage->count;
- 
+-
 -		errorterm += erroradjustup;
 -		if (errorterm >= 0)
-+		error += adjustup;
-+		if (error >= 0)
- 		{
+-		{
 -			d_aspancount += d_countextrastep;
 -			errorterm -= erroradjustdown;
-+			aspancount += extrastep;
-+			error -= adjustdown;
- 		}
- 		else
+-		}
+-		else
 -		{
 -			d_aspancount += ubasestep;
 -		}
-+			aspancount += basestep;
++		int		z = (int)zi >> 16;
  
- 		if (lcount)
+-		if (lcount)
++		if (z >= *pz)
  		{
+-			lpdest = pspanpackage->pdest;
+-			lpz = pspanpackage->pz;
+-			lzi = pspanpackage->zi;
+-
+-			do
++			if (look == FIGURE_COLOR66)
++				*pdest = alphamap[color*256 + *pdest];
++			else if (look == FIGURE_COLOR33)
++				*pdest = alphamap[color + *pdest*256];
++			else
+ 			{
+-				if ((lzi >> 16) >= *lpz)
+-				{
+-					*lpdest = vid.alphamap[r_aliasblendcolor*256 + *lpdest];
+-				}
+-				lpdest++;
+-				ADD_WRAP(lzi, r_zistepx);
+-				lpz++;
+-			} while (--lcount);
+-		}
+-
+-		pspanpackage++;
+-	} while (pspanpackage->count != -999999);
+-}
+-
+-void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
+-{
+-	int		lcount;
+-
+-	do
+-	{
+-		lcount = d_aspancount - pspanpackage->count;
++				/* A span is stepped along from its triangle's plane, and
++				 * at a triangle's edge that is up to a pixel outside of
++				 * it: a pixel of a small model is many texels, and those
++				 * may be before the skin or behind it. */
++				int		texel = skin[(size_t)offset < size ? offset : offset < 0 ? 0 : size - 1];
+ 
+-		errorterm += erroradjustup;
+-		if (errorterm >= 0)
+-		{
+-			d_aspancount += d_countextrastep;
+-			errorterm -= erroradjustdown;
+-		}
+-		else
+-		{
+-			d_aspancount += ubasestep;
+-		}
+-
+-		if (lcount)
+-		{
 -			int		lsfrac, ltfrac;
 -			byte	*lpdest;
 -			byte	*lptex;
@@ -2192,44 +4147,25 @@ index a67658c..ada03ca 100644
 -			ltfrac = pspanpackage->tfrac;
 -			llight = pspanpackage->light;
 -			lzi = pspanpackage->zi;
-+			unsigned	sfrac = pspanpackage->sfrac;
-+			unsigned	tfrac = pspanpackage->tfrac;
-+			byte		*lpdest = pspanpackage->pdest;
-+			byte		*lptex = pspanpackage->ptex;
-+			unsigned	llight = pspanpackage->light;
-+			unsigned	lzi = pspanpackage->zi;
-+			short		*lpz = pspanpackage->pz;
- 
- 			do
- 			{
+-
+-			do
+-			{
 -				if ((lzi >> 16) >= *lpz)
-+				int		z = (int)lzi >> 16;
-+
-+				if (z >= *lpz)
- 				{
-+					size_t	offset = lptex - skin;
-+					int		texel;
-+
-+					// R_Texel
-+					if (offset < size)
-+						texel = *lptex;
-+					else
-+						texel = lptex < skin ? skin[0] : skin[size - 1];
+-				{
  //PGM
 -					if(r_refsoft_newrefdef.rdflags & RDF_IRGOGGLES && refsoft_currententity->flags & RF_IR_VISIBLE)
 -						*lpdest = ((byte *)vid.colormap)[irtable[TEXEL (lptex)]];
-+					if (infrared)
-+						*lpdest = colormap[irtable[texel]];
- 					else
+-					else
 -					*lpdest = ((byte *)vid.colormap)[TEXEL (lptex) + (llight & 0xFF00)];
-+						*lpdest = colormap[texel + (llight & 0xFF00)];
++				if (infrared && look == FIGURE_OPAQUE)
++					texel = colormap[irtable[texel]];
++				else
  //PGM
 -					*lpz = lzi >> 16;
-+					*lpz = z;
- 				}
- 				lpdest++;
+-				}
+-				lpdest++;
 -				ADD_WRAP(lzi, r_zistepx);
- 				lpz++;
+-				lpz++;
 -				ADD_WRAP(llight, r_lstepx);
 -				lptex += a_ststepxwhole;
 -				lsfrac += a_sstepxfrac;
@@ -2241,131 +4177,1697 @@ index a67658c..ada03ca 100644
 -					lptex += r_affinetridesc.skinwidth;
 -					ltfrac &= 0xFFFF;
 -				}
-+				lzi += zistepx;
-+				llight += lstepx;
-+				sfrac += sstepxfrac;
-+				tfrac += tstepxfrac;
-+				lptex += ststepxwhole + (int)(sfrac >> 16) + (-(int)(tfrac >> 16) & width);
-+				sfrac &= 0xFFFF;
-+				tfrac &= 0xFFFF;
- 			} while (--lcount);
- 		}
- 
- 		pspanpackage++;
- 	} while (pspanpackage->count != -999999);
+-			} while (--lcount);
+-		}
+-
+-		pspanpackage++;
+-	} while (pspanpackage->count != -999999);
+-}
+-
+-
+-/*
+-================
+-R_PolysetFillSpans8
+-================
+-*/
+-void R_PolysetFillSpans8 (spanpackage_t *pspanpackage)
+-{
+-	int				color;
+-
+-// FIXME: do z buffering
+-
+-	color = d_aflatcolor++;
+-
+-	while (1)
+-	{
+-		int		lcount;
+-		byte	*lpdest;
+-
+-		lcount = pspanpackage->count;
+-
+-		if (lcount == -1)
+-			return;
+-
+-		if (lcount)
+-		{
+-			lpdest = pspanpackage->pdest;
+-
+-			do
+-			{
+-				*lpdest++ = color;
+-			} while (--lcount);
++					texel = colormap[texel + (light & 0xFF00)];
 +
-+	d_aspancount = aspancount;
-+	errorterm = error;
++				if (look == FIGURE_OPAQUE)
++					*pdest = texel;
++				else if (look == FIGURE_66)
++					*pdest = alphamap[texel*256 + *pdest];
++				else
++					*pdest = alphamap[texel + *pdest*256];
++				if (look != FIGURE_33)
++					*pz = z;
++			}
+ 		}
+-
+-		pspanpackage++;
+-	}
++		pdest++;
++		pz++;
++		zi += zistepx;
++		light += lstepx;
++		sfrac += sstepxfrac;
++		tfrac += tstepxfrac;
++		offset += ststepxwhole + (int)(sfrac >> 16) + (-(int)(tfrac >> 16) & width);
++		sfrac &= 0xFFFF;
++		tfrac &= 0xFFFF;
++	} while (--count);
  }
  
+ /*
+@@ -902,301 +330,238 @@ void R_PolysetFillSpans8 (spanpackage_t *pspanpackage)
+ R_RasterizeAliasPolySmooth
+ ================
+ */
+-void R_RasterizeAliasPolySmooth (void)
++static INLINE void R_RasterizeAliasPolySmooth (const figure_t *f, int p[3][NUM_P], const edgetable *edges,
++		int xdenom, const int look, const qboolean infrared)
+ {
+-	int				initialleftheight, initialrightheight;
+-	int				*plefttop, *prighttop, *pleftbottom, *prightbottom;
+-	int				working_lstepx, originalcount;
+-
+-	plefttop = pedgetable->pleftedgevert0;
+-	prighttop = pedgetable->prightedgevert0;
+-
+-	pleftbottom = pedgetable->pleftedgevert1;
+-	prightbottom = pedgetable->prightedgevert1;
+-
+-	initialleftheight = pleftbottom[1] - plefttop[1];
+-	initialrightheight = prightbottom[1] - prighttop[1];
++	const int	skinwidth = f->skinwidth;
++	const int	rowbytes = r_screenwidth, zwidth = d_zwidth;
++	const int	*left = p[edges->left[0]], *leftend = p[edges->left[1]];
++	const int	*right = p[edges->right[0]], *rightend = p[edges->right[1]];
++	int			leftrows = leftend[P_V] - left[P_V], rightrows = rightend[P_V] - right[P_V];
++	int			nextleft = 2, nextright = 2;
++	int			row = left[P_V], u = left[P_U], uright = right[P_U];
++	byte		*pdest = (byte *)d_viewbuffer + row * rowbytes;
++	short		*pz = d_pzbuffer + row * zwidth;
++	gradients_t	g;
++	edgewalk_t	lwalk, rwalk;
++	edgestep_t	at, base, extra;
  
+ //
+ // set the s, t, and light gradients, which are consistent across the triangle
+ // because being a triangle, things are affine
+ //
+-	R_PolysetCalcGradients (r_affinetridesc.skinwidth);
+-//
+-// rasterize the polygon
+-//
+-
+-//
+-// scan out the top (and possibly only) part of the left edge
+-//
+-	d_pedgespanpackage = a_spans;
+-
+-	ystart = plefttop[1];
+-	d_aspancount = plefttop[0] - prighttop[0];
++	R_PolysetCalcGradients (&g, p, xdenom);
+ 
+-	d_ptex = (byte *)r_affinetridesc.pskin + (plefttop[2] >> 16) +
+-			(plefttop[3] >> 16) * r_affinetridesc.skinwidth;
+-	{
+-		d_sfrac = plefttop[2] & 0xFFFF;
+-		d_tfrac = plefttop[3] & 0xFFFF;
+-	}
+-	d_light = plefttop[4];
+-	d_zi = plefttop[5];
+-
+-	d_pdest = (byte *)d_viewbuffer +
+-			ystart * r_screenwidth + plefttop[0];
+-	d_pz = d_pzbuffer + ystart * d_zwidth + plefttop[0];
+-
+-	if (initialleftheight == 1)
+-	{
+-		d_pedgespanpackage->pdest = d_pdest;
+-		d_pedgespanpackage->pz = d_pz;
+-		d_pedgespanpackage->count = d_aspancount;
+-		d_pedgespanpackage->ptex = d_ptex;
++	at.s = left[P_S] & 0xFFFF;
++	at.t = left[P_T] & 0xFFFF;
+ 
+-		d_pedgespanpackage->sfrac = d_sfrac;
+-		d_pedgespanpackage->tfrac = d_tfrac;
+-
+-	// FIXME: need to clamp l, s, t, at both ends?
+-		d_pedgespanpackage->light = d_light;
+-		d_pedgespanpackage->zi = d_zi;
+-
+-		d_pedgespanpackage++;
+-	}
+-	else
++	while (1)
+ 	{
+-		R_PolysetSetUpForLineScan(plefttop[0], plefttop[1],
+-							  pleftbottom[0], pleftbottom[1]);
++	//
++	// (another part of) the left edge begins
++	//
++		at.skin = (left[P_S] >> 16) + (left[P_T] >> 16) * skinwidth;
++		at.l = left[P_L];
++		at.zi = left[P_ZI];
++		u = left[P_U];
+ 
++		if (leftrows > 1)
+ 		{
+-			d_pzbasestep = d_zwidth + ubasestep;
+-			d_pzextrastep = d_pzbasestep + 1;
+-		}
++			int		working_lstepx;
+ 
+-		d_pdestbasestep = r_screenwidth + ubasestep;
+-		d_pdestextrastep = d_pdestbasestep + 1;
++			R_SetUpEdge (&lwalk, left, leftend);
+ 
+-	// TODO: can reuse partial expressions here
+-
+-	// for negative steps in x along left edge, bias toward overflow rather than
+-	// underflow (sort of turning the floor () we did in the gradient calcs into
+-	// ceil (), but plus a little bit)
+-		if (ubasestep < 0)
+-			working_lstepx = r_lstepx - 1;
+-		else
+-			working_lstepx = r_lstepx;
++		// for negative steps in x along left edge, bias toward overflow rather than
++		// underflow (sort of turning the floor () we did in the gradient calcs into
++		// ceil (), but plus a little bit)
++			working_lstepx = lwalk.base < 0 ? g.lx - 1 : g.lx;
+ 
+-		d_countextrastep = ubasestep + 1;
+-		d_ptexbasestep = (STEP_WRAP(r_sstepy, r_sstepx, ubasestep) >> 16) +
+-				(STEP_WRAP(r_tstepy, r_tstepx, ubasestep) >> 16) *
+-				r_affinetridesc.skinwidth;
+-		{
+-			d_sfracbasestep = STEP_WRAP(r_sstepy, r_sstepx, ubasestep) & 0xFFFF;
+-			d_tfracbasestep = STEP_WRAP(r_tstepy, r_tstepx, ubasestep) & 0xFFFF;
+-		}
+-		d_lightbasestep = STEP_WRAP(r_lstepy, working_lstepx, ubasestep);
+-		d_zibasestep = STEP_WRAP(r_zistepy, r_zistepx, ubasestep);
+-
+-		d_ptexextrastep = (STEP_WRAP(r_sstepy, r_sstepx, d_countextrastep) >> 16) +
+-				(STEP_WRAP(r_tstepy, r_tstepx, d_countextrastep) >> 16) *
+-				r_affinetridesc.skinwidth;
+-		{
+-			d_sfracextrastep = STEP_WRAP(r_sstepy, r_sstepx, d_countextrastep) & 0xFFFF;
+-			d_tfracextrastep = STEP_WRAP(r_tstepy, r_tstepx, d_countextrastep) & 0xFFFF;
++			R_SetUpEdgeStep (&base, &g, lwalk.base, skinwidth);
++			R_SetUpEdgeStep (&extra, &g, lwalk.base + 1, skinwidth);
++			base.l = STEP_WRAP(g.ly, working_lstepx, lwalk.base);
++			extra.l = STEP_WRAP(base.l, working_lstepx, 1);
+ 		}
+-		d_lightextrastep = STEP_WRAP(d_lightbasestep, working_lstepx, 1);
+-		d_ziextrastep = STEP_WRAP(d_zibasestep, r_zistepx, 1);
+-
++		if (nextright == 2)
+ 		{
+-			R_PolysetScanLeftEdge_C(initialleftheight);
++			R_SetUpEdge (&rwalk, right, rightend);
++			nextright = 3;
+ 		}
+-	}
+-
+-//
+-// scan out the bottom part of the left edge, if it exists
+-//
+-	if (pedgetable->numleftedges == 2)
+-	{
+-		int		height;
+-
+-		plefttop = pleftbottom;
+-		pleftbottom = pedgetable->pleftedgevert2;
+ 
+-		height = pleftbottom[1] - plefttop[1];
+-
+-// TODO: make this a function; modularize this function in general
+-
+-		ystart = plefttop[1];
+-		d_aspancount = plefttop[0] - prighttop[0];
+-		d_ptex = (byte *)r_affinetridesc.pskin + (plefttop[2] >> 16) +
+-				(plefttop[3] >> 16) * r_affinetridesc.skinwidth;
+-		d_sfrac = 0;
+-		d_tfrac = 0;
+-		d_light = plefttop[4];
+-		d_zi = plefttop[5];
+-
+-		d_pdest = (byte *)d_viewbuffer + ystart * r_screenwidth + plefttop[0];
+-		d_pz = d_pzbuffer + ystart * d_zwidth + plefttop[0];
+-
+-		if (height == 1)
++		while (1)
+ 		{
+-			d_pedgespanpackage->pdest = d_pdest;
+-			d_pedgespanpackage->pz = d_pz;
+-			d_pedgespanpackage->count = d_aspancount;
+-			d_pedgespanpackage->ptex = d_ptex;
+-
+-			d_pedgespanpackage->sfrac = d_sfrac;
+-			d_pedgespanpackage->tfrac = d_tfrac;
++			if (row >= f->bottom)
++				return;
++			if (row >= f->top && uright > u)
++				R_DrawFigureSpan (f, &g, &at, pdest + u, pz + u, uright - u, look, infrared);
+ 
+-		// FIXME: need to clamp l, s, t, at both ends?
+-			d_pedgespanpackage->light = d_light;
+-			d_pedgespanpackage->zi = d_zi;
+-
+-			d_pedgespanpackage++;
+-		}
+-		else
+-		{
+-			R_PolysetSetUpForLineScan(plefttop[0], plefttop[1],
+-								  pleftbottom[0], pleftbottom[1]);
+-
+-			d_pdestbasestep = r_screenwidth + ubasestep;
+-			d_pdestextrastep = d_pdestbasestep + 1;
++			row++;
++			pdest += rowbytes;
++			pz += zwidth;
+ 
++		// the right edge, whose end is that of the triangle, too
++			if (--rightrows <= 0)
+ 			{
+-				d_pzbasestep = d_zwidth + ubasestep;
+-				d_pzextrastep = d_pzbasestep + 1;
++				if (edges->numrightedges != 2 || nextright > 3)
++					return;
++				nextright = 4;
++				right = rightend;
++				rightend = p[edges->right[2]];
++				rightrows = rightend[P_V] - right[P_V];
++				uright = right[P_U];
++				R_SetUpEdge (&rwalk, right, rightend);
+ 			}
+-
+-			if (ubasestep < 0)
+-				working_lstepx = r_lstepx - 1;
+ 			else
+-				working_lstepx = r_lstepx;
+-
+-			d_countextrastep = ubasestep + 1;
+-			d_ptexbasestep = (STEP_WRAP(r_sstepy, r_sstepx, ubasestep) >> 16) +
+-					(STEP_WRAP(r_tstepy, r_tstepx, ubasestep) >> 16) *
+-					r_affinetridesc.skinwidth;
+ 			{
+-				d_sfracbasestep = STEP_WRAP(r_sstepy, r_sstepx, ubasestep) & 0xFFFF;
+-				d_tfracbasestep = STEP_WRAP(r_tstepy, r_tstepx, ubasestep) & 0xFFFF;
++				uright += rwalk.base;
++				rwalk.error += rwalk.up;
++				if (rwalk.error >= 0)
++				{
++					uright++;
++					rwalk.error -= rwalk.down;
++				}
+ 			}
+-			d_lightbasestep = STEP_WRAP(r_lstepy, working_lstepx, ubasestep);
+-			d_zibasestep = STEP_WRAP(r_zistepy, r_zistepx, ubasestep);
+ 
+-			d_ptexextrastep = (STEP_WRAP(r_sstepy, r_sstepx, d_countextrastep) >> 16) +
+-					(STEP_WRAP(r_tstepy, r_tstepx, d_countextrastep) >> 16) *
+-					r_affinetridesc.skinwidth;
+-			{
+-				d_sfracextrastep = STEP_WRAP(r_sstepy, r_sstepx, d_countextrastep) & 0xFFFF;
+-				d_tfracextrastep = STEP_WRAP(r_tstepy, r_tstepx, d_countextrastep) & 0xFFFF;
+-			}
+-			d_lightextrastep = STEP_WRAP(d_lightbasestep, working_lstepx, 1);
+-			d_ziextrastep = STEP_WRAP(d_zibasestep, r_zistepx, 1);
++			if (--leftrows <= 0)
++				break;
+ 
+ 			{
+-				R_PolysetScanLeftEdge_C(height);
++				const edgestep_t	*step = &base;
++
++				u += lwalk.base;
++				lwalk.error += lwalk.up;
++				if (lwalk.error >= 0)
++				{
++					u++;
++					step = &extra;
++					lwalk.error -= lwalk.down;
++				}
++				at.skin += step->skin;
++				at.s += step->s;
++				at.skin += at.s >> 16;
++				at.s &= 0xFFFF;
++				at.t += step->t;
++				if (at.t & 0x10000)
++				{
++					at.skin += skinwidth;
++					at.t &= 0xFFFF;
++				}
++				ADD_WRAP(at.l, step->l);
++				ADD_WRAP(at.zi, step->zi);
+ 			}
+ 		}
+-	}
+ 
+-// scan out the top (and possibly only) part of the right edge, updating the
+-// count field
+-	d_pedgespanpackage = a_spans;
++		if (edges->numleftedges != 2 || nextleft > 2)
++			return;
++		nextleft = 3;
++		left = leftend;
++		leftend = p[edges->left[2]];
++		leftrows = leftend[P_V] - left[P_V];
++		at.s = 0;
++		at.t = 0;
++	}
++}
+ 
+-	R_PolysetSetUpForLineScan(prighttop[0], prighttop[1],
+-						  prightbottom[0], prightbottom[1]);
+-	d_aspancount = 0;
+-	d_countextrastep = ubasestep + 1;
+-	originalcount = a_spans[initialrightheight].count;
+-	a_spans[initialrightheight].count = -999999; // mark end of the spanpackages
+-	(*d_pdrawspans) (a_spans);
++/*
++================
++R_FindEdgeTable
+ 
+-// scan out the bottom part of the right edge, if it exists
+-	if (pedgetable->numrightedges == 2)
+-	{
+-		int				height;
+-		spanpackage_t	*pstart;
++Which edges are right & left, and the order in which to rasterize them
++================
++*/
++static INLINE const edgetable *R_FindEdgeTable (int v0, int v1, int v2)
++{
++	int			edgetableindex;
+ 
+-		pstart = a_spans + initialrightheight;
+-		pstart->count = originalcount;
++	edgetableindex = 0;	// assume the vertices are already in
++						//  top to bottom order
+ 
+-		d_aspancount = prightbottom[0] - prighttop[0];
++	if (v0 >= v1)
++	{
++		if (v0 == v1)
++			return &edgetables[v0 < v2 ? 2 : 5];
++		edgetableindex = 1;
++	}
+ 
+-		prighttop = prightbottom;
+-		prightbottom = pedgetable->prightedgevert2;
++	if (v0 == v2)
++		return &edgetables[edgetableindex ? 8 : 9];
++	if (v1 == v2)
++		return &edgetables[edgetableindex ? 10 : 11];
+ 
+-		height = prightbottom[1] - prighttop[1];
++	if (v0 > v2)
++		edgetableindex += 2;
+ 
+-		R_PolysetSetUpForLineScan(prighttop[0], prighttop[1],
+-							  prightbottom[0], prightbottom[1]);
++	if (v1 > v2)
++		edgetableindex += 4;
+ 
+-		d_countextrastep = ubasestep + 1;
+-		a_spans[initialrightheight + height].count = -999999;
+-											// mark end of the spanpackages
+-		(*d_pdrawspans) (pstart);
+-	}
++	return &edgetables[edgetableindex];
+ }
+ 
+-
+ /*
+ ================
+-R_PolysetSetEdgeTable
++R_DrawTriangle
++
++st are the places on the skin, 16.16, of each corner
+ ================
+ */
+-void R_PolysetSetEdgeTable (void)
++void R_DrawTriangle (const figure_t *f, const finalvert_t *a, const finalvert_t *b, const finalvert_t *c, int st[3][2])
+ {
+-	int			edgetableindex;
++	const finalvert_t	*corners[3];
++	const edgetable		*edges;
++	int					p[3][NUM_P];
++	int					dv1_ab, dv0_ac, dv0_ab, dv1_ac, xdenom, i;
+ 
+-	edgetableindex = 0;	// assume the vertices are already in
+-						//  top to bottom order
++	dv0_ab = a->u - b->u;
++	dv1_ab = a->v - b->v;
+ 
+-//
+-// determine which edges are right & left, and the order in which
+-// to rasterize them
+-//
+-	if (r_p0[1] >= r_p1[1])
+-	{
+-		if (r_p0[1] == r_p1[1])
+-		{
+-			if (r_p0[1] < r_p2[1])
+-				pedgetable = &edgetables[2];
+-			else
+-				pedgetable = &edgetables[5];
++	if ( !( dv0_ab | dv1_ab ) )
++		return;
+ 
+-			return;
+-		}
+-		else
+-		{
+-			edgetableindex = 1;
+-		}
+-	}
++	dv0_ac = a->u - c->u;
++	dv1_ac = a->v - c->v;
+ 
+-	if (r_p0[1] == r_p2[1])
+-	{
+-		if (edgetableindex)
+-			pedgetable = &edgetables[8];
+-		else
+-			pedgetable = &edgetables[9];
++	if ( !( dv0_ac | dv1_ac ) )
++		return;
++
++	xdenom = ( dv0_ac * dv1_ab ) - ( dv0_ab * dv1_ac );
+ 
++	if ( xdenom >= 0 )
+ 		return;
++
++	corners[0] = a;
++	corners[1] = b;
++	corners[2] = c;
++	for (i=0 ; i<3 ; i++)
++	{
++		p[i][P_U] = corners[i]->u;
++		p[i][P_V] = corners[i]->v;
++		p[i][P_S] = st[i][0];
++		p[i][P_T] = st[i][1];
++		p[i][P_L] = corners[i]->l;
++		p[i][P_ZI] = corners[i]->zi;
+ 	}
+-	else if (r_p1[1] == r_p2[1])
++	edges = R_FindEdgeTable (a->v, b->v, c->v);
++
++	/* (a copy of its own for each kind: what does not change within a
++	 * triangle is not asked for with every pixel) */
++	switch (f->look)
+ 	{
+-		if (edgetableindex)
+-			pedgetable = &edgetables[10];
++	case FIGURE_OPAQUE:
++		if (f->infrared)
++			R_RasterizeAliasPolySmooth (f, p, edges, xdenom, FIGURE_OPAQUE, true);
+ 		else
+-			pedgetable = &edgetables[11];
+-
+-		return;
++			R_RasterizeAliasPolySmooth (f, p, edges, xdenom, FIGURE_OPAQUE, false);
++		break;
++	case FIGURE_66:
++		R_RasterizeAliasPolySmooth (f, p, edges, xdenom, FIGURE_66, false);
++		break;
++	case FIGURE_33:
++		R_RasterizeAliasPolySmooth (f, p, edges, xdenom, FIGURE_33, false);
++		break;
++	case FIGURE_COLOR66:
++		R_RasterizeAliasPolySmooth (f, p, edges, xdenom, FIGURE_COLOR66, false);
++		break;
++	case FIGURE_COLOR33:
++		R_RasterizeAliasPolySmooth (f, p, edges, xdenom, FIGURE_COLOR33, false);
++		break;
+ 	}
+-
+-	if (r_p0[1] > r_p2[1])
+-		edgetableindex += 2;
+-
+-	if (r_p1[1] > r_p2[1])
+-		edgetableindex += 4;
+-
+-	pedgetable = &edgetables[edgetableindex];
+ }
+-
+-
+diff --git a/ref_soft/r_rast.c b/ref_soft/r_rast.c
+index 5490227..d4f73b5 100644
+--- a/ref_soft/r_rast.c
++++ b/ref_soft/r_rast.c
+@@ -531,6 +531,7 @@ void R_RenderFace (msurface_t *fa, int clipflags)
+ 	float		distinv;
+ 	vec3_t		p_normal;
+ 	medge_t		*pedges, tedge;
++	const int	*surfedges;
+ 	clipplane_t	*pclip;
+ 
+ 	// translucent surfaces are not drawn by the edge renderer
+@@ -584,10 +585,14 @@ void R_RenderFace (msurface_t *fa, int clipflags)
+ 	makeleftedge = makerightedge = false;
+ 	pedges = refsoft_currentmodel->edges;
+ 	r_lastvertvalid = false;
++	surfedges = &refsoft_currentmodel->surfedges[fa->firstedge];
++	R_FETCH (fa->plane);
+ 
+ 	for (i=0 ; i<fa->numedges ; i++)
+ 	{
+-		lindex = refsoft_currentmodel->surfedges[fa->firstedge + i];
++		if (i + 2 < fa->numedges)
++			R_FETCH (&pedges[abs (surfedges[i + 2])]);
++		lindex = surfedges[i];
+ 
+ 		if (lindex > 0)
+ 		{
 diff --git a/ref_soft/r_scan.c b/ref_soft/r_scan.c
-index 2b46878..48a4ea1 100644
+index 2b46878..558df13 100644
 --- a/ref_soft/r_scan.c
 +++ b/ref_soft/r_scan.c
-@@ -593,12 +593,12 @@ unrolled.
- void D_DrawSkyOverlaySpans (espan_t *pspan)
- {
- 	unsigned short  *pbase565 = sw_sky565_cur;
--	byte            *pdest;
- 	unsigned short  *povl;
- 	fixed16_t        s, t, snext, tnext, sstep, tstep;
- 	float            sdivz, tdivz, zi, z, du, dv, spancountminus1;
- 	float            sdivzstepu, tdivzstepu, zistepu;
- 	int              count, spancount, i;
-+	const int        width = cachewidth;
+@@ -22,13 +22,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ // Portable C scan-level rasterization code, all pixel depths.
  
- 	sstep = 0;
- 	tstep = 0;
-@@ -610,7 +610,7 @@ void D_DrawSkyOverlaySpans (espan_t *pspan)
+ #include "r_local.h"
++#include <retro_inline.h>
+ 
+-unsigned char	*r_turb_pbase, *r_turb_pdest;
+-fixed16_t		r_turb_s, r_turb_t, r_turb_sstep, r_turb_tstep;
+-int				*r_turb_turb;
+-int				r_turb_spancount;
+-
+-void D_DrawTurbulent8Span (void);
++int				*r_turb_turb;		/* (r_poly.c's) */
+ 
+ 
+ /*
+@@ -102,294 +98,142 @@ void D_WarpScreen (void)
+ 	}
+ }
+ 
++/*
++ * What draws a surface's spans gets all it draws from in a spandraw_t: the
++ * surfaces of a picture are drawn by several threads. Each first makes a copy
++ * of its own, which the compiler can keep in registers: a write to the picture
++ * could change the original for all it knows.
++ */
++
+ /*
+ =============
+-D_DrawTurbulent8Span
++D_StartSpan
++
++s/z, t/z and 1/z at the first pixel of a span, and s and t, clamped
+ =============
+ */
+-void D_DrawTurbulent8Span (void)
++static INLINE void D_StartSpan (const spandraw_t *sd, const espan_t *pspan,
++		float *sdivz, float *tdivz, float *zi, fixed16_t *s, fixed16_t *t)
+ {
+-	int		sturb, tturb;
+-
+-	do
+-	{
+-		sturb = ((r_turb_s + r_turb_turb[(r_turb_t>>16)&(CYCLE-1)])>>16)&63;
+-		tturb = ((r_turb_t + r_turb_turb[(r_turb_s>>16)&(CYCLE-1)])>>16)&63;
+-		*r_turb_pdest++ = *(r_turb_pbase + (tturb<<6) + sturb);
+-		r_turb_s += r_turb_sstep;
+-		r_turb_t += r_turb_tstep;
+-	} while (--r_turb_spancount > 0);
++	float	du = (float)pspan->u, dv = (float)pspan->v;
++	float	z;
++
++	*sdivz = sd->sdivzorigin + dv*sd->sdivzstepv + du*sd->sdivzstepu;
++	*tdivz = sd->tdivzorigin + dv*sd->tdivzstepv + du*sd->tdivzstepu;
++	*zi = sd->ziorigin + dv*sd->zistepv + du*sd->zistepu;
++	z = (float)0x10000 / *zi;	// prescale to 16.16 fixed-point
++
++	*s = (int)(*sdivz * z) + sd->sadjust;
++	if (*s > sd->bbextents)
++		*s = sd->bbextents;
++	else if (*s < 0)
++		*s = 0;
++
++	*t = (int)(*tdivz * z) + sd->tadjust;
++	if (*t > sd->bbextentt)
++		*t = sd->bbextentt;
++	else if (*t < 0)
++		*t = 0;
+ }
+ 
+ /*
+ =============
+-Turbulent8
++D_DrawTurbulentSpans
++
++Water; without a wave (sd->turb is all 0) what just flows
+ =============
+ */
+-void Turbulent8 (espan_t *pspan)
++static void D_DrawTurbulentSpans (const spandraw_t *job)
+ {
+-	int				count;
+-	fixed16_t		snext, tnext;
+-	float			sdivz, tdivz, zi, z, du, dv, spancountminus1;
+-	float			sdivz16stepu, tdivz16stepu, zi16stepu;
+-	
+-	r_turb_turb = sintable + ((int)(r_refsoft_newrefdef.time*SPEED)&(CYCLE-1));
+-
+-	r_turb_sstep = 0;	// keep compiler happy
+-	r_turb_tstep = 0;	// ditto
+-
+-	r_turb_pbase = (unsigned char *)cacheblock;
+-
+-	sdivz16stepu = d_sdivzstepu * 16;
+-	tdivz16stepu = d_tdivzstepu * 16;
+-	zi16stepu = d_zistepu * 16;
++	const spandraw_t	sd = *job;
++	const espan_t		*pspan = sd.spans;
++	byte				*const view = (byte *)d_viewbuffer;
++	const int			rowbytes = r_screenwidth;
++	const float			sdivz16stepu = sd.sdivzstepu * 16;
++	const float			tdivz16stepu = sd.tdivzstepu * 16;
++	const float			zi16stepu = sd.zistepu * 16;
+ 
  	do
  	{
- 		int ofs = (r_screenwidth * pspan->v) + pspan->u;
+-		r_turb_pdest = (unsigned char *)((byte *)d_viewbuffer +
+-				(r_screenwidth * pspan->v) + pspan->u);
+-
+-		count = pspan->count;
++		byte		*pdest = view + rowbytes * pspan->v + pspan->u;
++		int			count = pspan->count;
++		float		sdivz, tdivz, zi, z;
++		fixed16_t	s, t, snext, tnext, sstep = 0, tstep = 0;
+ 
+-	// calculate the initial s/z, t/z, 1/z, s, and t and clamp
+-		du = (float)pspan->u;
+-		dv = (float)pspan->v;
+-
+-		sdivz = d_sdivzorigin + dv*d_sdivzstepv + du*d_sdivzstepu;
+-		tdivz = d_tdivzorigin + dv*d_tdivzstepv + du*d_tdivzstepu;
+-		zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
+-		z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
+-
+-		r_turb_s = (int)(sdivz * z) + sadjust;
+-		if (r_turb_s > bbextents)
+-			r_turb_s = bbextents;
+-		else if (r_turb_s < 0)
+-			r_turb_s = 0;
+-
+-		r_turb_t = (int)(tdivz * z) + tadjust;
+-		if (r_turb_t > bbextentt)
+-			r_turb_t = bbextentt;
+-		else if (r_turb_t < 0)
+-			r_turb_t = 0;
++		D_StartSpan (&sd, pspan, &sdivz, &tdivz, &zi, &s, &t);
+ 
+ 		do
+ 		{
+-		// calculate s and t at the far end of the span
+-			if (count >= 16)
+-				r_turb_spancount = 16;
+-			else
+-				r_turb_spancount = count;
++			int		spancount = count >= 16 ? 16 : count;
+ 
+-			count -= r_turb_spancount;
++			count -= spancount;
+ 
++		// calculate s/z, t/z, zi->fixed s and t at far end of span: past it,
++		// or for the last one at its last pixel, so we can't step off the
++		// polygon
+ 			if (count)
+ 			{
+-			// calculate s/z, t/z, zi->fixed s and t at far end of span,
+-			// calculate s and t steps across span by shifting
+ 				sdivz += sdivz16stepu;
+ 				tdivz += tdivz16stepu;
+ 				zi += zi16stepu;
+-				z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
+-
+-				snext = (int)(sdivz * z) + sadjust;
+-				if (snext > bbextents)
+-					snext = bbextents;
+-				else if (snext < 16)
+-					snext = 16;	// prevent round-off error on <0 steps from
+-								//  from causing overstepping & running off the
+-								//  edge of the texture
+-
+-				tnext = (int)(tdivz * z) + tadjust;
+-				if (tnext > bbextentt)
+-					tnext = bbextentt;
+-				else if (tnext < 16)
+-					tnext = 16;	// guard against round-off error on <0 steps
+-
+-				r_turb_sstep = (snext - r_turb_s) >> 4;
+-				r_turb_tstep = (tnext - r_turb_t) >> 4;
+ 			}
+ 			else
+ 			{
+-			// calculate s/z, t/z, zi->fixed s and t at last pixel in span (so
+-			// can't step off polygon), clamp, calculate s and t steps across
+-			// span by division, biasing steps low so we don't run off the
+-			// texture
+-				spancountminus1 = (float)(r_turb_spancount - 1);
+-				sdivz += d_sdivzstepu * spancountminus1;
+-				tdivz += d_tdivzstepu * spancountminus1;
+-				zi += d_zistepu * spancountminus1;
+-				z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
+-				snext = (int)(sdivz * z) + sadjust;
+-				if (snext > bbextents)
+-					snext = bbextents;
+-				else if (snext < 16)
+-					snext = 16;	// prevent round-off error on <0 steps from
+-								//  from causing overstepping & running off the
+-								//  edge of the texture
+-
+-				tnext = (int)(tdivz * z) + tadjust;
+-				if (tnext > bbextentt)
+-					tnext = bbextentt;
+-				else if (tnext < 16)
+-					tnext = 16;	// guard against round-off error on <0 steps
+-
+-				if (r_turb_spancount > 1)
+-				{
+-					r_turb_sstep = (snext - r_turb_s) / (r_turb_spancount - 1);
+-					r_turb_tstep = (tnext - r_turb_t) / (r_turb_spancount - 1);
+-				}
+-			}
+-
+-			r_turb_s = r_turb_s & ((CYCLE<<16)-1);
+-			r_turb_t = r_turb_t & ((CYCLE<<16)-1);
+-
+-			D_DrawTurbulent8Span ();
+-
+-			r_turb_s = snext;
+-			r_turb_t = tnext;
+-
+-		} while (count > 0);
+-
+-	} while ((pspan = pspan->pnext) != NULL);
+-}
+-
+-//====================
+-//PGM
+-/*
+-=============
+-NonTurbulent8 - this is for drawing scrolling textures. they're warping water textures
+-	but the turbulence is automatically 0.
+-=============
+-*/
+-void NonTurbulent8 (espan_t *pspan)
+-{
+-	int				count;
+-	fixed16_t		snext, tnext;
+-	float			sdivz, tdivz, zi, z, du, dv, spancountminus1;
+-	float			sdivz16stepu, tdivz16stepu, zi16stepu;
+-	
+-//	r_turb_turb = sintable + ((int)(r_refsoft_newrefdef.time*SPEED)&(CYCLE-1));
+-	r_turb_turb = blanktable;
+-
+-	r_turb_sstep = 0;	// keep compiler happy
+-	r_turb_tstep = 0;	// ditto
+-
+-	r_turb_pbase = (unsigned char *)cacheblock;
+-
+-	sdivz16stepu = d_sdivzstepu * 16;
+-	tdivz16stepu = d_tdivzstepu * 16;
+-	zi16stepu = d_zistepu * 16;
+-
+-	do
+-	{
+-		r_turb_pdest = (unsigned char *)((byte *)d_viewbuffer +
+-				(r_screenwidth * pspan->v) + pspan->u);
+-
+-		count = pspan->count;
+-
+-	// calculate the initial s/z, t/z, 1/z, s, and t and clamp
+-		du = (float)pspan->u;
+-		dv = (float)pspan->v;
+-
+-		sdivz = d_sdivzorigin + dv*d_sdivzstepv + du*d_sdivzstepu;
+-		tdivz = d_tdivzorigin + dv*d_tdivzstepv + du*d_tdivzstepu;
+-		zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
+-		z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
+-
+-		r_turb_s = (int)(sdivz * z) + sadjust;
+-		if (r_turb_s > bbextents)
+-			r_turb_s = bbextents;
+-		else if (r_turb_s < 0)
+-			r_turb_s = 0;
+-
+-		r_turb_t = (int)(tdivz * z) + tadjust;
+-		if (r_turb_t > bbextentt)
+-			r_turb_t = bbextentt;
+-		else if (r_turb_t < 0)
+-			r_turb_t = 0;
+-
+-		do
+-		{
+-		// calculate s and t at the far end of the span
+-			if (count >= 16)
+-				r_turb_spancount = 16;
+-			else
+-				r_turb_spancount = count;
+-
+-			count -= r_turb_spancount;
++				float	spancountminus1 = (float)(spancount - 1);
+ 
++				sdivz += sd.sdivzstepu * spancountminus1;
++				tdivz += sd.tdivzstepu * spancountminus1;
++				zi += sd.zistepu * spancountminus1;
++			}
++			z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
++
++			snext = (int)(sdivz * z) + sd.sadjust;
++			if (snext > sd.bbextents)
++				snext = sd.bbextents;
++			else if (snext < 16)
++				snext = 16;	// prevent round-off error on <0 steps from
++							//  from causing overstepping & running off the
++							//  edge of the texture
++
++			tnext = (int)(tdivz * z) + sd.tadjust;
++			if (tnext > sd.bbextentt)
++				tnext = sd.bbextentt;
++			else if (tnext < 16)
++				tnext = 16;	// guard against round-off error on <0 steps
++
++		// calculate s and t steps across span by shifting, or by division,
++		// biasing steps low so we don't run off the texture
+ 			if (count)
+ 			{
+-			// calculate s/z, t/z, zi->fixed s and t at far end of span,
+-			// calculate s and t steps across span by shifting
+-				sdivz += sdivz16stepu;
+-				tdivz += tdivz16stepu;
+-				zi += zi16stepu;
+-				z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
+-
+-				snext = (int)(sdivz * z) + sadjust;
+-				if (snext > bbextents)
+-					snext = bbextents;
+-				else if (snext < 16)
+-					snext = 16;	// prevent round-off error on <0 steps from
+-								//  from causing overstepping & running off the
+-								//  edge of the texture
+-
+-				tnext = (int)(tdivz * z) + tadjust;
+-				if (tnext > bbextentt)
+-					tnext = bbextentt;
+-				else if (tnext < 16)
+-					tnext = 16;	// guard against round-off error on <0 steps
+-
+-				r_turb_sstep = (snext - r_turb_s) >> 4;
+-				r_turb_tstep = (tnext - r_turb_t) >> 4;
++				sstep = (snext - s) >> 4;
++				tstep = (tnext - t) >> 4;
+ 			}
+-			else
++			else if (spancount > 1)
+ 			{
+-			// calculate s/z, t/z, zi->fixed s and t at last pixel in span (so
+-			// can't step off polygon), clamp, calculate s and t steps across
+-			// span by division, biasing steps low so we don't run off the
+-			// texture
+-				spancountminus1 = (float)(r_turb_spancount - 1);
+-				sdivz += d_sdivzstepu * spancountminus1;
+-				tdivz += d_tdivzstepu * spancountminus1;
+-				zi += d_zistepu * spancountminus1;
+-				z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
+-				snext = (int)(sdivz * z) + sadjust;
+-				if (snext > bbextents)
+-					snext = bbextents;
+-				else if (snext < 16)
+-					snext = 16;	// prevent round-off error on <0 steps from
+-								//  from causing overstepping & running off the
+-								//  edge of the texture
+-
+-				tnext = (int)(tdivz * z) + tadjust;
+-				if (tnext > bbextentt)
+-					tnext = bbextentt;
+-				else if (tnext < 16)
+-					tnext = 16;	// guard against round-off error on <0 steps
+-
+-				if (r_turb_spancount > 1)
+-				{
+-					r_turb_sstep = (snext - r_turb_s) / (r_turb_spancount - 1);
+-					r_turb_tstep = (tnext - r_turb_t) / (r_turb_spancount - 1);
+-				}
++				sstep = (snext - s) / (spancount - 1);
++				tstep = (tnext - t) / (spancount - 1);
+ 			}
+ 
+-			r_turb_s = r_turb_s & ((CYCLE<<16)-1);
+-			r_turb_t = r_turb_t & ((CYCLE<<16)-1);
++			s &= (CYCLE<<16)-1;
++			t &= (CYCLE<<16)-1;
+ 
+-			D_DrawTurbulent8Span ();
++			do
++			{
++				int		sturb = ((s + sd.turb[(t>>16)&(CYCLE-1)])>>16)&63;
++				int		tturb = ((t + sd.turb[(s>>16)&(CYCLE-1)])>>16)&63;
++
++				*pdest++ = sd.texels[(tturb<<6) + sturb];
++				s += sstep;
++				t += tstep;
++			} while (--spancount > 0);
+ 
+-			r_turb_s = snext;
+-			r_turb_t = tnext;
++			s = snext;
++			t = tnext;
+ 
+ 		} while (count > 0);
+ 
+ 	} while ((pspan = pspan->pnext) != NULL);
+ }
+-//PGM
+-//====================
+ 
+    int dither_kernel[2][2][2] =
+ {
+@@ -420,430 +264,142 @@ iditht = iditht ? ((iditht) - 1) : iditht
+ 
+ /*
+ =============
+-D_DrawSpans16
+-
+-FIXME: actually make this subdivide by 16 instead of 8!!!  qb:  OK!!!!
+-=============
+-*/
+-
+-/*==============================================
+-//unrolled- mh, MK, qbism
+-//============================================*/
+-
+-static int          count, spancount;
+-static byte         *pbase, *pdest;
+-static fixed16_t    s, t, snext, tnext, sstep, tstep;
+-static float        sdivz, tdivz, zi, z, du, dv, spancountminus1;
+-static float        sdivzstepu, tdivzstepu, zistepu;
+-
+-//qbism: pointer to pbase and macroize idea from mankrip
+-#define WRITEPDEST(i) { pdest[i] = *(pbase + (s >> 16) + (t >> 16) * cachewidth); s+=sstep; t+=tstep;}
+-
+-void D_DrawSpans16(espan_t *pspan) //qb: up it from 8 to 16.  This + unroll = big speed gain!
+-{
+-   sstep = 0;   // keep compiler happy
+-   tstep = 0;   // ditto
+-
+-   pbase = (byte *)cacheblock;
+-   sdivzstepu = d_sdivzstepu * 16;
+-   tdivzstepu = d_tdivzstepu * 16;
+-   zistepu = d_zistepu * 16;
+-
+-   do
+-   {
+-      pdest = (byte *)((byte *)d_viewbuffer + (r_screenwidth * pspan->v) + pspan->u);
+-      count = pspan->count >> 4;
+-
+-      spancount = pspan->count % 16;
+-
+-      // calculate the initial s/z, t/z, 1/z, s, and t and clamp
+-      du = (float)pspan->u;
+-      dv = (float)pspan->v;
+-
+-      sdivz = d_sdivzorigin + dv*d_sdivzstepv + du*d_sdivzstepu;
+-      tdivz = d_tdivzorigin + dv*d_tdivzstepv + du*d_tdivzstepu;
+-      zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
+-      z = (float)0x10000 / zi;   // prescale to 16.16 fixed-point
+-
+-      s = (int)(sdivz * z) + sadjust;
+-      if (s < 0) s = 0;
+-      else if (s > bbextents) s = bbextents;
+-
+-      t = (int)(tdivz * z) + tadjust;
+-      if (t < 0) t = 0;
+-      else if (t > bbextentt) t = bbextentt;
+-
+-      while (count-- > 0) // Manoel Kasimier
+-      {
+-         sdivz += sdivzstepu;
+-         tdivz += tdivzstepu;
+-         zi += zistepu;
+-         z = (float)0x10000 / zi;   // prescale to 16.16 fixed-point
+-
+-         snext = (int)(sdivz * z) + sadjust;
+-         if (snext < 16) snext = 16;
+-         else if (snext > bbextents) snext = bbextents;
+-
+-         tnext = (int)(tdivz * z) + tadjust;
+-         if (tnext < 16) tnext = 16;
+-         else if (tnext > bbextentt) tnext = bbextentt;
+-
+-         sstep = (snext - s) >> 4;
+-         tstep = (tnext - t) >> 4;
+-         pdest += 16;
+-
+-         WRITEPDEST(-16);
+-         WRITEPDEST(-15);
+-         WRITEPDEST(-14);
+-         WRITEPDEST(-13);
+-         WRITEPDEST(-12);
+-         WRITEPDEST(-11);
+-         WRITEPDEST(-10);
+-         WRITEPDEST(-9);
+-         WRITEPDEST(-8);
+-         WRITEPDEST(-7);
+-         WRITEPDEST(-6);
+-         WRITEPDEST(-5);
+-         WRITEPDEST(-4);
+-         WRITEPDEST(-3);
+-         WRITEPDEST(-2);
+-         WRITEPDEST(-1);
+-
+-         s = snext;
+-         t = tnext;
+-      }
+-      if (spancount > 0)
+-      {
+-         spancountminus1 = (float)(spancount - 1);
+-         sdivz += d_sdivzstepu * spancountminus1;
+-         tdivz += d_tdivzstepu * spancountminus1;
+-         zi += d_zistepu * spancountminus1;
+-         z = (float)0x10000 / zi;   // prescale to 16.16 fixed-point
+-
+-         snext = (int)(sdivz * z) + sadjust;
+-         if (snext < 16) snext = 16;
+-         else if (snext > bbextents) snext = bbextents;
+-
+-         tnext = (int)(tdivz * z) + tadjust;
+-         if (tnext < 16) tnext = 16;
+-         else if (tnext > bbextentt) tnext = bbextentt;
+-
+-         if (spancount > 1)
+-         {
+-            sstep = (snext - s) / (spancount - 1);
+-            tstep = (tnext - t) / (spancount - 1);
+-         }
+-
+-         pdest += spancount;
+-
+-         switch (spancount)
+-         {
+-         case 16:
+-            WRITEPDEST(-16);
+-         case 15:
+-            WRITEPDEST(-15);
+-         case 14:
+-            WRITEPDEST(-14);
+-         case 13:
+-            WRITEPDEST(-13);
+-         case 12:
+-            WRITEPDEST(-12);
+-         case 11:
+-            WRITEPDEST(-11);
+-         case 10:
+-            WRITEPDEST(-10);
+-         case  9:
+-            WRITEPDEST(-9);
+-         case  8:
+-            WRITEPDEST(-8);
+-         case  7:
+-            WRITEPDEST(-7);
+-         case  6:
+-            WRITEPDEST(-6);
+-         case  5:
+-            WRITEPDEST(-5);
+-         case  4:
+-            WRITEPDEST(-4);
+-         case  3:
+-            WRITEPDEST(-3);
+-         case  2:
+-            WRITEPDEST(-2);
+-         case  1:
+-            WRITEPDEST(-1);
+-            break;
+-         }
+-      }
+-   } while ((pspan = pspan->pnext) != NULL);
+-}
+-
+-/*
+-=============
+-D_DrawSkyOverlaySpans
+-
+-Truecolor sky variant of D_DrawSpans16. Uses the identical perspective-correct
+-texcoord stepping, but instead of writing an 8-bit texel it stamps the sky
+-sentinel index into the paletted view buffer and the matching RGB565 sample
+-(from sw_sky565_cur, a 256x256 truecolor face) into the parallel overlay. The
+-libretro output stage composites the overlay over the paletted frame. A 565
+-value of 0 is nudged to 1 so it can never collide with the overlay's cleared
+-state. Sky is a small fraction of the screen, so this is intentionally not
+-unrolled.
++D_DrawTextureSpans
++
++From the palette's indexes in sd.texels, or, with overlay, from the RGB565
++picture in sd.texels565 (the sky, and a surface in colored light): then the
++sentinel index goes into the paletted view buffer and the color into the
++parallel overlay, which the libretro output stage composites over the paletted
++frame. A 565 value of 0 is nudged to 1 so it can never collide with the
++overlay's cleared state. Only for what is drawn straight into vid.buffer: the
++overlay does not mirror the warp buffer.
+ =============
+ */
+-void D_DrawSkyOverlaySpans (espan_t *pspan)
++static INLINE void D_DrawTextureSpans (const spandraw_t *job, const qboolean overlay)
+ {
+-	unsigned short  *pbase565 = sw_sky565_cur;
+-	byte            *pdest;
+-	unsigned short  *povl;
+-	fixed16_t        s, t, snext, tnext, sstep, tstep;
+-	float            sdivz, tdivz, zi, z, du, dv, spancountminus1;
+-	float            sdivzstepu, tdivzstepu, zistepu;
+-	int              count, spancount, i;
+-
+-	sstep = 0;
+-	tstep = 0;
+-
+-	sdivzstepu = d_sdivzstepu * 16;
+-	tdivzstepu = d_tdivzstepu * 16;
+-	zistepu    = d_zistepu * 16;
++	const spandraw_t	sd = *job;
++	const espan_t		*pspan = sd.spans;
++	byte				*const view = (byte *)d_viewbuffer;
++	unsigned short		*const view565 = sw_sky_overlay;
++	const int			rowbytes = r_screenwidth;
++	const int			width = sd.width;
++	const float			sdivz16stepu = sd.sdivzstepu * 16;
++	const float			tdivz16stepu = sd.tdivzstepu * 16;
++	const float			zi16stepu = sd.zistepu * 16;
+ 
+ 	do
+ 	{
+-		int ofs = (r_screenwidth * pspan->v) + pspan->u;
 -		pdest = (byte *)d_viewbuffer + ofs;
-+		memset ((byte *)d_viewbuffer + ofs, SKY_SENTINEL_INDEX, pspan->count);
- 		povl  = sw_sky_overlay + ofs;
+-		povl  = sw_sky_overlay + ofs;
+-
+-		count     = pspan->count >> 4;
+-		spancount = pspan->count % 16;
++		int				ofs = rowbytes * pspan->v + pspan->u;
++		byte			*pdest = view + ofs;
++		unsigned short	*povl = overlay ? view565 + ofs : NULL;
++		int				count = pspan->count;
++		float			sdivz, tdivz, zi, z;
++		fixed16_t		s, t, snext, tnext, sstep = 0, tstep = 0;
  
- 		count     = pspan->count >> 4;
-@@ -652,13 +652,11 @@ void D_DrawSkyOverlaySpans (espan_t *pspan)
+-		du = (float)pspan->u;
+-		dv = (float)pspan->v;
+-
+-		sdivz = d_sdivzorigin + dv*d_sdivzstepv + du*d_sdivzstepu;
+-		tdivz = d_tdivzorigin + dv*d_tdivzstepv + du*d_tdivzstepu;
+-		zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
+-		z = (float)0x10000 / zi;
+-
+-		s = (int)(sdivz * z) + sadjust;
+-		if (s < 0) s = 0;
+-		else if (s > bbextents) s = bbextents;
++		if (overlay)
++			memset (pdest, SKY_SENTINEL_INDEX, count);
  
- 			for (i = 0 ; i < 16 ; i++)
+-		t = (int)(tdivz * z) + tadjust;
+-		if (t < 0) t = 0;
+-		else if (t > bbextentt) t = bbextentt;
++		D_StartSpan (&sd, pspan, &sdivz, &tdivz, &zi, &s, &t);
+ 
+-		while (count-- > 0)
++		do
+ 		{
+-			sdivz += sdivzstepu;
+-			tdivz += tdivzstepu;
+-			zi += zistepu;
+-			z = (float)0x10000 / zi;
+-
+-			snext = (int)(sdivz * z) + sadjust;
+-			if (snext < 16) snext = 16;
+-			else if (snext > bbextents) snext = bbextents;
+-
+-			tnext = (int)(tdivz * z) + tadjust;
+-			if (tnext < 16) tnext = 16;
+-			else if (tnext > bbextentt) tnext = bbextentt;
++			int		spancount = count >= 16 ? 16 : count, i;
+ 
+-			sstep = (snext - s) >> 4;
+-			tstep = (tnext - t) >> 4;
+-
+-			for (i = 0 ; i < 16 ; i++)
++			if (spancount == 16)
  			{
 -				unsigned short c = pbase565[(s >> 16) + (t >> 16) * cachewidth];
-+				unsigned short c = pbase565[(s >> 16) + (t >> 16) * width];
- 				povl[i]  = c ? c : 1;
+-				povl[i]  = c ? c : 1;
 -				pdest[i] = SKY_SENTINEL_INDEX;
+-				s += sstep;
+-				t += tstep;
++				sdivz += sdivz16stepu;
++				tdivz += tdivz16stepu;
++				zi += zi16stepu;
+ 			}
+-			pdest += 16;
+-			povl  += 16;
+-
+-			s = snext;
+-			t = tnext;
+-		}
++			else
++			{
++				float	spancountminus1 = (float)(spancount - 1);
+ 
+-		if (spancount > 0)
+-		{
+-			spancountminus1 = (float)(spancount - 1);
+-			sdivz += d_sdivzstepu * spancountminus1;
+-			tdivz += d_tdivzstepu * spancountminus1;
+-			zi += d_zistepu * spancountminus1;
+-			z = (float)0x10000 / zi;
++				sdivz += sd.sdivzstepu * spancountminus1;
++				tdivz += sd.tdivzstepu * spancountminus1;
++				zi += sd.zistepu * spancountminus1;
++			}
++			z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
+ 
+-			snext = (int)(sdivz * z) + sadjust;
+-			if (snext < 16) snext = 16;
+-			else if (snext > bbextents) snext = bbextents;
++			snext = (int)(sdivz * z) + sd.sadjust;
++			if (snext < 16)
++				snext = 16;
++			else if (snext > sd.bbextents)
++				snext = sd.bbextents;
+ 
+-			tnext = (int)(tdivz * z) + tadjust;
+-			if (tnext < 16) tnext = 16;
+-			else if (tnext > bbextentt) tnext = bbextentt;
++			tnext = (int)(tdivz * z) + sd.tadjust;
++			if (tnext < 16)
++				tnext = 16;
++			else if (tnext > sd.bbextentt)
++				tnext = sd.bbextentt;
+ 
+-			if (spancount > 1)
++			if (spancount == 16)
++			{
++				sstep = (snext - s) >> 4;
++				tstep = (tnext - t) >> 4;
++			}
++			else if (spancount > 1)
+ 			{
+ 				sstep = (snext - s) / (spancount - 1);
+ 				tstep = (tnext - t) / (spancount - 1);
+ 			}
+ 
+-			for (i = 0 ; i < spancount ; i++)
++			for (i=0 ; i<spancount ; i++)
+ 			{
+-				unsigned short c = pbase565[(s >> 16) + (t >> 16) * cachewidth];
+-				povl[i]  = c ? c : 1;
+-				pdest[i] = SKY_SENTINEL_INDEX;
+-				s += sstep;
+-				t += tstep;
+-			}
+-		}
+-	} while ((pspan = pspan->pnext) != NULL);
+-}
+-
+-/*
+-=============
+-D_DrawSpansRGB
+-
+-Colored-lighting variant of D_DrawSpans16. Identical perspective-correct
+-texcoord stepping, but instead of an 8-bit palette index it stamps the sky
+-overlay sentinel into the paletted view buffer and the matching RGB565 sample
+-(from cacheblock565, the parallel truecolor surface cache) into the overlay.
+-The libretro output stage composites the overlay over the paletted frame. A
+-565 value of 0 is nudged to 1 so it can never collide with the overlay's
+-cleared state. Used for world surfaces only when rendering straight into
+-vid.buffer; the warp/underwater path falls back to the 8-bit palette cache.
+-=============
+-*/
+-void D_DrawSpansRGB (espan_t *pspan)
+-{
+-	unsigned short  *pbase565 = cacheblock565;
+-	byte            *pdest;
+-	unsigned short  *povl;
+-	fixed16_t        s, t, snext, tnext, sstep, tstep;
+-	float            sdivz, tdivz, zi, z, du, dv, spancountminus1;
+-	float            sdivzstepu, tdivzstepu, zistepu;
+-	int              count, spancount, i;
++				int		at = (s >> 16) + (t >> 16) * width;
+ 
+-	sstep = 0;
+-	tstep = 0;
+-
+-	sdivzstepu = d_sdivzstepu * 16;
+-	tdivzstepu = d_tdivzstepu * 16;
+-	zistepu    = d_zistepu * 16;
+-
+-	do
+-	{
+-		int ofs = (r_screenwidth * pspan->v) + pspan->u;
+-		pdest = (byte *)d_viewbuffer + ofs;
+-		povl  = sw_sky_overlay + ofs;
+-
+-		count     = pspan->count >> 4;
+-		spancount = pspan->count % 16;
+-
+-		du = (float)pspan->u;
+-		dv = (float)pspan->v;
+-
+-		sdivz = d_sdivzorigin + dv*d_sdivzstepv + du*d_sdivzstepu;
+-		tdivz = d_tdivzorigin + dv*d_tdivzstepv + du*d_tdivzstepu;
+-		zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
+-		z = (float)0x10000 / zi;
+-
+-		s = (int)(sdivz * z) + sadjust;
+-		if (s < 0) s = 0;
+-		else if (s > bbextents) s = bbextents;
+-
+-		t = (int)(tdivz * z) + tadjust;
+-		if (t < 0) t = 0;
+-		else if (t > bbextentt) t = bbextentt;
+-
+-		while (count-- > 0)
+-		{
+-			sdivz += sdivzstepu;
+-			tdivz += tdivzstepu;
+-			zi += zistepu;
+-			z = (float)0x10000 / zi;
+-
+-			snext = (int)(sdivz * z) + sadjust;
+-			if (snext < 16) snext = 16;
+-			else if (snext > bbextents) snext = bbextents;
+-
+-			tnext = (int)(tdivz * z) + tadjust;
+-			if (tnext < 16) tnext = 16;
+-			else if (tnext > bbextentt) tnext = bbextentt;
+-
+-			sstep = (snext - s) >> 4;
+-			tstep = (tnext - t) >> 4;
++				if (overlay)
++				{
++					unsigned short	c = sd.texels565[at];
+ 
+-			for (i = 0 ; i < 16 ; i++)
+-			{
+-				unsigned short c = pbase565[(s >> 16) + (t >> 16) * cachewidth];
+-				povl[i]  = c ? c : 1;
+-				pdest[i] = SKY_SENTINEL_INDEX;
++					povl[i] = c ? c : 1;
++				}
++				else
++					pdest[i] = sd.texels[at];
  				s += sstep;
  				t += tstep;
  			}
 -			pdest += 16;
- 			povl  += 16;
+-			povl  += 16;
++			if (overlay)
++				povl += 16;
++			else
++				pdest += 16;
  
  			s = snext;
-@@ -689,9 +687,8 @@ void D_DrawSkyOverlaySpans (espan_t *pspan)
+ 			t = tnext;
+-		}
+-
+-		if (spancount > 0)
+-		{
+-			spancountminus1 = (float)(spancount - 1);
+-			sdivz += d_sdivzstepu * spancountminus1;
+-			tdivz += d_tdivzstepu * spancountminus1;
+-			zi += d_zistepu * spancountminus1;
+-			z = (float)0x10000 / zi;
++			count -= spancount;
  
- 			for (i = 0 ; i < spancount ; i++)
- 			{
+-			snext = (int)(sdivz * z) + sadjust;
+-			if (snext < 16) snext = 16;
+-			else if (snext > bbextents) snext = bbextents;
++		} while (count > 0);
+ 
+-			tnext = (int)(tdivz * z) + tadjust;
+-			if (tnext < 16) tnext = 16;
+-			else if (tnext > bbextentt) tnext = bbextentt;
++	} while ((pspan = pspan->pnext) != NULL);
++}
+ 
+-			if (spancount > 1)
+-			{
+-				sstep = (snext - s) / (spancount - 1);
+-				tstep = (tnext - t) / (spancount - 1);
+-			}
++static void D_DrawIndexedSpans (const spandraw_t *job)
++{
++	D_DrawTextureSpans (job, false);
++}
+ 
+-			for (i = 0 ; i < spancount ; i++)
+-			{
 -				unsigned short c = pbase565[(s >> 16) + (t >> 16) * cachewidth];
-+				unsigned short c = pbase565[(s >> 16) + (t >> 16) * width];
- 				povl[i]  = c ? c : 1;
+-				povl[i]  = c ? c : 1;
 -				pdest[i] = SKY_SENTINEL_INDEX;
- 				s += sstep;
- 				t += tstep;
- 			}
-@@ -716,12 +713,12 @@ vid.buffer; the warp/underwater path falls back to the 8-bit palette cache.
- void D_DrawSpansRGB (espan_t *pspan)
- {
- 	unsigned short  *pbase565 = cacheblock565;
--	byte            *pdest;
- 	unsigned short  *povl;
- 	fixed16_t        s, t, snext, tnext, sstep, tstep;
- 	float            sdivz, tdivz, zi, z, du, dv, spancountminus1;
- 	float            sdivzstepu, tdivzstepu, zistepu;
- 	int              count, spancount, i;
-+	const int        width = cachewidth;
+-				s += sstep;
+-				t += tstep;
+-			}
+-		}
+-	} while ((pspan = pspan->pnext) != NULL);
++static void D_DrawOverlaySpans (const spandraw_t *job)
++{
++	D_DrawTextureSpans (job, true);
+ }
  
- 	sstep = 0;
- 	tstep = 0;
-@@ -733,7 +730,7 @@ void D_DrawSpansRGB (espan_t *pspan)
+-extern surfcache_t		*pcurrentcache;
+-void D_DrawSpans16_Dither (espan_t *pspan) //qbism up it from 8 to 16. This + unroll = big speed gain!
++static void D_DrawDitheredSpans (const spandraw_t *job) //qbism up it from 8 to 16. This + unroll = big speed gain!
+ {
++   const spandraw_t sd = *job;
++   const espan_t *pspan = sd.spans;
++   const int cachewidth = sd.width;
+    int spancount;
+-   uint8_t *pbase;
++   const uint8_t *pbase;
+    fixed16_t snext, tnext, sstep, tstep;
+    float sdivzstepu, tdivzstepu, zistepu;
+ 
+-   // mipmaps shouldn't be dithered
+-   if (pcurrentcache->mipscale < 1.0f || sw_texfilt->value == 0)
+-   {
+-      D_DrawSpans16(pspan);
+-      return;
+-   }
+-
+    sstep = 0; // keep compiler happy
+    tstep = 0; // ditto
+ 
+-   pbase      = (uint8_t*)cacheblock;
+-   sdivzstepu = d_sdivzstepu * 16;
+-   tdivzstepu = d_tdivzstepu * 16;
+-   zistepu    = d_zistepu * 16;
++   pbase      = sd.texels;
++   sdivzstepu = sd.sdivzstepu * 16;
++   tdivzstepu = sd.tdivzstepu * 16;
++   zistepu    = sd.zistepu * 16;
+ 
+    do
+    {
+@@ -853,24 +409,24 @@ void D_DrawSpans16_Dither (espan_t *pspan) //qbism up it from 8 to 16. This + un
+       float du = (float)pspan->u;
+       float dv = (float)pspan->v;
+ 
+-      float sdivz = d_sdivzorigin + dv*d_sdivzstepv + du*d_sdivzstepu;
+-      float tdivz = d_tdivzorigin + dv*d_tdivzstepv + du*d_tdivzstepu;
+-      float zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
++      float sdivz = sd.sdivzorigin + dv*sd.sdivzstepv + du*sd.sdivzstepu;
++      float tdivz = sd.tdivzorigin + dv*sd.tdivzstepv + du*sd.tdivzstepu;
++      float zi = sd.ziorigin + dv*sd.zistepv + du*sd.zistepu;
+       float z = (float)0x10000 / zi; // prescale to 16.16 fixed-point
+ 
+-      fixed16_t s = (int)(sdivz * z) + sadjust;
++      fixed16_t s = (int)(sdivz * z) + sd.sadjust;
+ 
+       uint8_t *pdest = (uint8_t*)((byte *)d_viewbuffer +
+             (r_screenwidth * pspan->v) + pspan->u);
+ 
+-      if (s > bbextents)
+-         s = bbextents;
++      if (s > sd.bbextents)
++         s = sd.bbextents;
+       else if (s < 0)
+          s = 0;
+ 
+-      t = (int)(tdivz * z) + tadjust;
+-      if (t > bbextentt)
+-         t = bbextentt;
++      t = (int)(tdivz * z) + sd.tadjust;
++      if (t > sd.bbextentt)
++         t = sd.bbextentt;
+       else if (t < 0)
+          t = 0;
+ 
+@@ -893,17 +449,17 @@ void D_DrawSpans16_Dither (espan_t *pspan) //qbism up it from 8 to 16. This + un
+             zi += zistepu;
+             z = (float)0x10000 / zi; // prescale to 16.16 fixed-point
+ 
+-            snext = (int)(sdivz * z) + sadjust;
+-            if (snext > bbextents)
+-               snext = bbextents;
++            snext = (int)(sdivz * z) + sd.sadjust;
++            if (snext > sd.bbextents)
++               snext = sd.bbextents;
+             else if (snext <= 16)
+                snext = 16; // prevent round-off error on <0 steps from
+             // from causing overstepping & running off the
+             // edge of the texture
+ 
+-            tnext = (int)(tdivz * z) + tadjust;
+-            if (tnext > bbextentt)
+-               tnext = bbextentt;
++            tnext = (int)(tdivz * z) + sd.tadjust;
++            if (tnext > sd.bbextentt)
++               tnext = sd.bbextentt;
+             else if (tnext < 16)
+                tnext = 16; // guard against round-off error on <0 steps
+ 
+@@ -917,21 +473,21 @@ void D_DrawSpans16_Dither (espan_t *pspan) //qbism up it from 8 to 16. This + un
+             // span by division, biasing steps low so we don't run off the
+             // texture
+             float spancountminus1 = (float)(spancount - 1);
+-            sdivz += d_sdivzstepu * spancountminus1;
+-            tdivz += d_tdivzstepu * spancountminus1;
+-            zi += d_zistepu * spancountminus1;
++            sdivz += sd.sdivzstepu * spancountminus1;
++            tdivz += sd.tdivzstepu * spancountminus1;
++            zi += sd.zistepu * spancountminus1;
+             z = (float)0x10000 / zi; // prescale to 16.16 fixed-point
+-            snext = (int)(sdivz * z) + sadjust;
+-            if (snext > bbextents)
+-               snext = bbextents;
++            snext = (int)(sdivz * z) + sd.sadjust;
++            if (snext > sd.bbextents)
++               snext = sd.bbextents;
+             else if (snext < 16)
+                snext = 16; // prevent round-off error on <0 steps from
+             // from causing overstepping & running off the
+             // edge of the texture
+ 
+-            tnext = (int)(tdivz * z) + tadjust;
+-            if (tnext > bbextentt)
+-               tnext = bbextentt;
++            tnext = (int)(tdivz * z) + sd.tadjust;
++            if (tnext > sd.bbextentt)
++               tnext = sd.bbextentt;
+             else if (tnext < 16)
+                tnext = 16; // guard against round-off error on <0 steps
+ 
+@@ -1006,21 +562,22 @@ void D_DrawSpans16_Dither (espan_t *pspan) //qbism up it from 8 to 16. This + un
+ D_DrawZSpans
+ =============
+ */
+-void D_DrawZSpans (espan_t *pspan)
++static void D_DrawZSpans (const espan_t *pspan, const float ziorigin, const float zistepu, const float zistepv)
+ {
+ 	int				count, doublecount;
+ 	uint32_t		izi, izistep;
+-	short			*pdest;
++	short			*pdest, *const zbuffer = d_pzbuffer;
++	const int		zwidth = d_zwidth;
+ 	uint32_t		ltemp;
+ 	float			zi, zend;
+ 	float			du, dv;
+ 
+ 	/* (used by the spans whose both ends are in range: so is its step) */
+-	izistep = (uint32_t)(int32_t)((d_zistepu > -1.0f && d_zistepu < 1.0f) ? d_zistepu * 0x8000 * 0x10000 : 0);
++	izistep = (uint32_t)(int32_t)((zistepu > -1.0f && zistepu < 1.0f) ? zistepu * 0x8000 * 0x10000 : 0);
+ 
  	do
  	{
- 		int ofs = (r_screenwidth * pspan->v) + pspan->u;
--		pdest = (byte *)d_viewbuffer + ofs;
-+		memset ((byte *)d_viewbuffer + ofs, SKY_SENTINEL_INDEX, pspan->count);
- 		povl  = sw_sky_overlay + ofs;
+-		pdest = d_pzbuffer + (d_zwidth * pspan->v) + pspan->u;
++		pdest = zbuffer + (zwidth * pspan->v) + pspan->u;
  
- 		count     = pspan->count >> 4;
-@@ -775,13 +772,11 @@ void D_DrawSpansRGB (espan_t *pspan)
+ 		count = pspan->count;
  
- 			for (i = 0 ; i < 16 ; i++)
- 			{
--				unsigned short c = pbase565[(s >> 16) + (t >> 16) * cachewidth];
-+				unsigned short c = pbase565[(s >> 16) + (t >> 16) * width];
- 				povl[i]  = c ? c : 1;
--				pdest[i] = SKY_SENTINEL_INDEX;
- 				s += sstep;
- 				t += tstep;
- 			}
--			pdest += 16;
- 			povl  += 16;
+@@ -1028,15 +585,15 @@ void D_DrawZSpans (espan_t *pspan)
+ 		du = (float)pspan->u;
+ 		dv = (float)pspan->v;
  
- 			s = snext;
-@@ -812,9 +807,8 @@ void D_DrawSpansRGB (espan_t *pspan)
+-		zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
+-		zend = zi + (count - 1) * d_zistepu;
++		zi = ziorigin + dv*zistepv + du*zistepu;
++		zend = zi + (count - 1) * zistepu;
  
- 			for (i = 0 ; i < spancount ; i++)
- 			{
--				unsigned short c = pbase565[(s >> 16) + (t >> 16) * cachewidth];
-+				unsigned short c = pbase565[(s >> 16) + (t >> 16) * width];
- 				povl[i]  = c ? c : 1;
--				pdest[i] = SKY_SENTINEL_INDEX;
- 				s += sstep;
- 				t += tstep;
- 			}
+ 		/* A surface less than a unit from the eye is nearer than the
+ 		 * buffer can say: it is as near as it can, and not wrapped
+ 		 * round to the far side. */
+ 		if (!(zi > -0.999f && zi < 0.999f && zend > -0.999f && zend < 0.999f))
+ 		{
+-			for (; count > 0; count--, zi += d_zistepu)
++			for (; count > 0; count--, zi += zistepu)
+ 				*pdest++ = (zi >= 0.999f) ? 0x7fff : (zi > 0.0f) ? (short)(zi * 0x8000) : 0;
+ 			continue;
+ 		}
+@@ -1068,3 +625,38 @@ void D_DrawZSpans (espan_t *pspan)
+ 
+ 	} while ((pspan = pspan->pnext) != NULL);
+ }
++
++/*
++=============
++D_DrawSpans
++
++All of one surface
++=============
++*/
++void D_DrawSpans (const spandraw_t *sd)
++{
++	switch (sd->kind)
++	{
++	case SPANS_INDEXED:
++		D_DrawIndexedSpans (sd);
++		break;
++	case SPANS_DITHERED:
++		D_DrawDitheredSpans (sd);
++		break;
++	case SPANS_OVERLAY:
++		D_DrawOverlaySpans (sd);
++		break;
++	case SPANS_TURBULENT:
++		D_DrawTurbulentSpans (sd);
++		break;
++	default:	/* it is there already */
++		break;
++	}
++
++// the background and the sky are effectively at infinity distance from the
++// viewpoint
++	if (sd->faraway)
++		D_DrawZSpans (sd->spans, -0.9, 0, 0);
++	else
++		D_DrawZSpans (sd->spans, sd->ziorigin, sd->zistepu, sd->zistepv);
++}
 diff --git a/ref_soft/r_surf.c b/ref_soft/r_surf.c
-index 398580e..3eefaae 100644
+index 398580e..e1ec6c8 100644
 --- a/ref_soft/r_surf.c
 +++ b/ref_soft/r_surf.c
-@@ -553,6 +553,16 @@ void D_FlushCaches (void)
+@@ -29,7 +29,6 @@ int				lightright, lightleftstep, lightrightstep, blockdivshift;
+ unsigned		blockdivmask;
+ void			*prowdestbase;
+ unsigned short	*prowdest565base;
+-unsigned short	*cacheblock565;
+ unsigned char	*pbasesource;
+ int				surfrowbytes;	// used by ASM files
+ unsigned		*r_lightptr;
+@@ -553,6 +552,17 @@ void D_FlushCaches (void)
  	sc_base->size = sc_size;
  }
  
@@ -2374,6 +5876,7 @@ index 398580e..3eefaae 100644
 +{
 +	if (!c->owner)
 +		return;
++	R_FinishSpansFrom (c);
 +	if (c->job)
 +		R_ForgetLitSurface (c);
 +	*c->owner = NULL;
@@ -2417,7 +5920,7 @@ index 398580e..3eefaae 100644
  
  //
  // if the surface is animating or flashing, flush the cache
-@@ -728,12 +738,27 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
+@@ -728,13 +738,28 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
  //
  	cache = surface->cachespots[miplevel];
  
@@ -2433,25 +5936,27 @@ index 398580e..3eefaae 100644
 +
 +	if (cache && cache->job)
 +	{
-+		/* asked for ahead in this frame, maybe for an entity whose
++		/* asked for in this frame already, maybe for an entity whose
 +		 * texture is at another picture: that one goes first */
-+		if (R_CollectsLitSurfaces ())
-+			return cache;
-+		R_WaitForLitSurface (cache);
 +		if (same)
 +			return cache;
++		R_FinishSpansFrom (cache);
 +		R_ForgetLitSurface (cache);
 +	}
 +
 +	if (same && !cache->dlight && !lit)
  		return cache;
++	if (cache)
++		R_FinishSpansFrom (cache);
  
  //
-@@ -760,14 +785,18 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
+ // determine shape of surface
+@@ -760,14 +785,19 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
  			cache = D_SCAlloc (r_drawsurf.surfwidth,
  							   surfcolored ? texels * 3 : texels);
  			surface->cachespots[miplevel] = cache;
 +			cache->job = 0;
++			cache->spans = 0;
  			cache->owner = &surface->cachespots[miplevel];
  			cache->mipscale = surfscale;
  		}
@@ -2467,14 +5972,13 @@ index 398580e..3eefaae 100644
  		cache->dlight = 1;
  	else
  		cache->dlight = 0;
-@@ -789,11 +818,17 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
+@@ -789,11 +819,16 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
  //
  	r_drawsurf.surf = surface;
  
 +	if (!cache->indexed)
 +	{
-+		if (!R_AddLitSurface (cache, surface, miplevel, same))
-+			cache->image = NULL;	/* not now: this is not what is in there */
++		R_AddLitSurface (cache, surface, miplevel, same);
 +		return cache;
 +	}
  
@@ -2486,3 +5990,116 @@ index 398580e..3eefaae 100644
  	else
  		SWR_BuildLightMap ();
  	
+diff --git a/tools/codectest/polytest.c b/tools/codectest/polytest.c
+index 209878f..6383dcc 100644
+--- a/tools/codectest/polytest.c
++++ b/tools/codectest/polytest.c
+@@ -31,17 +31,11 @@ cvar_t *sw_stipplealpha;
+ unsigned short *sw_sky_overlay;
+ vec3_t vec3_origin;
+ 
+-static vec3_t axis[3];	/* right, up, forward */
++vec3_t vright, vup, refsoft_vpn;
++static float *const axis[3] = { vright, vup, refsoft_vpn };
+ static byte picture[(HEIGHT + 2 * GUARD) * WIDTH], sprite[64 * 64];
+ static short depth[(HEIGHT + 2 * GUARD) * WIDTH];
+ 
+-void TransformVector(vec3_t in, vec3_t out)
+-{
+-   out[0] = DotProduct(in, axis[0]);
+-   out[1] = DotProduct(in, axis[1]);
+-   out[2] = DotProduct(in, axis[2]);
+-}
+-
+ void CrossProduct(vec3_t a, vec3_t b, vec3_t out)
+ {
+    out[0] = a[1] * b[2] - a[2] * b[1];
+@@ -74,10 +68,11 @@ void AngleVectors(vec3_t angles, vec3_t forward, vec3_t right, vec3_t up)
+ {
+ }
+ 
+-surfcache_t *D_CacheSurface(msurface_t *surface, int miplevel)
++surfcache_t *D_CacheSurface(msurface_t *surface, int miplevel, qboolean indexed)
+ {
+    (void)surface;
+    (void)miplevel;
++   (void)indexed;
+    return NULL;
+ }
+ 
+diff --git a/tools/codectest/skintest.c b/tools/codectest/skintest.c
+index a8f8558..263767e 100644
+--- a/tools/codectest/skintest.c
++++ b/tools/codectest/skintest.c
+@@ -12,10 +12,7 @@
+ 
+ /* (what the rest of the renderer has for it) */
+ viddef_t vid;
+-affinetridesc_t r_affinetridesc;
+-refdef_t r_refsoft_newrefdef;
+-entity_t *refsoft_currententity;
+-int r_aliasblendcolor, r_screenwidth, ubasestep, errorterm, erroradjustup, erroradjustdown;
++int r_screenwidth;
+ pixel_t *d_viewbuffer;
+ short *d_pzbuffer;
+ unsigned int d_zwidth;
+@@ -23,7 +20,6 @@ unsigned int d_zwidth;
+ static byte picture[WIDTH * HEIGHT], shades[256 * 64], blend[256 * 256];
+ static byte memory[(SKIN + 2 * GUARD) * SKIN];
+ static short depth[WIDTH * HEIGHT];
+-static entity_t entity;
+ 
+ static unsigned seed = 2463534242u;
+ static int below(int limit)
+@@ -37,6 +33,7 @@ static int below(int limit)
+ int main(void)
+ {
+    finalvert_t v[3];
++   figure_t figure;
+    int i, k, drawn = 0, wrong = 0;
+ 
+    memset(v, 0, sizeof(v));
+@@ -46,34 +43,32 @@ int main(void)
+       shades[i] = (byte)i;
+    vid.colormap = shades;
+    vid.alphamap = blend;
+-   r_affinetridesc.pskin = memory + GUARD * SKIN;
+-   r_affinetridesc.skinwidth = r_affinetridesc.skinheight = SKIN;
+-   refsoft_currententity = &entity;
++   memset(&figure, 0, sizeof(figure));
++   figure.skin = memory + GUARD * SKIN;
++   figure.skinwidth = figure.skinheight = SKIN;
++   figure.look = FIGURE_OPAQUE;
++   figure.bottom = HEIGHT;
+    r_screenwidth = WIDTH;
+    d_zwidth = WIDTH;
+    d_viewbuffer = picture;
+    d_pzbuffer = depth;
+-   d_pdrawspans = R_PolysetDrawSpans8_Opaque;
+-   R_PolysetUpdateTables();
+ 
+    for (i = 0; i < 200000; i++)
+    {
+       int u = 20 + below(WIDTH - 60), w = 20 + below(HEIGHT - 60);
++      int st[3][2];
+ 
+       for (k = 0; k < 3; k++)
+       {
+          v[k].u = u + below(12);
+          v[k].v = w + below(12);
+          /* (its very edges, as often as not) */
+-         v[k].s = (below(2) ? below(SKIN) : below(2) * (SKIN - 1)) << 16;
+-         v[k].t = (below(2) ? below(SKIN) : below(2) * (SKIN - 1)) << 16;
++         st[k][0] = (below(2) ? below(SKIN) : below(2) * (SKIN - 1)) << 16;
++         st[k][1] = (below(2) ? below(SKIN) : below(2) * (SKIN - 1)) << 16;
+          v[k].zi = 1 << 24;
+       }
+-      aliastriangleparms.a = &v[0];
+-      aliastriangleparms.b = &v[1];
+-      aliastriangleparms.c = &v[2];
+       memset(depth + w * WIDTH, 0, 12 * sizeof(depth[0]) * WIDTH);
+-      R_DrawTriangle();
++      R_DrawTriangle(&figure, &v[0], &v[1], &v[2], st);
+       for (k = 0; k < 12 * 12; k++)
+       {
+          byte *at = &picture[(w + k / 12) * WIDTH + u + k % 12];
