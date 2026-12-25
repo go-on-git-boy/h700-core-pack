@@ -1,5 +1,7 @@
 # Cassette Vision: PD777 for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [PD777](https://github.com/W88DodPECuThLOl/PD777) by 猫大名ねこ猫 (W88DodPECuThLOl), at commit
 `27a1daa83987c7c46431f7a2a790cb5fb2d8ebd7`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** Full speed with at most 21 % of one processor core. Speed, sound and buttons repaired.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -64,10 +68,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 It opens `.bin777` files, with the pictures in a `.ptn777` file of the same name beside them. If a `.zip` doesn't start, unpack it first. No other files are needed. This emulator has no saved states.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/pd777_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

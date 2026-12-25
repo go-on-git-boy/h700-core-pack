@@ -1,5 +1,7 @@
 # PICO-8: FAKE-08 for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [FAKE-08](https://github.com/jtothebell/fake-08) by jtothebell and contributors, with z8lua and zepto8 by Sam Hocevar, at commit
 `814991a2571ad3970e386cef48f3b148aa1c27b9`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** 99 % speed in version 2 of our benchmark, the usual core 76 %. Saved states bring the game back, which they never do in the usual core.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -60,7 +64,8 @@ By calculation, average load at three places of the run, as a share of one proce
 - 150 random test programs, with sums, loops, tables and texts, gave the same pictures and values as the original, apart from the repair of `cos` below.
 - **Not tried:** other PICO-8 games and the option for double size.
 
-### Version before, on an RG35XX SP
+<details>
+<summary><b>Version before, on an RG35XX SP</b></summary>
 
 | | Usual FAKE-08 core | Version before |
 |---|---|---|
@@ -71,6 +76,8 @@ By calculation, average load at three places of the run, as a share of one proce
 - The check number was right (`E079A451`). "Restart" started the same game again. Saved states didn't bring a game back there, which is repaired now.
 - The usual core used only about half of a processor core and was slow all the same: a game with 30 pictures a second does all its work in every second call, and that call took too long.
 - These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+</details>
 
 The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
 
@@ -95,10 +102,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 No other file is needed. It opens `.p8` and `.p8.png` files. This core isn't made or approved by Lexaloffle, the makers of PICO-8.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/fake08_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

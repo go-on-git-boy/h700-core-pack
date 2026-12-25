@@ -1,5 +1,7 @@
 # Commodore 128: VICE x128 for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [VICE x128](https://github.com/libretro/vice-libretro) by the VICE team and the libretro team, at commit
 `cd72607de795d70fee50b77b8ada053c7847ef55`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** Full speed with at most 53 % of one processor core. "Restart" repaired.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -64,10 +68,13 @@ Build it as below, and copy the result from `out/` to the folder of RetroArch's 
 
 No other file is needed.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/vice_x128_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

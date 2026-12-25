@@ -1,5 +1,7 @@
 # Game Boy Advance: mGBA for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [mGBA](https://github.com/libretro/mgba) by Jeffrey Pfau (endrift), contributors and the libretro team, at commit
 `0756cfb071bf1031b60777cfa02efa360a015c32`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: PC**
 
 <!-- score -->
+**In short:** The more exact of the two emulators, gpSP is the lighter one. Needs 24 to 40 % of a processor core in our benchmark instead of 30 to 54 %, by calculation. The usual core is fast enough too, so this one only leaves more room.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -66,10 +70,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 No BIOS file is needed. If `gba_bios.bin` lies in the system folder, the core can use it. It isn't included.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/mgba_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

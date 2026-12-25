@@ -1,5 +1,7 @@
 # P/ECE: piece-emu for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [piece-emu](https://github.com/autch/piece-emu) by Autch, at commit
 `7396eafbacb71ff30ee3ddfe9d22177d9bbbfc94`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** Full speed with at most 24 % of one processor core. By calculation the original is too heavy for the handheld. Starts in NextUI's own player, where the original crashes.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -62,10 +66,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 It opens `.pfi` files, which hold the console's whole memory with its system. No other files are needed. This emulator has no saved states.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/piece_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

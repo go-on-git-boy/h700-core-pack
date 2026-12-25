@@ -53,6 +53,8 @@ def cell(v):
 
 INTRO = """# Scores
 
+[Back to the main page](README.md) · [Results](RESULTS.md)
+
 Every core gets up to 100 points, three times:
 
 - **Before (PC):** the original core, tested on a computer.
@@ -92,14 +94,14 @@ a check against the real machine. No core here has the last 4 yet, so none can g
 - "Not measured" means that there is no fair number yet. We don't guess one.
 """
 
-HEAD = 'Score: before / after / RG35XX SP'
+HEAD = 'Score'
 
 def column(t, C):
     """Puts the scores into the tables of cores, as the second column. The rows must go on starting with the name and ending with the download."""
     by, out, seen, inside = {c['core']: c for c in C}, [], set(), False
     for l in t.split('\n'):
         if l.startswith('| System and core |'):
-            inside = True; new = HEAD not in l
+            inside = True; new = '| %s |' % HEAD not in l
             if new: l = l.replace('| System and core |', '| System and core | %s |' % HEAD)
         elif not l.startswith('|'): inside = False
         elif inside and l.startswith('|---'):
@@ -108,17 +110,20 @@ def column(t, C):
             k = re.search(r'\]\(cores/([^/)]+)/README\.md\) \| ', l); c = by[k.group(1)]; seen.add(c['core'])
             rest = l[k.end():]
             if not new: rest = rest.split(' | ', 1)[1]
-            l = l[:k.end()] + '%s / %s / **%s** | ' % tuple(cell(c[x]) for x in ('before', 'after', 'rg35xxsp')) + rest
+            l = l[:k.end()] + '%s / %s / **%s** | ' % tuple(re.sub(r'at least (\d+)', r'\1+', cell(c[x])) for x in ('before', 'after', 'rg35xxsp')) + rest
         out.append(l)
     assert seen == set(by), 'cores without a line in README.md: %s' % (set(by) - seen)
     return '\n'.join(out)
 
 def page(c):
-    """Puts the table of points into the core's own page, below the line that says where it was tested."""
+    """The core's own page: a way back, what it brings in one sentence (from RESULTS.md), the table of points, and older parts folded."""
     p = ROOT + '/cores/%s/README.md' % c['core']; t = open(p).read(); A, Z = '<!-- score -->', '<!-- /score -->'
     vs = [c['before'], c['after'], c['rg35xxsp']]
     val = lambda v, n: '–' if not v or n in v.get('missing', []) else str(grade(v)[0][n])
-    b = '## Score\n\n| Points | Before (PC) | After (PC) | RG35XX SP |\n|---|---|---|---|\n| **Out of 100** | %s | **%s** | **%s** |\n' % tuple(cell(v) for v in vs)
+    short = re.search(r'^- \*\*[^\n]*?\]\(cores/%s/README\.md\): (.*)$' % re.escape(c['core']), open(ROOT + '/RESULTS.md').read(), re.M)
+    assert short, 'no line for %s in RESULTS.md, "In short"' % c['core']
+    b = '**In short:** %s\n\n## Score\n\n| Points' % short[1].replace('](cores/', '](../')
+    b += ' | Before (PC) | After (PC) | RG35XX SP |\n|---|---|---|---|\n| **Out of 100** | %s | **%s** | **%s** |\n' % tuple(cell(v) for v in vs)
     b += ''.join('| %s, up to %d | %s |\n' % (n, k, ' | '.join(val(v, n) for v in vs)) for n, k in CATS)
     b += '\n"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.'
     if not c['rg35xxsp']: b += ' It hasn\'t run there yet.'
@@ -131,7 +136,24 @@ def page(c):
     else:
         m = re.search(r'^\*\*Tested on: .*\n', t, re.M); assert m, p
         t = t[:m.end()] + '\n' + A + '\n' + b + '\n' + Z + '\n' + t[m.end():]
-    open(p, 'w').write(t)
+    open(p, 'w').write(tidy(t))
+
+BACK = '[All cores](../../README.md) · [Results](../../RESULTS.md)'
+ENDS = ('The file that ran', 'A clean build of what is here', 'The file in the download ran', 'The handheld tests were made', '#', '<')
+
+def tidy(t):
+    """Adds the way back below the title, and folds the parts about older versions and about building, so that a page is short on a phone."""
+    if BACK not in t: t = t.replace('\n\n', '\n\n' + BACK + '\n\n', 1)
+    out, fold = [], False
+    for l in t.split('\n'):
+        if fold and l.startswith(ENDS):
+            while out[-1] == '': out.pop()
+            out += ['', '</details>', '']; fold = False
+        h = re.match(r'(### (?:Version before|First version|The version before|Older).*|## Build)$', l)
+        if h: out += ['<details>', '<summary><b>%s</b></summary>' % l.lstrip('# ')]; fold = True
+        else: out.append(l)
+    assert not fold
+    return '\n'.join(out)
 
 def main():
     d = json.load(open(ROOT + '/docs/scores.json'))
@@ -145,24 +167,27 @@ def main():
     nm = 'not measured'
     show = lambda v: nm if not v else cell(v)
     key = lambda c: (-(grade(c['rg35xxsp'])[1] if c['rg35xxsp'] and not grade(c['rg35xxsp'])[2] else -1), -grade(c['after'])[1])
-    o = INTRO + '| Core | Before (PC) | After (PC) | RG35XX SP |\n|---|---|---|---|\n'
+    o = INTRO + '| Core | Before | After | RG35XX SP |\n|---|---|---|---|\n'
     for c in sorted(C, key=key):
-        o += '| [%s](cores/%s/README.md) | %s | **%s** | %s |\n' % (c['name'], c['core'], show(c['before']), show(c['after']), '**%s**' % show(c['rg35xxsp']) if c['rg35xxsp'] else 'not run yet')
+        o += '| [%s](cores/%s/README.md)<br>%s | %s | **%s** | %s |\n' % (c['name'].split(', ', 1)[0], c['core'], c['name'].split(', ', 1)[1], show(c['before']), show(c['after']), '**%s**' % show(c['rg35xxsp']) if c['rg35xxsp'] else 'not run yet')
     if any((c['rg35xxsp'] or {}).get('older') for c in C): o += '\n° the version before, the newest one hasn\'t run there yet.\n'
     o += '\n"At least": a part wasn\'t measured and got no points.\n' + RULES
-    o += '\n## Points of every core\n\nIn this order: before (PC) / after (PC) / RG35XX SP. "–" is not measured.\n\n'
+    fold = lambda title: '\n<details>\n<summary><b>%s</b></summary>\n\n' % title
+    o += fold('Points of every core in one table') + 'Each core\'s page has its own points too. In this order: before (PC) / after (PC) / RG35XX SP. "–" is not measured.\n\n'
     o += '| Core | ' + ' | '.join('%s (%d)' % x for x in CATS) + ' | Where points are left |\n|' + '---|' * (len(CATS) + 2) + '\n'
     for c in C:
         vs = [c['before'], c['after'], c['rg35xxsp']]
         col = lambda n: ' / '.join('–' if not v or n in v.get('missing', []) else str(grade(v)[0][n]) for v in vs)
         o += '| %s | %s | %s |\n' % (c['name'], ' | '.join(col(n) for n, _ in CATS), c['next'])
-    o += '\n## Known faults and where the numbers come from\n'
+    o += '\n</details>\n' + fold('Known faults, and where the numbers come from')
     for c in C:
-        o += '\n**%s**\n\n' % c['name']
+        o += '**%s**\n\n' % c['name']
         for k, n in (('before', 'Before (on the handheld)' if (c['before'] or {}).get('handheld') else 'Before (PC)'), ('after', 'After (PC)'), ('rg35xxsp', 'RG35XX SP')):
             v = c[k]
             if v: o += '- %s: %s. Faults: %s.\n' % (n, v['from'], '; '.join('%s (%d)' % (f[1], f[0]) for f in v['faults']) or 'none known')
             else: o += '- %s: %s\n' % (n, c.get('before_why', '') if k == 'before' else 'not run yet.')
+        o += '\n'
+    o += '</details>\n'
     o += '\n## Original cores on the RG35XX SP\n\nWhere both ran on the handheld with the same benchmark. "Load" is all processor cores together, "at most" is the busiest one.\n\n'
     o += '| Core | Benchmark | Original | Ours |\n|---|---|---|---|\n' + ''.join('| %s | %s | %s | **%s** |\n' % tuple(x) for x in d['original_on_handheld'])
     o += '\nThe numbers are in [docs/scores.json](docs/scores.json), and [scripts/grade.py](scripts/grade.py) works out the points. State: %s.\n' % d['date']
@@ -171,9 +196,9 @@ def main():
     b, a = (sum(grade(c[k])[1] for c in both) / len(both) for k in ('before', 'after'))
     rg = [c for c in C if c['rg35xxsp'] and not grade(c['rg35xxsp'])[2]]
     top = max(rg, key=lambda c: grade(c['rg35xxsp'])[1])
-    s = ('**[Scores](SCORES.md)** out of 100 are beside every core below: **before** (the original, on a PC), **after** (with our changes, on a PC) and '
-         '**RG35XX SP** (with our changes, on the handheld). On a PC the average of %d cores went from %.0f to %.0f. The best one on the handheld is the %s core with %d. '
-         'A dash: not measured or not run yet. ᴴ: the original was only measured on the handheld.'
+    s = ('**[Score](SCORES.md)** out of 100: the original core on a PC / with our changes on a PC / **with our changes on the RG35XX SP**.\n\n'
+         'On a PC the average of %d cores went from %.0f to %.0f. The best one on the handheld is the %s core with %d. '
+         '"–": no number yet, "+": at least, "ᴴ": the original was only measured on the handheld.'
          % (len(both), b, a, top['name'].split(',')[0], grade(top['rg35xxsp'])[1]))
     p = ROOT + '/README.md'; t = open(p).read(); A, Z = '<!-- scores -->', '<!-- /scores -->'
     if A in t: t = t[:t.index(A)] + A + '\n' + s + '\n' + t[t.index(Z):]

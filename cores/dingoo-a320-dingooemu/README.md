@@ -1,5 +1,7 @@
 # Dingoo A320: DingooEmu for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [DingooEmu](https://github.com/AloysHF/DingooEmu) by Aloys (AloysHF), at commit
 `c0b994fa64c53bf66cc0beffe3dc1cbcbc25602f`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** Full speed with at most 30 % of one processor core. By calculation the original is too heavy for the handheld.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -66,10 +70,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 It opens `.app` files, and `.cc`, `.c2m`, `.c2s` and `.c3s` files for the Gemei handhelds. No other files are needed.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/dingooemu_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

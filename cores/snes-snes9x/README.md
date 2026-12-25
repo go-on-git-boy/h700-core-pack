@@ -1,5 +1,7 @@
 # Super Nintendo: Snes9x for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [Snes9x](https://github.com/libretro/snes9x) by the Snes9x team (Gary Henderson, Jerremy Koot, BearOso, OV2 and many others, all named in the license) and the libretro team, at commit
 `af870e0e46e02c64818d02db221040cc06d4aafc`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** Full speed with at most 64 % of one processor core, the usual core 70 %. So this one only leaves more room, and only for games with the Super FX chip. **No commercial use.**
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -80,10 +84,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 No BIOS is needed. Only games of the add-ons Satellaview and Sufami Turbo need a system file (`BS-X.bin`, `STBIOS.bin`), which isn't included.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/snes9x_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

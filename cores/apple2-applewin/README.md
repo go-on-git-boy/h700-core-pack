@@ -1,5 +1,7 @@
 # Apple II: AppleWin for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [AppleWin](https://github.com/audetto/AppleWin) by the AppleWin team and audetto, at commit
 `21727fe017b629d21245af9ac150ab233c97b133`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** 98 % speed in version 2 of our benchmark, 99 % in the easier version 1.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -58,10 +62,13 @@ Build it as below, and copy the result from `out/` to the folder of RetroArch's 
 
 No other file is needed.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/applewin_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

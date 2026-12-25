@@ -1,5 +1,7 @@
 # Dreamcast: Flycast for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [Flycast](https://github.com/flyinghead/flycast) by flyinghead and contributors, at commit
 `6c97987589022eb883dcdc02c02ed69f1c44d247` (21 December 2026), plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP.**
 
 <!-- score -->
+**In short:** Score 989 of 1000 in version 2 of our benchmark. With the version before, no slowdown was seen in Tony Hawk 2 and Marvel vs. Capcom 2, but a heavier game (Mat Hoffman's Pro BMX) slowed down.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |

@@ -6,6 +6,42 @@
    "name": "Tested on an RG35XX SP",
    "items": [
     {
+     "id": "downloads/h700-psp-ppsspp-3.zip",
+     "kind": "core",
+     "name": "PlayStation Portable",
+     "detail": "PPSSPP",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/psp-ppsspp",
+     "paths": [
+      "downloads/h700-psp-ppsspp-3.zip"
+     ],
+     "noSale": false,
+     "size": 8238815
+    },
+    {
+     "id": "downloads/h700-n64-mupen64plus-next-5.zip",
+     "kind": "core",
+     "name": "Nintendo 64",
+     "detail": "Mupen64Plus-Next",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/n64-mupen64plus-next",
+     "paths": [
+      "downloads/h700-n64-mupen64plus-next-5.zip"
+     ],
+     "noSale": false,
+     "size": 1590435
+    },
+    {
+     "id": "downloads/h700-snes-snes9x-1.zip",
+     "kind": "core",
+     "name": "Super Nintendo",
+     "detail": "Snes9x",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/snes-snes9x",
+     "paths": [
+      "downloads/h700-snes-snes9x-1.zip"
+     ],
+     "noSale": true,
+     "size": 1222724
+    },
+    {
      "id": "downloads/h700-dreamcast-flycast-2.zip",
      "kind": "core",
      "name": "Dreamcast",
@@ -18,16 +54,16 @@
      "size": 4398714
     },
     {
-     "id": "downloads/h700-psp-ppsspp-3.zip",
+     "id": "downloads/h700-neo-geo-cd-neocd-1.zip",
      "kind": "core",
-     "name": "PlayStation Portable",
-     "detail": "PPSSPP",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/psp-ppsspp",
+     "name": "Neo Geo CD",
+     "detail": "NeoCD",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/neo-geo-cd-neocd",
      "paths": [
-      "downloads/h700-psp-ppsspp-3.zip"
+      "downloads/h700-neo-geo-cd-neocd-1.zip"
      ],
-     "noSale": false,
-     "size": 8238815
+     "noSale": true,
+     "size": 699617
     },
     {
      "id": "downloads/h700-3do-opera-2.zip",
@@ -67,6 +103,18 @@
      "size": 8046167
     },
     {
+     "id": "downloads/h700-cassette-vision-pd777-1.zip",
+     "kind": "core",
+     "name": "Cassette Vision",
+     "detail": "PD777",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/cassette-vision-pd777",
+     "paths": [
+      "downloads/h700-cassette-vision-pd777-1.zip"
+     ],
+     "noSale": false,
+     "size": 178182
+    },
+    {
      "id": "downloads/h700-arduboy-arduous-1.zip",
      "kind": "core",
      "name": "Arduboy",
@@ -89,30 +137,6 @@
      ],
      "noSale": false,
      "size": 117180
-    },
-    {
-     "id": "downloads/h700-x16-x16emu-2.zip",
-     "kind": "core",
-     "name": "Commander X16",
-     "detail": "x16emu",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/x16-x16emu",
-     "paths": [
-      "downloads/h700-x16-x16emu-2.zip"
-     ],
-     "noSale": false,
-     "size": 253655
-    },
-    {
-     "id": "downloads/h700-microw8-uw8-1.zip",
-     "kind": "core",
-     "name": "MicroW8",
-     "detail": "uw8",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/microw8-uw8",
-     "paths": [
-      "downloads/h700-microw8-uw8-1.zip"
-     ],
-     "noSale": false,
-     "size": 173651
     },
     {
      "id": "downloads/h700-p-ece-piece-emu-1.zip",
@@ -139,28 +163,40 @@
      "size": 1406867
     },
     {
-     "id": "downloads/h700-cassette-vision-pd777-1.zip",
+     "id": "downloads/h700-x16-x16emu-2.zip",
      "kind": "core",
-     "name": "Cassette Vision",
-     "detail": "PD777",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/cassette-vision-pd777",
+     "name": "Commander X16",
+     "detail": "x16emu",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/x16-x16emu",
      "paths": [
-      "downloads/h700-cassette-vision-pd777-1.zip"
+      "downloads/h700-x16-x16emu-2.zip"
      ],
      "noSale": false,
-     "size": 178182
+     "size": 253655
     },
     {
-     "id": "downloads/h700-n64-mupen64plus-next-5.zip",
+     "id": "downloads/h700-pico8-fake08-2.zip",
      "kind": "core",
-     "name": "Nintendo 64",
-     "detail": "Mupen64Plus-Next",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/n64-mupen64plus-next",
+     "name": "PICO-8",
+     "detail": "FAKE-08",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pico8-fake08",
      "paths": [
-      "downloads/h700-n64-mupen64plus-next-5.zip"
+      "downloads/h700-pico8-fake08-2.zip"
      ],
      "noSale": false,
-     "size": 1590435
+     "size": 613339
+    },
+    {
+     "id": "downloads/h700-microw8-uw8-1.zip",
+     "kind": "core",
+     "name": "MicroW8",
+     "detail": "uw8",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/microw8-uw8",
+     "paths": [
+      "downloads/h700-microw8-uw8-1.zip"
+     ],
+     "noSale": false,
+     "size": 173651
     },
     {
      "id": "downloads/h700-quake-tyrquake-2.zip",
@@ -197,42 +233,6 @@
      ],
      "noSale": false,
      "size": 1575777
-    },
-    {
-     "id": "downloads/h700-pico8-fake08-2.zip",
-     "kind": "core",
-     "name": "PICO-8",
-     "detail": "FAKE-08",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pico8-fake08",
-     "paths": [
-      "downloads/h700-pico8-fake08-2.zip"
-     ],
-     "noSale": false,
-     "size": 613339
-    },
-    {
-     "id": "downloads/h700-neo-geo-cd-neocd-1.zip",
-     "kind": "core",
-     "name": "Neo Geo CD",
-     "detail": "NeoCD",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/neo-geo-cd-neocd",
-     "paths": [
-      "downloads/h700-neo-geo-cd-neocd-1.zip"
-     ],
-     "noSale": true,
-     "size": 699617
-    },
-    {
-     "id": "downloads/h700-snes-snes9x-1.zip",
-     "kind": "core",
-     "name": "Super Nintendo",
-     "detail": "Snes9x",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/snes-snes9x",
-     "paths": [
-      "downloads/h700-snes-snes9x-1.zip"
-     ],
-     "noSale": true,
-     "size": 1222724
     }
    ]
   },
@@ -241,16 +241,16 @@
    "name": "Tested on a PC only",
    "items": [
     {
-     "id": "downloads/h700-tic80-tic80-1.zip",
+     "id": "downloads/h700-gba-mgba-1.zip",
      "kind": "core",
-     "name": "TIC-80",
-     "detail": "TIC-80",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/tic80-tic80",
+     "name": "Game Boy Advance, also Game Boy and Game Boy Color",
+     "detail": "mGBA",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gba-mgba",
      "paths": [
-      "downloads/h700-tic80-tic80-1.zip"
+      "downloads/h700-gba-mgba-1.zip"
      ],
      "noSale": false,
-     "size": 2323627
+     "size": 464096
     },
     {
      "id": "downloads/h700-gba-gpsp-1.zip",
@@ -265,16 +265,16 @@
      "size": 324686
     },
     {
-     "id": "downloads/h700-gba-mgba-1.zip",
+     "id": "downloads/h700-tic80-tic80-1.zip",
      "kind": "core",
-     "name": "Game Boy Advance, also Game Boy and Game Boy Color",
-     "detail": "mGBA",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gba-mgba",
+     "name": "TIC-80",
+     "detail": "TIC-80",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/tic80-tic80",
      "paths": [
-      "downloads/h700-gba-mgba-1.zip"
+      "downloads/h700-tic80-tic80-1.zip"
      ],
      "noSale": false,
-     "size": 464096
+     "size": 2323627
     }
    ]
   },
@@ -283,293 +283,56 @@
    "name": "Home consoles",
    "items": [
     {
-     "id": "consoles/3do/3DO Benchmark.iso",
+     "id": "consoles/nes/NES Benchmark.nes",
      "kind": "game",
-     "name": "3DO",
+     "name": "NES / Famicom",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/nes",
      "paths": [
-      "consoles/3do/3DO Benchmark.iso",
-      "consoles/3do/README.md"
+      "consoles/nes/NES Benchmark.nes",
+      "consoles/nes/README.md"
      ],
      "noSale": false,
-     "size": 823898
+     "size": 299900
     },
     {
-     "id": "consoles/amiga-cd32/Amiga CD32 Benchmark.zip",
+     "id": "consoles/snes/SNES Benchmark.sfc",
      "kind": "game",
-     "name": "Amiga CD32",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/amiga-cd32",
+     "name": "Super Nintendo",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/snes",
      "paths": [
-      "consoles/amiga-cd32/Amiga CD32 Benchmark.zip",
-      "consoles/amiga-cd32/README.md"
+      "consoles/snes/SNES Benchmark.sfc",
+      "consoles/snes/README.md"
      ],
      "noSale": false,
-     "size": 2146227
+     "size": 1054630
     },
     {
-     "id": "consoles/amiga-cdtv/Amiga CDTV Benchmark.zip",
+     "id": "consoles/sgb/Super Game Boy Benchmark.gb",
      "kind": "game",
-     "name": "Amiga CDTV",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/amiga-cdtv",
-     "paths": [
-      "consoles/amiga-cdtv/Amiga CDTV Benchmark.zip",
-      "consoles/amiga-cdtv/README.md"
-     ],
-     "noSale": false,
-     "size": 26460
-    },
-    {
-     "id": "consoles/apf-mp1000/APF MP1000 Benchmark.zip",
-     "kind": "game",
-     "name": "APF MP1000",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/apf-mp1000",
-     "paths": [
-      "consoles/apf-mp1000/APF MP1000 Benchmark.zip",
-      "consoles/apf-mp1000/README.md"
-     ],
-     "noSale": false,
-     "size": 10976
-    },
-    {
-     "id": "consoles/pippin/pippin.zip",
-     "kind": "game",
-     "name": "Apple Bandai Pippin",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pippin",
-     "paths": [
-      "consoles/pippin/pippin.zip",
-      "consoles/pippin/README.md"
-     ],
-     "noSale": false,
-     "size": 159244
-    },
-    {
-     "id": "consoles/arcadia2001/Arcadia 2001 Benchmark.bin",
-     "kind": "game",
-     "name": "Arcadia 2001",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/arcadia2001",
-     "paths": [
-      "consoles/arcadia2001/Arcadia 2001 Benchmark.bin",
-      "consoles/arcadia2001/README.md"
-     ],
-     "noSale": false,
-     "size": 11013
-    },
-    {
-     "id": "consoles/atari2600/Atari 2600 Benchmark.a26",
-     "kind": "game",
-     "name": "Atari 2600",
+     "name": "Super Game Boy",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/atari2600",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/sgb",
      "paths": [
-      "consoles/atari2600/Atari 2600 Benchmark.a26",
-      "consoles/atari2600/README.md",
-      "consoles/atari2600/cc65-LICENSE.txt"
+      "consoles/sgb/Super Game Boy Benchmark.gb",
+      "consoles/sgb/README.md"
      ],
      "noSale": false,
-     "size": 21489
+     "size": 134785
     },
     {
-     "id": "consoles/atari5200/Atari 5200 Benchmark.a52",
+     "id": "consoles/n64/N64 Benchmark.z64",
      "kind": "game",
-     "name": "Atari 5200",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/atari5200",
+     "name": "Nintendo 64",
+     "detail": "Tested on PC, RG35XX SP (version 3)",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64",
      "paths": [
-      "consoles/atari5200/Atari 5200 Benchmark.a52",
-      "consoles/atari5200/README.md"
+      "consoles/n64/N64 Benchmark.z64",
+      "consoles/n64/README.md"
      ],
      "noSale": false,
-     "size": 36941
-    },
-    {
-     "id": "consoles/atari7800/Atari 7800 Benchmark.a78",
-     "kind": "game",
-     "name": "Atari 7800",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/atari7800",
-     "paths": [
-      "consoles/atari7800/Atari 7800 Benchmark.a78",
-      "consoles/atari7800/README.md"
-     ],
-     "noSale": false,
-     "size": 53287
-    },
-    {
-     "id": "consoles/jaguar/Jaguar Benchmark.j64",
-     "kind": "game",
-     "name": "Atari Jaguar",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/jaguar",
-     "paths": [
-      "consoles/jaguar/Jaguar Benchmark.j64",
-      "consoles/jaguar/README.md"
-     ],
-     "noSale": false,
-     "size": 1052434
-    },
-    {
-     "id": "consoles/astrocade/Bally Astrocade Benchmark.zip",
-     "kind": "game",
-     "name": "Bally Astrocade",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/astrocade",
-     "paths": [
-      "consoles/astrocade/Bally Astrocade Benchmark.zip",
-      "consoles/astrocade/README.md"
-     ],
-     "noSale": false,
-     "size": 14981
-    },
-    {
-     "id": "consoles/super-vision-8000/Super Vision 8000 Benchmark.bin",
-     "kind": "game",
-     "name": "Bandai Super Vision 8000",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/super-vision-8000",
-     "paths": [
-      "consoles/super-vision-8000/Super Vision 8000 Benchmark.bin",
-      "consoles/super-vision-8000/README.md"
-     ],
-     "noSale": false,
-     "size": 7344
-    },
-    {
-     "id": "consoles/casio-loopy/Casio Loopy Benchmark.zip",
-     "kind": "game",
-     "name": "Casio Loopy",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/casio-loopy",
-     "paths": [
-      "consoles/casio-loopy/Casio Loopy Benchmark.zip",
-      "consoles/casio-loopy/README.md"
-     ],
-     "noSale": false,
-     "size": 220562
-    },
-    {
-     "id": "consoles/pv-1000/Casio PV-1000 Benchmark.bin",
-     "kind": "game",
-     "name": "Casio PV-1000",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pv-1000",
-     "paths": [
-      "consoles/pv-1000/Casio PV-1000 Benchmark.bin",
-      "consoles/pv-1000/README.md"
-     ],
-     "noSale": false,
-     "size": 36237
-    },
-    {
-     "id": "consoles/cdi/CD-i Engine Benchmark.zip",
-     "kind": "game",
-     "name": "CD-i",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/cdi",
-     "paths": [
-      "consoles/cdi/CD-i Engine Benchmark.zip",
-      "consoles/cdi/README.md"
-     ],
-     "noSale": false,
-     "size": 415785
-    },
-    {
-     "id": "consoles/channelf/Channel F Benchmark.chf",
-     "kind": "game",
-     "name": "Channel F",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/channelf",
-     "paths": [
-      "consoles/channelf/Channel F Benchmark.chf",
-      "consoles/channelf/README.md"
-     ],
-     "noSale": false,
-     "size": 18339
-    },
-    {
-     "id": "consoles/colecovision/ColecoVision Benchmark.col",
-     "kind": "game",
-     "name": "ColecoVision",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/colecovision",
-     "paths": [
-      "consoles/colecovision/ColecoVision Benchmark.col",
-      "consoles/colecovision/README.md"
-     ],
-     "noSale": false,
-     "size": 37098
-    },
-    {
-     "id": "consoles/creativision/CreatiVision Benchmark.rom",
-     "kind": "game",
-     "name": "CreatiVision",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/creativision",
-     "paths": [
-      "consoles/creativision/CreatiVision Benchmark.rom",
-      "consoles/creativision/README.md",
-      "consoles/creativision/jollycv-LICENSE.txt",
-      "consoles/creativision/jollycv-unknown-creativision-games.patch"
-     ],
-     "noSale": false,
-     "size": 26424
-    },
-    {
-     "id": "consoles/dreamcast/Dreamcast Benchmark.zip",
-     "kind": "game",
-     "name": "Dreamcast",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast",
-     "paths": [
-      "consoles/dreamcast/Dreamcast Benchmark.zip",
-      "consoles/dreamcast/README.md"
-     ],
-     "noSale": false,
-     "size": 36353
-    },
-    {
-     "id": "consoles/adventure-vision/Adventure Vision Benchmark.zip",
-     "kind": "game",
-     "name": "Entex Adventure Vision",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/adventure-vision",
-     "paths": [
-      "consoles/adventure-vision/Adventure Vision Benchmark.zip",
-      "consoles/adventure-vision/README.md"
-     ],
-     "noSale": false,
-     "size": 9624
-    },
-    {
-     "id": "consoles/cassette-vision/Cassette Vision Benchmark.zip",
-     "kind": "game",
-     "name": "Epoch Cassette Vision",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/cassette-vision",
-     "paths": [
-      "consoles/cassette-vision/Cassette Vision Benchmark.zip",
-      "consoles/cassette-vision/README.md"
-     ],
-     "noSale": false,
-     "size": 10783
-    },
-    {
-     "id": "consoles/super-cassette-vision/Super Cassette Vision Benchmark.zip",
-     "kind": "game",
-     "name": "Epoch Super Cassette Vision",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/super-cassette-vision",
-     "paths": [
-      "consoles/super-cassette-vision/Super Cassette Vision Benchmark.zip",
-      "consoles/super-cassette-vision/README.md"
-     ],
-     "noSale": false,
-     "size": 21240
+     "size": 1053860
     },
     {
      "id": "consoles/gamecube/GameCube Benchmark.zip",
@@ -586,173 +349,32 @@
      "size": 263820
     },
     {
-     "id": "consoles/gametank/GameTank Benchmark.gtr",
+     "id": "consoles/wii/Wii Benchmark.zip",
      "kind": "game",
-     "name": "GameTank",
+     "name": "Wii",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/gametank",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/wii",
      "paths": [
-      "consoles/gametank/GameTank Benchmark.gtr",
-      "consoles/gametank/README.md"
+      "consoles/wii/Wii Benchmark.zip",
+      "consoles/wii/LICENSES-LIBRARIES.txt",
+      "consoles/wii/README.md"
      ],
      "noSale": false,
-     "size": 36479
+     "size": 278421
     },
     {
-     "id": "consoles/genesis/Genesis Benchmark.gen",
+     "id": "consoles/wii-u/Wii U Benchmark.zip",
      "kind": "game",
-     "name": "Genesis / Mega Drive",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/genesis",
-     "paths": [
-      "consoles/genesis/Genesis Benchmark.gen",
-      "consoles/genesis/README.md"
-     ],
-     "noSale": false,
-     "size": 1053129
-    },
-    {
-     "id": "consoles/intellivision/Intellivision Benchmark.int",
-     "kind": "game",
-     "name": "Intellivision",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/intellivision",
-     "paths": [
-      "consoles/intellivision/Intellivision Benchmark.int",
-      "consoles/intellivision/README.md"
-     ],
-     "noSale": false,
-     "size": 28759
-    },
-    {
-     "id": "consoles/vc4000/Interton VC 4000 Benchmark.bin",
-     "kind": "game",
-     "name": "Interton VC 4000",
+     "name": "Wii U",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/vc4000",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/wii-u",
      "paths": [
-      "consoles/vc4000/Interton VC 4000 Benchmark.bin",
-      "consoles/vc4000/README.md"
+      "consoles/wii-u/Wii U Benchmark.zip",
+      "consoles/wii-u/LICENSES-LIBRARIES.txt",
+      "consoles/wii-u/README.md"
      ],
      "noSale": false,
-     "size": 8618
-    },
-    {
-     "id": "consoles/clickstart/ClickStart Benchmark.zip",
-     "kind": "game",
-     "name": "LeapFrog ClickStart",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/clickstart",
-     "paths": [
-      "consoles/clickstart/ClickStart Benchmark.zip",
-      "consoles/clickstart/README.md"
-     ],
-     "noSale": false,
-     "size": 170438
-    },
-    {
-     "id": "consoles/videoart/VideoArt Benchmark.zip",
-     "kind": "game",
-     "name": "LJN VideoArt",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/videoart",
-     "paths": [
-      "consoles/videoart/VideoArt Benchmark.zip",
-      "consoles/videoart/README.md"
-     ],
-     "noSale": false,
-     "size": 11061
-    },
-    {
-     "id": "consoles/sms/Master System Benchmark.sms",
-     "kind": "game",
-     "name": "Master System",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/sms",
-     "paths": [
-      "consoles/sms/Master System Benchmark.sms",
-      "consoles/sms/README.md"
-     ],
-     "noSale": false,
-     "size": 135849
-    },
-    {
-     "id": "consoles/hyperscan/HyperScan Benchmark.bin",
-     "kind": "game",
-     "name": "Mattel HyperScan",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/hyperscan",
-     "paths": [
-      "consoles/hyperscan/HyperScan Benchmark.bin",
-      "consoles/hyperscan/README.md"
-     ],
-     "noSale": false,
-     "size": 3783228
-    },
-    {
-     "id": "consoles/my-vision/My Vision Benchmark.bin",
-     "kind": "game",
-     "name": "My Vision",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/my-vision",
-     "paths": [
-      "consoles/my-vision/My Vision Benchmark.bin",
-      "consoles/my-vision/README.md"
-     ],
-     "noSale": false,
-     "size": 27679
-    },
-    {
-     "id": "consoles/neo-geo/Neo Geo Benchmark.zip",
-     "kind": "game",
-     "name": "Neo Geo AES",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/neo-geo",
-     "paths": [
-      "consoles/neo-geo/Neo Geo Benchmark.zip",
-      "consoles/neo-geo/README.md"
-     ],
-     "noSale": false,
-     "size": 94293
-    },
-    {
-     "id": "consoles/neo-geo-cd/Neo Geo CD Benchmark.zip",
-     "kind": "game",
-     "name": "Neo Geo CD",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/neo-geo-cd",
-     "paths": [
-      "consoles/neo-geo-cd/Neo Geo CD Benchmark.zip",
-      "consoles/neo-geo-cd/README.md"
-     ],
-     "noSale": false,
-     "size": 74290
-    },
-    {
-     "id": "consoles/nes/NES Benchmark.nes",
-     "kind": "game",
-     "name": "NES / Famicom",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/nes",
-     "paths": [
-      "consoles/nes/NES Benchmark.nes",
-      "consoles/nes/README.md"
-     ],
-     "noSale": false,
-     "size": 299900
-    },
-    {
-     "id": "consoles/n64/N64 Benchmark.z64",
-     "kind": "game",
-     "name": "Nintendo 64",
-     "detail": "Tested on PC, RG35XX SP (version 3)",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/n64",
-     "paths": [
-      "consoles/n64/N64 Benchmark.z64",
-      "consoles/n64/README.md"
-     ],
-     "noSale": false,
-     "size": 1053860
+     "size": 436924
     },
     {
      "id": "consoles/switch/Switch Benchmark.zip",
@@ -767,84 +389,6 @@
      ],
      "noSale": false,
      "size": 2485492
-    },
-    {
-     "id": "consoles/nuon/Nuon Benchmark.cof",
-     "kind": "game",
-     "name": "Nuon",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/nuon",
-     "paths": [
-      "consoles/nuon/Nuon Benchmark.cof",
-      "consoles/nuon/README.md"
-     ],
-     "noSale": false,
-     "size": 2955112
-    },
-    {
-     "id": "consoles/odyssey2/Odyssey 2 Benchmark.bin",
-     "kind": "game",
-     "name": "Odyssey 2 / Videopac",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/odyssey2",
-     "paths": [
-      "consoles/odyssey2/Odyssey 2 Benchmark.bin",
-      "consoles/odyssey2/README.md"
-     ],
-     "noSale": false,
-     "size": 16608
-    },
-    {
-     "id": "consoles/pcfx/PC-FX Benchmark.zip",
-     "kind": "game",
-     "name": "PC-FX",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pcfx",
-     "paths": [
-      "consoles/pcfx/PC-FX Benchmark.zip",
-      "consoles/pcfx/README.md"
-     ],
-     "noSale": false,
-     "size": 479389
-    },
-    {
-     "id": "consoles/videopac-plus/Videopac+ G7400 Benchmark.zip",
-     "kind": "game",
-     "name": "Philips Videopac+ G7400",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/videopac-plus",
-     "paths": [
-      "consoles/videopac-plus/Videopac+ G7400 Benchmark.zip",
-      "consoles/videopac-plus/README.md"
-     ],
-     "noSale": false,
-     "size": 12995
-    },
-    {
-     "id": "consoles/laseractive/LaserActive Benchmark.zip",
-     "kind": "game",
-     "name": "Pioneer LaserActive",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/laseractive",
-     "paths": [
-      "consoles/laseractive/LaserActive Benchmark.zip",
-      "consoles/laseractive/README.md"
-     ],
-     "noSale": false,
-     "size": 9124911
-    },
-    {
-     "id": "consoles/playdia/Playdia Benchmark.zip",
-     "kind": "game",
-     "name": "Playdia",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/playdia",
-     "paths": [
-      "consoles/playdia/Playdia Benchmark.zip",
-      "consoles/playdia/README.md"
-     ],
-     "noSale": false,
-     "size": 7161246
     },
     {
      "id": "consoles/ps1/PlayStation Benchmark.zip",
@@ -914,43 +458,43 @@
      "size": 95660
     },
     {
-     "id": "consoles/studio2/Studio II Benchmark.zip",
+     "id": "consoles/sg1000/SG-1000 Benchmark.sg",
      "kind": "game",
-     "name": "RCA Studio II",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/studio2",
-     "paths": [
-      "consoles/studio2/Studio II Benchmark.zip",
-      "consoles/studio2/README.md"
-     ],
-     "noSale": false,
-     "size": 7865
-    },
-    {
-     "id": "consoles/roku/Roku Benchmark.zip",
-     "kind": "game",
-     "name": "Roku",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/roku",
-     "paths": [
-      "consoles/roku/Roku Benchmark.zip",
-      "consoles/roku/README.md"
-     ],
-     "noSale": false,
-     "size": 819841
-    },
-    {
-     "id": "consoles/32x/32X Benchmark.32x",
-     "kind": "game",
-     "name": "Sega 32X",
+     "name": "SG-1000",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/32x",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/sg1000",
      "paths": [
-      "consoles/32x/32X Benchmark.32x",
-      "consoles/32x/README.md"
+      "consoles/sg1000/SG-1000 Benchmark.sg",
+      "consoles/sg1000/README.md"
      ],
      "noSale": false,
-     "size": 4198890
+     "size": 53606
+    },
+    {
+     "id": "consoles/sms/Master System Benchmark.sms",
+     "kind": "game",
+     "name": "Master System",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/sms",
+     "paths": [
+      "consoles/sms/Master System Benchmark.sms",
+      "consoles/sms/README.md"
+     ],
+     "noSale": false,
+     "size": 135849
+    },
+    {
+     "id": "consoles/genesis/Genesis Benchmark.gen",
+     "kind": "game",
+     "name": "Genesis / Mega Drive",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/genesis",
+     "paths": [
+      "consoles/genesis/Genesis Benchmark.gen",
+      "consoles/genesis/README.md"
+     ],
+     "noSale": false,
+     "size": 1053129
     },
     {
      "id": "consoles/sega-cd/Sega CD Benchmark.zip",
@@ -964,6 +508,19 @@
      ],
      "noSale": false,
      "size": 106819
+    },
+    {
+     "id": "consoles/32x/32X Benchmark.32x",
+     "kind": "game",
+     "name": "Sega 32X",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/32x",
+     "paths": [
+      "consoles/32x/32X Benchmark.32x",
+      "consoles/32x/README.md"
+     ],
+     "noSale": false,
+     "size": 4198890
     },
     {
      "id": "consoles/sega-pico/Sega Pico Benchmark.bin",
@@ -992,82 +549,44 @@
      "size": 295704
     },
     {
-     "id": "consoles/sg1000/SG-1000 Benchmark.sg",
+     "id": "consoles/dreamcast/Dreamcast Benchmark.zip",
      "kind": "game",
-     "name": "SG-1000",
+     "name": "Dreamcast",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/sg1000",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast",
      "paths": [
-      "consoles/sg1000/SG-1000 Benchmark.sg",
-      "consoles/sg1000/README.md"
+      "consoles/dreamcast/Dreamcast Benchmark.zip",
+      "consoles/dreamcast/README.md"
      ],
      "noSale": false,
-     "size": 53606
+     "size": 36353
     },
     {
-     "id": "consoles/super-acan/Super Acan Benchmark.zip",
+     "id": "consoles/xbox/Xbox Benchmark.zip",
      "kind": "game",
-     "name": "Super A'can",
+     "name": "Xbox (2001)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/super-acan",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/xbox",
      "paths": [
-      "consoles/super-acan/Super Acan Benchmark.zip",
-      "consoles/super-acan/README.md"
+      "consoles/xbox/Xbox Benchmark.zip",
+      "consoles/xbox/README.md",
+      "consoles/xbox/nxdk-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 37018
+     "size": 132410
     },
     {
-     "id": "consoles/sgb/Super Game Boy Benchmark.gb",
+     "id": "consoles/xbox360/Xbox 360 Benchmark.zip",
      "kind": "game",
-     "name": "Super Game Boy",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/sgb",
-     "paths": [
-      "consoles/sgb/Super Game Boy Benchmark.gb",
-      "consoles/sgb/README.md"
-     ],
-     "noSale": false,
-     "size": 134785
-    },
-    {
-     "id": "consoles/snes/SNES Benchmark.sfc",
-     "kind": "game",
-     "name": "Super Nintendo",
-     "detail": "Tested on PC, RG35XX SP (version 2)",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/snes",
-     "paths": [
-      "consoles/snes/SNES Benchmark.sfc",
-      "consoles/snes/README.md"
-     ],
-     "noSale": false,
-     "size": 1054630
-    },
-    {
-     "id": "consoles/supergrafx/SuperGrafx Benchmark.sgx",
-     "kind": "game",
-     "name": "SuperGrafx",
+     "name": "Xbox 360",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/supergrafx",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/xbox360",
      "paths": [
-      "consoles/supergrafx/SuperGrafx Benchmark.sgx",
-      "consoles/supergrafx/README.md"
+      "consoles/xbox360/Xbox 360 Benchmark.zip",
+      "consoles/xbox360/README.md"
      ],
      "noSale": false,
-     "size": 267246
-    },
-    {
-     "id": "consoles/tandy-vis/Tandy VIS Benchmark.zip",
-     "kind": "game",
-     "name": "Tandy VIS",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/tandy-vis",
-     "paths": [
-      "consoles/tandy-vis/Tandy VIS Benchmark.zip",
-      "consoles/tandy-vis/README.md"
-     ],
-     "noSale": false,
-     "size": 137984
+     "size": 76504
     },
     {
      "id": "consoles/turbografx-16/TurboGrafx-16 Benchmark.pce",
@@ -1083,6 +602,19 @@
      "size": 266844
     },
     {
+     "id": "consoles/supergrafx/SuperGrafx Benchmark.sgx",
+     "kind": "game",
+     "name": "SuperGrafx",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/supergrafx",
+     "paths": [
+      "consoles/supergrafx/SuperGrafx Benchmark.sgx",
+      "consoles/supergrafx/README.md"
+     ],
+     "noSale": false,
+     "size": 267246
+    },
+    {
      "id": "consoles/turbografx-cd/TurboGrafx-CD Benchmark.zip",
      "kind": "game",
      "name": "TurboGrafx-CD / PC Engine CD",
@@ -1094,6 +626,529 @@
      ],
      "noSale": false,
      "size": 8547470
+    },
+    {
+     "id": "consoles/pcfx/PC-FX Benchmark.zip",
+     "kind": "game",
+     "name": "PC-FX",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pcfx",
+     "paths": [
+      "consoles/pcfx/PC-FX Benchmark.zip",
+      "consoles/pcfx/README.md"
+     ],
+     "noSale": false,
+     "size": 479389
+    },
+    {
+     "id": "consoles/neo-geo/Neo Geo Benchmark.zip",
+     "kind": "game",
+     "name": "Neo Geo AES",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/neo-geo",
+     "paths": [
+      "consoles/neo-geo/Neo Geo Benchmark.zip",
+      "consoles/neo-geo/README.md"
+     ],
+     "noSale": false,
+     "size": 94293
+    },
+    {
+     "id": "consoles/neo-geo-cd/Neo Geo CD Benchmark.zip",
+     "kind": "game",
+     "name": "Neo Geo CD",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/neo-geo-cd",
+     "paths": [
+      "consoles/neo-geo-cd/Neo Geo CD Benchmark.zip",
+      "consoles/neo-geo-cd/README.md"
+     ],
+     "noSale": false,
+     "size": 74290
+    },
+    {
+     "id": "consoles/atari2600/Atari 2600 Benchmark.a26",
+     "kind": "game",
+     "name": "Atari 2600",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/atari2600",
+     "paths": [
+      "consoles/atari2600/Atari 2600 Benchmark.a26",
+      "consoles/atari2600/README.md",
+      "consoles/atari2600/cc65-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 21489
+    },
+    {
+     "id": "consoles/atari5200/Atari 5200 Benchmark.a52",
+     "kind": "game",
+     "name": "Atari 5200",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/atari5200",
+     "paths": [
+      "consoles/atari5200/Atari 5200 Benchmark.a52",
+      "consoles/atari5200/README.md"
+     ],
+     "noSale": false,
+     "size": 36941
+    },
+    {
+     "id": "consoles/atari7800/Atari 7800 Benchmark.a78",
+     "kind": "game",
+     "name": "Atari 7800",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/atari7800",
+     "paths": [
+      "consoles/atari7800/Atari 7800 Benchmark.a78",
+      "consoles/atari7800/README.md"
+     ],
+     "noSale": false,
+     "size": 53287
+    },
+    {
+     "id": "consoles/jaguar/Jaguar Benchmark.j64",
+     "kind": "game",
+     "name": "Atari Jaguar",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/jaguar",
+     "paths": [
+      "consoles/jaguar/Jaguar Benchmark.j64",
+      "consoles/jaguar/README.md"
+     ],
+     "noSale": false,
+     "size": 1052434
+    },
+    {
+     "id": "consoles/3do/3DO Benchmark.iso",
+     "kind": "game",
+     "name": "3DO",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do",
+     "paths": [
+      "consoles/3do/3DO Benchmark.iso",
+      "consoles/3do/README.md"
+     ],
+     "noSale": false,
+     "size": 823898
+    },
+    {
+     "id": "consoles/cdi/CD-i Engine Benchmark.zip",
+     "kind": "game",
+     "name": "CD-i",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/cdi",
+     "paths": [
+      "consoles/cdi/CD-i Engine Benchmark.zip",
+      "consoles/cdi/README.md"
+     ],
+     "noSale": false,
+     "size": 415785
+    },
+    {
+     "id": "consoles/amiga-cd32/Amiga CD32 Benchmark.zip",
+     "kind": "game",
+     "name": "Amiga CD32",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/amiga-cd32",
+     "paths": [
+      "consoles/amiga-cd32/Amiga CD32 Benchmark.zip",
+      "consoles/amiga-cd32/README.md"
+     ],
+     "noSale": false,
+     "size": 2146227
+    },
+    {
+     "id": "consoles/amiga-cdtv/Amiga CDTV Benchmark.zip",
+     "kind": "game",
+     "name": "Amiga CDTV",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/amiga-cdtv",
+     "paths": [
+      "consoles/amiga-cdtv/Amiga CDTV Benchmark.zip",
+      "consoles/amiga-cdtv/README.md"
+     ],
+     "noSale": false,
+     "size": 26460
+    },
+    {
+     "id": "consoles/pippin/pippin.zip",
+     "kind": "game",
+     "name": "Apple Bandai Pippin",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pippin",
+     "paths": [
+      "consoles/pippin/pippin.zip",
+      "consoles/pippin/README.md"
+     ],
+     "noSale": false,
+     "size": 159244
+    },
+    {
+     "id": "consoles/laseractive/LaserActive Benchmark.zip",
+     "kind": "game",
+     "name": "Pioneer LaserActive",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/laseractive",
+     "paths": [
+      "consoles/laseractive/LaserActive Benchmark.zip",
+      "consoles/laseractive/README.md"
+     ],
+     "noSale": false,
+     "size": 9124911
+    },
+    {
+     "id": "consoles/playdia/Playdia Benchmark.zip",
+     "kind": "game",
+     "name": "Playdia",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/playdia",
+     "paths": [
+      "consoles/playdia/Playdia Benchmark.zip",
+      "consoles/playdia/README.md"
+     ],
+     "noSale": false,
+     "size": 7161246
+    },
+    {
+     "id": "consoles/tandy-vis/Tandy VIS Benchmark.zip",
+     "kind": "game",
+     "name": "Tandy VIS",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/tandy-vis",
+     "paths": [
+      "consoles/tandy-vis/Tandy VIS Benchmark.zip",
+      "consoles/tandy-vis/README.md"
+     ],
+     "noSale": false,
+     "size": 137984
+    },
+    {
+     "id": "consoles/nuon/Nuon Benchmark.cof",
+     "kind": "game",
+     "name": "Nuon",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/nuon",
+     "paths": [
+      "consoles/nuon/Nuon Benchmark.cof",
+      "consoles/nuon/README.md"
+     ],
+     "noSale": false,
+     "size": 2955112
+    },
+    {
+     "id": "consoles/apf-mp1000/APF MP1000 Benchmark.zip",
+     "kind": "game",
+     "name": "APF MP1000",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/apf-mp1000",
+     "paths": [
+      "consoles/apf-mp1000/APF MP1000 Benchmark.zip",
+      "consoles/apf-mp1000/README.md"
+     ],
+     "noSale": false,
+     "size": 10976
+    },
+    {
+     "id": "consoles/arcadia2001/Arcadia 2001 Benchmark.bin",
+     "kind": "game",
+     "name": "Arcadia 2001",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/arcadia2001",
+     "paths": [
+      "consoles/arcadia2001/Arcadia 2001 Benchmark.bin",
+      "consoles/arcadia2001/README.md"
+     ],
+     "noSale": false,
+     "size": 11013
+    },
+    {
+     "id": "consoles/astrocade/Bally Astrocade Benchmark.zip",
+     "kind": "game",
+     "name": "Bally Astrocade",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/astrocade",
+     "paths": [
+      "consoles/astrocade/Bally Astrocade Benchmark.zip",
+      "consoles/astrocade/README.md"
+     ],
+     "noSale": false,
+     "size": 14981
+    },
+    {
+     "id": "consoles/super-vision-8000/Super Vision 8000 Benchmark.bin",
+     "kind": "game",
+     "name": "Bandai Super Vision 8000",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/super-vision-8000",
+     "paths": [
+      "consoles/super-vision-8000/Super Vision 8000 Benchmark.bin",
+      "consoles/super-vision-8000/README.md"
+     ],
+     "noSale": false,
+     "size": 7344
+    },
+    {
+     "id": "consoles/casio-loopy/Casio Loopy Benchmark.zip",
+     "kind": "game",
+     "name": "Casio Loopy",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/casio-loopy",
+     "paths": [
+      "consoles/casio-loopy/Casio Loopy Benchmark.zip",
+      "consoles/casio-loopy/README.md"
+     ],
+     "noSale": false,
+     "size": 220562
+    },
+    {
+     "id": "consoles/pv-1000/Casio PV-1000 Benchmark.bin",
+     "kind": "game",
+     "name": "Casio PV-1000",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/pv-1000",
+     "paths": [
+      "consoles/pv-1000/Casio PV-1000 Benchmark.bin",
+      "consoles/pv-1000/README.md"
+     ],
+     "noSale": false,
+     "size": 36237
+    },
+    {
+     "id": "consoles/channelf/Channel F Benchmark.chf",
+     "kind": "game",
+     "name": "Channel F",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/channelf",
+     "paths": [
+      "consoles/channelf/Channel F Benchmark.chf",
+      "consoles/channelf/README.md"
+     ],
+     "noSale": false,
+     "size": 18339
+    },
+    {
+     "id": "consoles/colecovision/ColecoVision Benchmark.col",
+     "kind": "game",
+     "name": "ColecoVision",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/colecovision",
+     "paths": [
+      "consoles/colecovision/ColecoVision Benchmark.col",
+      "consoles/colecovision/README.md"
+     ],
+     "noSale": false,
+     "size": 37098
+    },
+    {
+     "id": "consoles/creativision/CreatiVision Benchmark.rom",
+     "kind": "game",
+     "name": "CreatiVision",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/creativision",
+     "paths": [
+      "consoles/creativision/CreatiVision Benchmark.rom",
+      "consoles/creativision/README.md",
+      "consoles/creativision/jollycv-LICENSE.txt",
+      "consoles/creativision/jollycv-unknown-creativision-games.patch"
+     ],
+     "noSale": false,
+     "size": 26424
+    },
+    {
+     "id": "consoles/adventure-vision/Adventure Vision Benchmark.zip",
+     "kind": "game",
+     "name": "Entex Adventure Vision",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/adventure-vision",
+     "paths": [
+      "consoles/adventure-vision/Adventure Vision Benchmark.zip",
+      "consoles/adventure-vision/README.md"
+     ],
+     "noSale": false,
+     "size": 9624
+    },
+    {
+     "id": "consoles/cassette-vision/Cassette Vision Benchmark.zip",
+     "kind": "game",
+     "name": "Epoch Cassette Vision",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/cassette-vision",
+     "paths": [
+      "consoles/cassette-vision/Cassette Vision Benchmark.zip",
+      "consoles/cassette-vision/README.md"
+     ],
+     "noSale": false,
+     "size": 10783
+    },
+    {
+     "id": "consoles/super-cassette-vision/Super Cassette Vision Benchmark.zip",
+     "kind": "game",
+     "name": "Epoch Super Cassette Vision",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/super-cassette-vision",
+     "paths": [
+      "consoles/super-cassette-vision/Super Cassette Vision Benchmark.zip",
+      "consoles/super-cassette-vision/README.md"
+     ],
+     "noSale": false,
+     "size": 21240
+    },
+    {
+     "id": "consoles/gametank/GameTank Benchmark.gtr",
+     "kind": "game",
+     "name": "GameTank",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/gametank",
+     "paths": [
+      "consoles/gametank/GameTank Benchmark.gtr",
+      "consoles/gametank/README.md"
+     ],
+     "noSale": false,
+     "size": 36479
+    },
+    {
+     "id": "consoles/intellivision/Intellivision Benchmark.int",
+     "kind": "game",
+     "name": "Intellivision",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/intellivision",
+     "paths": [
+      "consoles/intellivision/Intellivision Benchmark.int",
+      "consoles/intellivision/README.md"
+     ],
+     "noSale": false,
+     "size": 28759
+    },
+    {
+     "id": "consoles/vc4000/Interton VC 4000 Benchmark.bin",
+     "kind": "game",
+     "name": "Interton VC 4000",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/vc4000",
+     "paths": [
+      "consoles/vc4000/Interton VC 4000 Benchmark.bin",
+      "consoles/vc4000/README.md"
+     ],
+     "noSale": false,
+     "size": 8618
+    },
+    {
+     "id": "consoles/clickstart/ClickStart Benchmark.zip",
+     "kind": "game",
+     "name": "LeapFrog ClickStart",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/clickstart",
+     "paths": [
+      "consoles/clickstart/ClickStart Benchmark.zip",
+      "consoles/clickstart/README.md"
+     ],
+     "noSale": false,
+     "size": 170438
+    },
+    {
+     "id": "consoles/videoart/VideoArt Benchmark.zip",
+     "kind": "game",
+     "name": "LJN VideoArt",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/videoart",
+     "paths": [
+      "consoles/videoart/VideoArt Benchmark.zip",
+      "consoles/videoart/README.md"
+     ],
+     "noSale": false,
+     "size": 11061
+    },
+    {
+     "id": "consoles/hyperscan/HyperScan Benchmark.bin",
+     "kind": "game",
+     "name": "Mattel HyperScan",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/hyperscan",
+     "paths": [
+      "consoles/hyperscan/HyperScan Benchmark.bin",
+      "consoles/hyperscan/README.md"
+     ],
+     "noSale": false,
+     "size": 3783228
+    },
+    {
+     "id": "consoles/my-vision/My Vision Benchmark.bin",
+     "kind": "game",
+     "name": "My Vision",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/my-vision",
+     "paths": [
+      "consoles/my-vision/My Vision Benchmark.bin",
+      "consoles/my-vision/README.md"
+     ],
+     "noSale": false,
+     "size": 27679
+    },
+    {
+     "id": "consoles/odyssey2/Odyssey 2 Benchmark.bin",
+     "kind": "game",
+     "name": "Odyssey 2 / Videopac",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/odyssey2",
+     "paths": [
+      "consoles/odyssey2/Odyssey 2 Benchmark.bin",
+      "consoles/odyssey2/README.md"
+     ],
+     "noSale": false,
+     "size": 16608
+    },
+    {
+     "id": "consoles/videopac-plus/Videopac+ G7400 Benchmark.zip",
+     "kind": "game",
+     "name": "Philips Videopac+ G7400",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/videopac-plus",
+     "paths": [
+      "consoles/videopac-plus/Videopac+ G7400 Benchmark.zip",
+      "consoles/videopac-plus/README.md"
+     ],
+     "noSale": false,
+     "size": 12995
+    },
+    {
+     "id": "consoles/studio2/Studio II Benchmark.zip",
+     "kind": "game",
+     "name": "RCA Studio II",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/studio2",
+     "paths": [
+      "consoles/studio2/Studio II Benchmark.zip",
+      "consoles/studio2/README.md"
+     ],
+     "noSale": false,
+     "size": 7865
+    },
+    {
+     "id": "consoles/roku/Roku Benchmark.zip",
+     "kind": "game",
+     "name": "Roku",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/roku",
+     "paths": [
+      "consoles/roku/Roku Benchmark.zip",
+      "consoles/roku/README.md"
+     ],
+     "noSale": false,
+     "size": 819841
+    },
+    {
+     "id": "consoles/super-acan/Super Acan Benchmark.zip",
+     "kind": "game",
+     "name": "Super A'can",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/super-acan",
+     "paths": [
+      "consoles/super-acan/Super Acan Benchmark.zip",
+      "consoles/super-acan/README.md"
+     ],
+     "noSale": false,
+     "size": 37018
     },
     {
      "id": "consoles/tv-boy/tvboyn.zip",
@@ -1188,34 +1243,6 @@
      "size": 260147
     },
     {
-     "id": "consoles/wii/Wii Benchmark.zip",
-     "kind": "game",
-     "name": "Wii",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/wii",
-     "paths": [
-      "consoles/wii/Wii Benchmark.zip",
-      "consoles/wii/LICENSES-LIBRARIES.txt",
-      "consoles/wii/README.md"
-     ],
-     "noSale": false,
-     "size": 278421
-    },
-    {
-     "id": "consoles/wii-u/Wii U Benchmark.zip",
-     "kind": "game",
-     "name": "Wii U",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/wii-u",
-     "paths": [
-      "consoles/wii-u/Wii U Benchmark.zip",
-      "consoles/wii-u/LICENSES-LIBRARIES.txt",
-      "consoles/wii-u/README.md"
-     ],
-     "noSale": false,
-     "size": 436924
-    },
-    {
      "id": "consoles/xavixport/xavtenni.zip",
      "kind": "game",
      "name": "XaviXPORT",
@@ -1227,33 +1254,6 @@
      ],
      "noSale": false,
      "size": 223168
-    },
-    {
-     "id": "consoles/xbox/Xbox Benchmark.zip",
-     "kind": "game",
-     "name": "Xbox (2001)",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/xbox",
-     "paths": [
-      "consoles/xbox/Xbox Benchmark.zip",
-      "consoles/xbox/README.md",
-      "consoles/xbox/nxdk-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 132410
-    },
-    {
-     "id": "consoles/xbox360/Xbox 360 Benchmark.zip",
-     "kind": "game",
-     "name": "Xbox 360",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/xbox360",
-     "paths": [
-      "consoles/xbox360/Xbox 360 Benchmark.zip",
-      "consoles/xbox360/README.md"
-     ],
-     "noSale": false,
-     "size": 76504
     },
     {
      "id": "consoles/zeebo/Zeebo Benchmark.zip",
@@ -1275,137 +1275,6 @@
    "kind": "game",
    "name": "Handhelds",
    "items": [
-    {
-     "id": "handhelds/android/android-benchmark.apk",
-     "kind": "game",
-     "name": "Android phones, tablets and TV boxes",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/android",
-     "paths": [
-      "handhelds/android/android-benchmark.apk",
-      "handhelds/android/README.md"
-     ],
-     "noSale": false,
-     "size": 180566
-    },
-    {
-     "id": "handhelds/newton/Apple Newton Benchmark.zip",
-     "kind": "game",
-     "name": "Apple Newton",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/newton",
-     "paths": [
-      "handhelds/newton/Apple Newton Benchmark.zip",
-      "handhelds/newton/README.md"
-     ],
-     "noSale": false,
-     "size": 51017
-    },
-    {
-     "id": "handhelds/arduboy/Arduboy Benchmark.zip",
-     "kind": "game",
-     "name": "Arduboy",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/arduboy",
-     "paths": [
-      "handhelds/arduboy/Arduboy Benchmark.zip",
-      "handhelds/arduboy/README.md",
-      "handhelds/arduboy/avr-libc-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 33468
-    },
-    {
-     "id": "handhelds/atari-lynx/Atari Lynx Benchmark.lnx",
-     "kind": "game",
-     "name": "Atari Lynx",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/atari-lynx",
-     "paths": [
-      "handhelds/atari-lynx/Atari Lynx Benchmark.lnx",
-      "handhelds/atari-lynx/README.md"
-     ],
-     "noSale": false,
-     "size": 267142
-    },
-    {
-     "id": "handhelds/gamate/Gamate Benchmark.zip",
-     "kind": "game",
-     "name": "Bit Corporation Gamate",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gamate",
-     "paths": [
-      "handhelds/gamate/Gamate Benchmark.zip",
-      "handhelds/gamate/README.md"
-     ],
-     "noSale": false,
-     "size": 60707
-    },
-    {
-     "id": "handhelds/casio-cfx9850/cfx9850.zip",
-     "kind": "game",
-     "name": "Casio CFX-9850G calculator",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/casio-cfx9850",
-     "paths": [
-      "handhelds/casio-cfx9850/cfx9850.zip",
-      "handhelds/casio-cfx9850/README.md"
-     ],
-     "noSale": false,
-     "size": 41733
-    },
-    {
-     "id": "handhelds/dingoo-a320/Dingoo A320 Benchmark.app",
-     "kind": "game",
-     "name": "Dingoo A320",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dingoo-a320",
-     "paths": [
-      "handhelds/dingoo-a320/Dingoo A320 Benchmark.app",
-      "handhelds/dingoo-a320/README.md"
-     ],
-     "noSale": false,
-     "size": 1797644
-    },
-    {
-     "id": "handhelds/dreamcast-vmu/VMU Benchmark.vms",
-     "kind": "game",
-     "name": "Dreamcast VMU",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dreamcast-vmu",
-     "paths": [
-      "handhelds/dreamcast-vmu/VMU Benchmark.vms",
-      "handhelds/dreamcast-vmu/README.md"
-     ],
-     "noSale": false,
-     "size": 21587
-    },
-    {
-     "id": "handhelds/game-pocket/Game Pocket Benchmark.zip",
-     "kind": "game",
-     "name": "Epoch Game Pocket Computer",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/game-pocket",
-     "paths": [
-      "handhelds/game-pocket/Game Pocket Benchmark.zip",
-      "handhelds/game-pocket/README.md"
-     ],
-     "noSale": false,
-     "size": 17678
-    },
-    {
-     "id": "handhelds/exen/exen-benchmark.exn",
-     "kind": "game",
-     "name": "European phones (ExEn)",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/exen",
-     "paths": [
-      "handhelds/exen/exen-benchmark.exn",
-      "handhelds/exen/README.md"
-     ],
-     "noSale": false,
-     "size": 51382
-    },
     {
      "id": "handhelds/game-and-watch/Game and Watch Benchmark.mgw",
      "kind": "game",
@@ -1433,6 +1302,19 @@
      "size": 135581
     },
     {
+     "id": "handhelds/gbc/Game Boy Color Benchmark.gbc",
+     "kind": "game",
+     "name": "Game Boy Color",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gbc",
+     "paths": [
+      "handhelds/gbc/Game Boy Color Benchmark.gbc",
+      "handhelds/gbc/README.md"
+     ],
+     "noSale": false,
+     "size": 135511
+    },
+    {
      "id": "handhelds/gba/GBA Benchmark.gba",
      "kind": "game",
      "name": "Game Boy Advance",
@@ -1446,17 +1328,125 @@
      "size": 267593
     },
     {
-     "id": "handhelds/gbc/Game Boy Color Benchmark.gbc",
+     "id": "handhelds/nds/DS Benchmark.nds",
      "kind": "game",
-     "name": "Game Boy Color",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gbc",
+     "name": "Nintendo DS",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/nds",
      "paths": [
-      "handhelds/gbc/Game Boy Color Benchmark.gbc",
-      "handhelds/gbc/README.md"
+      "handhelds/nds/DS Benchmark.nds",
+      "handhelds/nds/README.md"
      ],
      "noSale": false,
-     "size": 135511
+     "size": 82668
+    },
+    {
+     "id": "handhelds/nintendo-dsi/DSi Benchmark.zip",
+     "kind": "game",
+     "name": "Nintendo DSi",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/nintendo-dsi",
+     "paths": [
+      "handhelds/nintendo-dsi/DSi Benchmark.zip",
+      "handhelds/nintendo-dsi/README.md"
+     ],
+     "noSale": false,
+     "size": 442698
+    },
+    {
+     "id": "handhelds/3ds/3DS Benchmark.3dsx",
+     "kind": "game",
+     "name": "Nintendo 3DS",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/3ds",
+     "paths": [
+      "handhelds/3ds/3DS Benchmark.3dsx",
+      "handhelds/3ds/README.md",
+      "handhelds/3ds/newlib-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 224439
+    },
+    {
+     "id": "handhelds/new-3ds/New 3DS Benchmark.3dsx",
+     "kind": "game",
+     "name": "New Nintendo 3DS",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/new-3ds",
+     "paths": [
+      "handhelds/new-3ds/New 3DS Benchmark.3dsx",
+      "handhelds/new-3ds/README.md",
+      "handhelds/new-3ds/newlib-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 224854
+    },
+    {
+     "id": "handhelds/virtual-boy/Virtual Boy Benchmark.vb",
+     "kind": "game",
+     "name": "Virtual Boy",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/virtual-boy",
+     "paths": [
+      "handhelds/virtual-boy/Virtual Boy Benchmark.vb",
+      "handhelds/virtual-boy/README.md"
+     ],
+     "noSale": false,
+     "size": 266664
+    },
+    {
+     "id": "handhelds/pokemon-mini/Pokemon mini Benchmark.min",
+     "kind": "game",
+     "name": "Pokemon mini",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pokemon-mini",
+     "paths": [
+      "handhelds/pokemon-mini/Pokemon mini Benchmark.min",
+      "handhelds/pokemon-mini/README.md"
+     ],
+     "noSale": false,
+     "size": 69666
+    },
+    {
+     "id": "handhelds/psp/PSP Benchmark.iso",
+     "kind": "game",
+     "name": "PSP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp",
+     "paths": [
+      "handhelds/psp/PSP Benchmark.iso",
+      "handhelds/psp/README.md"
+     ],
+     "noSale": false,
+     "size": 185482
+    },
+    {
+     "id": "handhelds/vita/PS Vita Benchmark.vpk",
+     "kind": "game",
+     "name": "PS Vita",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/vita",
+     "paths": [
+      "handhelds/vita/PS Vita Benchmark.vpk",
+      "handhelds/vita/README.md",
+      "handhelds/vita/libvita2d-LICENSE.txt",
+      "handhelds/vita/newlib-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 150979
+    },
+    {
+     "id": "handhelds/pocketstation/PocketStation Benchmark.zip",
+     "kind": "game",
+     "name": "PocketStation",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pocketstation",
+     "paths": [
+      "handhelds/pocketstation/PocketStation Benchmark.zip",
+      "handhelds/pocketstation/README.md"
+     ],
+     "noSale": false,
+     "size": 16700
     },
     {
      "id": "handhelds/gg/Game Gear Benchmark.gg",
@@ -1472,44 +1462,108 @@
      "size": 135591
     },
     {
-     "id": "handhelds/game-com/Game.com Benchmark.zip",
+     "id": "handhelds/dreamcast-vmu/VMU Benchmark.vms",
      "kind": "game",
-     "name": "Game.com",
+     "name": "Dreamcast VMU",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/game-com",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dreamcast-vmu",
      "paths": [
-      "handhelds/game-com/Game.com Benchmark.zip",
-      "handhelds/game-com/README.md"
+      "handhelds/dreamcast-vmu/VMU Benchmark.vms",
+      "handhelds/dreamcast-vmu/README.md"
      ],
      "noSale": false,
-     "size": 94235
+     "size": 21587
     },
     {
-     "id": "handhelds/gamepark-gp32/gp32.zip",
+     "id": "handhelds/neo-geo-pocket/Neo Geo Pocket Benchmark.ngp",
      "kind": "game",
-     "name": "GamePark GP32",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gamepark-gp32",
+     "name": "Neo Geo Pocket",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/neo-geo-pocket",
      "paths": [
-      "handhelds/gamepark-gp32/gp32.zip",
-      "handhelds/gamepark-gp32/README.md",
-      "handhelds/gamepark-gp32/newlib-LICENSE.txt"
+      "handhelds/neo-geo-pocket/Neo Geo Pocket Benchmark.ngp",
+      "handhelds/neo-geo-pocket/README.md"
      ],
      "noSale": false,
-     "size": 114670
+     "size": 529050
     },
     {
-     "id": "handhelds/hp48/hp48gx.zip",
+     "id": "handhelds/neo-geo-pocket-color/Neo Geo Pocket Color Benchmark.ngc",
      "kind": "game",
-     "name": "HP 48 calculator",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/hp48",
+     "name": "Neo Geo Pocket Color",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/neo-geo-pocket-color",
      "paths": [
-      "handhelds/hp48/hp48gx.zip",
-      "handhelds/hp48/README.md"
+      "handhelds/neo-geo-pocket-color/Neo Geo Pocket Color Benchmark.ngc",
+      "handhelds/neo-geo-pocket-color/README.md"
      ],
      "noSale": false,
-     "size": 26984
+     "size": 529125
+    },
+    {
+     "id": "handhelds/wonderswan/WonderSwan Benchmark.ws",
+     "kind": "game",
+     "name": "WonderSwan",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/wonderswan",
+     "paths": [
+      "handhelds/wonderswan/WonderSwan Benchmark.ws",
+      "handhelds/wonderswan/README.md"
+     ],
+     "noSale": false,
+     "size": 266633
+    },
+    {
+     "id": "handhelds/wonderswan-color/WonderSwan Color Benchmark.wsc",
+     "kind": "game",
+     "name": "WonderSwan Color",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/wonderswan-color",
+     "paths": [
+      "handhelds/wonderswan-color/WonderSwan Color Benchmark.wsc",
+      "handhelds/wonderswan-color/README.md"
+     ],
+     "noSale": false,
+     "size": 266716
+    },
+    {
+     "id": "handhelds/tamagotchi/Tamagotchi Benchmark.b",
+     "kind": "game",
+     "name": "Tamagotchi (1996)",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/tamagotchi",
+     "paths": [
+      "handhelds/tamagotchi/Tamagotchi Benchmark.b",
+      "handhelds/tamagotchi/README.md"
+     ],
+     "noSale": false,
+     "size": 15556
+    },
+    {
+     "id": "handhelds/atari-lynx/Atari Lynx Benchmark.lnx",
+     "kind": "game",
+     "name": "Atari Lynx",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/atari-lynx",
+     "paths": [
+      "handhelds/atari-lynx/Atari Lynx Benchmark.lnx",
+      "handhelds/atari-lynx/README.md"
+     ],
+     "noSale": false,
+     "size": 267142
+    },
+    {
+     "id": "handhelds/android/android-benchmark.apk",
+     "kind": "game",
+     "name": "Android phones, tablets and TV boxes",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/android",
+     "paths": [
+      "handhelds/android/android-benchmark.apk",
+      "handhelds/android/README.md"
+     ],
+     "noSale": false,
+     "size": 180566
     },
     {
      "id": "handhelds/iphone/iPhone Benchmark.ipa",
@@ -1539,6 +1593,20 @@
      "size": 142840
     },
     {
+     "id": "handhelds/java-phone/Java Phone Benchmark.jar",
+     "kind": "game",
+     "name": "Phones with Java (J2ME)",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/java-phone",
+     "paths": [
+      "handhelds/java-phone/Java Phone Benchmark.jar",
+      "handhelds/java-phone/Java Phone Benchmark.jad",
+      "handhelds/java-phone/README.md"
+     ],
+     "noSale": false,
+     "size": 31761
+    },
+    {
      "id": "handhelds/doja/DoJa Benchmark.zip",
      "kind": "game",
      "name": "Japanese i-mode phones (DoJa)",
@@ -1550,6 +1618,46 @@
      ],
      "noSale": false,
      "size": 32259
+    },
+    {
+     "id": "handhelds/brew/brew-benchmark.zip",
+     "kind": "game",
+     "name": "Phones with Qualcomm BREW",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/brew",
+     "paths": [
+      "handhelds/brew/brew-benchmark.zip",
+      "handhelds/brew/README.md",
+      "handhelds/brew/newlib-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 116438
+    },
+    {
+     "id": "handhelds/exen/exen-benchmark.exn",
+     "kind": "game",
+     "name": "European phones (ExEn)",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/exen",
+     "paths": [
+      "handhelds/exen/exen-benchmark.exn",
+      "handhelds/exen/README.md"
+     ],
+     "noSale": false,
+     "size": 51382
+    },
+    {
+     "id": "handhelds/mophun/load.mpn",
+     "kind": "game",
+     "name": "Phones with Mophun",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/mophun",
+     "paths": [
+      "handhelds/mophun/load.mpn",
+      "handhelds/mophun/README.md"
+     ],
+     "noSale": false,
+     "size": 199484
     },
     {
      "id": "handhelds/gnex/gnex-benchmark.sgs",
@@ -1605,123 +1713,30 @@
      "size": 113095
     },
     {
-     "id": "handhelds/mega-duck/Mega Duck Benchmark.bin",
+     "id": "handhelds/mre/mre-phone-benchmark.vxp",
      "kind": "game",
-     "name": "Mega Duck",
+     "name": "Simple phones (MediaTek MRE)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/mega-duck",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/mre",
      "paths": [
-      "handhelds/mega-duck/Mega Duck Benchmark.bin",
-      "handhelds/mega-duck/README.md"
+      "handhelds/mre/mre-phone-benchmark.vxp",
+      "handhelds/mre/README.md"
      ],
      "noSale": false,
-     "size": 134729
+     "size": 93803
     },
     {
-     "id": "handhelds/microvision/Microvision Benchmark.bin",
+     "id": "handhelds/newton/Apple Newton Benchmark.zip",
      "kind": "game",
-     "name": "Milton Bradley Microvision",
+     "name": "Apple Newton",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/microvision",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/newton",
      "paths": [
-      "handhelds/microvision/Microvision Benchmark.bin",
-      "handhelds/microvision/README.md"
+      "handhelds/newton/Apple Newton Benchmark.zip",
+      "handhelds/newton/README.md"
      ],
      "noSale": false,
-     "size": 4034
-    },
-    {
-     "id": "handhelds/neo-geo-pocket/Neo Geo Pocket Benchmark.ngp",
-     "kind": "game",
-     "name": "Neo Geo Pocket",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/neo-geo-pocket",
-     "paths": [
-      "handhelds/neo-geo-pocket/Neo Geo Pocket Benchmark.ngp",
-      "handhelds/neo-geo-pocket/README.md"
-     ],
-     "noSale": false,
-     "size": 529050
-    },
-    {
-     "id": "handhelds/neo-geo-pocket-color/Neo Geo Pocket Color Benchmark.ngc",
-     "kind": "game",
-     "name": "Neo Geo Pocket Color",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/neo-geo-pocket-color",
-     "paths": [
-      "handhelds/neo-geo-pocket-color/Neo Geo Pocket Color Benchmark.ngc",
-      "handhelds/neo-geo-pocket-color/README.md"
-     ],
-     "noSale": false,
-     "size": 529125
-    },
-    {
-     "id": "handhelds/new-3ds/New 3DS Benchmark.3dsx",
-     "kind": "game",
-     "name": "New Nintendo 3DS",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/new-3ds",
-     "paths": [
-      "handhelds/new-3ds/New 3DS Benchmark.3dsx",
-      "handhelds/new-3ds/README.md",
-      "handhelds/new-3ds/newlib-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 224854
-    },
-    {
-     "id": "handhelds/3ds/3DS Benchmark.3dsx",
-     "kind": "game",
-     "name": "Nintendo 3DS",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/3ds",
-     "paths": [
-      "handhelds/3ds/3DS Benchmark.3dsx",
-      "handhelds/3ds/README.md",
-      "handhelds/3ds/newlib-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 224439
-    },
-    {
-     "id": "handhelds/nds/DS Benchmark.nds",
-     "kind": "game",
-     "name": "Nintendo DS",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/nds",
-     "paths": [
-      "handhelds/nds/DS Benchmark.nds",
-      "handhelds/nds/README.md"
-     ],
-     "noSale": false,
-     "size": 82668
-    },
-    {
-     "id": "handhelds/nintendo-dsi/DSi Benchmark.zip",
-     "kind": "game",
-     "name": "Nintendo DSi",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/nintendo-dsi",
-     "paths": [
-      "handhelds/nintendo-dsi/DSi Benchmark.zip",
-      "handhelds/nintendo-dsi/README.md"
-     ],
-     "noSale": false,
-     "size": 442698
-    },
-    {
-     "id": "handhelds/p-ece/P-ECE Benchmark.pfi",
-     "kind": "game",
-     "name": "P/ECE",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/p-ece",
-     "paths": [
-      "handhelds/p-ece/P-ECE Benchmark.pfi",
-      "handhelds/p-ece/README.md"
-     ],
-     "noSale": false,
-     "size": 528275
+     "size": 51017
     },
     {
      "id": "handhelds/palm/Palm Benchmark.prc",
@@ -1735,75 +1750,6 @@
      ],
      "noSale": false,
      "size": 28705
-    },
-    {
-     "id": "handhelds/pebble/pebble-benchmark.bin",
-     "kind": "game",
-     "name": "Pebble (watch)",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pebble",
-     "paths": [
-      "handhelds/pebble/pebble-benchmark.bin",
-      "handhelds/pebble/README.md",
-      "handhelds/pebble/newlib-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 125580
-    },
-    {
-     "id": "handhelds/java-phone/Java Phone Benchmark.jar",
-     "kind": "game",
-     "name": "Phones with Java (J2ME)",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/java-phone",
-     "paths": [
-      "handhelds/java-phone/Java Phone Benchmark.jar",
-      "handhelds/java-phone/Java Phone Benchmark.jad",
-      "handhelds/java-phone/README.md"
-     ],
-     "noSale": false,
-     "size": 31761
-    },
-    {
-     "id": "handhelds/mophun/load.mpn",
-     "kind": "game",
-     "name": "Phones with Mophun",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/mophun",
-     "paths": [
-      "handhelds/mophun/load.mpn",
-      "handhelds/mophun/README.md"
-     ],
-     "noSale": false,
-     "size": 199484
-    },
-    {
-     "id": "handhelds/brew/brew-benchmark.zip",
-     "kind": "game",
-     "name": "Phones with Qualcomm BREW",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/brew",
-     "paths": [
-      "handhelds/brew/brew-benchmark.zip",
-      "handhelds/brew/README.md",
-      "handhelds/brew/newlib-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 116438
-    },
-    {
-     "id": "handhelds/playdate/playdate-benchmark.pdx.zip",
-     "kind": "game",
-     "name": "Playdate",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/playdate",
-     "paths": [
-      "handhelds/playdate/playdate-benchmark.pdx.zip",
-      "handhelds/playdate/README.md",
-      "handhelds/playdate/newlib-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 110130
     },
     {
      "id": "handhelds/pocket-pc/pocket-pc-benchmark.bin",
@@ -1820,87 +1766,6 @@
      "size": 135490
     },
     {
-     "id": "handhelds/pocketstation/PocketStation Benchmark.zip",
-     "kind": "game",
-     "name": "PocketStation",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pocketstation",
-     "paths": [
-      "handhelds/pocketstation/PocketStation Benchmark.zip",
-      "handhelds/pocketstation/README.md"
-     ],
-     "noSale": false,
-     "size": 16700
-    },
-    {
-     "id": "handhelds/pokemon-mini/Pokemon mini Benchmark.min",
-     "kind": "game",
-     "name": "Pokemon mini",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pokemon-mini",
-     "paths": [
-      "handhelds/pokemon-mini/Pokemon mini Benchmark.min",
-      "handhelds/pokemon-mini/README.md"
-     ],
-     "noSale": false,
-     "size": 69666
-    },
-    {
-     "id": "handhelds/pokitto/pokitto-benchmark.bin",
-     "kind": "game",
-     "name": "Pokitto",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pokitto",
-     "paths": [
-      "handhelds/pokitto/pokitto-benchmark.bin",
-      "handhelds/pokitto/README.md",
-      "handhelds/pokitto/newlib-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 109793
-    },
-    {
-     "id": "handhelds/vita/PS Vita Benchmark.vpk",
-     "kind": "game",
-     "name": "PS Vita",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/vita",
-     "paths": [
-      "handhelds/vita/PS Vita Benchmark.vpk",
-      "handhelds/vita/README.md",
-      "handhelds/vita/libvita2d-LICENSE.txt",
-      "handhelds/vita/newlib-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 150979
-    },
-    {
-     "id": "handhelds/psp/PSP Benchmark.iso",
-     "kind": "game",
-     "name": "PSP",
-     "detail": "Tested on PC, RG35XX SP (version 2)",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp",
-     "paths": [
-      "handhelds/psp/PSP Benchmark.iso",
-      "handhelds/psp/README.md"
-     ],
-     "noSale": false,
-     "size": 185482
-    },
-    {
-     "id": "handhelds/sharp-pc1500/pc1500.zip",
-     "kind": "game",
-     "name": "Sharp PC-1500 pocket computer",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/sharp-pc1500",
-     "paths": [
-      "handhelds/sharp-pc1500/pc1500.zip",
-      "handhelds/sharp-pc1500/README.md"
-     ],
-     "noSale": false,
-     "size": 8061
-    },
-    {
      "id": "handhelds/zaurus/zsl5600.zip",
      "kind": "game",
      "name": "Sharp Zaurus",
@@ -1915,56 +1780,18 @@
      "size": 117315
     },
     {
-     "id": "handhelds/mre/mre-phone-benchmark.vxp",
+     "id": "handhelds/pebble/pebble-benchmark.bin",
      "kind": "game",
-     "name": "Simple phones (MediaTek MRE)",
+     "name": "Pebble (watch)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/mre",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pebble",
      "paths": [
-      "handhelds/mre/mre-phone-benchmark.vxp",
-      "handhelds/mre/README.md"
+      "handhelds/pebble/pebble-benchmark.bin",
+      "handhelds/pebble/README.md",
+      "handhelds/pebble/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 93803
-    },
-    {
-     "id": "handhelds/spmp8000/SPMP8000 Benchmark.bin",
-     "kind": "game",
-     "name": "Sunplus SPMP8000",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/spmp8000",
-     "paths": [
-      "handhelds/spmp8000/SPMP8000 Benchmark.bin",
-      "handhelds/spmp8000/README.md"
-     ],
-     "noSale": false,
-     "size": 2977604
-    },
-    {
-     "id": "handhelds/supervision/Supervision Benchmark.sv",
-     "kind": "game",
-     "name": "Supervision",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/supervision",
-     "paths": [
-      "handhelds/supervision/Supervision Benchmark.sv",
-      "handhelds/supervision/README.md"
-     ],
-     "noSale": false,
-     "size": 135601
-    },
-    {
-     "id": "handhelds/tamagotchi/Tamagotchi Benchmark.b",
-     "kind": "game",
-     "name": "Tamagotchi (1996)",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/tamagotchi",
-     "paths": [
-      "handhelds/tamagotchi/Tamagotchi Benchmark.b",
-      "handhelds/tamagotchi/README.md"
-     ],
-     "noSale": false,
-     "size": 15556
+     "size": 125580
     },
     {
      "id": "handhelds/ti-83-plus/ti83p.zip",
@@ -2006,6 +1833,218 @@
      "size": 17834
     },
     {
+     "id": "handhelds/hp48/hp48gx.zip",
+     "kind": "game",
+     "name": "HP 48 calculator",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/hp48",
+     "paths": [
+      "handhelds/hp48/hp48gx.zip",
+      "handhelds/hp48/README.md"
+     ],
+     "noSale": false,
+     "size": 26984
+    },
+    {
+     "id": "handhelds/casio-cfx9850/cfx9850.zip",
+     "kind": "game",
+     "name": "Casio CFX-9850G calculator",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/casio-cfx9850",
+     "paths": [
+      "handhelds/casio-cfx9850/cfx9850.zip",
+      "handhelds/casio-cfx9850/README.md"
+     ],
+     "noSale": false,
+     "size": 41733
+    },
+    {
+     "id": "handhelds/sharp-pc1500/pc1500.zip",
+     "kind": "game",
+     "name": "Sharp PC-1500 pocket computer",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/sharp-pc1500",
+     "paths": [
+      "handhelds/sharp-pc1500/pc1500.zip",
+      "handhelds/sharp-pc1500/README.md"
+     ],
+     "noSale": false,
+     "size": 8061
+    },
+    {
+     "id": "handhelds/arduboy/Arduboy Benchmark.zip",
+     "kind": "game",
+     "name": "Arduboy",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/arduboy",
+     "paths": [
+      "handhelds/arduboy/Arduboy Benchmark.zip",
+      "handhelds/arduboy/README.md",
+      "handhelds/arduboy/avr-libc-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 33468
+    },
+    {
+     "id": "handhelds/gamate/Gamate Benchmark.zip",
+     "kind": "game",
+     "name": "Bit Corporation Gamate",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gamate",
+     "paths": [
+      "handhelds/gamate/Gamate Benchmark.zip",
+      "handhelds/gamate/README.md"
+     ],
+     "noSale": false,
+     "size": 60707
+    },
+    {
+     "id": "handhelds/dingoo-a320/Dingoo A320 Benchmark.app",
+     "kind": "game",
+     "name": "Dingoo A320",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/dingoo-a320",
+     "paths": [
+      "handhelds/dingoo-a320/Dingoo A320 Benchmark.app",
+      "handhelds/dingoo-a320/README.md"
+     ],
+     "noSale": false,
+     "size": 1797644
+    },
+    {
+     "id": "handhelds/game-pocket/Game Pocket Benchmark.zip",
+     "kind": "game",
+     "name": "Epoch Game Pocket Computer",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/game-pocket",
+     "paths": [
+      "handhelds/game-pocket/Game Pocket Benchmark.zip",
+      "handhelds/game-pocket/README.md"
+     ],
+     "noSale": false,
+     "size": 17678
+    },
+    {
+     "id": "handhelds/game-com/Game.com Benchmark.zip",
+     "kind": "game",
+     "name": "Game.com",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/game-com",
+     "paths": [
+      "handhelds/game-com/Game.com Benchmark.zip",
+      "handhelds/game-com/README.md"
+     ],
+     "noSale": false,
+     "size": 94235
+    },
+    {
+     "id": "handhelds/gamepark-gp32/gp32.zip",
+     "kind": "game",
+     "name": "GamePark GP32",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/gamepark-gp32",
+     "paths": [
+      "handhelds/gamepark-gp32/gp32.zip",
+      "handhelds/gamepark-gp32/README.md",
+      "handhelds/gamepark-gp32/newlib-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 114670
+    },
+    {
+     "id": "handhelds/mega-duck/Mega Duck Benchmark.bin",
+     "kind": "game",
+     "name": "Mega Duck",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/mega-duck",
+     "paths": [
+      "handhelds/mega-duck/Mega Duck Benchmark.bin",
+      "handhelds/mega-duck/README.md"
+     ],
+     "noSale": false,
+     "size": 134729
+    },
+    {
+     "id": "handhelds/microvision/Microvision Benchmark.bin",
+     "kind": "game",
+     "name": "Milton Bradley Microvision",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/microvision",
+     "paths": [
+      "handhelds/microvision/Microvision Benchmark.bin",
+      "handhelds/microvision/README.md"
+     ],
+     "noSale": false,
+     "size": 4034
+    },
+    {
+     "id": "handhelds/p-ece/P-ECE Benchmark.pfi",
+     "kind": "game",
+     "name": "P/ECE",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/p-ece",
+     "paths": [
+      "handhelds/p-ece/P-ECE Benchmark.pfi",
+      "handhelds/p-ece/README.md"
+     ],
+     "noSale": false,
+     "size": 528275
+    },
+    {
+     "id": "handhelds/playdate/playdate-benchmark.pdx.zip",
+     "kind": "game",
+     "name": "Playdate",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/playdate",
+     "paths": [
+      "handhelds/playdate/playdate-benchmark.pdx.zip",
+      "handhelds/playdate/README.md",
+      "handhelds/playdate/newlib-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 110130
+    },
+    {
+     "id": "handhelds/pokitto/pokitto-benchmark.bin",
+     "kind": "game",
+     "name": "Pokitto",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/pokitto",
+     "paths": [
+      "handhelds/pokitto/pokitto-benchmark.bin",
+      "handhelds/pokitto/README.md",
+      "handhelds/pokitto/newlib-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 109793
+    },
+    {
+     "id": "handhelds/spmp8000/SPMP8000 Benchmark.bin",
+     "kind": "game",
+     "name": "Sunplus SPMP8000",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/spmp8000",
+     "paths": [
+      "handhelds/spmp8000/SPMP8000 Benchmark.bin",
+      "handhelds/spmp8000/README.md"
+     ],
+     "noSale": false,
+     "size": 2977604
+    },
+    {
+     "id": "handhelds/supervision/Supervision Benchmark.sv",
+     "kind": "game",
+     "name": "Supervision",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/supervision",
+     "paths": [
+      "handhelds/supervision/Supervision Benchmark.sv",
+      "handhelds/supervision/README.md"
+     ],
+     "noSale": false,
+     "size": 135601
+    },
+    {
      "id": "handhelds/gameking/GameKing Benchmark.zip",
      "kind": "game",
      "name": "TimeTop GameKing",
@@ -2017,45 +2056,6 @@
      ],
      "noSale": false,
      "size": 23144
-    },
-    {
-     "id": "handhelds/virtual-boy/Virtual Boy Benchmark.vb",
-     "kind": "game",
-     "name": "Virtual Boy",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/virtual-boy",
-     "paths": [
-      "handhelds/virtual-boy/Virtual Boy Benchmark.vb",
-      "handhelds/virtual-boy/README.md"
-     ],
-     "noSale": false,
-     "size": 266664
-    },
-    {
-     "id": "handhelds/wonderswan/WonderSwan Benchmark.ws",
-     "kind": "game",
-     "name": "WonderSwan",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/wonderswan",
-     "paths": [
-      "handhelds/wonderswan/WonderSwan Benchmark.ws",
-      "handhelds/wonderswan/README.md"
-     ],
-     "noSale": false,
-     "size": 266633
-    },
-    {
-     "id": "handhelds/wonderswan-color/WonderSwan Color Benchmark.wsc",
-     "kind": "game",
-     "name": "WonderSwan Color",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/wonderswan-color",
-     "paths": [
-      "handhelds/wonderswan-color/WonderSwan Color Benchmark.wsc",
-      "handhelds/wonderswan-color/README.md"
-     ],
-     "noSale": false,
-     "size": 266716
     }
    ]
   },
@@ -2064,59 +2064,129 @@
    "name": "Home computers",
    "items": [
     {
-     "id": "computers/archimedes/Archimedes Benchmark.adf",
+     "id": "computers/pet/Commodore PET Benchmark.prg",
      "kind": "game",
-     "name": "Acorn Archimedes",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/archimedes",
+     "name": "Commodore PET",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pet",
      "paths": [
-      "computers/archimedes/Archimedes Benchmark.adf",
-      "computers/archimedes/Benchmark,ff8",
-      "computers/archimedes/README.md"
+      "computers/pet/Commodore PET Benchmark.prg",
+      "computers/pet/README.md",
+      "computers/pet/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 873626
+     "size": 27200
     },
     {
-     "id": "computers/atom/Acorn Atom Benchmark.atm",
+     "id": "computers/vic20/Commodore VIC-20 Benchmark (35k).prg",
      "kind": "game",
-     "name": "Acorn Atom",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/atom",
+     "name": "Commodore VIC-20",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/vic20",
      "paths": [
-      "computers/atom/Acorn Atom Benchmark.atm",
-      "computers/atom/README.md",
-      "computers/atom/cc65-LICENSE.txt"
+      "computers/vic20/Commodore VIC-20 Benchmark (35k).prg",
+      "computers/vic20/README.md",
+      "computers/vic20/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 28006
+     "size": 33162
     },
     {
-     "id": "computers/electron/Acorn Electron Benchmark.rom",
+     "id": "computers/c64-c128/C128 Benchmark.prg",
      "kind": "game",
-     "name": "Acorn Electron",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/electron",
+     "name": "Commodore 128",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128",
      "paths": [
-      "computers/electron/Acorn Electron Benchmark.rom",
-      "computers/electron/README.md",
-      "computers/electron/cc65-LICENSE.txt"
+      "computers/c64-c128/C128 Benchmark.prg",
+      "computers/c64-c128/README.md",
+      "computers/c64-c128/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 37799
+     "size": 36990
     },
     {
-     "id": "computers/altair/Altair 8800 Benchmark.bin",
+     "id": "computers/c64-c128/C64 Benchmark.prg",
      "kind": "game",
-     "name": "Altair 8800",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/altair",
+     "name": "Commodore 64",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128",
      "paths": [
-      "computers/altair/Altair 8800 Benchmark.bin",
-      "computers/altair/README.md"
+      "computers/c64-c128/C64 Benchmark.prg",
+      "computers/c64-c128/README.md",
+      "computers/c64-c128/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 12903
+     "size": 42031
+    },
+    {
+     "id": "computers/c64-supercpu/SuperCPU Benchmark.prg",
+     "kind": "game",
+     "name": "Commodore 64 with SuperCPU",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-supercpu",
+     "paths": [
+      "computers/c64-supercpu/SuperCPU Benchmark.prg",
+      "computers/c64-supercpu/README.md",
+      "computers/c64-supercpu/cc65-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 53447
+    },
+    {
+     "id": "computers/plus4/Commodore Plus4 Benchmark.prg",
+     "kind": "game",
+     "name": "Commodore Plus/4",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/plus4",
+     "paths": [
+      "computers/plus4/Commodore Plus4 Benchmark.prg",
+      "computers/plus4/README.md",
+      "computers/plus4/cc65-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 31943
+    },
+    {
+     "id": "computers/c65/C65 Benchmark.prg",
+     "kind": "game",
+     "name": "Commodore 65",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c65",
+     "paths": [
+      "computers/c65/C65 Benchmark.prg",
+      "computers/c65/README.md",
+      "computers/c65/cc65-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 31777
+    },
+    {
+     "id": "computers/x16/X16 Benchmark.prg",
+     "kind": "game",
+     "name": "Commander X16",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/x16",
+     "paths": [
+      "computers/x16/X16 Benchmark.prg",
+      "computers/x16/README.md",
+      "computers/x16/cc65-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 43154
+    },
+    {
+     "id": "computers/amiga/Amiga Benchmark.adf",
+     "kind": "game",
+     "name": "Commodore Amiga",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/amiga",
+     "paths": [
+      "computers/amiga/Amiga Benchmark.adf",
+      "computers/amiga/README.md"
+     ],
+     "noSale": false,
+     "size": 905335
     },
     {
      "id": "computers/amiga-68060/Amiga 68060 Benchmark.adf",
@@ -2145,30 +2215,30 @@
      "size": 1892513
     },
     {
-     "id": "computers/cpc/Amstrad CPC Benchmark.dsk",
+     "id": "computers/dos/DOSBENCH.COM",
      "kind": "game",
-     "name": "Amstrad CPC",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/cpc",
+     "name": "DOS (PC)",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/dos",
      "paths": [
-      "computers/cpc/Amstrad CPC Benchmark.dsk",
-      "computers/cpc/README.md"
+      "computers/dos/DOSBENCH.COM",
+      "computers/dos/README.md"
      ],
      "noSale": false,
-     "size": 198820
+     "size": 44660
     },
     {
-     "id": "computers/pcw/Amstrad PCW Benchmark.dsk",
+     "id": "computers/windows-pc-3d/PC3D.EXE",
      "kind": "game",
-     "name": "Amstrad PCW",
+     "name": "PC with a 3D card (Windows, DOS)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pcw",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/windows-pc-3d",
      "paths": [
-      "computers/pcw/Amstrad PCW Benchmark.dsk",
-      "computers/pcw/README.md"
+      "computers/windows-pc-3d/PC3D.EXE",
+      "computers/windows-pc-3d/README.md"
      ],
      "noSale": false,
-     "size": 198659
+     "size": 105917
     },
     {
      "id": "computers/apple1/Apple I Benchmark.snp",
@@ -2254,6 +2324,32 @@
      "size": 823352
     },
     {
+     "id": "computers/power-macintosh/Power Macintosh Benchmark.iso",
+     "kind": "game",
+     "name": "Power Macintosh",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/power-macintosh",
+     "paths": [
+      "computers/power-macintosh/Power Macintosh Benchmark.iso",
+      "computers/power-macintosh/README.md"
+     ],
+     "noSale": false,
+     "size": 2455084
+    },
+    {
+     "id": "computers/nextcube/NeXT Benchmark.img",
+     "kind": "game",
+     "name": "NeXT Computer, NeXTcube, NeXTstation",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/nextcube",
+     "paths": [
+      "computers/nextcube/NeXT Benchmark.img",
+      "computers/nextcube/README.md"
+     ],
+     "noSale": false,
+     "size": 1478292
+    },
+    {
      "id": "computers/atari800/Atari 800 Benchmark.xex",
      "kind": "game",
      "name": "Atari 800 / XL / XE",
@@ -2280,17 +2376,138 @@
      "size": 740981
     },
     {
-     "id": "computers/rx78/Bandai RX-78 Benchmark.bin",
+     "id": "computers/mk14/MK14 Benchmark.zip",
      "kind": "game",
-     "name": "Bandai RX-78",
+     "name": "Science of Cambridge MK14",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/rx78",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mk14",
      "paths": [
-      "computers/rx78/Bandai RX-78 Benchmark.bin",
-      "computers/rx78/README.md"
+      "computers/mk14/MK14 Benchmark.zip",
+      "computers/mk14/README.md"
      ],
      "noSale": false,
-     "size": 36450
+     "size": 9090
+    },
+    {
+     "id": "computers/zx80/ZX80 Benchmark.o",
+     "kind": "game",
+     "name": "Sinclair ZX80",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/zx80",
+     "paths": [
+      "computers/zx80/ZX80 Benchmark.o",
+      "computers/zx80/README.md",
+      "computers/zx80/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 19774
+    },
+    {
+     "id": "computers/zx81/ZX81 Benchmark.p",
+     "kind": "game",
+     "name": "ZX81",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/zx81",
+     "paths": [
+      "computers/zx81/ZX81 Benchmark.p",
+      "computers/zx81/README.md"
+     ],
+     "noSale": false,
+     "size": 14466
+    },
+    {
+     "id": "computers/spectrum/ZX Spectrum Benchmark.tap",
+     "kind": "game",
+     "name": "ZX Spectrum",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/spectrum",
+     "paths": [
+      "computers/spectrum/ZX Spectrum Benchmark.tap",
+      "computers/spectrum/README.md"
+     ],
+     "noSale": false,
+     "size": 27091
+    },
+    {
+     "id": "computers/ql/Sinclair QL Benchmark.rom",
+     "kind": "game",
+     "name": "Sinclair QL",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ql",
+     "paths": [
+      "computers/ql/Sinclair QL Benchmark.rom",
+      "computers/ql/README.md",
+      "computers/ql/Sinclair QL Benchmark (MAME).rom"
+     ],
+     "noSale": false,
+     "size": 52894
+    },
+    {
+     "id": "computers/next/Spectrum Next Benchmark.nex",
+     "kind": "game",
+     "name": "ZX Spectrum Next",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/next",
+     "paths": [
+      "computers/next/Spectrum Next Benchmark.nex",
+      "computers/next/README.md"
+     ],
+     "noSale": false,
+     "size": 53673
+    },
+    {
+     "id": "computers/ts2068/Timex Sinclair 2068 Benchmark.dck",
+     "kind": "game",
+     "name": "Timex Sinclair 2068",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ts2068",
+     "paths": [
+      "computers/ts2068/Timex Sinclair 2068 Benchmark.dck",
+      "computers/ts2068/README.md"
+     ],
+     "noSale": false,
+     "size": 28477
+    },
+    {
+     "id": "computers/sam/SAM Coupe Benchmark.mgt",
+     "kind": "game",
+     "name": "SAM Coupé",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/sam",
+     "paths": [
+      "computers/sam/SAM Coupe Benchmark.mgt",
+      "computers/sam/README.md"
+     ],
+     "noSale": false,
+     "size": 822981
+    },
+    {
+     "id": "computers/atom/Acorn Atom Benchmark.atm",
+     "kind": "game",
+     "name": "Acorn Atom",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/atom",
+     "paths": [
+      "computers/atom/Acorn Atom Benchmark.atm",
+      "computers/atom/README.md",
+      "computers/atom/cc65-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 28006
+    },
+    {
+     "id": "computers/electron/Acorn Electron Benchmark.rom",
+     "kind": "game",
+     "name": "Acorn Electron",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/electron",
+     "paths": [
+      "computers/electron/Acorn Electron Benchmark.rom",
+      "computers/electron/README.md",
+      "computers/electron/cc65-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 37799
     },
     {
      "id": "computers/bbc/BBC Micro Benchmark.ssd",
@@ -2307,609 +2524,44 @@
      "size": 210406
     },
     {
-     "id": "computers/camplynx/Camputers Lynx 96K Benchmark.tap",
+     "id": "computers/archimedes/Archimedes Benchmark.adf",
      "kind": "game",
-     "name": "Camputers Lynx",
+     "name": "Acorn Archimedes",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/camplynx",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/archimedes",
      "paths": [
-      "computers/camplynx/Camputers Lynx 96K Benchmark.tap",
-      "computers/camplynx/README.md"
+      "computers/archimedes/Archimedes Benchmark.adf",
+      "computers/archimedes/Benchmark,ff8",
+      "computers/archimedes/README.md"
      ],
      "noSale": false,
-     "size": 26438
+     "size": 873626
     },
     {
-     "id": "computers/cd2650/Signetics 2650 Benchmark.pgm",
+     "id": "computers/cpc/Amstrad CPC Benchmark.dsk",
      "kind": "game",
-     "name": "Central Data 2650 (Signetics 2650)",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/cd2650",
-     "paths": [
-      "computers/cd2650/Signetics 2650 Benchmark.pgm",
-      "computers/cd2650/README.md"
-     ],
-     "noSale": false,
-     "size": 28462
-    },
-    {
-     "id": "computers/adam/Coleco Adam Benchmark.col",
-     "kind": "game",
-     "name": "Coleco Adam",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/adam",
-     "paths": [
-      "computers/adam/Coleco Adam Benchmark.col",
-      "computers/adam/README.md"
-     ],
-     "noSale": false,
-     "size": 36428
-    },
-    {
-     "id": "computers/x16/X16 Benchmark.prg",
-     "kind": "game",
-     "name": "Commander X16",
+     "name": "Amstrad CPC",
      "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/x16",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/cpc",
      "paths": [
-      "computers/x16/X16 Benchmark.prg",
-      "computers/x16/README.md",
-      "computers/x16/cc65-LICENSE.txt"
+      "computers/cpc/Amstrad CPC Benchmark.dsk",
+      "computers/cpc/README.md"
      ],
      "noSale": false,
-     "size": 43154
+     "size": 198820
     },
     {
-     "id": "computers/c64-c128/C128 Benchmark.prg",
+     "id": "computers/pcw/Amstrad PCW Benchmark.dsk",
      "kind": "game",
-     "name": "Commodore 128",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128",
-     "paths": [
-      "computers/c64-c128/C128 Benchmark.prg",
-      "computers/c64-c128/README.md",
-      "computers/c64-c128/cc65-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 36990
-    },
-    {
-     "id": "computers/c64-c128/C64 Benchmark.prg",
-     "kind": "game",
-     "name": "Commodore 64",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128",
-     "paths": [
-      "computers/c64-c128/C64 Benchmark.prg",
-      "computers/c64-c128/README.md",
-      "computers/c64-c128/cc65-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 42031
-    },
-    {
-     "id": "computers/c64-supercpu/SuperCPU Benchmark.prg",
-     "kind": "game",
-     "name": "Commodore 64 with SuperCPU",
+     "name": "Amstrad PCW",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-supercpu",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pcw",
      "paths": [
-      "computers/c64-supercpu/SuperCPU Benchmark.prg",
-      "computers/c64-supercpu/README.md",
-      "computers/c64-supercpu/cc65-LICENSE.txt"
+      "computers/pcw/Amstrad PCW Benchmark.dsk",
+      "computers/pcw/README.md"
      ],
      "noSale": false,
-     "size": 53447
-    },
-    {
-     "id": "computers/c65/C65 Benchmark.prg",
-     "kind": "game",
-     "name": "Commodore 65",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c65",
-     "paths": [
-      "computers/c65/C65 Benchmark.prg",
-      "computers/c65/README.md",
-      "computers/c65/cc65-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 31777
-    },
-    {
-     "id": "computers/amiga/Amiga Benchmark.adf",
-     "kind": "game",
-     "name": "Commodore Amiga",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/amiga",
-     "paths": [
-      "computers/amiga/Amiga Benchmark.adf",
-      "computers/amiga/README.md"
-     ],
-     "noSale": false,
-     "size": 905335
-    },
-    {
-     "id": "computers/pet/Commodore PET Benchmark.prg",
-     "kind": "game",
-     "name": "Commodore PET",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pet",
-     "paths": [
-      "computers/pet/Commodore PET Benchmark.prg",
-      "computers/pet/README.md",
-      "computers/pet/cc65-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 27200
-    },
-    {
-     "id": "computers/plus4/Commodore Plus4 Benchmark.prg",
-     "kind": "game",
-     "name": "Commodore Plus/4",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/plus4",
-     "paths": [
-      "computers/plus4/Commodore Plus4 Benchmark.prg",
-      "computers/plus4/README.md",
-      "computers/plus4/cc65-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 31943
-    },
-    {
-     "id": "computers/vic20/Commodore VIC-20 Benchmark (35k).prg",
-     "kind": "game",
-     "name": "Commodore VIC-20",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/vic20",
-     "paths": [
-      "computers/vic20/Commodore VIC-20 Benchmark (35k).prg",
-      "computers/vic20/README.md",
-      "computers/vic20/cc65-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 33162
-    },
-    {
-     "id": "computers/ccii/Compucolor II Benchmark.bin",
-     "kind": "game",
-     "name": "Compucolor II",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ccii",
-     "paths": [
-      "computers/ccii/Compucolor II Benchmark.bin",
-      "computers/ccii/README.md",
-      "computers/ccii/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 13569
-    },
-    {
-     "id": "computers/dai/DAI Benchmark.bin",
-     "kind": "game",
-     "name": "DAI Personal Computer",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/dai",
-     "paths": [
-      "computers/dai/DAI Benchmark.bin",
-      "computers/dai/README.md",
-      "computers/dai/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 13491
-    },
-    {
-     "id": "computers/pdp1/PDP-1 Benchmark.zip",
-     "kind": "game",
-     "name": "DEC PDP-1",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pdp1",
-     "paths": [
-      "computers/pdp1/PDP-1 Benchmark.zip",
-      "computers/pdp1/README.md"
-     ],
-     "noSale": false,
-     "size": 10707
-    },
-    {
-     "id": "computers/dos/DOSBENCH.COM",
-     "kind": "game",
-     "name": "DOS (PC)",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/dos",
-     "paths": [
-      "computers/dos/DOSBENCH.COM",
-      "computers/dos/README.md"
-     ],
-     "noSale": false,
-     "size": 44660
-    },
-    {
-     "id": "computers/dragon/Dragon Benchmark.rom",
-     "kind": "game",
-     "name": "Dragon 64",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/dragon",
-     "paths": [
-      "computers/dragon/Dragon Benchmark.rom",
-      "computers/dragon/README.md"
-     ],
-     "noSale": false,
-     "size": 19803
-    },
-    {
-     "id": "computers/genie/Colour Genie Benchmark.cas",
-     "kind": "game",
-     "name": "EACA Colour Genie",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/genie",
-     "paths": [
-      "computers/genie/Colour Genie Benchmark.cas",
-      "computers/genie/README.md"
-     ],
-     "noSale": false,
-     "size": 25377
-    },
-    {
-     "id": "computers/bk0010/BK-0010 Benchmark.bin",
-     "kind": "game",
-     "name": "Elektronika BK-0010",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bk0010",
-     "paths": [
-      "computers/bk0010/BK-0010 Benchmark.bin",
-      "computers/bk0010/README.md"
-     ],
-     "noSale": false,
-     "size": 15713
-    },
-    {
-     "id": "computers/enterprise/Enterprise Benchmark.rom",
-     "kind": "game",
-     "name": "Enterprise 64/128",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/enterprise",
-     "paths": [
-      "computers/enterprise/Enterprise Benchmark.rom",
-      "computers/enterprise/README.md"
-     ],
-     "noSale": false,
-     "size": 36493
-    },
-    {
-     "id": "computers/exl/EXL100 Benchmark.rom",
-     "kind": "game",
-     "name": "Exelvision EXL 100",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/exl",
-     "paths": [
-      "computers/exl/EXL100 Benchmark.rom",
-      "computers/exl/README.md"
-     ],
-     "noSale": false,
-     "size": 36137
-    },
-    {
-     "id": "computers/sorcerer/Exidy Sorcerer Benchmark.bin",
-     "kind": "game",
-     "name": "Exidy Sorcerer",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/sorcerer",
-     "paths": [
-      "computers/sorcerer/Exidy Sorcerer Benchmark.bin",
-      "computers/sorcerer/README.md"
-     ],
-     "noSale": false,
-     "size": 22372
-    },
-    {
-     "id": "computers/fm-towns/FM Towns Benchmark.zip",
-     "kind": "game",
-     "name": "FM Towns",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/fm-towns",
-     "paths": [
-      "computers/fm-towns/FM Towns Benchmark.zip",
-      "computers/fm-towns/README.md"
-     ],
-     "noSale": false,
-     "size": 2065117
-    },
-    {
-     "id": "computers/fm7/Fujitsu FM-7 Benchmark.d77",
-     "kind": "game",
-     "name": "Fujitsu FM-7",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/fm7",
-     "paths": [
-      "computers/fm7/Fujitsu FM-7 Benchmark.d77",
-      "computers/fm7/README.md"
-     ],
-     "noSale": false,
-     "size": 352727
-    },
-    {
-     "id": "computers/galaksija/Galaksija Benchmark.gal",
-     "kind": "game",
-     "name": "Galaksija",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/galaksija",
-     "paths": [
-      "computers/galaksija/Galaksija Benchmark.gal",
-      "computers/galaksija/README.md"
-     ],
-     "noSale": false,
-     "size": 12405
-    },
-    {
-     "id": "computers/newbrain/NewBrain Benchmark.bin",
-     "kind": "game",
-     "name": "Grundy NewBrain",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/newbrain",
-     "paths": [
-      "computers/newbrain/NewBrain Benchmark.bin",
-      "computers/newbrain/README.md",
-      "computers/newbrain/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 12487
-    },
-    {
-     "id": "computers/h11/Heathkit H11 Benchmark.zip",
-     "kind": "game",
-     "name": "Heathkit H11, PDP-11/03",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/h11",
-     "paths": [
-      "computers/h11/Heathkit H11 Benchmark.zip",
-      "computers/h11/README.md"
-     ],
-     "noSale": false,
-     "size": 11459
-    },
-    {
-     "id": "computers/h8/Heathkit H8 Benchmark.bin",
-     "kind": "game",
-     "name": "Heathkit H8",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/h8",
-     "paths": [
-      "computers/h8/Heathkit H8 Benchmark.bin",
-      "computers/h8/README.md",
-      "computers/h8/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 14061
-    },
-    {
-     "id": "computers/h89/Heathkit H89 Benchmark.bin",
-     "kind": "game",
-     "name": "Heathkit H89, Zenith Z-89",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/h89",
-     "paths": [
-      "computers/h89/Heathkit H89 Benchmark.bin",
-      "computers/h89/README.md",
-      "computers/h89/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 13804
-    },
-    {
-     "id": "computers/hector/Hector Benchmark.bin",
-     "kind": "game",
-     "name": "Hector 2HR, 2HR+, HRX",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/hector",
-     "paths": [
-      "computers/hector/Hector Benchmark.bin",
-      "computers/hector/README.md",
-      "computers/hector/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 29440
-    },
-    {
-     "id": "computers/bmjr/Basic Master Jr Benchmark.mot",
-     "kind": "game",
-     "name": "Hitachi Basic Master Jr.",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bmjr",
-     "paths": [
-      "computers/bmjr/Basic Master Jr Benchmark.mot",
-      "computers/bmjr/README.md",
-      "computers/bmjr/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 29555
-    },
-    {
-     "id": "computers/bml3/Basic Master Level 3 Benchmark.mot",
-     "kind": "game",
-     "name": "Hitachi Basic Master Level 3",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bml3",
-     "paths": [
-      "computers/bml3/Basic Master Level 3 Benchmark.mot",
-      "computers/bml3/README.md",
-      "computers/bml3/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 57437
-    },
-    {
-     "id": "computers/hp9845/HP 9845C Benchmark.zip",
-     "kind": "game",
-     "name": "HP 9845C (HP 9800 family)",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/hp9845",
-     "paths": [
-      "computers/hp9845/HP 9845C Benchmark.zip",
-      "computers/hp9845/README.md"
-     ],
-     "noSale": false,
-     "size": 9963
-    },
-    {
-     "id": "computers/hp85/HP-85 Benchmark.zip",
-     "kind": "game",
-     "name": "HP-85",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/hp85",
-     "paths": [
-      "computers/hp85/HP-85 Benchmark.zip",
-      "computers/hp85/README.md"
-     ],
-     "noSale": false,
-     "size": 9136
-    },
-    {
-     "id": "computers/interact/Interact Benchmark.bin",
-     "kind": "game",
-     "name": "Interact Family Computer, Hector 1",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/interact",
-     "paths": [
-      "computers/interact/Interact Benchmark.bin",
-      "computers/interact/README.md",
-      "computers/interact/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 14151
-    },
-    {
-     "id": "computers/jupace/Jupiter Ace Benchmark.ace",
-     "kind": "game",
-     "name": "Jupiter Ace",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/jupace",
-     "paths": [
-      "computers/jupace/Jupiter Ace Benchmark.ace",
-      "computers/jupace/README.md"
-     ],
-     "noSale": false,
-     "size": 12138
-    },
-    {
-     "id": "computers/kaypro/KPBENCH.COM",
-     "kind": "game",
-     "name": "Kaypro II",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/kaypro",
-     "paths": [
-      "computers/kaypro/KPBENCH.COM",
-      "computers/kaypro/README.md"
-     ],
-     "noSale": false,
-     "size": 18521
-    },
-    {
-     "id": "computers/kim1/KIM-1 Benchmark.kim",
-     "kind": "game",
-     "name": "KIM-1",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/kim1",
-     "paths": [
-      "computers/kim1/KIM-1 Benchmark.kim",
-      "computers/kim1/README.md",
-      "computers/kim1/cc65-LICENSE.txt",
-      "computers/kim1/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 15906
-    },
-    {
-     "id": "computers/abc80/ABC 80 Benchmark.bac",
-     "kind": "game",
-     "name": "Luxor ABC 80",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/abc80",
-     "paths": [
-      "computers/abc80/ABC 80 Benchmark.bac",
-      "computers/abc80/README.md"
-     ],
-     "noSale": false,
-     "size": 11585
-    },
-    {
-     "id": "computers/alice90/Alice 90 Benchmark.k7",
-     "kind": "game",
-     "name": "Matra Alice 32, Alice 90",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/alice90",
-     "paths": [
-      "computers/alice90/Alice 90 Benchmark.k7",
-      "computers/alice90/README.md"
-     ],
-     "noSale": false,
-     "size": 13841
-    },
-    {
-     "id": "computers/aquarius/Mattel Aquarius Benchmark.bin",
-     "kind": "game",
-     "name": "Mattel Aquarius",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/aquarius",
-     "paths": [
-      "computers/aquarius/Mattel Aquarius Benchmark.bin",
-      "computers/aquarius/README.md"
-     ],
-     "noSale": false,
-     "size": 20419
-    },
-    {
-     "id": "computers/mtx/Memotech MTX Benchmark.run",
-     "kind": "game",
-     "name": "Memotech MTX",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mtx",
-     "paths": [
-      "computers/mtx/Memotech MTX Benchmark.run",
-      "computers/mtx/README.md"
-     ],
-     "noSale": false,
-     "size": 20877
-    },
-    {
-     "id": "computers/meritum/Meritum I Benchmark.cmd",
-     "kind": "game",
-     "name": "Meritum I",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/meritum",
-     "paths": [
-      "computers/meritum/Meritum I Benchmark.cmd",
-      "computers/meritum/README.md"
-     ],
-     "noSale": false,
-     "size": 21954
-    },
-    {
-     "id": "computers/mbee/Microbee Benchmark.bee",
-     "kind": "game",
-     "name": "Microbee",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mbee",
-     "paths": [
-      "computers/mbee/Microbee Benchmark.bee",
-      "computers/mbee/README.md"
-     ],
-     "noSale": false,
-     "size": 23375
-    },
-    {
-     "id": "computers/multi8/Multi 8 Benchmark.bin",
-     "kind": "game",
-     "name": "Mitsubishi Multi 8",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/multi8",
-     "paths": [
-      "computers/multi8/Multi 8 Benchmark.bin",
-      "computers/multi8/README.md",
-      "computers/multi8/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 12716
+     "size": 198659
     },
     {
      "id": "computers/msx/MSX Benchmark.rom",
@@ -2938,30 +2590,30 @@
      "size": 69246
     },
     {
-     "id": "computers/nascom/Nascom 2 Benchmark.nas",
+     "id": "computers/fm-towns/FM Towns Benchmark.zip",
      "kind": "game",
-     "name": "Nascom 2",
+     "name": "FM Towns",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/nascom",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/fm-towns",
      "paths": [
-      "computers/nascom/Nascom 2 Benchmark.nas",
-      "computers/nascom/README.md"
+      "computers/fm-towns/FM Towns Benchmark.zip",
+      "computers/fm-towns/README.md"
      ],
      "noSale": false,
-     "size": 75591
+     "size": 2065117
     },
     {
-     "id": "computers/jr100/JR-100 Benchmark.prg",
+     "id": "computers/fm7/Fujitsu FM-7 Benchmark.d77",
      "kind": "game",
-     "name": "National JR-100",
+     "name": "Fujitsu FM-7",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/jr100",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/fm7",
      "paths": [
-      "computers/jr100/JR-100 Benchmark.prg",
-      "computers/jr100/README.md"
+      "computers/fm7/Fujitsu FM-7 Benchmark.d77",
+      "computers/fm7/README.md"
      ],
      "noSale": false,
-     "size": 13855
+     "size": 352727
     },
     {
      "id": "computers/pc6001/NEC PC-6001 Benchmark.bin",
@@ -3056,17 +2708,431 @@
      "size": 13390
     },
     {
-     "id": "computers/nextcube/NeXT Benchmark.img",
+     "id": "computers/mz80k/Sharp MZ-80K Benchmark.mzf",
      "kind": "game",
-     "name": "NeXT Computer, NeXTcube, NeXTstation",
+     "name": "Sharp MZ-80K",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/nextcube",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz80k",
      "paths": [
-      "computers/nextcube/NeXT Benchmark.img",
-      "computers/nextcube/README.md"
+      "computers/mz80k/Sharp MZ-80K Benchmark.mzf",
+      "computers/mz80k/README.md"
      ],
      "noSale": false,
-     "size": 1478292
+     "size": 21671
+    },
+    {
+     "id": "computers/mz700/Sharp MZ-700 Benchmark.mzf",
+     "kind": "game",
+     "name": "Sharp MZ-700",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz700",
+     "paths": [
+      "computers/mz700/Sharp MZ-700 Benchmark.mzf",
+      "computers/mz700/README.md"
+     ],
+     "noSale": false,
+     "size": 21692
+    },
+    {
+     "id": "computers/mz2000/MZ-2000 Benchmark.d88",
+     "kind": "game",
+     "name": "Sharp MZ-2000, MZ-2200, MZ-80B",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz2000",
+     "paths": [
+      "computers/mz2000/MZ-2000 Benchmark.d88",
+      "computers/mz2000/README.md"
+     ],
+     "noSale": false,
+     "size": 352955
+    },
+    {
+     "id": "computers/mz2500/MZ-2500 Benchmark.d88",
+     "kind": "game",
+     "name": "Sharp MZ-2500",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz2500",
+     "paths": [
+      "computers/mz2500/MZ-2500 Benchmark.d88",
+      "computers/mz2500/README.md"
+     ],
+     "noSale": false,
+     "size": 700425
+    },
+    {
+     "id": "computers/x1/Sharp X1 Benchmark.2d",
+     "kind": "game",
+     "name": "Sharp X1",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/x1",
+     "paths": [
+      "computers/x1/Sharp X1 Benchmark.2d",
+      "computers/x1/README.md"
+     ],
+     "noSale": false,
+     "size": 331429
+    },
+    {
+     "id": "computers/x68000/X68000 Benchmark.xdf",
+     "kind": "game",
+     "name": "Sharp X68000",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/x68000",
+     "paths": [
+      "computers/x68000/X68000 Benchmark.xdf",
+      "computers/x68000/README.md"
+     ],
+     "noSale": false,
+     "size": 1265534
+    },
+    {
+     "id": "computers/smc777/SMCBENCH.COM",
+     "kind": "game",
+     "name": "Sony SMC-777",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/smc777",
+     "paths": [
+      "computers/smc777/SMCBENCH.COM",
+      "computers/smc777/README.md"
+     ],
+     "noSale": false,
+     "size": 28122
+    },
+    {
+     "id": "computers/m5/Sord M5 Benchmark.bin",
+     "kind": "game",
+     "name": "Sord M5",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/m5",
+     "paths": [
+      "computers/m5/Sord M5 Benchmark.bin",
+      "computers/m5/README.md"
+     ],
+     "noSale": false,
+     "size": 24021
+    },
+    {
+     "id": "computers/jr100/JR-100 Benchmark.prg",
+     "kind": "game",
+     "name": "National JR-100",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/jr100",
+     "paths": [
+      "computers/jr100/JR-100 Benchmark.prg",
+      "computers/jr100/README.md"
+     ],
+     "noSale": false,
+     "size": 13855
+    },
+    {
+     "id": "computers/bmjr/Basic Master Jr Benchmark.mot",
+     "kind": "game",
+     "name": "Hitachi Basic Master Jr.",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bmjr",
+     "paths": [
+      "computers/bmjr/Basic Master Jr Benchmark.mot",
+      "computers/bmjr/README.md",
+      "computers/bmjr/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 29555
+    },
+    {
+     "id": "computers/bml3/Basic Master Level 3 Benchmark.mot",
+     "kind": "game",
+     "name": "Hitachi Basic Master Level 3",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bml3",
+     "paths": [
+      "computers/bml3/Basic Master Level 3 Benchmark.mot",
+      "computers/bml3/README.md",
+      "computers/bml3/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 57437
+    },
+    {
+     "id": "computers/multi8/Multi 8 Benchmark.bin",
+     "kind": "game",
+     "name": "Mitsubishi Multi 8",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/multi8",
+     "paths": [
+      "computers/multi8/Multi 8 Benchmark.bin",
+      "computers/multi8/README.md",
+      "computers/multi8/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 12716
+    },
+    {
+     "id": "computers/pasopia/Pasopia Benchmark.bin",
+     "kind": "game",
+     "name": "Toshiba Pasopia",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pasopia",
+     "paths": [
+      "computers/pasopia/Pasopia Benchmark.bin",
+      "computers/pasopia/README.md",
+      "computers/pasopia/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 28915
+    },
+    {
+     "id": "computers/rx78/Bandai RX-78 Benchmark.bin",
+     "kind": "game",
+     "name": "Bandai RX-78",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/rx78",
+     "paths": [
+      "computers/rx78/Bandai RX-78 Benchmark.bin",
+      "computers/rx78/README.md"
+     ],
+     "noSale": false,
+     "size": 36450
+    },
+    {
+     "id": "computers/tutor/Tomy Tutor Benchmark.bin",
+     "kind": "game",
+     "name": "Tomy Tutor",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/tutor",
+     "paths": [
+      "computers/tutor/Tomy Tutor Benchmark.bin",
+      "computers/tutor/README.md"
+     ],
+     "noSale": false,
+     "size": 20007
+    },
+    {
+     "id": "computers/trs80/TRS-80 Benchmark.cmd",
+     "kind": "game",
+     "name": "TRS-80",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/trs80",
+     "paths": [
+      "computers/trs80/TRS-80 Benchmark.cmd",
+      "computers/trs80/README.md"
+     ],
+     "noSale": false,
+     "size": 22221
+    },
+    {
+     "id": "computers/coco/Tandy CoCo Benchmark.ccc",
+     "kind": "game",
+     "name": "Tandy Color Computer",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/coco",
+     "paths": [
+      "computers/coco/Tandy CoCo Benchmark.ccc",
+      "computers/coco/README.md"
+     ],
+     "noSale": false,
+     "size": 19945
+    },
+    {
+     "id": "computers/mc10/MC-10 Benchmark.c10",
+     "kind": "game",
+     "name": "TRS-80 MC-10, Matra Alice",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mc10",
+     "paths": [
+      "computers/mc10/MC-10 Benchmark.c10",
+      "computers/mc10/README.md"
+     ],
+     "noSale": false,
+     "size": 13797
+    },
+    {
+     "id": "computers/m100/TRS-80 Model 100 Benchmark.co",
+     "kind": "game",
+     "name": "TRS-80 Model 100",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/m100",
+     "paths": [
+      "computers/m100/TRS-80 Model 100 Benchmark.co",
+      "computers/m100/README.md"
+     ],
+     "noSale": false,
+     "size": 13110
+    },
+    {
+     "id": "computers/ti99/TI-99 4A Benchmark.rpk",
+     "kind": "game",
+     "name": "TI-99/4A",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ti99",
+     "paths": [
+      "computers/ti99/TI-99 4A Benchmark.rpk",
+      "computers/ti99/README.md",
+      "computers/ti99/TI-99 4A Benchmark8.bin"
+     ],
+     "noSale": false,
+     "size": 69986
+    },
+    {
+     "id": "computers/altair/Altair 8800 Benchmark.bin",
+     "kind": "game",
+     "name": "Altair 8800",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/altair",
+     "paths": [
+      "computers/altair/Altair 8800 Benchmark.bin",
+      "computers/altair/README.md"
+     ],
+     "noSale": false,
+     "size": 12903
+    },
+    {
+     "id": "computers/h8/Heathkit H8 Benchmark.bin",
+     "kind": "game",
+     "name": "Heathkit H8",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/h8",
+     "paths": [
+      "computers/h8/Heathkit H8 Benchmark.bin",
+      "computers/h8/README.md",
+      "computers/h8/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 14061
+    },
+    {
+     "id": "computers/h11/Heathkit H11 Benchmark.zip",
+     "kind": "game",
+     "name": "Heathkit H11, PDP-11/03",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/h11",
+     "paths": [
+      "computers/h11/Heathkit H11 Benchmark.zip",
+      "computers/h11/README.md"
+     ],
+     "noSale": false,
+     "size": 11459
+    },
+    {
+     "id": "computers/h89/Heathkit H89 Benchmark.bin",
+     "kind": "game",
+     "name": "Heathkit H89, Zenith Z-89",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/h89",
+     "paths": [
+      "computers/h89/Heathkit H89 Benchmark.bin",
+      "computers/h89/README.md",
+      "computers/h89/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 13804
+    },
+    {
+     "id": "computers/kim1/KIM-1 Benchmark.kim",
+     "kind": "game",
+     "name": "KIM-1",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/kim1",
+     "paths": [
+      "computers/kim1/KIM-1 Benchmark.kim",
+      "computers/kim1/README.md",
+      "computers/kim1/cc65-LICENSE.txt",
+      "computers/kim1/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 15906
+    },
+    {
+     "id": "computers/vip/VIP Benchmark.bin",
+     "kind": "game",
+     "name": "RCA COSMAC VIP",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/vip",
+     "paths": [
+      "computers/vip/VIP Benchmark.bin",
+      "computers/vip/README.md"
+     ],
+     "noSale": false,
+     "size": 6907
+    },
+    {
+     "id": "computers/swtpc/SWTPC 6800 Benchmark.s19",
+     "kind": "game",
+     "name": "SWTPC 6800",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/swtpc",
+     "paths": [
+      "computers/swtpc/SWTPC 6800 Benchmark.s19",
+      "computers/swtpc/README.md",
+      "computers/swtpc/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 32301
+    },
+    {
+     "id": "computers/poly88/Poly-88 Benchmark.img",
+     "kind": "game",
+     "name": "PolyMorphic Poly-88",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/poly88",
+     "paths": [
+      "computers/poly88/Poly-88 Benchmark.img",
+      "computers/poly88/README.md"
+     ],
+     "noSale": false,
+     "size": 13945
+    },
+    {
+     "id": "computers/sol20/Sol-20 Benchmark.bin",
+     "kind": "game",
+     "name": "Sol-20",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/sol20",
+     "paths": [
+      "computers/sol20/Sol-20 Benchmark.bin",
+      "computers/sol20/README.md",
+      "computers/sol20/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 13731
+    },
+    {
+     "id": "computers/cd2650/Signetics 2650 Benchmark.pgm",
+     "kind": "game",
+     "name": "Central Data 2650 (Signetics 2650)",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/cd2650",
+     "paths": [
+      "computers/cd2650/Signetics 2650 Benchmark.pgm",
+      "computers/cd2650/README.md"
+     ],
+     "noSale": false,
+     "size": 28462
+    },
+    {
+     "id": "computers/pdp1/PDP-1 Benchmark.zip",
+     "kind": "game",
+     "name": "DEC PDP-1",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pdp1",
+     "paths": [
+      "computers/pdp1/PDP-1 Benchmark.zip",
+      "computers/pdp1/README.md"
+     ],
+     "noSale": false,
+     "size": 10707
+    },
+    {
+     "id": "computers/alto/Xerox Alto Benchmark.zip",
+     "kind": "game",
+     "name": "Xerox Alto",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/alto",
+     "paths": [
+      "computers/alto/Xerox Alto Benchmark.zip",
+      "computers/alto/README.md"
+     ],
+     "noSale": false,
+     "size": 18422
     },
     {
      "id": "computers/osi/Challenger 1P Benchmark.bin",
@@ -3084,18 +3150,31 @@
      "size": 15763
     },
     {
-     "id": "computers/oric/Oric Benchmark.tap",
+     "id": "computers/microtan/Microtan 65 Benchmark.m65",
      "kind": "game",
-     "name": "Oric",
+     "name": "Tangerine Microtan 65",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/oric",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/microtan",
      "paths": [
-      "computers/oric/Oric Benchmark.tap",
-      "computers/oric/README.md",
-      "computers/oric/cc65-LICENSE.txt"
+      "computers/microtan/Microtan 65 Benchmark.m65",
+      "computers/microtan/README.md",
+      "computers/microtan/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 29267
+     "size": 15647
+    },
+    {
+     "id": "computers/nascom/Nascom 2 Benchmark.nas",
+     "kind": "game",
+     "name": "Nascom 2",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/nascom",
+     "paths": [
+      "computers/nascom/Nascom 2 Benchmark.nas",
+      "computers/nascom/README.md"
+     ],
+     "noSale": false,
+     "size": 75591
     },
     {
      "id": "computers/osborne/OSBENCH.COM",
@@ -3112,17 +3191,349 @@
      "size": 19371
     },
     {
-     "id": "computers/windows-pc-3d/PC3D.EXE",
+     "id": "computers/kaypro/KPBENCH.COM",
      "kind": "game",
-     "name": "PC with a 3D card (Windows, DOS)",
+     "name": "Kaypro II",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/windows-pc-3d",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/kaypro",
      "paths": [
-      "computers/windows-pc-3d/PC3D.EXE",
-      "computers/windows-pc-3d/README.md"
+      "computers/kaypro/KPBENCH.COM",
+      "computers/kaypro/README.md"
      ],
      "noSale": false,
-     "size": 105917
+     "size": 18521
+    },
+    {
+     "id": "computers/triton/Triton Benchmark.bin",
+     "kind": "game",
+     "name": "Transam Triton",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/triton",
+     "paths": [
+      "computers/triton/Triton Benchmark.bin",
+      "computers/triton/README.md",
+      "computers/triton/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 14159
+    },
+    {
+     "id": "computers/camplynx/Camputers Lynx 96K Benchmark.tap",
+     "kind": "game",
+     "name": "Camputers Lynx",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/camplynx",
+     "paths": [
+      "computers/camplynx/Camputers Lynx 96K Benchmark.tap",
+      "computers/camplynx/README.md"
+     ],
+     "noSale": false,
+     "size": 26438
+    },
+    {
+     "id": "computers/adam/Coleco Adam Benchmark.col",
+     "kind": "game",
+     "name": "Coleco Adam",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/adam",
+     "paths": [
+      "computers/adam/Coleco Adam Benchmark.col",
+      "computers/adam/README.md"
+     ],
+     "noSale": false,
+     "size": 36428
+    },
+    {
+     "id": "computers/ccii/Compucolor II Benchmark.bin",
+     "kind": "game",
+     "name": "Compucolor II",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ccii",
+     "paths": [
+      "computers/ccii/Compucolor II Benchmark.bin",
+      "computers/ccii/README.md",
+      "computers/ccii/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 13569
+    },
+    {
+     "id": "computers/dai/DAI Benchmark.bin",
+     "kind": "game",
+     "name": "DAI Personal Computer",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/dai",
+     "paths": [
+      "computers/dai/DAI Benchmark.bin",
+      "computers/dai/README.md",
+      "computers/dai/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 13491
+    },
+    {
+     "id": "computers/dragon/Dragon Benchmark.rom",
+     "kind": "game",
+     "name": "Dragon 64",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/dragon",
+     "paths": [
+      "computers/dragon/Dragon Benchmark.rom",
+      "computers/dragon/README.md"
+     ],
+     "noSale": false,
+     "size": 19803
+    },
+    {
+     "id": "computers/genie/Colour Genie Benchmark.cas",
+     "kind": "game",
+     "name": "EACA Colour Genie",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/genie",
+     "paths": [
+      "computers/genie/Colour Genie Benchmark.cas",
+      "computers/genie/README.md"
+     ],
+     "noSale": false,
+     "size": 25377
+    },
+    {
+     "id": "computers/bk0010/BK-0010 Benchmark.bin",
+     "kind": "game",
+     "name": "Elektronika BK-0010",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/bk0010",
+     "paths": [
+      "computers/bk0010/BK-0010 Benchmark.bin",
+      "computers/bk0010/README.md"
+     ],
+     "noSale": false,
+     "size": 15713
+    },
+    {
+     "id": "computers/enterprise/Enterprise Benchmark.rom",
+     "kind": "game",
+     "name": "Enterprise 64/128",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/enterprise",
+     "paths": [
+      "computers/enterprise/Enterprise Benchmark.rom",
+      "computers/enterprise/README.md"
+     ],
+     "noSale": false,
+     "size": 36493
+    },
+    {
+     "id": "computers/exl/EXL100 Benchmark.rom",
+     "kind": "game",
+     "name": "Exelvision EXL 100",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/exl",
+     "paths": [
+      "computers/exl/EXL100 Benchmark.rom",
+      "computers/exl/README.md"
+     ],
+     "noSale": false,
+     "size": 36137
+    },
+    {
+     "id": "computers/sorcerer/Exidy Sorcerer Benchmark.bin",
+     "kind": "game",
+     "name": "Exidy Sorcerer",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/sorcerer",
+     "paths": [
+      "computers/sorcerer/Exidy Sorcerer Benchmark.bin",
+      "computers/sorcerer/README.md"
+     ],
+     "noSale": false,
+     "size": 22372
+    },
+    {
+     "id": "computers/galaksija/Galaksija Benchmark.gal",
+     "kind": "game",
+     "name": "Galaksija",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/galaksija",
+     "paths": [
+      "computers/galaksija/Galaksija Benchmark.gal",
+      "computers/galaksija/README.md"
+     ],
+     "noSale": false,
+     "size": 12405
+    },
+    {
+     "id": "computers/newbrain/NewBrain Benchmark.bin",
+     "kind": "game",
+     "name": "Grundy NewBrain",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/newbrain",
+     "paths": [
+      "computers/newbrain/NewBrain Benchmark.bin",
+      "computers/newbrain/README.md",
+      "computers/newbrain/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 12487
+    },
+    {
+     "id": "computers/hector/Hector Benchmark.bin",
+     "kind": "game",
+     "name": "Hector 2HR, 2HR+, HRX",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/hector",
+     "paths": [
+      "computers/hector/Hector Benchmark.bin",
+      "computers/hector/README.md",
+      "computers/hector/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 29440
+    },
+    {
+     "id": "computers/hp9845/HP 9845C Benchmark.zip",
+     "kind": "game",
+     "name": "HP 9845C (HP 9800 family)",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/hp9845",
+     "paths": [
+      "computers/hp9845/HP 9845C Benchmark.zip",
+      "computers/hp9845/README.md"
+     ],
+     "noSale": false,
+     "size": 9963
+    },
+    {
+     "id": "computers/hp85/HP-85 Benchmark.zip",
+     "kind": "game",
+     "name": "HP-85",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/hp85",
+     "paths": [
+      "computers/hp85/HP-85 Benchmark.zip",
+      "computers/hp85/README.md"
+     ],
+     "noSale": false,
+     "size": 9136
+    },
+    {
+     "id": "computers/interact/Interact Benchmark.bin",
+     "kind": "game",
+     "name": "Interact Family Computer, Hector 1",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/interact",
+     "paths": [
+      "computers/interact/Interact Benchmark.bin",
+      "computers/interact/README.md",
+      "computers/interact/start in MAME.lua"
+     ],
+     "noSale": false,
+     "size": 14151
+    },
+    {
+     "id": "computers/jupace/Jupiter Ace Benchmark.ace",
+     "kind": "game",
+     "name": "Jupiter Ace",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/jupace",
+     "paths": [
+      "computers/jupace/Jupiter Ace Benchmark.ace",
+      "computers/jupace/README.md"
+     ],
+     "noSale": false,
+     "size": 12138
+    },
+    {
+     "id": "computers/abc80/ABC 80 Benchmark.bac",
+     "kind": "game",
+     "name": "Luxor ABC 80",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/abc80",
+     "paths": [
+      "computers/abc80/ABC 80 Benchmark.bac",
+      "computers/abc80/README.md"
+     ],
+     "noSale": false,
+     "size": 11585
+    },
+    {
+     "id": "computers/alice90/Alice 90 Benchmark.k7",
+     "kind": "game",
+     "name": "Matra Alice 32, Alice 90",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/alice90",
+     "paths": [
+      "computers/alice90/Alice 90 Benchmark.k7",
+      "computers/alice90/README.md"
+     ],
+     "noSale": false,
+     "size": 13841
+    },
+    {
+     "id": "computers/aquarius/Mattel Aquarius Benchmark.bin",
+     "kind": "game",
+     "name": "Mattel Aquarius",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/aquarius",
+     "paths": [
+      "computers/aquarius/Mattel Aquarius Benchmark.bin",
+      "computers/aquarius/README.md"
+     ],
+     "noSale": false,
+     "size": 20419
+    },
+    {
+     "id": "computers/mtx/Memotech MTX Benchmark.run",
+     "kind": "game",
+     "name": "Memotech MTX",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mtx",
+     "paths": [
+      "computers/mtx/Memotech MTX Benchmark.run",
+      "computers/mtx/README.md"
+     ],
+     "noSale": false,
+     "size": 20877
+    },
+    {
+     "id": "computers/meritum/Meritum I Benchmark.cmd",
+     "kind": "game",
+     "name": "Meritum I",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/meritum",
+     "paths": [
+      "computers/meritum/Meritum I Benchmark.cmd",
+      "computers/meritum/README.md"
+     ],
+     "noSale": false,
+     "size": 21954
+    },
+    {
+     "id": "computers/mbee/Microbee Benchmark.bee",
+     "kind": "game",
+     "name": "Microbee",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mbee",
+     "paths": [
+      "computers/mbee/Microbee Benchmark.bee",
+      "computers/mbee/README.md"
+     ],
+     "noSale": false,
+     "size": 23375
+    },
+    {
+     "id": "computers/oric/Oric Benchmark.tap",
+     "kind": "game",
+     "name": "Oric",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/oric",
+     "paths": [
+      "computers/oric/Oric Benchmark.tap",
+      "computers/oric/README.md",
+      "computers/oric/cc65-LICENSE.txt"
+     ],
+     "noSale": false,
+     "size": 29267
     },
     {
      "id": "computers/orao/Orao Benchmark.bin",
@@ -3181,45 +3592,6 @@
      "size": 13189
     },
     {
-     "id": "computers/poly88/Poly-88 Benchmark.img",
-     "kind": "game",
-     "name": "PolyMorphic Poly-88",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/poly88",
-     "paths": [
-      "computers/poly88/Poly-88 Benchmark.img",
-      "computers/poly88/README.md"
-     ],
-     "noSale": false,
-     "size": 13945
-    },
-    {
-     "id": "computers/power-macintosh/Power Macintosh Benchmark.iso",
-     "kind": "game",
-     "name": "Power Macintosh",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/power-macintosh",
-     "paths": [
-      "computers/power-macintosh/Power Macintosh Benchmark.iso",
-      "computers/power-macintosh/README.md"
-     ],
-     "noSale": false,
-     "size": 2455084
-    },
-    {
-     "id": "computers/vip/VIP Benchmark.bin",
-     "kind": "game",
-     "name": "RCA COSMAC VIP",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/vip",
-     "paths": [
-      "computers/vip/VIP Benchmark.bin",
-      "computers/vip/README.md"
-     ],
-     "noSale": false,
-     "size": 6907
-    },
-    {
      "id": "computers/rm380z/RMBENCH.COM",
      "kind": "game",
      "name": "Research Machines 380Z",
@@ -3232,19 +3604,6 @@
      ],
      "noSale": false,
      "size": 28826
-    },
-    {
-     "id": "computers/sam/SAM Coupe Benchmark.mgt",
-     "kind": "game",
-     "name": "SAM Coupé",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/sam",
-     "paths": [
-      "computers/sam/SAM Coupe Benchmark.mgt",
-      "computers/sam/README.md"
-     ],
-     "noSale": false,
-     "size": 822981
     },
     {
      "id": "computers/spc1000/SPC-1000 Benchmark.tap",
@@ -3261,165 +3620,6 @@
      "size": 237615
     },
     {
-     "id": "computers/mk14/MK14 Benchmark.zip",
-     "kind": "game",
-     "name": "Science of Cambridge MK14",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mk14",
-     "paths": [
-      "computers/mk14/MK14 Benchmark.zip",
-      "computers/mk14/README.md"
-     ],
-     "noSale": false,
-     "size": 9090
-    },
-    {
-     "id": "computers/mz2000/MZ-2000 Benchmark.d88",
-     "kind": "game",
-     "name": "Sharp MZ-2000, MZ-2200, MZ-80B",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz2000",
-     "paths": [
-      "computers/mz2000/MZ-2000 Benchmark.d88",
-      "computers/mz2000/README.md"
-     ],
-     "noSale": false,
-     "size": 352955
-    },
-    {
-     "id": "computers/mz2500/MZ-2500 Benchmark.d88",
-     "kind": "game",
-     "name": "Sharp MZ-2500",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz2500",
-     "paths": [
-      "computers/mz2500/MZ-2500 Benchmark.d88",
-      "computers/mz2500/README.md"
-     ],
-     "noSale": false,
-     "size": 700425
-    },
-    {
-     "id": "computers/mz700/Sharp MZ-700 Benchmark.mzf",
-     "kind": "game",
-     "name": "Sharp MZ-700",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz700",
-     "paths": [
-      "computers/mz700/Sharp MZ-700 Benchmark.mzf",
-      "computers/mz700/README.md"
-     ],
-     "noSale": false,
-     "size": 21692
-    },
-    {
-     "id": "computers/mz80k/Sharp MZ-80K Benchmark.mzf",
-     "kind": "game",
-     "name": "Sharp MZ-80K",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mz80k",
-     "paths": [
-      "computers/mz80k/Sharp MZ-80K Benchmark.mzf",
-      "computers/mz80k/README.md"
-     ],
-     "noSale": false,
-     "size": 21671
-    },
-    {
-     "id": "computers/x1/Sharp X1 Benchmark.2d",
-     "kind": "game",
-     "name": "Sharp X1",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/x1",
-     "paths": [
-      "computers/x1/Sharp X1 Benchmark.2d",
-      "computers/x1/README.md"
-     ],
-     "noSale": false,
-     "size": 331429
-    },
-    {
-     "id": "computers/x68000/X68000 Benchmark.xdf",
-     "kind": "game",
-     "name": "Sharp X68000",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/x68000",
-     "paths": [
-      "computers/x68000/X68000 Benchmark.xdf",
-      "computers/x68000/README.md"
-     ],
-     "noSale": false,
-     "size": 1265534
-    },
-    {
-     "id": "computers/ql/Sinclair QL Benchmark.rom",
-     "kind": "game",
-     "name": "Sinclair QL",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ql",
-     "paths": [
-      "computers/ql/Sinclair QL Benchmark.rom",
-      "computers/ql/README.md",
-      "computers/ql/Sinclair QL Benchmark (MAME).rom"
-     ],
-     "noSale": false,
-     "size": 52894
-    },
-    {
-     "id": "computers/zx80/ZX80 Benchmark.o",
-     "kind": "game",
-     "name": "Sinclair ZX80",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/zx80",
-     "paths": [
-      "computers/zx80/ZX80 Benchmark.o",
-      "computers/zx80/README.md",
-      "computers/zx80/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 19774
-    },
-    {
-     "id": "computers/sol20/Sol-20 Benchmark.bin",
-     "kind": "game",
-     "name": "Sol-20",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/sol20",
-     "paths": [
-      "computers/sol20/Sol-20 Benchmark.bin",
-      "computers/sol20/README.md",
-      "computers/sol20/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 13731
-    },
-    {
-     "id": "computers/smc777/SMCBENCH.COM",
-     "kind": "game",
-     "name": "Sony SMC-777",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/smc777",
-     "paths": [
-      "computers/smc777/SMCBENCH.COM",
-      "computers/smc777/README.md"
-     ],
-     "noSale": false,
-     "size": 28122
-    },
-    {
-     "id": "computers/m5/Sord M5 Benchmark.bin",
-     "kind": "game",
-     "name": "Sord M5",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/m5",
-     "paths": [
-      "computers/m5/Sord M5 Benchmark.bin",
-      "computers/m5/README.md"
-     ],
-     "noSale": false,
-     "size": 24021
-    },
-    {
      "id": "computers/sv328/Spectravideo Benchmark.rom",
      "kind": "game",
      "name": "Spectravideo SV-318/328",
@@ -3431,47 +3631,6 @@
      ],
      "noSale": false,
      "size": 36452
-    },
-    {
-     "id": "computers/swtpc/SWTPC 6800 Benchmark.s19",
-     "kind": "game",
-     "name": "SWTPC 6800",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/swtpc",
-     "paths": [
-      "computers/swtpc/SWTPC 6800 Benchmark.s19",
-      "computers/swtpc/README.md",
-      "computers/swtpc/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 32301
-    },
-    {
-     "id": "computers/coco/Tandy CoCo Benchmark.ccc",
-     "kind": "game",
-     "name": "Tandy Color Computer",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/coco",
-     "paths": [
-      "computers/coco/Tandy CoCo Benchmark.ccc",
-      "computers/coco/README.md"
-     ],
-     "noSale": false,
-     "size": 19945
-    },
-    {
-     "id": "computers/microtan/Microtan 65 Benchmark.m65",
-     "kind": "game",
-     "name": "Tangerine Microtan 65",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/microtan",
-     "paths": [
-      "computers/microtan/Microtan 65 Benchmark.m65",
-      "computers/microtan/README.md",
-      "computers/microtan/cc65-LICENSE.txt"
-     ],
-     "noSale": false,
-     "size": 15647
     },
     {
      "id": "computers/einstein/Einstein Benchmark.com",
@@ -3500,20 +3659,6 @@
      "size": 69719
     },
     {
-     "id": "computers/ti99/TI-99 4A Benchmark.rpk",
-     "kind": "game",
-     "name": "TI-99/4A",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ti99",
-     "paths": [
-      "computers/ti99/TI-99 4A Benchmark.rpk",
-      "computers/ti99/README.md",
-      "computers/ti99/TI-99 4A Benchmark8.bin"
-     ],
-     "noSale": false,
-     "size": 69986
-    },
-    {
      "id": "computers/tiki100/TIKIBEN.COM",
      "kind": "game",
      "name": "Tiki 100, Kontiki 100",
@@ -3526,99 +3671,6 @@
      ],
      "noSale": false,
      "size": 29213
-    },
-    {
-     "id": "computers/ts2068/Timex Sinclair 2068 Benchmark.dck",
-     "kind": "game",
-     "name": "Timex Sinclair 2068",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/ts2068",
-     "paths": [
-      "computers/ts2068/Timex Sinclair 2068 Benchmark.dck",
-      "computers/ts2068/README.md"
-     ],
-     "noSale": false,
-     "size": 28477
-    },
-    {
-     "id": "computers/tutor/Tomy Tutor Benchmark.bin",
-     "kind": "game",
-     "name": "Tomy Tutor",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/tutor",
-     "paths": [
-      "computers/tutor/Tomy Tutor Benchmark.bin",
-      "computers/tutor/README.md"
-     ],
-     "noSale": false,
-     "size": 20007
-    },
-    {
-     "id": "computers/pasopia/Pasopia Benchmark.bin",
-     "kind": "game",
-     "name": "Toshiba Pasopia",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/pasopia",
-     "paths": [
-      "computers/pasopia/Pasopia Benchmark.bin",
-      "computers/pasopia/README.md",
-      "computers/pasopia/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 28915
-    },
-    {
-     "id": "computers/triton/Triton Benchmark.bin",
-     "kind": "game",
-     "name": "Transam Triton",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/triton",
-     "paths": [
-      "computers/triton/Triton Benchmark.bin",
-      "computers/triton/README.md",
-      "computers/triton/start in MAME.lua"
-     ],
-     "noSale": false,
-     "size": 14159
-    },
-    {
-     "id": "computers/trs80/TRS-80 Benchmark.cmd",
-     "kind": "game",
-     "name": "TRS-80",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/trs80",
-     "paths": [
-      "computers/trs80/TRS-80 Benchmark.cmd",
-      "computers/trs80/README.md"
-     ],
-     "noSale": false,
-     "size": 22221
-    },
-    {
-     "id": "computers/mc10/MC-10 Benchmark.c10",
-     "kind": "game",
-     "name": "TRS-80 MC-10, Matra Alice",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/mc10",
-     "paths": [
-      "computers/mc10/MC-10 Benchmark.c10",
-      "computers/mc10/README.md"
-     ],
-     "noSale": false,
-     "size": 13797
-    },
-    {
-     "id": "computers/m100/TRS-80 Model 100 Benchmark.co",
-     "kind": "game",
-     "name": "TRS-80 Model 100",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/m100",
-     "paths": [
-      "computers/m100/TRS-80 Model 100 Benchmark.co",
-      "computers/m100/README.md"
-     ],
-     "noSale": false,
-     "size": 13110
     },
     {
      "id": "computers/vector06/Vector-06C Benchmark.rom",
@@ -3671,58 +3723,6 @@
      ],
      "noSale": false,
      "size": 331575
-    },
-    {
-     "id": "computers/alto/Xerox Alto Benchmark.zip",
-     "kind": "game",
-     "name": "Xerox Alto",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/alto",
-     "paths": [
-      "computers/alto/Xerox Alto Benchmark.zip",
-      "computers/alto/README.md"
-     ],
-     "noSale": false,
-     "size": 18422
-    },
-    {
-     "id": "computers/spectrum/ZX Spectrum Benchmark.tap",
-     "kind": "game",
-     "name": "ZX Spectrum",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/spectrum",
-     "paths": [
-      "computers/spectrum/ZX Spectrum Benchmark.tap",
-      "computers/spectrum/README.md"
-     ],
-     "noSale": false,
-     "size": 27091
-    },
-    {
-     "id": "computers/next/Spectrum Next Benchmark.nex",
-     "kind": "game",
-     "name": "ZX Spectrum Next",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/next",
-     "paths": [
-      "computers/next/Spectrum Next Benchmark.nex",
-      "computers/next/README.md"
-     ],
-     "noSale": false,
-     "size": 53673
-    },
-    {
-     "id": "computers/zx81/ZX81 Benchmark.p",
-     "kind": "game",
-     "name": "ZX81",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/zx81",
-     "paths": [
-      "computers/zx81/ZX81 Benchmark.p",
-      "computers/zx81/README.md"
-     ],
-     "noSale": false,
-     "size": 14466
     }
    ]
   },
@@ -3744,6 +3744,84 @@
      "size": 1125103
     },
     {
+     "id": "arcade/sega-model-1/Sega Model 1 Benchmark.zip",
+     "kind": "game",
+     "name": "Sega Model 1",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/sega-model-1",
+     "paths": [
+      "arcade/sega-model-1/Sega Model 1 Benchmark.zip",
+      "arcade/sega-model-1/README.md"
+     ],
+     "noSale": false,
+     "size": 668539
+    },
+    {
+     "id": "arcade/sega-model-2/Sega Model 2 Benchmark.zip",
+     "kind": "game",
+     "name": "Sega Model 2",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/sega-model-2",
+     "paths": [
+      "arcade/sega-model-2/Sega Model 2 Benchmark.zip",
+      "arcade/sega-model-2/README.md"
+     ],
+     "noSale": false,
+     "size": 1292146
+    },
+    {
+     "id": "arcade/sega-model-3/Sega Model 3 Benchmark.zip",
+     "kind": "game",
+     "name": "Sega Model 3",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/sega-model-3",
+     "paths": [
+      "arcade/sega-model-3/Sega Model 3 Benchmark.zip",
+      "arcade/sega-model-3/README.md"
+     ],
+     "noSale": false,
+     "size": 65934
+    },
+    {
+     "id": "arcade/st-v/ST-V Benchmark.zip",
+     "kind": "game",
+     "name": "ST-V",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/st-v",
+     "paths": [
+      "arcade/st-v/ST-V Benchmark.zip",
+      "arcade/st-v/README.md"
+     ],
+     "noSale": false,
+     "size": 194299
+    },
+    {
+     "id": "arcade/naomi/Naomi Benchmark.zip",
+     "kind": "game",
+     "name": "Naomi",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/naomi",
+     "paths": [
+      "arcade/naomi/Naomi Benchmark.zip",
+      "arcade/naomi/README.md"
+     ],
+     "noSale": false,
+     "size": 57218
+    },
+    {
+     "id": "arcade/naomi2/Naomi 2 Benchmark.zip",
+     "kind": "game",
+     "name": "Naomi 2",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/naomi2",
+     "paths": [
+      "arcade/naomi2/Naomi 2 Benchmark.zip",
+      "arcade/naomi2/README.md"
+     ],
+     "noSale": false,
+     "size": 34235
+    },
+    {
      "id": "arcade/atomiswave/Atomiswave Benchmark.zip",
      "kind": "game",
      "name": "Atomiswave",
@@ -3757,69 +3835,31 @@
      "size": 32299
     },
     {
-     "id": "arcade/konami-hornet/Konami Hornet Benchmark.zip",
+     "id": "arcade/triforce/Triforce Benchmark.zip",
      "kind": "game",
-     "name": "Konami Hornet",
+     "name": "Triforce",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/konami-hornet",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/triforce",
      "paths": [
-      "arcade/konami-hornet/Konami Hornet Benchmark.zip",
-      "arcade/konami-hornet/README.md"
+      "arcade/triforce/Triforce Benchmark.zip",
+      "arcade/triforce/LICENSES-LIBRARIES.txt",
+      "arcade/triforce/README.md"
      ],
      "noSale": false,
-     "size": 1795219
+     "size": 265080
     },
     {
-     "id": "arcade/konami-viper/Konami Viper Benchmark.zip",
+     "id": "arcade/lindbergh/Lindbergh Benchmark.zip",
      "kind": "game",
-     "name": "Konami Viper",
+     "name": "Sega Lindbergh",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/konami-viper",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/lindbergh",
      "paths": [
-      "arcade/konami-viper/Konami Viper Benchmark.zip",
-      "arcade/konami-viper/README.md"
+      "arcade/lindbergh/Lindbergh Benchmark.zip",
+      "arcade/lindbergh/README.md"
      ],
      "noSale": false,
-     "size": 84748
-    },
-    {
-     "id": "arcade/laserdisc/Laserdisc Benchmark.zip",
-     "kind": "game",
-     "name": "Laserdisc games",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/laserdisc",
-     "paths": [
-      "arcade/laserdisc/Laserdisc Benchmark.zip",
-      "arcade/laserdisc/README.md"
-     ],
-     "noSale": false,
-     "size": 51412546
-    },
-    {
-     "id": "arcade/midway-seattle/Midway Seattle Benchmark.zip",
-     "kind": "game",
-     "name": "Midway Seattle",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/midway-seattle",
-     "paths": [
-      "arcade/midway-seattle/Midway Seattle Benchmark.zip",
-      "arcade/midway-seattle/README.md"
-     ],
-     "noSale": false,
-     "size": 43124
-    },
-    {
-     "id": "arcade/midway-vegas/Midway Vegas Benchmark.zip",
-     "kind": "game",
-     "name": "Midway Vegas",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/midway-vegas",
-     "paths": [
-      "arcade/midway-vegas/Midway Vegas Benchmark.zip",
-      "arcade/midway-vegas/README.md"
-     ],
-     "noSale": false,
-     "size": 43065
+     "size": 59878
     },
     {
      "id": "arcade/namco-system-11/Namco System 11 Benchmark.zip",
@@ -3889,109 +3929,69 @@
      "size": 288608
     },
     {
-     "id": "arcade/naomi/Naomi Benchmark.zip",
+     "id": "arcade/konami-hornet/Konami Hornet Benchmark.zip",
      "kind": "game",
-     "name": "Naomi",
+     "name": "Konami Hornet",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/naomi",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/konami-hornet",
      "paths": [
-      "arcade/naomi/Naomi Benchmark.zip",
-      "arcade/naomi/README.md"
+      "arcade/konami-hornet/Konami Hornet Benchmark.zip",
+      "arcade/konami-hornet/README.md"
      ],
      "noSale": false,
-     "size": 57218
+     "size": 1795219
     },
     {
-     "id": "arcade/naomi2/Naomi 2 Benchmark.zip",
+     "id": "arcade/konami-viper/Konami Viper Benchmark.zip",
      "kind": "game",
-     "name": "Naomi 2",
+     "name": "Konami Viper",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/naomi2",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/konami-viper",
      "paths": [
-      "arcade/naomi2/Naomi 2 Benchmark.zip",
-      "arcade/naomi2/README.md"
+      "arcade/konami-viper/Konami Viper Benchmark.zip",
+      "arcade/konami-viper/README.md"
      ],
      "noSale": false,
-     "size": 34235
+     "size": 84748
     },
     {
-     "id": "arcade/lindbergh/Lindbergh Benchmark.zip",
+     "id": "arcade/laserdisc/Laserdisc Benchmark.zip",
      "kind": "game",
-     "name": "Sega Lindbergh",
+     "name": "Laserdisc games",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/lindbergh",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/laserdisc",
      "paths": [
-      "arcade/lindbergh/Lindbergh Benchmark.zip",
-      "arcade/lindbergh/README.md"
+      "arcade/laserdisc/Laserdisc Benchmark.zip",
+      "arcade/laserdisc/README.md"
      ],
      "noSale": false,
-     "size": 59878
+     "size": 51412546
     },
     {
-     "id": "arcade/sega-model-1/Sega Model 1 Benchmark.zip",
+     "id": "arcade/midway-seattle/Midway Seattle Benchmark.zip",
      "kind": "game",
-     "name": "Sega Model 1",
+     "name": "Midway Seattle",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/sega-model-1",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/midway-seattle",
      "paths": [
-      "arcade/sega-model-1/Sega Model 1 Benchmark.zip",
-      "arcade/sega-model-1/README.md"
+      "arcade/midway-seattle/Midway Seattle Benchmark.zip",
+      "arcade/midway-seattle/README.md"
      ],
      "noSale": false,
-     "size": 668539
+     "size": 43124
     },
     {
-     "id": "arcade/sega-model-2/Sega Model 2 Benchmark.zip",
+     "id": "arcade/midway-vegas/Midway Vegas Benchmark.zip",
      "kind": "game",
-     "name": "Sega Model 2",
+     "name": "Midway Vegas",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/sega-model-2",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/midway-vegas",
      "paths": [
-      "arcade/sega-model-2/Sega Model 2 Benchmark.zip",
-      "arcade/sega-model-2/README.md"
+      "arcade/midway-vegas/Midway Vegas Benchmark.zip",
+      "arcade/midway-vegas/README.md"
      ],
      "noSale": false,
-     "size": 1292146
-    },
-    {
-     "id": "arcade/sega-model-3/Sega Model 3 Benchmark.zip",
-     "kind": "game",
-     "name": "Sega Model 3",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/sega-model-3",
-     "paths": [
-      "arcade/sega-model-3/Sega Model 3 Benchmark.zip",
-      "arcade/sega-model-3/README.md"
-     ],
-     "noSale": false,
-     "size": 65934
-    },
-    {
-     "id": "arcade/st-v/ST-V Benchmark.zip",
-     "kind": "game",
-     "name": "ST-V",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/st-v",
-     "paths": [
-      "arcade/st-v/ST-V Benchmark.zip",
-      "arcade/st-v/README.md"
-     ],
-     "noSale": false,
-     "size": 194299
-    },
-    {
-     "id": "arcade/triforce/Triforce Benchmark.zip",
-     "kind": "game",
-     "name": "Triforce",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/arcade/triforce",
-     "paths": [
-      "arcade/triforce/Triforce Benchmark.zip",
-      "arcade/triforce/LICENSES-LIBRARIES.txt",
-      "arcade/triforce/README.md"
-     ],
-     "noSale": false,
-     "size": 265080
+     "size": 43065
     }
    ]
   },
@@ -3999,32 +3999,6 @@
    "kind": "game",
    "name": "Game engines, fantasy consoles and text machines",
    "items": [
-    {
-     "id": "engines/cavestory/Cave Story Engine Benchmark.zip",
-     "kind": "game",
-     "name": "Cave Story engine",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/cavestory",
-     "paths": [
-      "engines/cavestory/Cave Story Engine Benchmark.zip",
-      "engines/cavestory/README.md"
-     ],
-     "noSale": false,
-     "size": 335882
-    },
-    {
-     "id": "engines/chip8/CHIP-8 Engine Benchmark.xo8",
-     "kind": "game",
-     "name": "CHIP-8 (XO-CHIP)",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/chip8",
-     "paths": [
-      "engines/chip8/CHIP-8 Engine Benchmark.xo8",
-      "engines/chip8/README.md"
-     ],
-     "noSale": false,
-     "size": 67026
-    },
     {
      "id": "engines/doom/Doom Engine Benchmark.wad",
      "kind": "game",
@@ -4037,71 +4011,6 @@
      ],
      "noSale": false,
      "size": 13539445
-    },
-    {
-     "id": "engines/flashback/Flashback Engine Benchmark.zip",
-     "kind": "game",
-     "name": "Flashback engine",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/flashback",
-     "paths": [
-      "engines/flashback/Flashback Engine Benchmark.zip",
-      "engines/flashback/README.md"
-     ],
-     "noSale": false,
-     "size": 493465
-    },
-    {
-     "id": "engines/glulx/glulx-benchmark.gblorb",
-     "kind": "game",
-     "name": "Glulx",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/glulx",
-     "paths": [
-      "engines/glulx/glulx-benchmark.gblorb",
-      "engines/glulx/README.md"
-     ],
-     "noSale": false,
-     "size": 571423
-    },
-    {
-     "id": "engines/lowresnx/LowRes NX Engine Benchmark.nx",
-     "kind": "game",
-     "name": "LowRes NX",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/lowresnx",
-     "paths": [
-      "engines/lowresnx/LowRes NX Engine Benchmark.nx",
-      "engines/lowresnx/README.md"
-     ],
-     "noSale": false,
-     "size": 51158
-    },
-    {
-     "id": "engines/microw8/MicroW8 Engine Benchmark.uw8",
-     "kind": "game",
-     "name": "MicroW8",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/microw8",
-     "paths": [
-      "engines/microw8/MicroW8 Engine Benchmark.uw8",
-      "engines/microw8/README.md"
-     ],
-     "noSale": false,
-     "size": 174374
-    },
-    {
-     "id": "engines/pico8/PICO-8 Benchmark.p8",
-     "kind": "game",
-     "name": "PICO-8",
-     "detail": "Tested on PC, RG35XX SP",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/pico8",
-     "paths": [
-      "engines/pico8/PICO-8 Benchmark.p8",
-      "engines/pico8/README.md"
-     ],
-     "noSale": false,
-     "size": 45834
     },
     {
      "id": "engines/quake/Quake Engine Benchmark.zip",
@@ -4130,6 +4039,45 @@
      "size": 2074652
     },
     {
+     "id": "engines/wolf3d/Wolf Engine Benchmark.zip",
+     "kind": "game",
+     "name": "Wolfenstein 3D engine",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/wolf3d",
+     "paths": [
+      "engines/wolf3d/Wolf Engine Benchmark.zip",
+      "engines/wolf3d/README.md"
+     ],
+     "noSale": false,
+     "size": 530340
+    },
+    {
+     "id": "engines/cavestory/Cave Story Engine Benchmark.zip",
+     "kind": "game",
+     "name": "Cave Story engine",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/cavestory",
+     "paths": [
+      "engines/cavestory/Cave Story Engine Benchmark.zip",
+      "engines/cavestory/README.md"
+     ],
+     "noSale": false,
+     "size": 335882
+    },
+    {
+     "id": "engines/flashback/Flashback Engine Benchmark.zip",
+     "kind": "game",
+     "name": "Flashback engine",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/flashback",
+     "paths": [
+      "engines/flashback/Flashback Engine Benchmark.zip",
+      "engines/flashback/README.md"
+     ],
+     "noSale": false,
+     "size": 493465
+    },
+    {
      "id": "engines/scummvm/ScummVM Engine Benchmark.zip",
      "kind": "game",
      "name": "ScummVM",
@@ -4143,17 +4091,17 @@
      "size": 177721
     },
     {
-     "id": "engines/tads/tads-benchmark.t3",
+     "id": "engines/pico8/PICO-8 Benchmark.p8",
      "kind": "game",
-     "name": "TADS 3",
-     "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/tads",
+     "name": "PICO-8",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/pico8",
      "paths": [
-      "engines/tads/tads-benchmark.t3",
-      "engines/tads/README.md"
+      "engines/pico8/PICO-8 Benchmark.p8",
+      "engines/pico8/README.md"
      ],
      "noSale": false,
-     "size": 427314
+     "size": 45834
     },
     {
      "id": "engines/tic80/TIC-80 Engine Benchmark.tic",
@@ -4167,6 +4115,45 @@
      ],
      "noSale": false,
      "size": 69474
+    },
+    {
+     "id": "engines/wasm4/WASM-4 Engine Benchmark.wasm",
+     "kind": "game",
+     "name": "WASM-4",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/wasm4",
+     "paths": [
+      "engines/wasm4/WASM-4 Engine Benchmark.wasm",
+      "engines/wasm4/README.md"
+     ],
+     "noSale": false,
+     "size": 55657
+    },
+    {
+     "id": "engines/microw8/MicroW8 Engine Benchmark.uw8",
+     "kind": "game",
+     "name": "MicroW8",
+     "detail": "Tested on PC, RG35XX SP",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/microw8",
+     "paths": [
+      "engines/microw8/MicroW8 Engine Benchmark.uw8",
+      "engines/microw8/README.md"
+     ],
+     "noSale": false,
+     "size": 174374
+    },
+    {
+     "id": "engines/lowresnx/LowRes NX Engine Benchmark.nx",
+     "kind": "game",
+     "name": "LowRes NX",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/lowresnx",
+     "paths": [
+      "engines/lowresnx/LowRes NX Engine Benchmark.nx",
+      "engines/lowresnx/README.md"
+     ],
+     "noSale": false,
+     "size": 51158
     },
     {
      "id": "engines/vircon32/Vircon32 Benchmark.v32",
@@ -4183,30 +4170,43 @@
      "size": 22271883
     },
     {
-     "id": "engines/wasm4/WASM-4 Engine Benchmark.wasm",
+     "id": "engines/chip8/CHIP-8 Engine Benchmark.xo8",
      "kind": "game",
-     "name": "WASM-4",
+     "name": "CHIP-8 (XO-CHIP)",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/wasm4",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/chip8",
      "paths": [
-      "engines/wasm4/WASM-4 Engine Benchmark.wasm",
-      "engines/wasm4/README.md"
+      "engines/chip8/CHIP-8 Engine Benchmark.xo8",
+      "engines/chip8/README.md"
      ],
      "noSale": false,
-     "size": 55657
+     "size": 67026
     },
     {
-     "id": "engines/wolf3d/Wolf Engine Benchmark.zip",
+     "id": "engines/glulx/glulx-benchmark.gblorb",
      "kind": "game",
-     "name": "Wolfenstein 3D engine",
+     "name": "Glulx",
      "detail": "Tested on PC",
-     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/wolf3d",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/glulx",
      "paths": [
-      "engines/wolf3d/Wolf Engine Benchmark.zip",
-      "engines/wolf3d/README.md"
+      "engines/glulx/glulx-benchmark.gblorb",
+      "engines/glulx/README.md"
      ],
      "noSale": false,
-     "size": 530340
+     "size": 571423
+    },
+    {
+     "id": "engines/tads/tads-benchmark.t3",
+     "kind": "game",
+     "name": "TADS 3",
+     "detail": "Tested on PC",
+     "page": "https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/tads",
+     "paths": [
+      "engines/tads/tads-benchmark.t3",
+      "engines/tads/README.md"
+     ],
+     "noSale": false,
+     "size": 427314
     },
     {
      "id": "engines/z-machine/z-machine-benchmark.zblorb",
@@ -4227,6 +4227,11 @@
  ],
  "build": [
   {
+   "system": "Atari Jaguar",
+   "core": "Virtual Jaguar",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/jaguar-virtualjaguar"
+  },
+  {
    "system": "Commodore 128",
    "core": "VICE x128",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/c128-vice-x128"
@@ -4240,11 +4245,6 @@
    "system": "BBC Micro",
    "core": "b2",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/bbc-b2"
-  },
-  {
-   "system": "Atari Jaguar",
-   "core": "Virtual Jaguar",
-   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/jaguar-virtualjaguar"
   }
  ]
 }

@@ -1,5 +1,7 @@
 # Arduboy: Arduous for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [Arduous](https://github.com/libretro/arduous) by James Roeder, Michel Pollet (simavr) and contributors, at commit
 `831b83e67ad46e8c86b8165649ff81bc6fc6c157`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** Full speed with at most 22 % of one processor core.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -62,10 +66,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 No other file is needed. It opens `.hex` files.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/arduous_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

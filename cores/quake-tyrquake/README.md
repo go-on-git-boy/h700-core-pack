@@ -1,5 +1,7 @@
 # Quake: TyrQuake for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [TyrQuake](https://github.com/libretro/tyrquake) by id Software, Kevin Shanahan (Tyrann) and contributors, at commit
 `cb8e54fc05570d707b7fb9d1cf7bc249e3051cbe`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** About 98 % speed. In the heaviest scene one processor core is still full. Uses two processor cores. No saved states. Starts in NextUI's own player, where the original stops at its start text.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -52,7 +56,8 @@ A second processor core now fills the picture while the first one goes on with t
 - Pictures were also the same with other settings: 640 x 480, smooth shading, translucent water, coloured light and shadows, and under water.
 - The game Quake itself wasn't tried.
 
-### Version before, on an RG35XX SP
+<details>
+<summary><b>Version before, on an RG35XX SP</b></summary>
 
 It ran the whole benchmark at **about 98 % speed:** 43.0 seconds instead of 42.0. The check number was right. The busiest part took up to 99 % of one processor core, in FLIGHT. The time was taken from pictures of the screen, to about half a second.
 
@@ -60,6 +65,8 @@ It ran the whole benchmark at **about 98 % speed:** 43.0 seconds instead of 42.0
 - The sound output was running, but nobody has listened to it yet.
 - "Restart" in the pause menu works with the benchmark file of December 24, 2026, evening, or newer. The first file had a fault there.
 - This run was made with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+</details>
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `40E6B0A5`.
 
@@ -85,10 +92,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 It opens files named `pak0.pak`. They have to keep their name and stay in a folder `id1`. For the load above, set the core option "Renderer" (`tyrquake_renderer`) to software and start the game again. Quake's own game files aren't included.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/tyrquake_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

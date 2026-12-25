@@ -1,5 +1,7 @@
 # Neo Geo CD: NeoCD for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [NeoCD](https://github.com/libretro/neocd_libretro) by Fabrice Martinez and the libretro team, at commit
 `b1e04c738cb48a1dae0574b8877f6a116d270ca1`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** Full speed with at most 27 % of one processor core. By calculation the usual core is fast enough too, so this one leaves more room, most of all for games that change sprites on every line. **No commercial use.**
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -77,10 +81,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 No BIOS is needed, the core has a simple one of its own. It opens `.cue` and `.chd` files. Saved states only fit the kind of BIOS they were made with.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/neocd_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

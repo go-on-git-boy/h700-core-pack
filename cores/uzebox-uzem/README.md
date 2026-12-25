@@ -1,5 +1,7 @@
 # Uzebox: Uzem for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [Uzem](https://github.com/libretro/libretro-uzem) by David Etherton, Eric Anderton, Alec Bourque (Uze), Filipe Rinaldi, Sandor Zsuga (Jubatian), Matt Pandina (Artcfox), Torsten Paul and the libretro team, at commit
 `d991ee94547c8294abc1c4cb73d63116aa58b5bc`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** Full speed with at most 47 % of one processor core. By calculation the original is too heavy for the handheld.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -59,10 +63,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 It opens `.uze` files. No other files are needed.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/uzem_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

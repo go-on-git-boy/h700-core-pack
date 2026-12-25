@@ -1,5 +1,7 @@
 # MicroW8: uw8 for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [uw8](https://github.com/libretro/uw8-libretro) by Dennis Ranke (MicroW8) and the libretro team, with wasm3 by Steven Massey, Volodymyr Shymanskyy and contributors, at commit
 `1a64f4bde9662cb3dc04214d2b9f8ead19c85f0a`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** Full speed with at most 74 % of one processor core in version 2 of our benchmark. By calculation the original is too heavy already in version 1.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -64,10 +68,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 It opens `.uw8` files. No other files are needed.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/uw8_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

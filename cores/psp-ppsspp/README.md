@@ -1,5 +1,7 @@
 # PlayStation Portable: PPSSPP for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [PPSSPP](https://github.com/hrydgard/ppsspp) by Henrik Rydgård and contributors, at commit
 `facf1f401c5fe1cf56c66463352c80ec1f2f7419`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** Score 983 of 1000 in version 2 of our benchmark, 98 to 99 % speed in every scene.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -63,7 +67,8 @@ By calculation, load of the emulator in version 2 of the benchmark, as a share o
 - For the version before, 46 of 51 of those tests for processor and sound gave the same results as the original. The other 5 differ only because of "Fast Vector Math", see below, and are the same with it turned off.
 - No real games were tried.
 
-### Version before, on an RG35XX SP
+<details>
+<summary><b>Version before, on an RG35XX SP</b></summary>
 
 It scored **851 of 1000** in version 2 of the benchmark, and 838 in another run. The check number was right.
 
@@ -75,6 +80,8 @@ It scored **851 of 1000** in version 2 of the benchmark, and 838 in another run.
 | LOGIC | 94 % | 56.1 (52) |
 
 - The original core reached a score of 995 in the easier version 1. It wasn't measured with version 2, so we can't say how much faster ours is there.
+
+</details>
 
 The file in the download ran the whole benchmark (version 2) on a computer, as ARM code in a simulated processor (qemu), and had the right check number `CDA7AD13` in its memory. The drawing was left out in that run.
 
@@ -101,10 +108,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 It needs a program that offers OpenGL ES to cores. PPSSPP's own data files are needed in the folder `PPSSPP` of the system folder, as for the original core ([how to get them](https://docs.libretro.com/library/ppsspp/#bios)).
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/ppsspp_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

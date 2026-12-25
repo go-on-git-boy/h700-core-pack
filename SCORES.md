@@ -1,5 +1,7 @@
 # Scores
 
+[Back to the main page](README.md) · [Results](RESULTS.md)
+
 Every core gets up to 100 points, three times:
 
 - **Before (PC):** the original core, tested on a computer.
@@ -9,34 +11,34 @@ Every core gets up to 100 points, three times:
 On a computer, the load and speed are calculated for the handheld's processor. 100 would be perfect, and nearly no core can reach it.
 Points are only given for what was calculated, measured or tested.
 
-| Core | Before (PC) | After (PC) | RG35XX SP |
+| Core | Before | After | RG35XX SP |
 |---|---|---|---|
-| [Arduboy, Arduous](cores/arduboy-arduous/README.md) | 33 | **91** | **91** |
-| [Neo Geo CD, NeoCD](cores/neo-geo-cd-neocd/README.md) | 78 | **91** | **90** |
-| [Dingoo A320, DingooEmu](cores/dingoo-a320-dingooemu/README.md) | 71 | **87** | **88** |
-| [PICO-8, FAKE-08](cores/pico8-fake08/README.md) | 56 | **82** | **84** |
-| [3DO, Opera](cores/3do-opera/README.md) | 38 | **75** | **84** |
-| [Cassette Vision, PD777](cores/cassette-vision-pd777/README.md) | 60 | **83** | **83** |
-| [P/ECE, piece-emu](cores/p-ece-piece-emu/README.md) | 34 | **81** | **83** |
-| [Super Nintendo, Snes9x](cores/snes-snes9x/README.md) | 79 | **83** | **82** |
-| [Uzebox, Uzem](cores/uzebox-uzem/README.md) | 35 | **86** | **80** |
-| [MicroW8, uw8](cores/microw8-uw8/README.md) | 65 | **77** | **80** |
-| [Apple II, AppleWin](cores/apple2-applewin/README.md) | 72 | **88** | **79** |
-| [Commodore 128, VICE x128](cores/c128-vice-x128/README.md) | 66 | **80** | **79** |
-| [Commander X16, x16emu](cores/x16-x16emu/README.md) | 36 | **78** | **76** |
-| [BBC Micro, b2](cores/bbc-b2/README.md) | 65 | **76** | **74** |
-| [Atari Jaguar, Virtual Jaguar](cores/jaguar-virtualjaguar/README.md) | 36 | **73** | **74** |
-| [Philips CD-i, CDi 2015](cores/cdi-mame2015/README.md) | 15 | **76** | **72** |
-| [NEC PC-FX, Beetle PC-FX](cores/pcfx-beetle/README.md) | 42 | **73** | **69** |
-| [Nintendo 64, Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | at least 25ᴴ | **74** | **66** |
-| [Doom, PrBoom](cores/doom-prboom/README.md) | 31 | **58** | **65** |
-| [Quake, TyrQuake](cores/quake-tyrquake/README.md) | 40 | **67** | **62** |
-| [PlayStation Portable, PPSSPP](cores/psp-ppsspp/README.md) | not measured | **70** | **59** |
-| [Dreamcast, Flycast](cores/dreamcast-flycast/README.md) | 34ᴴ | **58** | **58** |
-| [Quake II, vitaQuakeII](cores/quake2-vitaquake2/README.md) | 11 | **61** | **53** |
-| [Game Boy Advance, gpSP](cores/gba-gpsp/README.md) | 77 | **85** | not run yet |
-| [Game Boy Advance, mGBA](cores/gba-mgba/README.md) | 81 | **84** | not run yet |
-| [TIC-80, TIC-80](cores/tic80-tic80/README.md) | 57 | **77** | not run yet |
+| [Arduboy](cores/arduboy-arduous/README.md)<br>Arduous | 33 | **91** | **91** |
+| [Neo Geo CD](cores/neo-geo-cd-neocd/README.md)<br>NeoCD | 78 | **91** | **90** |
+| [Dingoo A320](cores/dingoo-a320-dingooemu/README.md)<br>DingooEmu | 71 | **87** | **88** |
+| [PICO-8](cores/pico8-fake08/README.md)<br>FAKE-08 | 56 | **82** | **84** |
+| [3DO](cores/3do-opera/README.md)<br>Opera | 38 | **75** | **84** |
+| [Cassette Vision](cores/cassette-vision-pd777/README.md)<br>PD777 | 60 | **83** | **83** |
+| [P/ECE](cores/p-ece-piece-emu/README.md)<br>piece-emu | 34 | **81** | **83** |
+| [Super Nintendo](cores/snes-snes9x/README.md)<br>Snes9x | 79 | **83** | **82** |
+| [Uzebox](cores/uzebox-uzem/README.md)<br>Uzem | 35 | **86** | **80** |
+| [MicroW8](cores/microw8-uw8/README.md)<br>uw8 | 65 | **77** | **80** |
+| [Apple II](cores/apple2-applewin/README.md)<br>AppleWin | 72 | **88** | **79** |
+| [Commodore 128](cores/c128-vice-x128/README.md)<br>VICE x128 | 66 | **80** | **79** |
+| [Commander X16](cores/x16-x16emu/README.md)<br>x16emu | 36 | **78** | **76** |
+| [BBC Micro](cores/bbc-b2/README.md)<br>b2 | 65 | **76** | **74** |
+| [Atari Jaguar](cores/jaguar-virtualjaguar/README.md)<br>Virtual Jaguar | 36 | **73** | **74** |
+| [Philips CD-i](cores/cdi-mame2015/README.md)<br>CDi 2015 | 15 | **76** | **72** |
+| [NEC PC-FX](cores/pcfx-beetle/README.md)<br>Beetle PC-FX | 42 | **73** | **69** |
+| [Nintendo 64](cores/n64-mupen64plus-next/README.md)<br>Mupen64Plus-Next | at least 25ᴴ | **74** | **66** |
+| [Doom](cores/doom-prboom/README.md)<br>PrBoom | 31 | **58** | **65** |
+| [Quake](cores/quake-tyrquake/README.md)<br>TyrQuake | 40 | **67** | **62** |
+| [PlayStation Portable](cores/psp-ppsspp/README.md)<br>PPSSPP | not measured | **70** | **59** |
+| [Dreamcast](cores/dreamcast-flycast/README.md)<br>Flycast | 34ᴴ | **58** | **58** |
+| [Quake II](cores/quake2-vitaquake2/README.md)<br>vitaQuakeII | 11 | **61** | **53** |
+| [Game Boy Advance](cores/gba-gpsp/README.md)<br>gpSP | 77 | **85** | not run yet |
+| [Game Boy Advance](cores/gba-mgba/README.md)<br>mGBA | 81 | **84** | not run yet |
+| [TIC-80](cores/tic80-tic80/README.md)<br>TIC-80 | 57 | **77** | not run yet |
 
 "At least": a part wasn't measured and got no points.
 
@@ -66,9 +68,10 @@ a check against the real machine. No core here has the last 4 yet, so none can g
 - The numbers are for our benchmarks, which are heavy on purpose. They don't say how every game runs.
 - "Not measured" means that there is no fair number yet. We don't guess one.
 
-## Points of every core
+<details>
+<summary><b>Points of every core in one table</b></summary>
 
-In this order: before (PC) / after (PC) / RG35XX SP. "–" is not measured.
+Each core's page has its own points too. In this order: before (PC) / after (PC) / RG35XX SP. "–" is not measured.
 
 | Core | Runs (10) | Faults (15) | Speed (25) | Stutter (15) | Battery (15) | Accuracy (20) | Where points are left |
 |---|---|---|---|---|---|---|---|
@@ -99,7 +102,10 @@ In this order: before (PC) / after (PC) / RG35XX SP. "–" is not measured.
 | PICO-8, FAKE-08 | 10 / 10 / 10 | 3 / 13 / 13 | 20 / 25 / 25 | 0 / 9 / 12 | 10 / 12 / 11 | 13 / 13 / 13 | Processor use. Other PICO-8 games not tried. |
 | TIC-80, TIC-80 | 10 / 10 / – | 10 / 10 / – | 19 / 25 / – | 0 / 9 / – | 5 / 10 / – | 13 / 13 / – | Saved states. Not run on the handheld yet. |
 
-## Known faults and where the numbers come from
+</details>
+
+<details>
+<summary><b>Known faults, and where the numbers come from</b></summary>
 
 **Dreamcast, Flycast**
 
@@ -256,6 +262,8 @@ In this order: before (PC) / after (PC) / RG35XX SP. "–" is not measured.
 - Before (PC): calculated, version 2. Faults: saved states don't bring the game back (5).
 - After (PC): calculated, version 2. Faults: saved states don't bring the game back (5).
 - RG35XX SP: not run yet.
+
+</details>
 
 ## Original cores on the RG35XX SP
 

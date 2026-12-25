@@ -1,5 +1,7 @@
 # Quake II: vitaQuakeII for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [vitaQuakeII](https://github.com/libretro/vitaquake2) by id Software, Rinnegatamante, the libretro team and contributors, at commit
 `dcacaf52c22f5bc669dad457f038152fdf277953`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** About 95 % speed, not full speed yet. By calculation the original is far too heavy for the handheld. Uses three processor cores. No saved states, "Restart" does nothing. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -54,7 +58,8 @@ It is made for the scene FLIGHT, which was still too heavy on the handheld. The 
 - Pictures were also the same with other settings: 640 x 480 and 800 x 600, coloured light off, true colour sky off, dithering on, and the weapon in the left hand.
 - The game Quake II itself and its mission packs weren't tried.
 
-### Version before, on an RG35XX SP
+<details>
+<summary><b>Version before, on an RG35XX SP</b></summary>
 
 It ran at **about 92 % speed. That isn't full speed.** It took 45.7 seconds instead of 42.0, and the first version was just as fast.
 
@@ -69,6 +74,8 @@ It ran at **about 92 % speed. That isn't full speed.** It took 45.7 seconds inst
 - The sound output was running, but nobody has listened to it yet.
 - The original core wasn't measured there. By calculation it needs 201 % of a processor core in FLIGHT and 93 % in RACE.
 - This run was made with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+</details>
 
 The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
 
@@ -96,10 +103,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 It opens files named `pak0.pak`. They have to keep their name and stay in a folder `baseq2`. For the load above, set the core option "Renderer" (`vitaquakeii_renderer`) to software and start the game again. Quake II's own game files aren't included.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/vitaquake2_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

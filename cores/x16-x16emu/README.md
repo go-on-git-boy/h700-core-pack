@@ -1,5 +1,7 @@
 # Commander X16: x16emu for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [x16emu](https://github.com/WizzardSK/x16emu-libretro) by Michael Steil, Frank van den Hoef and the X16 community, at commit
 `9b492982f078cf3a16583380b485616e953d3ca6`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** 98 % speed.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -48,7 +52,8 @@ By calculation, load of one processor core at 1512 MHz: the average, then the sl
 - 900 random test programs for the drawing also gave the same pictures and sound, apart from the repair of the sprites below.
 - No other X16 program has been tried with this version.
 
-### Version before, on an RG35XX SP
+<details>
+<summary><b>Version before, on an RG35XX SP</b></summary>
 
 It took 42.3 seconds instead of 42, with at most 99 % of one processor core, and showed the right check number (`6B1C1CB6`). A still earlier one ran at **97 to 100 % speed**, with 49 to 99 % of one processor core:
 
@@ -60,6 +65,8 @@ It took 42.3 seconds instead of 42, with at most 99 % of one processor core, and
 | BATTLE | 14.7 (14) |
 
 - The original core wasn't measured on the handheld. **By an older calculation, which came out too low,** it needs 143 to 266 % of a processor core, and our first version 27 to 65 %.
+
+</details>
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `6B1C1CB6`.
 
@@ -85,10 +92,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 The computer's own `rom.bin` is needed in the folder `x16` of the system folder. It isn't included. You get it with the [official emulator](https://github.com/X16Community/x16-emulator/releases).
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/x16emu_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

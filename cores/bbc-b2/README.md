@@ -1,5 +1,7 @@
 # BBC Micro: b2 for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [b2](https://github.com/zoltanvb/b2-libretro) by Tom Seddon and Zoltan Balogh, at commit
 `13a9eb9d3c1edf84c0af79f009050a3a9a3a0a09`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** 100 % speed.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -56,10 +60,13 @@ Build it as below, and copy the result from `out/` to the folder of RetroArch's 
 
 No other file is needed.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/b2_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

@@ -1,5 +1,7 @@
 # Game Boy Advance: gpSP for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [gpSP](https://github.com/libretro/gpsp) by Exophase, notaz, David Guillen Fandos and contributors, at commit
 `b14830e37b4445ad28a07b40d317a6af9785a75f`, unchanged.
 
@@ -8,6 +10,8 @@
 **Tested on: PC**
 
 <!-- score -->
+**In short:** gpSP's own translator to ARM code switched on, the source is unchanged. Needs 5 to 12 % of a processor core in our benchmark, by calculation, libretro's own arm64 build without the translator 29 to 35 %. Both are fast enough, so this one only leaves more room. **A gpSP that comes with a firmware can already have the translator**, as on our RG35XX SP. Then this one brings nothing new.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -64,10 +68,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 No BIOS file is needed. The core has a free replacement in it, which isn't Nintendo's. If `gba_bios.bin` lies in the system folder, the core can use that. It isn't included.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, and builds `out/gpsp_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

@@ -1,5 +1,7 @@
 # Philips CD-i: CDi 2015 for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [CDi 2015](https://github.com/libretro/mame2015-libretro) by Nicola Salmoria, the MAME team and the libretro team, at commit
 `7adbf440d5f554097f58f8c6ebb673adc4320a31`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** 98 % speed with at most 61 % of one processor core. By calculation the original is too heavy for the handheld. Starts in NextUI's own player, where the original crashes. **No commercial use.**
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -65,10 +69,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 It opens `.chd` files. Games also need the console's own system file `cdimono1.zip` in the system folder, which isn't included. Our benchmark brings a start file of its own under that name. Never replace a real one with it.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/cdi2015_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

@@ -1,4 +1,4 @@
-import { CORES, GAMES, readAll, readTree } from './catalog.js';
+import { CORES, GAMES, GROUP_PAGES, readAll, readTree } from './catalog.js';
 import { ZipWriter } from './zip.js';
 
 const $ = id => document.getElementById(id);
@@ -38,7 +38,7 @@ async function load() {
     return readTree(await r.json());
   };
   try {
-    list = readAll(...await Promise.all([text(CORES, 'README.md'), tree(CORES), text(GAMES, 'README.md'), tree(GAMES)]));
+    list = readAll(...await Promise.all([text(CORES, 'README.md'), tree(CORES), Promise.all(GROUP_PAGES.map(g => text(GAMES, g + '/README.md'))), tree(GAMES)]));
     $('message').textContent = '';
   } catch {
     // GitHub limits how often its file list can be asked for: use the copy beside this page

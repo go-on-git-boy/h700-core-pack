@@ -1,5 +1,7 @@
 # 3DO: Opera for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [Opera](https://github.com/libretro/opera-libretro) by the FreeDO team (Alexander Troosh, Maxim Grishin, Allen Wright, John Sammons, Felix Lazarev) and Antonio SJ Musumeci (trapexit), at commit
 `ad9d717a44076282f059830ddf52f716bbd844d2`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** 99 % speed. **No commercial use.**
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -71,10 +75,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 No BIOS is needed for our benchmark: the core has a small start program of its own. For other games see the page of the original.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/opera_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

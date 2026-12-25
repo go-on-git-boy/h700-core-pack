@@ -1,5 +1,7 @@
 # Atari Jaguar: Virtual Jaguar for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [Virtual Jaguar](https://github.com/libretro/virtualjaguar-libretro) by Joseph Mattiello, David Raingeard, Shamus and contributors, at commit
 `972d654ee509c249c094a485f9297b2a05c94bd7`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** 99 % speed.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -71,10 +75,13 @@ Build it as below, and copy the result from `out/` to the folder of RetroArch's 
 
 No other file is needed.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/virtualjaguar_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

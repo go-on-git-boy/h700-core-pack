@@ -1,5 +1,7 @@
 # TIC-80: TIC-80 for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [TIC-80](https://github.com/nesbox/TIC-80) by Vadim Grigoruk (nesbox) and contributors, at commit
 `ae1195a9d0fbda243bf0ebd861d6876d072a979e`, plus [h700.patch](h700.patch) and, for the Lua in it, [h700-lua.patch](h700-lua.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: PC**
 
 <!-- score -->
+**In short:** Needs 46 to 56 % of a processor core in our benchmark instead of 73 to 116 %, by calculation. So the usual core should be too slow for two of the four scenes, and this one fast enough for all. The gain is for games in Lua, Moonscript and Fennel.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -63,10 +67,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 No BIOS file is needed. It opens `.tic` files.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/tic80_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

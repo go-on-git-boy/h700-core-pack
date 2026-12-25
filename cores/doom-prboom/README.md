@@ -1,5 +1,7 @@
 # Doom: PrBoom for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [PrBoom](https://github.com/libretro/libretro-prboom) by id Software, TeamTNT, Florian Schulze, Colin Phipps, the PrBoom authors and the libretro team, at commit
 `c444e6ece5c3855d31f1f9b86a2ce37908bb0ecd`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** 94 % speed in version 2 of our benchmark, the usual core 65 %. Uses up to four processor cores. Saved states repaired.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -58,7 +62,8 @@ Up to three more processor cores now help with the walls, floors and ceilings, a
 - Saved states can be loaded in a fresh start, also those of the version before. In the middle of the run, a wall far away can be black for a moment, and later the pictures are the same again.
 - **Not tried:** the games Doom, Heretic and Hexen themselves, and maps with floors above each other or portals.
 
-### Version before, on an RG35XX SP
+<details>
+<summary><b>Version before, on an RG35XX SP</b></summary>
 
 | | Usual PrBoom core | Version before |
 |---|---|---|
@@ -69,6 +74,8 @@ Up to three more processor cores now help with the walls, floors and ceilings, a
 - The numbers on the result page were right.
 - Saving and loading a state worked, also after the game had been closed completely.
 - These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+</details>
 
 The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
 
@@ -96,10 +103,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 The file `prboom.wad` is needed in the system folder. It belongs to PrBoom and is free (GPL): [get it here](https://github.com/libretro/libretro-prboom/raw/c444e6ece5c3855d31f1f9b86a2ce37908bb0ecd/prboom.wad). Doom's own game files aren't included. The benchmark and [Freedoom](https://freedoom.github.io) need no file of Doom.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/prboom_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

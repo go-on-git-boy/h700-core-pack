@@ -1,5 +1,7 @@
 # Nintendo 64: Mupen64Plus-Next for the H700
 
+[All cores](../../README.md) · [Results](../../RESULTS.md)
+
 [Mupen64Plus-Next](https://github.com/libretro/mupen64plus-libretro-nx) by m4xw, gonetz, the Mupen64Plus team and contributors, at commit
 `8623e490a8773fcb6c10f424cebbdb0ac44e88ea`, plus [h700.patch](h700.patch).
 
@@ -8,6 +10,8 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
+**In short:** Score 994 of 1000 in version 3 of our benchmark, 99 to 100 % speed in every scene. Uses two processor cores. Part of the speed needs our own player.
+
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
@@ -55,7 +59,8 @@ It is made for the scene EFFECTS, where the graphics chip is the limit and not t
 - The load of the processor is as in the version before, see below.
 - No real games were tried.
 
-### Version before, on an RG35XX SP
+<details>
+<summary><b>Version before, on an RG35XX SP</b></summary>
 
 It scored **977 of 1000** in version 3 of the benchmark, and 976 in a second run. The older versions had 929 and 830. The check number was right each time (`EA819064`).
 
@@ -67,6 +72,8 @@ It scored **977 of 1000** in version 3 of the benchmark, and 976 in a second run
 | SPLIT | **98 %** | 82 % | 68 % |
 
 The busiest part took up to 82 % of one processor core, in release 3 up to 99 %. Saving and loading a state and "Restart" worked. The sound output was running, but nobody has listened to it yet.
+
+</details>
 
 ### Load of the processor
 
@@ -80,7 +87,8 @@ The console and the graphics driver work at the same time, on two processor core
 | EFFECTS | 58 % | **44 %** | 15 % |
 | SPLIT | 88 % | **63 %** | 24 % |
 
-### First version and original core, on an RG35XX SP
+<details>
+<summary><b>First version and original core, on an RG35XX SP</b></summary>
 
 The first version was compared with the original core. Versions 1 and 2 of the benchmark have the same scenes:
 
@@ -96,6 +104,8 @@ The first version was compared with the original core. Versions 1 and 2 of the b
 - **Part of the speed comes from our own changed player,** which leaves a picture out when the graphics chip is late. The player isn't in this pack. How fast the core is in RetroArch wasn't measured.
 - With version 3, the core that the handheld had before our work scored **442**, also in our own player: WORLD 46 %, CROWD 50 %, EFFECTS 42 % and SPLIT 39 % speed.
 - The runs on the handheld were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+</details>
 
 The file in the download ran the whole benchmark (version 3) on a computer, as ARM code in a simulated processor (qemu), and had the right check number `EA819064` in its memory. The drawing was left out in that run.
 
@@ -125,10 +135,13 @@ These steps are untested on a handheld. Make a backup of your saves first.
 
 It needs a program that offers OpenGL ES 3 to cores. A BIOS isn't needed.
 
-## Build
+<details>
+<summary><b>Build</b></summary>
 
 `./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/mupen64plus_next_libretro.so`.
 What it needs is on the [main page](../../README.md#build).
+
+</details>
 
 ## License
 

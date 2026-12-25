@@ -1,5 +1,5 @@
-// Reads the lists of cores and benchmark games from the main pages of the two
-// repositories, so that a new upload shows up here without any change to this page.
+// Reads the lists from the main page of the cores and from the group pages of the
+// benchmark games, so that a new upload shows up here without any change to this page.
 
 export const CORES = 'go-on-git-boy/h700-core-pack';
 export const GAMES = 'go-on-git-boy/emulator-benchmark-roms';
@@ -42,6 +42,10 @@ export function readCores(readme, files) {
   return { groups, build };
 }
 
+// Each group of games has its own page. This puts them behind each other, with the name of the group as a heading.
+export const GROUP_PAGES = ['consoles', 'handhelds', 'computers', 'arcade', 'engines'];
+export const joinPages = pages => pages.map(p => p.replace(/^## /gm, '### ').replace(/^# /m, '## ')).join('\n');
+
 export function readGames(readme, files) {
   const groups = [];
   let heading = '', group = null;
@@ -69,7 +73,7 @@ export function readGames(readme, files) {
       p !== path && !main.has(p) && !/\/(preview|pictures[^/]*)\.png$/.test(p));
     group.items.push(item({
       id: path, kind: 'game', name: plain(c[1].match(/^\*\*(.+?)\*\*/)[1]),
-      detail: 'Tested on ' + plain(c[2] || ''),
+      detail: 'Tested on ' + plain(c[1].match(/<br>Tested on: (.+)$/)[1]),
       page: `https://github.com/${GAMES}/tree/main/${folder}`,
       paths: [path, ...beside], noSale: false,
     }, files));
@@ -84,8 +88,8 @@ export function readTree(json) {
   return new Map(json.tree.filter(e => e.type === 'blob').map(e => [e.path, e.size]));
 }
 
-export function readAll(coreReadme, coreFiles, gameReadme, gameFiles) {
-  const c = readCores(coreReadme, coreFiles), g = readGames(gameReadme, gameFiles);
-  if (!c.groups.length || !g.groups.length) throw new Error('the lists have a new form');
+export function readAll(coreReadme, coreFiles, gamePages, gameFiles) {
+  const c = readCores(coreReadme, coreFiles), g = readGames(joinPages(gamePages), gameFiles);
+  if (!c.groups.length || g.groups.length !== GROUP_PAGES.length) throw new Error('the lists have a new form');
   return { groups: [...c.groups, ...g.groups], build: c.build };
 }
