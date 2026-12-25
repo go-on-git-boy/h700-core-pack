@@ -3,29 +3,63 @@
 [Flycast](https://github.com/flyinghead/flycast) by flyinghead and contributors, at commit
 `6c97987589022eb883dcdc02c02ed69f1c44d247` (21 December 2026), plus [h700.patch](h700.patch).
 
-**Tested on: RG35XX SP.** **A newer version, [update 7](update-7/README.md), is the one we recommend now.** It has also run on the handheld.
+**[Download](../../downloads/h700-dreamcast-flycast-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+
+**Tested on: RG35XX SP.**
 
 ## Results on an RG35XX SP
 
-| Game | First test builds | Later test build | Released build, as seen by its player |
+[Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 2, which is much harder than version 1: **score 989 of 1000**, and 988 in a second
+run. The check number was right (`AD7C3860`).
+
+| Scene | Speed | Pictures a second (lowest) |
+|---|---|---|
+| STAGE | 97 % | 29.2 (24) |
+| FIGHT | 100 % | 30.0 (30) |
+| TEAM | 99 % | 29.7 (28) |
+| SUPER | 99 % | 29.5 (28) |
+
+- The sound output was running, but nobody has listened to it yet.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
+
+### Games, with the version before
+
+No bought game was measured with this version yet. The numbers here are from the version before and its test builds.
+
+| Game | First test builds | Later test build | Version before, as seen by its player |
 |---|---|---|---|
 | Tony Hawk's Pro Skater 2 | 35-39 % speed, 5-6 pictures a second | 99 % speed, 30 pictures a second | No slowdown seen |
 | Marvel vs. Capcom 2 | 99 % speed, about 39 pictures a second | 98 % speed, 51 pictures a second | No slowdown seen |
 
-Measured with the released build:
-
-| Game | Result |
+| Benchmark or game | Result of the version before |
 |---|---|
-| [Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 1 | Score **993** of 1000. All four scenes at 99 % speed, 59.5 pictures a second (lowest 56). |
-| Mat Hoffman's Pro BMX | **Still slows down:** 21 to 28 pictures a second while riding, and 13 at 81 % speed in the heaviest spot |
+| [Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 1, which is much easier | Score **993** of 1000. All four scenes at 99 % speed, 59.5 pictures a second (lowest 56). |
+| Mat Hoffman's Pro BMX | **Slowed down:** 21 to 28 pictures a second while riding, and 13 at 81 % speed in the heaviest spot |
 
 The numbers in the first table were measured on the handheld, on different days and in different scenes. The first test builds already had some of
-the changes, and the original Flycast wasn't measured. The last column is what the handheld's owner saw while playing. All of this was on our own system with the open graphics driver (Mesa Panfrost). See the
-[main page](../../README.md) for other firmwares.
+the changes, and the original Flycast wasn't measured. The last column is what the handheld's owner saw while playing. All of this was on our own system with the open graphics driver (Mesa Panfrost).
+
+## Results on a computer
+
+Measured on a computer that was slowed down to about the speed of the handheld. Runs differ by 1 to 2 pictures a second.
+
+| Test | Version before | This version |
+|---|---|---|
+| 100 pictures that change all the time, as in Marvel vs. Capcom 2 | 61 % speed, 20 pictures a second | 67 %, 24 |
+| The same, slowed down less | 76 %, 24 | 93 %, 30 |
+| A scene of thousands of small pieces, as in Mat Hoffman's Pro BMX | 52 %, 9 | 70 %, 19 |
+| First scene of the [Dreamcast Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/dreamcast), version 2 | 57 %, 4.4 | 69 %, 9.9 |
+| Fight Test | 93 %, 29 | 95 %, 32 |
+
+The whole Dreamcast Benchmark, version 2, ran right on a computer (check number `AD7C3860`). The file in the download also ran it from start to
+end as ARM code in a simulated processor (qemu), without the drawing, and had the same number in its memory.
 
 ## Install in RetroArch (Knulli, muOS, ROCKNIX and others)
 
-1. Download [h700-dreamcast-flycast-1.zip](../../downloads/h700-dreamcast-flycast-1.zip) ("Download raw file" on that page) and
+1. Download [h700-dreamcast-flycast-2.zip](../../downloads/h700-dreamcast-flycast-2.zip) ("Download raw file" on that page) and
    unpack it.
 2. Copy `flycast_h700_libretro.so` to the folder of your firmware's RetroArch cores, and `flycast_h700_libretro.info` to its
    core info folder. The firmware's own Flycast stays as it is.
@@ -44,12 +78,18 @@ system folder.
 
 - **Graphics:** depth comes from the corners of the triangles where the driver allows it, not from every pixel, so the chip can
   skip hidden pixels. Rendered textures are copied without the driver's slow path, which is what held up Tony Hawk 2.
+- **Heavy scenes:** small pieces that look alike are drawn together, also see-through ones where the order allows it. Two more
+  processor cores do the sorting.
+- **The emulated console goes on** as soon as its picture data has been read. It no longer waits for the sorting.
+- **Pictures that change all the time** are compared before use. One that was only written again with the same content isn't
+  loaded again.
 - **Processor:** shorter translated code for 64-bit ARM, reordered for the Cortex-A53. While a game only waits, time passes at
   once and costs nothing.
 - **Sound:** silent channels are skipped, and common cases take a shorter way. The samples stay the same.
 - **Keep Full Speed** (core option, on by default): when a scene is too much, the emulated processor gets slower. The game then
   draws fewer pictures, but its speed and sound stay right.
-- **Left-out pictures** (Auto Skip Frame): only if the graphics are what is late.
+- **Left-out pictures** (Auto Skip Frame): only if the graphics are what is late, and never while the emulated console doesn't have
+  to wait for the drawing.
 - Other defaults for some options, and the choice "Vblank Pacing" is gone because it is always on.
 
 ## Fight Test
@@ -66,10 +106,9 @@ The Fight Test is free for any noncommercial use and not for sale: [PolyForm Non
 On a desktop computer slowed down to about the speed of the handheld, skipping the waiting raised FIGHT from 40 to 58, TEAM from
 29 to 43 and SUPER from 30 to 40 pictures a second.
 
-## Source of the released build
+## Build and license
 
-`./build.sh` makes the core from the original source and the patch. The result was compared with the released file: all code of
-the emulator is the same, instruction for instruction. Only the C++ standard library in it was compiled with other settings, so
-the checksums differ.
+`./build.sh` gets the original source and the compiler, puts the patch in, and builds `out/flycast_libretro.so`.
+What it needs is on the [main page](../../README.md#build).
 
 License of the core and of our changes to it: GPL-2.0-or-later ([text](LICENSE)). The libraries in it: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).

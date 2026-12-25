@@ -5,7 +5,7 @@ corename = "x16emu"
 categories = "Emulator"
 license = "BSD 2-Clause"
 permissions = ""
-display_version = "h700-1"
+display_version = "h700-2"
 
 manufacturer = "The 8-Bit Guy"
 systemname = "Commander X16"

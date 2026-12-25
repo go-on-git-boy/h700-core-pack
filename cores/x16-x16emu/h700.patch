@@ -981,7 +981,7 @@ index 32165aa..32ed17f 100644
  
  void
 diff --git a/src/video.c b/src/video.c
-index c6bac7d..1eb7e19 100644
+index c6bac7d..f32a507 100644
 --- a/src/video.c
 +++ b/src/video.c
 @@ -90,6 +90,7 @@
@@ -992,25 +992,31 @@ index c6bac7d..1eb7e19 100644
  
  #ifndef __LIBRETRO__
  static SDL_Window *window;
-@@ -213,6 +214,8 @@ uint8_t video_space_read(uint32_t address);
+@@ -213,6 +214,12 @@ uint8_t video_space_read(uint32_t address);
  static void video_space_read_range(uint8_t* dest, uint32_t address, uint32_t size);
  
  static void refresh_palette();
 +static void init_unpack_tables(void);
 +static uint32_t vera_writes;
++static void draw_waiting_piece(void);
++static void all_pages_shown(void);
++static void add_layer_pages(const uint8_t layer);
++static void add_sprite_pages(const uint16_t sprite);
  
  void
  mousegrab_toggle() {
-@@ -229,6 +232,8 @@ mousegrab_toggle() {
+@@ -229,6 +236,10 @@ mousegrab_toggle() {
  void
  video_reset()
  {
++	draw_waiting_piece();
 +	init_unpack_tables();
 +	vera_writes++;
++	all_pages_shown();
  	// init I/O registers
  	memset(io_addr, 0, sizeof(io_addr));
  	memset(io_inc, 0, sizeof(io_inc));
-@@ -543,16 +548,11 @@ refresh_layer_properties(const uint8_t layer)
+@@ -543,16 +554,11 @@ refresh_layer_properties(const uint8_t layer)
  
  	// Find min/max eff_x for bulk reading in tile data during draw.
  	if (prev_layerw_max != props->layerw_max || prev_hscroll != props->hscroll) {
@@ -1032,17 +1038,53 @@ index c6bac7d..1eb7e19 100644
  		}
  		props->min_eff_x = min_eff_x;
  		props->max_eff_x = max_eff_x;
-@@ -697,6 +697,9 @@ expand_4bpp_data(uint8_t *dst, const uint8_t *src, int dst_size)
+@@ -644,6 +650,8 @@ refresh_sprite_properties(const uint16_t sprite)
+ 	props->sprite_address = sprite_data[sprite][0] << 5 | (sprite_data[sprite][1] & 0xf) << 13;
+ 
+ 	props->palette_offset = (sprite_data[sprite][7] & 0x0f) << 4;
++
++	add_sprite_pages(sprite);
+ }
+ 
+ struct video_palette
+@@ -697,6 +705,23 @@ expand_4bpp_data(uint8_t *dst, const uint8_t *src, int dst_size)
  	}
  }
  
 +typedef uint8_t pixels8 __attribute__((vector_size(8)));
 +typedef uint8_t pixels16 __attribute__((vector_size(16)));
 +
++// `size` bytes of video memory in one piece, also around its end
++static inline const uint8_t *
++video_space_piece(uint32_t address, int size, uint8_t *copy)
++{
++	address &= 0x1FFFF;
++	if (address + size <= sizeof(video_ram)) {
++		return &video_ram[address];
++	}
++	for (int i = 0; i < size; i++) {
++		copy[i] = video_ram[(address + i) & 0x1FFFF];
++	}
++	return copy;
++}
++
  static void
  render_sprite_line(const uint16_t y)
  {
-@@ -737,6 +740,45 @@ render_sprite_line(const uint16_t y)
+@@ -724,10 +749,10 @@ render_sprite_line(const uint16_t y)
+ 		int16_t       eff_sx      = (props->hflip ? (props->sprite_width - 1) : 0);
+ 		const int16_t eff_sx_incr = props->hflip ? -1 : 1;
+ 
+-		const uint8_t *bitmap_data = video_ram + props->sprite_address + (eff_sy << (props->sprite_width_log2 - (1 - props->color_mode)));
+-
+ 		uint8_t unpacked_sprite_line[64];
++		uint8_t copy[64];
+ 		const uint16_t width = (props->sprite_width<64? props->sprite_width : 64);
++		const uint8_t *bitmap_data = video_space_piece(props->sprite_address + (eff_sy << (props->sprite_width_log2 - (1 - props->color_mode))), width >> (1 - props->color_mode), copy);
+ 		const uint8_t vram_fetch_mask = ((2 - props->color_mode) << 2) - 1;
+ 		if (props->color_mode == 0) {
+ 			// 4bpp
+@@ -737,6 +762,45 @@ render_sprite_line(const uint16_t y)
  			memcpy(unpacked_sprite_line, bitmap_data, width);
  		}
  
@@ -1088,7 +1130,7 @@ index c6bac7d..1eb7e19 100644
  		for (uint16_t sx = 0; sx < props->sprite_width; ++sx) {
  			const uint16_t line_x = props->sprite_x + sx;
  			if (line_x >= SCREEN_WIDTH) {
-@@ -772,257 +814,185 @@ render_sprite_line(const uint16_t y)
+@@ -772,257 +836,171 @@ render_sprite_line(const uint16_t y)
  	}
  }
  
@@ -1104,19 +1146,20 @@ index c6bac7d..1eb7e19 100644
 -
 -	// additional bytes to reach the correct line of the tile
 -	const uint32_t y_add = (yy << props->tilew_log2) >> 3;
--
--	const uint32_t map_addr_begin = calc_layer_map_addr_base2(props, props->min_eff_x, eff_y);
--	const uint32_t map_addr_end   = calc_layer_map_addr_base2(props, props->max_eff_x, eff_y);
--	const int      size           = (map_addr_end - map_addr_begin) + 2;
--
--	uint8_t tile_bytes[512]; // max 256 tiles, 2 bytes each.
--	video_space_read_range(tile_bytes, map_addr_begin, size);
 +// Pixels of a layer line are put together eight at a time, one byte each, the
 +// leftmost one in the lowest byte.
 +static uint64_t unpack_1bpp[256];
 +static uint32_t unpack_2bpp[256];
 +static uint16_t unpack_4bpp[256];
  
+-	const uint32_t map_addr_begin = calc_layer_map_addr_base2(props, props->min_eff_x, eff_y);
+-	const uint32_t map_addr_end   = calc_layer_map_addr_base2(props, props->max_eff_x, eff_y);
+-	const int      size           = (map_addr_end - map_addr_begin) + 2;
++#define EACH_BYTE(b) (0x0101010101010101ull * (uint8_t)(b))
+ 
+-	uint8_t tile_bytes[512]; // max 256 tiles, 2 bytes each.
+-	video_space_read_range(tile_bytes, map_addr_begin, size);
+-
 -	uint32_t tile_start;
 -
 -	uint8_t  fg_color;
@@ -1130,8 +1173,7 @@ index c6bac7d..1eb7e19 100644
 -
 -		// extract all information from the map
 -		const uint32_t map_addr = calc_layer_map_addr_base2(props, eff_x, eff_y) - map_addr_begin;
-+#define EACH_BYTE(b) (0x0101010101010101ull * (uint8_t)(b))
- 
+-
 -		const uint8_t tile_index = tile_bytes[map_addr];
 -		const uint8_t byte1      = tile_bytes[map_addr + 1];
 -
@@ -1149,12 +1191,7 @@ index c6bac7d..1eb7e19 100644
 +		for (int x = 0; x < 8; x++) {
 +			v |= (uint64_t)((i >> (7 - x)) & 1) << (x * 8);
  		}
-+		unpack_1bpp[i] = v;
-+		unpack_2bpp[i] = (i >> 6) | ((i >> 4) & 3) << 8 | ((i >> 2) & 3) << 16 | (uint32_t)(i & 3) << 24;
-+		unpack_4bpp[i] = (i >> 4) | (i & 15) << 8;
-+	}
-+}
- 
+-
 -		// offset within tilemap of the current tile
 -		tile_start = tile_index << props->tile_size_log2;
 -
@@ -1164,6 +1201,17 @@ index c6bac7d..1eb7e19 100644
 -
 -		s           = video_space_read(props->tile_base + tile_offset);
 -		color_shift = max_pixels_per_byte - (xx & 0x7);
++		unpack_1bpp[i] = v;
++		unpack_2bpp[i] = (i >> 6) | ((i >> 4) & 3) << 8 | ((i >> 2) & 3) << 16 | (uint32_t)(i & 3) << 24;
++		unpack_4bpp[i] = (i >> 4) | (i & 15) << 8;
+ 	}
++}
+ 
+-	// Render tile line.
+-	for (int x = 0; x < SCREEN_WIDTH; x++) {
+-		// Scrolling
+-		const int eff_x = calc_layer_eff_x(props, x);
+-		const int xx = eff_x & props->tilew_max;
 +static inline uint64_t
 +unpack_8_pixels(const uint8_t *src, const uint8_t color_depth)
 +{
@@ -1178,14 +1226,13 @@ index c6bac7d..1eb7e19 100644
 +		default:
 +			memcpy(&v, src, 8);
 +			return v;
- 	}
++	}
 +}
  
--	// Render tile line.
--	for (int x = 0; x < SCREEN_WIDTH; x++) {
--		// Scrolling
--		const int eff_x = calc_layer_eff_x(props, x);
--		const int xx = eff_x & props->tilew_max;
+-		if ((eff_x & 0x7) == 0) {
+-			if ((eff_x & props->tilew_max) == 0) {
+-				// extract all information from the map
+-				const uint32_t map_addr = calc_layer_map_addr_base2(props, eff_x, eff_y) - map_addr_begin;
 +// Adds the palette offset (and 128 with set_top) to the colors 1 to 15
 +static inline uint64_t
 +offset_8_pixels(uint64_t v, uint8_t palette_offset, bool set_top)
@@ -1198,28 +1245,10 @@ index c6bac7d..1eb7e19 100644
 +	return set_top ? v | used << 7 : v;
 +}
  
--		if ((eff_x & 0x7) == 0) {
--			if ((eff_x & props->tilew_max) == 0) {
--				// extract all information from the map
--				const uint32_t map_addr = calc_layer_map_addr_base2(props, eff_x, eff_y) - map_addr_begin;
-+// `size` bytes of video memory in one piece, also around its end
-+static inline const uint8_t *
-+video_space_piece(uint32_t address, int size, uint8_t *copy)
-+{
-+	address &= 0x1FFFF;
-+	if (address + size <= sizeof(video_ram)) {
-+		return &video_ram[address];
-+	}
-+	for (int i = 0; i < size; i++) {
-+		copy[i] = video_ram[(address + i) & 0x1FFFF];
-+	}
-+	return copy;
-+}
- 
 -				const uint8_t tile_index = tile_bytes[map_addr];
 -				const uint8_t byte1      = tile_bytes[map_addr + 1];
 +static void
-+render_layer_line_text(uint8_t layer, uint16_t y)
++render_layer_line_text(uint8_t layer, uint16_t y, const int width)
 +{
 +	const struct video_layer_properties *props = &prev_layer_properties[1][layer];
 +	const struct video_layer_properties *props0 = &prev_layer_properties[0][layer];
@@ -1244,7 +1273,7 @@ index c6bac7d..1eb7e19 100644
 -			// additional bytes to reach the correct column of the tile
 -			const uint16_t x_add       = xx >> 3;
 -			const uint32_t tile_offset = tile_start + y_add + x_add;
-+	for (int x = -start; x < SCREEN_WIDTH; x += props->tilew) {
++	for (int x = -start; x < width; x += props->tilew) {
 +		const uint32_t map_addr = calc_layer_map_addr_base2(props, calc_layer_eff_x(props, x), eff_y);
 +		const uint8_t  byte1    = video_space_read(map_addr + 1);
 +		const uint32_t address  = tile_line + (video_space_read(map_addr) << props->tile_size_log2);
@@ -1264,13 +1293,13 @@ index c6bac7d..1eb7e19 100644
 -		--color_shift;
 -		layer_line[layer][x] = col_index ? fg_color : bg_color;
  	}
-+	memcpy(layer_line[layer], &line[16], SCREEN_WIDTH);
++	memcpy(layer_line[layer], &line[16], width);
  }
  
 -static void
 -render_layer_line_tile(uint8_t layer, uint16_t y)
 +static inline __attribute__((always_inline)) void
-+render_layer_line_tile_depth(uint8_t layer, uint16_t y, const uint8_t color_depth)
++render_layer_line_tile_depth(uint8_t layer, uint16_t y, const int width, const uint8_t color_depth)
  {
  	const struct video_layer_properties *props = &prev_layer_properties[1][layer];
  	const struct video_layer_properties *props0 = &prev_layer_properties[0][layer];
@@ -1311,7 +1340,7 @@ index c6bac7d..1eb7e19 100644
 -		const int eff_x = calc_layer_eff_x(props, 0);
 +	uint8_t line[16 + SCREEN_WIDTH + 16];
  
-+	for (int x = -start; x < SCREEN_WIDTH; x += props->tilew) {
++	for (int x = -start; x < width; x += props->tilew) {
  		// extract all information from the map
 -		const uint32_t map_addr = calc_layer_map_addr_base2(props, eff_x, eff_y) - map_addr_begin;
 -
@@ -1363,7 +1392,7 @@ index c6bac7d..1eb7e19 100644
 -
 -		s = video_space_read(props->tile_base + tile_offset);
  	}
-+	memcpy(layer_line[layer], &line[16], SCREEN_WIDTH);
++	memcpy(layer_line[layer], &line[16], width);
  
 -
 -	// Render tile line.
@@ -1426,7 +1455,7 @@ index c6bac7d..1eb7e19 100644
  }
  
 +static void
-+render_layer_line_tile(uint8_t layer, uint16_t y)
++render_layer_line_tile(uint8_t layer, uint16_t y, const int width)
 +{
 +	if (prev_layer_properties[1][layer].tilew == 0) {
 +		// nothing was written to the registers of the layer yet
@@ -1434,23 +1463,29 @@ index c6bac7d..1eb7e19 100644
 +		return;
 +	}
 +	switch (prev_layer_properties[1][layer].color_depth) {
-+		case 0: render_layer_line_tile_depth(layer, y, 0); break;
-+		case 1: render_layer_line_tile_depth(layer, y, 1); break;
-+		case 2: render_layer_line_tile_depth(layer, y, 2); break;
-+		case 3: render_layer_line_tile_depth(layer, y, 3); break;
++		case 0: render_layer_line_tile_depth(layer, y, width, 0); break;
++		case 1: render_layer_line_tile_depth(layer, y, width, 1); break;
++		case 2: render_layer_line_tile_depth(layer, y, width, 2); break;
++		case 3: render_layer_line_tile_depth(layer, y, width, 3); break;
 +	}
 +}
  
  static void
- render_layer_line_bitmap(uint8_t layer, uint16_t y)
+-render_layer_line_bitmap(uint8_t layer, uint16_t y)
++render_layer_line_bitmap(uint8_t layer, uint16_t y, const int width)
  {
  	const struct video_layer_properties *props = &prev_layer_properties[1][layer];
 -//	const struct video_layer_properties *props0 = &prev_layer_properties[0][layer];
--
+ 
 -	int yy = y % props->tileh;
 -	// additional bytes to reach the correct line of the tile
 -	uint32_t y_add = (yy * props->tilew * props->bits_per_pixel) >> 3;
--
++	const int      yy             = y % props->tileh;
++	const int      size           = (props->tilew * props->bits_per_pixel) >> 3;
++	const uint8_t  palette_offset = (reg_layer[layer][4] & 0xf) << 4;
++	uint8_t        copy[SCREEN_WIDTH];
++	const uint8_t *src            = video_space_piece(props->tile_base + yy * size, size, copy);
+ 
 -	// Render tile line.
 -	for (int x = 0; x < SCREEN_WIDTH; x++) {
 -		int xx = x % props->tilew;
@@ -1462,15 +1497,10 @@ index c6bac7d..1eb7e19 100644
 -		uint16_t x_add = (xx * props->bits_per_pixel) >> 3;
 -		uint32_t tile_offset = y_add + x_add;
 -		uint8_t s = video_space_read(props->tile_base + tile_offset);
- 
+-
 -		// convert tile byte to indexed color
 -		uint8_t col_index = (s >> (props->first_color_pos - ((xx & props->color_fields_max) << props->color_depth))) & props->color_mask;
-+	const int      yy             = y % props->tileh;
-+	const int      size           = (props->tilew * props->bits_per_pixel) >> 3;
-+	const uint8_t  palette_offset = (reg_layer[layer][4] & 0xf) << 4;
-+	uint8_t        copy[SCREEN_WIDTH];
-+	const uint8_t *src            = video_space_piece(props->tile_base + yy * size, size, copy);
- 
+-
 -		// Apply Palette Offset
 -		if (col_index > 0 && col_index < 16) {
 -			col_index += palette_offset << 4;
@@ -1479,16 +1509,16 @@ index c6bac7d..1eb7e19 100644
 -			}
 -		}
 -		layer_line[layer][x] = col_index;
-+	for (int x = 0; x < props->tilew; x += 8, src += props->bits_per_pixel) {
++	for (int x = 0; x < MIN(props->tilew, width); x += 8, src += props->bits_per_pixel) {
 +		const uint64_t v = offset_8_pixels(unpack_8_pixels(src, props->color_depth), palette_offset, props->text_mode_256c);
 +		memcpy(&layer_line[layer][x], &v, 8);
 +	}
-+	for (int x = props->tilew; x < SCREEN_WIDTH; x += props->tilew) {
++	for (int x = props->tilew; x < width; x += props->tilew) {
 +		memcpy(&layer_line[layer][x], layer_line[layer], props->tilew);
  	}
  }
  
-@@ -1046,6 +1016,63 @@ static uint8_t calculate_line_col_index(uint8_t spr_zindex, uint8_t spr_col_inde
+@@ -1046,6 +1024,160 @@ static uint8_t calculate_line_col_index(uint8_t spr_zindex, uint8_t spr_col_inde
  	return col_index;
  }
  
@@ -1500,6 +1530,103 @@ index c6bac7d..1eb7e19 100644
 +static int drawn_y = -2; // none; not -1, that is the line above line 0
 +static uint16_t drawn_eff_y;
 +static uint32_t drawn_eff_x_fp;
++
++// The same for the sprites
++static uint32_t sprite_writes;
++static uint32_t sprites_writes_seen;
++static int sprites_drawn_y = -2;
++static uint16_t sprites_eff_y;
++
++// Which 512 byte pages of the video memory the picture is made of: at least
++// those of the layers and sprites as they are set now and were two lines ago.
++// A write to another page (most often the picture that isn't shown yet) changes
++// nothing in the line that is being drawn.
++static uint8_t page_shown[256];
++static uint8_t vscale_max;
++
++// A write to the registers of the FX part doesn't change the line either, but
++// it is a place where the line is drawn up to here. That can wait for the next
++// change or the end of the line.
++static bool piece_waits;
++static float piece_vga_x;
++static float piece_ntsc_x;
++
++static void
++all_pages_shown(void)
++{
++	memset(page_shown, 1, sizeof(page_shown));
++	sprite_writes++;
++}
++
++static void
++add_pages(uint32_t address, uint32_t size)
++{
++	const uint32_t last = (address + size - 1) >> 9;
++	for (uint32_t page = address >> 9; page <= last; page++) {
++		page_shown[page & 0xff] = 1;
++	}
++}
++
++static void
++add_layer_properties_pages(const struct video_layer_properties *props)
++{
++	if (props->bitmap_mode) {
++		const int rows = MIN(((SCREEN_HEIGHT * vscale_max) >> 7) + 2, SCREEN_HEIGHT);
++		add_pages(props->tile_base, ((props->tilew << props->color_depth) >> 3) * rows);
++	} else {
++		add_pages(props->map_base, 2 << (props->mapw_log2 + props->maph_log2));
++		add_pages(props->tile_base, (props->text_mode ? 256 : 1024) << props->tile_size_log2);
++	}
++}
++
++static void
++add_layer_pages(const uint8_t layer)
++{
++	add_layer_properties_pages(&layer_properties[layer]);
++}
++
++static void
++add_sprite_pages(const uint16_t sprite)
++{
++	const struct video_sprite_properties *props = &sprite_properties[sprite];
++	if (props->sprite_zdepth != 0) {
++		add_pages(props->sprite_address, (props->sprite_width * props->sprite_height) >> (1 - props->color_mode));
++	}
++}
++
++static void
++add_all_layer_pages(void)
++{
++	for (int layer = 0; layer < NUM_LAYERS; layer++) {
++		add_layer_properties_pages(&layer_properties[layer]);
++		add_layer_properties_pages(&prev_layer_properties[0][layer]);
++		add_layer_properties_pages(&prev_layer_properties[1][layer]);
++	}
++}
++
++static void
++find_shown_pages(void)
++{
++	memset(page_shown, 0, sizeof(page_shown));
++	vscale_max = MAX(reg_composer[2], MAX(prev_reg_composer[0][2], prev_reg_composer[1][2]));
++	add_all_layer_pages();
++	for (int i = 0; i < NUM_SPRITES; i++) {
++		add_sprite_pages(i);
++	}
++	// palette and sprite attributes
++	add_pages(ADDR_PALETTE_START, ADDR_SPRDATA_END - ADDR_PALETTE_START);
++}
++
++// Before every change of the video memory
++static inline void
++vram_write_follows(uint32_t address)
++{
++	if (page_shown[(address & 0x1FFFF) >> 9]) {
++		draw_waiting_piece();
++		vera_writes++;
++		sprite_writes++;
++	}
++}
 +
 +// Mixes layers and sprites, stretches the line and looks the colors up
 +static void
@@ -1552,7 +1679,7 @@ index c6bac7d..1eb7e19 100644
  static void
  render_line(uint16_t y, float scan_pos_x)
  {
-@@ -1060,6 +1087,13 @@ render_line(uint16_t y, float scan_pos_x)
+@@ -1060,6 +1192,13 @@ render_line(uint16_t y, float scan_pos_x)
  		y_prev = y;
  		s_pos_x_p = 0;
  
@@ -1566,7 +1693,26 @@ index c6bac7d..1eb7e19 100644
  		// Copy the composer array to 2-line history buffer
  		// so that the raster effects that happen on a delay take effect
  		// at exactly the right time
-@@ -1151,6 +1185,18 @@ render_line(uint16_t y, float scan_pos_x)
+@@ -1076,6 +1215,10 @@ render_line(uint16_t y, float scan_pos_x)
+ 		memcpy(prev_layer_properties[1], prev_layer_properties[0], sizeof(*layer_properties) * NUM_LAYERS);
+ 		memcpy(prev_layer_properties[0], layer_properties, sizeof(*layer_properties) * NUM_LAYERS);
+ 
++		if (y <= 1) {
++			find_shown_pages();
++		}
++
+ 		if ((dc_video & 3) > 1) { // 480i or 240p
+ 			if ((y >> 1) == 0) {
+ 				eff_y_fp = y*(prev_reg_composer[1][2] << 9);
+@@ -1144,6 +1287,7 @@ render_line(uint16_t y, float scan_pos_x)
+ 			sprite_line_z[i] = 0;
+ 			sprite_line_mask[i] = 0;
+ 		}
++		sprites_drawn_y = -2;
+ 	}
+ 
+ 	if (s_pos_x_p == 0)
+@@ -1151,8 +1295,27 @@ render_line(uint16_t y, float scan_pos_x)
  
  
  
@@ -1583,9 +1729,58 @@ index c6bac7d..1eb7e19 100644
 +	drawn_y = -2;
 +
  	if (sprite_line_enable) {
- 		render_sprite_line(eff_y);
+-		render_sprite_line(eff_y);
++		// Nothing was written since: the pixels are still there, and the
++		// collisions of this picture already know them.
++		if (y == 0 || sprites_writes_seen != sprite_writes || sprites_eff_y != eff_y || (sprites_drawn_y != y && sprites_drawn_y != y - 1)) {
++			render_sprite_line(eff_y);
++		}
++		sprites_drawn_y = y;
++		sprites_eff_y = eff_y;
++		sprites_writes_seen = sprite_writes;
  	}
-@@ -1180,6 +1226,15 @@ render_line(uint16_t y, float scan_pos_x)
+ 
+ 	if (warp_mode && (frame_count & 63)) {
+@@ -1161,25 +1324,48 @@ render_line(uint16_t y, float scan_pos_x)
+ 		return;
+ 	}
+ 
++	// The columns of the layers that are looked at. A piece of a line also needs
++	// those left of its end, they stay when the next piece turns a layer off.
++	int width = SCREEN_WIDTH;
++	if (out_mode != 0) {
++		const int from = MAX(MIN(hstart, SCREEN_WIDTH), s_pos_x_p);
++		const int to = MIN(MIN(hstop, SCREEN_WIDTH), s_pos_x);
++		const uint64_t columns = to > from ? ((eff_x_fp + (uint64_t)(reg_composer[1] << 9) * (to - from)) >> 16) + 1 : 0;
++		width = MIN(columns, SCREEN_WIDTH);
++		if (!whole_line) {
++			width = MAX(width, s_pos_x);
++		}
++		width = (width + 15) & ~15;
++	}
++
+ 	if (layer_line_enable[0]) {
+ 		if (prev_layer_properties[1][0].text_mode) {
+-			render_layer_line_text(0, eff_y);
++			render_layer_line_text(0, eff_y, width);
+ 		} else if (prev_layer_properties[1][0].bitmap_mode) {
+-			render_layer_line_bitmap(0, eff_y);
++			render_layer_line_bitmap(0, eff_y, width);
+ 		} else {
+-			render_layer_line_tile(0, eff_y);
++			render_layer_line_tile(0, eff_y, width);
+ 		}
+ 	}
+ 	if (layer_line_enable[1]) {
+ 		if (prev_layer_properties[1][1].text_mode) {
+-			render_layer_line_text(1, eff_y);
++			render_layer_line_text(1, eff_y, width);
+ 		} else if (prev_layer_properties[1][1].bitmap_mode) {
+-			render_layer_line_bitmap(1, eff_y);
++			render_layer_line_bitmap(1, eff_y, width);
+ 		} else {
+-			render_layer_line_tile(1, eff_y);
++			render_layer_line_tile(1, eff_y, width);
  		}
  	}
  
@@ -1601,7 +1796,7 @@ index c6bac7d..1eb7e19 100644
  	// If video output is enabled, calculate color indices for line.
  	if (out_mode != 0) {
  		// Add border after if required.
-@@ -1210,7 +1265,7 @@ render_line(uint16_t y, float scan_pos_x)
+@@ -1210,7 +1396,7 @@ render_line(uint16_t y, float scan_pos_x)
  
  	// Look up all color indices.
  	uint32_t* framebuffer4_begin = ((uint32_t*)framebuffer) + (y * SCREEN_WIDTH) + s_pos_x_p;
@@ -1610,7 +1805,68 @@ index c6bac7d..1eb7e19 100644
  		uint32_t* framebuffer4 = framebuffer4_begin;
  		for (uint16_t x = s_pos_x_p; x < s_pos_x; x++) {
  			*framebuffer4++ = video_palette.entries[col_line[x]];
-@@ -1341,6 +1396,29 @@ video_step(float mhz, float steps, bool midline)
+@@ -1254,6 +1440,28 @@ update_isr_and_coll(uint16_t y, uint16_t compare)
+ 	}
+ }
+ 
++static void
++piece_can_wait(void)
++{
++	piece_waits = true;
++	piece_vga_x = vga_scan_pos_x;
++	piece_ntsc_x = ntsc_half_cnt;
++}
++
++static void
++draw_waiting_piece(void)
++{
++	if (piece_waits) {
++		const float vga_x = vga_scan_pos_x;
++		const float ntsc_x = ntsc_half_cnt;
++		vga_scan_pos_x = piece_vga_x;
++		ntsc_half_cnt = piece_ntsc_x;
++		video_step(MHZ, 0, true);
++		vga_scan_pos_x = vga_x;
++		ntsc_half_cnt = ntsc_x;
++	}
++}
++
+ bool
+ video_step(float mhz, float steps, bool midline)
+ {
+@@ -1264,6 +1472,7 @@ video_step(float mhz, float steps, bool midline)
+ 	if (vga_scan_pos_x > VGA_SCAN_WIDTH) {
+ 		vga_scan_pos_x -= VGA_SCAN_WIDTH;
+ 		if (!ntsc_mode) {
++			piece_waits = false;
+ 			render_line(vga_scan_pos_y - VGA_Y_OFFSET, VGA_SCAN_WIDTH);
+ 		}
+ 		vga_scan_pos_y++;
+@@ -1279,6 +1488,7 @@ video_step(float mhz, float steps, bool midline)
+ 		}
+ 	} else if (midline) {
+ 		if (!ntsc_mode) {
++			piece_waits = false;
+ 			render_line(vga_scan_pos_y - VGA_Y_OFFSET, vga_scan_pos_x);
+ 		}
+ 	}
+@@ -1286,6 +1496,7 @@ video_step(float mhz, float steps, bool midline)
+ 	if (ntsc_half_cnt > NTSC_HALF_SCAN_WIDTH) {
+ 		ntsc_half_cnt -= NTSC_HALF_SCAN_WIDTH;
+ 		if (ntsc_mode) {
++			piece_waits = false;
+ 			if (ntsc_scan_pos_y < SCAN_HEIGHT) {
+ 				y = ntsc_scan_pos_y - NTSC_Y_OFFSET_LOW;
+ 				if ((y & 1) == 0) {
+@@ -1324,6 +1535,7 @@ video_step(float mhz, float steps, bool midline)
+ 		}
+ 	} else if (midline) {
+ 		if (ntsc_mode) {
++			piece_waits = false;
+ 			if (ntsc_scan_pos_y < SCAN_HEIGHT) {
+ 				y = ntsc_scan_pos_y - NTSC_Y_OFFSET_LOW;
+ 				if ((y & 1) == 0) {
+@@ -1341,6 +1553,29 @@ video_step(float mhz, float steps, bool midline)
  	return new_frame;
  }
  
@@ -1640,7 +1896,7 @@ index c6bac7d..1eb7e19 100644
  bool
  video_get_irq_out()
  {
-@@ -1371,6 +1449,7 @@ video_update()
+@@ -1371,6 +1606,7 @@ video_update()
  	bool mouse_changed = false;
  #endif
  
@@ -1648,7 +1904,7 @@ index c6bac7d..1eb7e19 100644
  	// for activity LED, overlay red 8x4 square into top right of framebuffer
  	// for progressive modes, draw LED only on even scanlines
  	for (int y = 0; y < 4; y+=1+!!((reg_composer[0] & 0x0b) > 0x09)) {
-@@ -1387,6 +1466,7 @@ video_update()
+@@ -1387,6 +1623,7 @@ video_update()
  			framebuffer[(y * SCREEN_WIDTH + x) * 4 + 3] = 0x00;
  		}
  	}
@@ -1656,28 +1912,103 @@ index c6bac7d..1eb7e19 100644
  
  #ifdef __LIBRETRO__
  	// Presenting the frame and reading input are the frontend's job
-@@ -1742,6 +1822,7 @@ video_space_read_range(uint8_t* dest, uint32_t address, uint32_t size)
+@@ -1742,6 +1979,7 @@ video_space_read_range(uint8_t* dest, uint32_t address, uint32_t size)
  void
  video_space_write(uint32_t address, uint8_t value)
  {
-+	vera_writes++;
++	vram_write_follows(address);
  	video_ram[address & 0x1FFFF] = value;
  
  	if (address >= ADDR_PSG_START && address < ADDR_PSG_END) {
-@@ -2104,6 +2185,7 @@ uint8_t video_read(uint8_t reg, bool debugOn) {
- }
+@@ -1760,6 +1998,7 @@ video_space_write(uint32_t address, uint8_t value)
+ void
+ fx_video_space_write(uint32_t address, bool nibble, uint8_t value)
+ {
++	vram_write_follows(address);
+ 	if (fx_4bit_mode) {
+ 		if (nibble) {
+ 			if (!fx_trans_writes || (value & 0x0f) > 0) {
+@@ -1788,6 +2027,7 @@ fx_video_space_write(uint32_t address, bool nibble, uint8_t value)
+ void
+ fx_vram_cache_write(uint32_t address, uint8_t value, uint8_t mask)
+ {
++	vram_write_follows(address);
+ 	if (!fx_trans_writes || value > 0) {
+ 		switch (mask) {
+ 			case 0:
+@@ -2139,6 +2379,7 @@ void video_write(uint8_t reg, uint8_t value) {
+ 			if (fx_2bit_poking && fx_addr1_mode) {
+ 				fx_2bit_poking = false;
+ 				uint8_t mask = value >> 6;
++				vram_write_follows(io_addr[1]);
+ 				switch (mask) {
+ 					case 0x00:
+ 						video_ram[io_addr[1] & 0x1FFFF] = (fx_cache[fx_cache_byte_index] & 0xc0) | (io_rddata[1] & 0x3f);
+@@ -2255,8 +2496,13 @@ void video_write(uint8_t reg, uint8_t value) {
+ 		case 0x0A:
+ 		case 0x0B:
+ 		case 0x0C: {
+-			video_step(MHZ, 0, true); // potential midline raster effect
+ 			int i = reg - 0x09 + (io_dcsel << 2);
++			if (i >= 8) {
++				piece_can_wait();
++			} else {
++				video_step(MHZ, 0, true); // potential midline raster effect
++				vera_writes++;
++			}
+ 			if (i == 0) {
+ 				// if progressive mode field goes from 0 to 1
+ 				// or if mode goes from vga to something else with
+@@ -2271,6 +2517,10 @@ void video_write(uint8_t reg, uint8_t value) {
+ 				video_palette.dirty = true;
+ 			} else {
+ 				reg_composer[i] = value;
++				if (i == 2 && value > vscale_max) {
++					vscale_max = value;
++					add_all_layer_pages();
++				}
+ 			}
  
- void video_write(uint8_t reg, uint8_t value) {
-+	vera_writes++;
- 	// if (reg > 4) {
- 	// 	printf("ioregisters[0x%02X] = 0x%02X\n", reg, value);
- 	// }
-@@ -2497,6 +2579,8 @@ stop6502(uint16_t address, uint8_t bank) {
+ 			switch (i) {
+@@ -2383,8 +2633,12 @@ void video_write(uint8_t reg, uint8_t value) {
+ 		case 0x12:
+ 		case 0x13:
+ 			video_step(MHZ, 0, true); // potential midline raster effect
++			vera_writes++;
+ 			reg_layer[0][reg - 0x0D] = value;
+ 			refresh_layer_properties(0);
++			if (reg - 0x0D <= 2) {
++				add_layer_pages(0);
++			}
+ 			break;
+ 
+ 		case 0x14:
+@@ -2395,8 +2649,12 @@ void video_write(uint8_t reg, uint8_t value) {
+ 		case 0x19:
+ 		case 0x1A:
+ 			video_step(MHZ, 0, true); // potential midline raster effect
++			vera_writes++;
+ 			reg_layer[1][reg - 0x14] = value;
+ 			refresh_layer_properties(1);
++			if (reg - 0x14 <= 2) {
++				add_layer_pages(1);
++			}
+ 			break;
+ 
+ 		case 0x1B: audio_render(); pcm_write_ctrl(value); break;
+@@ -2497,6 +2755,9 @@ stop6502(uint16_t address, uint8_t bank) {
  void
  video_state(x16_state *s)
  {
++	draw_waiting_piece();
 +	vera_writes++;
 +	drawn_y = -2;
  	STATE_ARRAY(s, video_ram);
  	STATE_ARRAY(s, palette);
  	STATE_ARRAY(s, sprite_data);
+@@ -2562,4 +2823,5 @@ video_state(x16_state *s)
+ 	STATE_VAR(s, eff_y_fp);
+ 	STATE_VAR(s, eff_x_fp);
+ 	STATE_VAR(s, kernal_mouse_enabled);
++	all_pages_shown();
+ }

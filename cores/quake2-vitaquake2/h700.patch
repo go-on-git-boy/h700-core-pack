@@ -272,69 +272,161 @@ index 6170d44..a19eacc 100644
  
  int			SWimp_Init( void *hInstance, void *wndProc )
 diff --git a/ref_soft/r_alias.c b/ref_soft/r_alias.c
-index 98cde0c..fefa951 100644
+index 98cde0c..38c0e09 100644
 --- a/ref_soft/r_alias.c
 +++ b/ref_soft/r_alias.c
-@@ -236,7 +236,7 @@ aliasbatchedtransformdata_t aliasbatchedtransformdata;
+@@ -52,6 +52,41 @@ float	aliastransform[3][4];
+ float   aliasworldtransform[3][4];
+ float   aliasoldworldtransform[3][4];
  
- void R_AliasPreparePoints (void)
++/*
++ * What turns a model's packed points into points on the screen, and what comes
++ * out of it. It reads nothing else that changes within a frame, so another
++ * thread can do it while the world is drawn, see R_PrepareAliasModels.
++ */
++typedef struct
++{
++	int				state;
++	const dmdl_t	*mdl;
++	const dtrivertx_t	*oldv, *newv;
++	float			move[3], backv[3], frontv[3];
++	float			transform[3][4];
++	float			lightvec[3];
++	int				ambient;
++	float			shade;
++	float			xscale, yscale, xcenter, ycenter, ziscale;
++	qboolean		shell, mirrored;
++
++	finalvert_t		*verts;
++	unsigned short	*tris;			/* those to draw; TRI_CLIPPED if partly outside */
++	int				numtris;
++} aliaswork_t;
++
++enum { WORK_NONE, WORK_WAITS, WORK_TAKEN, WORK_DONE, WORK_REJECTED };
++
++#define TRI_CLIPPED		0x8000
++
++#define LESSER(a, b)	((a) < (b) ? (a) : (b))
++
++/* the points and the list of triangles of a model */
++#define WORK_MEMORY(mdl)	(((mdl)->num_xyz * sizeof(finalvert_t) + (mdl)->num_tris * sizeof(unsigned short) + 63) & ~63)
++
++static aliaswork_t	r_aliaswork[MAX_ENTITIES];	/* by entity */
++static int			r_numaliaswork;				/* entities they stand for */
++
+ static float	s_ziscale;
+ static vec3_t	s_alias_forward, s_alias_right, s_alias_up;
+ 
+@@ -62,7 +97,6 @@ void R_AliasSetUpTransform (void);
+ void R_AliasTransformVector (vec3_t in, vec3_t out, float m[3][4] );
+ void R_AliasProjectAndClipTestFinalVert (finalvert_t *fv);
+ 
+-void R_AliasTransformFinalVerts( int numpoints, finalvert_t *fv, dtrivertx_t *oldv, dtrivertx_t *newv );
+ 
+ void R_AliasLerpFrames( dmdl_t *paliashdr, float backlerp );
+ 
+@@ -219,127 +253,87 @@ void R_AliasTransformVector(vec3_t in, vec3_t out, float xf[3][4] )
+ 
+ /*
+ ================
+-R_AliasPreparePoints
++R_AliasFindTriangles
+ 
+-General clipped case
++Lists the triangles that may be seen
+ ================
+ */
+-typedef struct
++static void R_AliasFindTriangles (aliaswork_t *work)
  {
+-	int          num_points;
+-	dtrivertx_t *last_verts;   // verts from the last frame
+-	dtrivertx_t *this_verts;   // verts from this frame
+-	finalvert_t *dest_verts;   // destination for transformed verts
+-} aliasbatchedtransformdata_t;
+-
+-aliasbatchedtransformdata_t aliasbatchedtransformdata;
+-
+-void R_AliasPreparePoints (void)
+-{
 -	int			i;
-+	int			i, first, last;
- 	dstvert_t	*pstverts;
- 	dtriangle_t	*ptri;
- 	finalvert_t	*pfv[3];
-@@ -273,73 +273,59 @@ void R_AliasPreparePoints (void)
- 	ptri = (dtriangle_t *)((byte *)s_pmdl + s_pmdl->ofs_tris);
+-	dstvert_t	*pstverts;
+-	dtriangle_t	*ptri;
+-	finalvert_t	*pfv[3];
+-	/* ~78 KiB cache-aligned vertex pool: keep it off the stack for low-stack
+-	 * consoles. Single-threaded, fully rewritten before use. */
+-	static finalvert_t	finalverts[MAXALIASVERTS +
+-						((CACHE_SIZE - 1) / sizeof(finalvert_t)) + 3];
+-	finalvert_t	*pfinalverts;
+-
+-//PGM
+-	iractive = (r_refsoft_newrefdef.rdflags & RDF_IRGOGGLES && refsoft_currententity->flags & RF_IR_VISIBLE);
+-//	iractive = 0;
+-//	if(r_refsoft_newrefdef.rdflags & RDF_IRGOGGLES && refsoft_currententity->flags & RF_IR_VISIBLE)
+-//		iractive = 1;
+-//PGM
+-
+-	// put work vertexes on stack, cache aligned
+-	pfinalverts = (finalvert_t *)
+-			(((uintptr_t)&finalverts[0] + CACHE_SIZE - 1) & ~(CACHE_SIZE - 1));
++	const dtriangle_t	*ptri = (const dtriangle_t *)((const byte *)work->mdl + work->mdl->ofs_tris);
++	const finalvert_t	*pfv[3];
++	const int			first = work->mirrored ? 2 : 0, last = 2 - first;	/* seen in a mirror the corners go round the other way */
++	int					i, flags, count = 0;
  
- 	if ( ( refsoft_currententity->flags & RF_WEAPONMODEL ) && ( r_refsoft_lefthand->value == 1.0F ) )
-+	{	// seen in a mirror: the corners go round the other way
-+		first = 2;
-+		last = 0;
-+	}
-+	else
+-	aliasbatchedtransformdata.num_points = s_pmdl->num_xyz;
+-	aliasbatchedtransformdata.last_verts = r_lastframe->verts;
+-	aliasbatchedtransformdata.this_verts = r_thisframe->verts;
+-	aliasbatchedtransformdata.dest_verts = pfinalverts;
+-
+-	R_AliasTransformFinalVerts( aliasbatchedtransformdata.num_points,
+-		                        aliasbatchedtransformdata.dest_verts,
+-								aliasbatchedtransformdata.last_verts,
+-								aliasbatchedtransformdata.this_verts );
+-
+-// clip and draw all triangles
+-//
+-	pstverts = (dstvert_t *)((byte *)s_pmdl + s_pmdl->ofs_st);
+-	ptri = (dtriangle_t *)((byte *)s_pmdl + s_pmdl->ofs_tris);
+-
+-	if ( ( refsoft_currententity->flags & RF_WEAPONMODEL ) && ( r_refsoft_lefthand->value == 1.0F ) )
++	for (i=0 ; i<work->mdl->num_tris ; i++, ptri++)
  	{
 -		for (i=0 ; i<s_pmdl->num_tris ; i++, ptri++)
 -		{
 -			pfv[0] = &pfinalverts[ptri->index_xyz[0]];
 -			pfv[1] = &pfinalverts[ptri->index_xyz[1]];
 -			pfv[2] = &pfinalverts[ptri->index_xyz[2]];
-+		first = 0;
-+		last = 2;
-+	}
++		pfv[first] = &work->verts[ptri->index_xyz[0]];
++		pfv[1] = &work->verts[ptri->index_xyz[1]];
++		pfv[last] = &work->verts[ptri->index_xyz[2]];
  
 -			if ( pfv[0]->flags & pfv[1]->flags & pfv[2]->flags )
 -				continue;		// completely clipped
-+	for (i=0 ; i<s_pmdl->num_tris ; i++, ptri++)
-+	{
-+		int			flags, k;
++		if ( pfv[0]->flags & pfv[1]->flags & pfv[2]->flags )
++			continue;		// completely clipped
  
 -			// insert s/t coordinates
 -			pfv[0]->s = pstverts[ptri->index_st[0]].s << 16;
 -			pfv[0]->t = pstverts[ptri->index_st[0]].t << 16;
-+		pfv[first] = &pfinalverts[ptri->index_xyz[0]];
-+		pfv[1] = &pfinalverts[ptri->index_xyz[1]];
-+		pfv[last] = &pfinalverts[ptri->index_xyz[2]];
++		flags = pfv[0]->flags | pfv[1]->flags | pfv[2]->flags;
  
 -			pfv[1]->s = pstverts[ptri->index_st[1]].s << 16;
 -			pfv[1]->t = pstverts[ptri->index_st[1]].t << 16;
-+		if ( pfv[0]->flags & pfv[1]->flags & pfv[2]->flags )
-+			continue;		// completely clipped
- 
--			pfv[2]->s = pstverts[ptri->index_st[2]].s << 16;
--			pfv[2]->t = pstverts[ptri->index_st[2]].t << 16;
-+		flags = pfv[0]->flags | pfv[1]->flags | pfv[2]->flags;
- 
--			if ( ! (pfv[0]->flags | pfv[1]->flags | pfv[2]->flags) )
--			{	// totally unclipped
--				aliastriangleparms.a = pfv[2];
--				aliastriangleparms.b = pfv[1];
--				aliastriangleparms.c = pfv[0];
 +		if ( !flags )
 +		{	// R_DrawTriangle would turn away what is seen from behind
 +			int	dv0_ab = pfv[0]->u - pfv[1]->u, dv1_ab = pfv[0]->v - pfv[1]->v;
 +			int	dv0_ac = pfv[0]->u - pfv[2]->u, dv1_ac = pfv[0]->v - pfv[2]->v;
  
+-			pfv[2]->s = pstverts[ptri->index_st[2]].s << 16;
+-			pfv[2]->t = pstverts[ptri->index_st[2]].t << 16;
+-
+-			if ( ! (pfv[0]->flags | pfv[1]->flags | pfv[2]->flags) )
+-			{	// totally unclipped
+-				aliastriangleparms.a = pfv[2];
+-				aliastriangleparms.b = pfv[1];
+-				aliastriangleparms.c = pfv[0];
+-
 -				R_DrawTriangle();
 -			}
 -			else
@@ -344,7 +436,8 @@ index 98cde0c..fefa951 100644
 +			if ( ( dv0_ac * dv1_ab ) - ( dv0_ab * dv1_ac ) >= 0 )
 +				continue;
  		}
--	}
++		work->tris[count++] = flags ? i | TRI_CLIPPED : i;
+ 	}
 -	else
 -	{
 -		for (i=0 ; i<s_pmdl->num_tris ; i++, ptri++)
@@ -352,20 +445,41 @@ index 98cde0c..fefa951 100644
 -			pfv[0] = &pfinalverts[ptri->index_xyz[0]];
 -			pfv[1] = &pfinalverts[ptri->index_xyz[1]];
 -			pfv[2] = &pfinalverts[ptri->index_xyz[2]];
--
++	work->numtris = count;
++}
++
++/*
++================
++R_AliasDrawTriangles
++================
++*/
++static void R_AliasDrawTriangles (aliaswork_t *work)
++{
++	const dstvert_t		*pstverts = (const dstvert_t *)((const byte *)work->mdl + work->mdl->ofs_st);
++	const dtriangle_t	*tris = (const dtriangle_t *)((const byte *)work->mdl + work->mdl->ofs_tris);
++	const int			first = work->mirrored ? 2 : 0, last = 2 - first;
++	finalvert_t			*pfv[3];
++	int					i, k;
+ 
 -			if ( pfv[0]->flags & pfv[1]->flags & pfv[2]->flags )
 -				continue;		// completely clipped
--
++//PGM
++	iractive = (r_refsoft_newrefdef.rdflags & RDF_IRGOGGLES && refsoft_currententity->flags & RF_IR_VISIBLE);
++//PGM
+ 
 -			// insert s/t coordinates
 -			pfv[0]->s = pstverts[ptri->index_st[0]].s << 16;
 -			pfv[0]->t = pstverts[ptri->index_st[0]].t << 16;
++	for (i=0 ; i<work->numtris ; i++)
++	{
++		const dtriangle_t	*ptri = &tris[work->tris[i] & ~TRI_CLIPPED];
  
 -			pfv[1]->s = pstverts[ptri->index_st[1]].s << 16;
 -			pfv[1]->t = pstverts[ptri->index_st[1]].t << 16;
 +		// insert s/t coordinates
 +		for (k=0 ; k<3 ; k++)
 +		{
-+			finalvert_t			*v = &pfinalverts[ptri->index_xyz[k]];
++			finalvert_t			*v = &work->verts[ptri->index_xyz[k]];
 +			const dstvert_t	*st = &pstverts[ptri->index_st[k]];
  
 -			pfv[2]->s = pstverts[ptri->index_st[2]].s << 16;
@@ -373,13 +487,16 @@ index 98cde0c..fefa951 100644
 +			v->s = st->s << 16;
 +			v->t = st->t << 16;
 +		}
++		pfv[first] = &work->verts[ptri->index_xyz[0]];
++		pfv[1] = &work->verts[ptri->index_xyz[1]];
++		pfv[last] = &work->verts[ptri->index_xyz[2]];
  
 -			if ( ! (pfv[0]->flags | pfv[1]->flags | pfv[2]->flags) )
 -			{	// totally unclipped
 -				aliastriangleparms.a = pfv[0];
 -				aliastriangleparms.b = pfv[1];
 -				aliastriangleparms.c = pfv[2];
-+		if ( !flags )
++		if ( !( work->tris[i] & TRI_CLIPPED ) )
 +		{	// totally unclipped
 +			aliastriangleparms.a = pfv[0];
 +			aliastriangleparms.b = pfv[1];
@@ -399,26 +516,33 @@ index 98cde0c..fefa951 100644
  		}
  	}
  }
-@@ -422,56 +408,93 @@ R_AliasTransformFinalVerts
- void R_AliasTransformFinalVerts( int numpoints, finalvert_t *fv, dtrivertx_t *oldv, dtrivertx_t *newv )
+@@ -419,59 +413,99 @@ void R_AliasSetUpTransform (void)
+ R_AliasTransformFinalVerts
+ ================
+ */
+-void R_AliasTransformFinalVerts( int numpoints, finalvert_t *fv, dtrivertx_t *oldv, dtrivertx_t *newv )
++static void R_AliasTransformFinalVerts (const aliaswork_t *work)
  {
  	int i;
 +	/* copies the compiler can keep in registers: a write to a vertex could
 +	 * change the originals for all it knows */
-+	const float	move0 = r_lerp_move[0], move1 = r_lerp_move[1], move2 = r_lerp_move[2];
-+	const float	back0 = r_lerp_backv[0], back1 = r_lerp_backv[1], back2 = r_lerp_backv[2];
-+	const float	front0 = r_lerp_frontv[0], front1 = r_lerp_frontv[1], front2 = r_lerp_frontv[2];
-+	const float	light0 = r_plightvec[0], light1 = r_plightvec[1], light2 = r_plightvec[2];
-+	const float	xscale = aliasxscale, yscale = aliasyscale, ziscale = s_ziscale;
-+	const float	xcenter = aliasxcenter, ycenter = aliasycenter;
-+	const int	ambient = r_ambientlight;
-+	const float	shade = r_shadelight;
++	finalvert_t	*fv = work->verts;
++	const dtrivertx_t	*oldv = work->oldv, *newv = work->newv;
++	const int	numpoints = work->mdl->num_xyz;
++	const float	move0 = work->move[0], move1 = work->move[1], move2 = work->move[2];
++	const float	back0 = work->backv[0], back1 = work->backv[1], back2 = work->backv[2];
++	const float	front0 = work->frontv[0], front1 = work->frontv[1], front2 = work->frontv[2];
++	const float	light0 = work->lightvec[0], light1 = work->lightvec[1], light2 = work->lightvec[2];
++	const float	xscale = work->xscale, yscale = work->yscale, ziscale = work->ziscale;
++	const float	xcenter = work->xcenter, ycenter = work->ycenter;
++	const int	ambient = work->ambient;
++	const float	shade = work->shade;
 +	const int	left = r_refdef.aliasvrect.x, top = r_refdef.aliasvrect.y;
 +	const int	right = r_refdef.aliasvrectright, bottom = r_refdef.aliasvrectbottom;
-+	const int	shell = refsoft_currententity->flags & ( RF_SHELL_RED | RF_SHELL_GREEN | RF_SHELL_BLUE | RF_SHELL_DOUBLE | RF_SHELL_HALF_DAM);
++	const qboolean	shell = work->shell;
 +	float		m[3][4];
 +
-+	memcpy (m, aliastransform, sizeof(m));
++	memcpy (m, work->transform, sizeof(m));
  
  	for ( i = 0; i < numpoints; i++, fv++, oldv++, newv++ )
  	{
@@ -513,6 +637,244 @@ index 98cde0c..fefa951 100644
  		}
  	}
  }
+@@ -888,6 +922,163 @@ static void R_AliasDrawGhoul (const rghoul_t *r)
+ 		R_AliasDrawGhoulPiece (r, i);
+ }
+ 
++/*
++================
++R_AliasSetUpWork
++
++Notes all that the points of refsoft_currententity are made from
++================
++*/
++static void R_AliasSetUpWork (aliaswork_t *work)
++{
++	/*
++	** we have to set our frame pointers and transformations before
++	** doing any real work
++	*/
++	s_pmdl = (dmdl_t *)refsoft_currentmodel->extradata;
++	R_AliasSetupFrames( s_pmdl );
++	R_AliasSetUpTransform();
++
++	// see if the bounding box lets us trivially reject, also sets
++	// trivial accept status
++	if ( R_AliasCheckBBox() == BBOX_TRIVIAL_REJECT )
++	{
++		work->state = WORK_REJECTED;
++		return;
++	}
++	R_AliasSetupLighting ();
++	R_AliasSetUpLerpData( s_pmdl, refsoft_currententity->backlerp );
++
++	work->mdl = s_pmdl;
++	work->oldv = r_lastframe->verts;
++	work->newv = r_thisframe->verts;
++	VectorCopy (r_lerp_move, work->move);
++	VectorCopy (r_lerp_backv, work->backv);
++	VectorCopy (r_lerp_frontv, work->frontv);
++	memcpy (work->transform, aliastransform, sizeof(work->transform));
++	VectorCopy (r_plightvec, work->lightvec);
++	work->ambient = r_ambientlight;
++	work->shade = r_shadelight;
++	work->xscale = aliasxscale;
++	work->yscale = aliasyscale;
++	work->xcenter = aliasxcenter;
++	work->ycenter = aliasycenter;
++	work->ziscale = (float)0x8000 * (float)0x10000;
++	if (refsoft_currententity->flags & RF_DEPTHHACK)
++		work->ziscale = (float)0x8000 * (float)0x10000 * 3.0;
++	work->shell = ( refsoft_currententity->flags & ( RF_SHELL_RED | RF_SHELL_GREEN | RF_SHELL_BLUE | RF_SHELL_DOUBLE | RF_SHELL_HALF_DAM) ) != 0;
++	work->mirrored = ( refsoft_currententity->flags & RF_WEAPONMODEL ) && ( r_refsoft_lefthand->value == 1.0F );
++	work->state = WORK_WAITS;
++}
++
++/*
++================
++R_TakeAliasWork, R_DoAliasWork
++
++True for the one who is to do it
++================
++*/
++qboolean R_TakeAliasWork (int entity)
++{
++	int		waits = WORK_WAITS;
++
++	return __atomic_compare_exchange_n (&r_aliaswork[entity].state, &waits, WORK_TAKEN, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
++}
++
++static void R_AliasDoWork (aliaswork_t *work)
++{
++	R_AliasTransformFinalVerts (work);
++	R_AliasFindTriangles (work);
++	__atomic_store_n (&work->state, WORK_DONE, __ATOMIC_RELEASE);
++}
++
++void R_DoAliasWork (int entity)
++{
++	R_AliasDoWork (&r_aliaswork[entity]);
++}
++
++static void R_AliasFinishWork (aliaswork_t *work)
++{
++	int		waits = WORK_WAITS;
++
++	if (__atomic_compare_exchange_n (&work->state, &waits, WORK_TAKEN, 0, __ATOMIC_ACQUIRE, __ATOMIC_ACQUIRE))
++		R_AliasDoWork (work);
++	else
++		R_WaitForState (&work->state, WORK_DONE);
++}
++
++/*
++================
++R_PrepareAliasModels
++
++Lets other threads make the points of all models while this one draws the
++world. Without threads R_AliasDrawModel does everything.
++================
++*/
++void R_PrepareAliasModels (void)
++{
++	static byte	*memory;
++	static int	memorysize;
++	int			i, size = 0, count = LESSER (r_refsoft_newrefdef.num_entities, MAX_ENTITIES);
++	byte		*mem;
++
++	r_numaliaswork = 0;
++	if (!R_HaveThreads ())
++		return;
++
++	for (i=0 ; i<count ; i++)
++	{
++		aliaswork_t		*work = &r_aliaswork[i];
++		qboolean		mirrored;
++
++		work->state = WORK_NONE;
++		refsoft_currententity = &r_refsoft_newrefdef.entities[i];
++		if (refsoft_currententity->flags & RF_BEAM)
++			continue;
++		refsoft_currentmodel = refsoft_currententity->model;
++		if (!refsoft_currentmodel || refsoft_currentmodel->type != mod_alias)
++			continue;
++		if ( ( refsoft_currententity->flags & RF_WEAPONMODEL ) && r_refsoft_lefthand->value == 2.0F )
++			continue;
++		mirrored = ( refsoft_currententity->flags & RF_WEAPONMODEL ) && r_refsoft_lefthand->value == 1.0F;
++
++		if ( r_refsoft_lerpmodels->value == 0 )
++			refsoft_currententity->backlerp = 0;
++		if (mirrored)
++			aliasxscale = -aliasxscale;
++		R_AliasSetUpWork (work);
++		if (mirrored)
++			aliasxscale = -aliasxscale;
++		if (work->state == WORK_WAITS)
++			size += WORK_MEMORY (work->mdl);
++	}
++	if (!size)
++		return;
++
++	if (size > memorysize)
++	{
++		free (memory);
++		memorysize = 0;
++		memory = malloc (size + size/2 + CACHE_SIZE);
++		if (!memory)
++			return;
++		memorysize = size + size/2;
++	}
++	mem = (byte *)(((uintptr_t)memory + CACHE_SIZE - 1) & ~(uintptr_t)(CACHE_SIZE - 1));
++	for (i=0 ; i<count ; i++)
++	{
++		aliaswork_t		*work = &r_aliaswork[i];
++
++		if (work->state != WORK_WAITS)
++			continue;
++		work->verts = (finalvert_t *)mem;
++		work->tris = (unsigned short *)(work->verts + work->mdl->num_xyz);
++		mem += WORK_MEMORY (work->mdl);
++	}
++	r_numaliaswork = count;
++	R_StartAliasWork (count);
++}
++
+ /*
+ ================
+ R_AliasDrawModel
+@@ -901,6 +1092,12 @@ void R_AliasDrawModel (void)
+ 	extern void R_PolysetDrawSpans8_66( void * );
+ 	extern void R_PolysetDrawSpansConstant8_33( void * );
+ 	extern void R_PolysetDrawSpansConstant8_66( void * );
++	/* off the stack for low-stack consoles */
++	static finalvert_t		verts[MAXALIASVERTS];
++	static unsigned short	tris[MAX_TRIANGLES];
++	static aliaswork_t		now;
++	aliaswork_t				*work;
++	int						state;
+ 
+ 	s_pmdl = (dmdl_t *)refsoft_currentmodel->extradata;
+ 
+@@ -923,16 +1120,22 @@ void R_AliasDrawModel (void)
+ 		return;
+ 	}
+ 
+-	/*
+-	** we have to set our frame pointers and transformations before
+-	** doing any real work
+-	*/
+-	R_AliasSetupFrames( s_pmdl );
+-	R_AliasSetUpTransform();
++	/* prepared already, or do it now */
++	work = &r_aliaswork[refsoft_currententity - r_refsoft_newrefdef.entities];
++	state = work - r_aliaswork < r_numaliaswork ? __atomic_load_n (&work->state, __ATOMIC_ACQUIRE) : WORK_NONE;
++	if ( state == WORK_NONE )
++	{
++		work = &now;
++		R_AliasSetUpWork (work);
++		state = work->state;
++		if ( state != WORK_REJECTED )
++		{
++			work->verts = verts;
++			work->tris = tris;
++		}
++	}
+ 
+-	// see if the bounding box lets us trivially reject, also sets
+-	// trivial accept status
+-	if ( R_AliasCheckBBox() == BBOX_TRIVIAL_REJECT )
++	if ( state == WORK_REJECTED )
+ 	{
+ 		if ( ( refsoft_currententity->flags & RF_WEAPONMODEL ) && ( r_refsoft_lefthand->value == 1.0F ) )
+ 		{
+@@ -950,7 +1153,6 @@ void R_AliasDrawModel (void)
+ 	}
+ 
+ 	r_amodels_drawn++;
+-	R_AliasSetupLighting ();
+ 
+ 	/*
+ 	** select the proper span routine based on translucency
+@@ -1031,17 +1233,9 @@ void R_AliasDrawModel (void)
+ 		d_pdrawspans = R_PolysetDrawSpans8_Opaque;
+ 	}
+ 
+-	/*
+-	** compute this_frame and old_frame addresses
+-	*/
+-	R_AliasSetUpLerpData( s_pmdl, refsoft_currententity->backlerp );
+-
+-	if (refsoft_currententity->flags & RF_DEPTHHACK)
+-		s_ziscale = (float)0x8000 * (float)0x10000 * 3.0;
+-	else
+-		s_ziscale = (float)0x8000 * (float)0x10000;
+-
+-	R_AliasPreparePoints ();
++	s_ziscale = work->ziscale;
++	R_AliasFinishWork (work);
++	R_AliasDrawTriangles (work);
+ 
+ 	if ( ( refsoft_currententity->flags & RF_WEAPONMODEL ) && ( r_refsoft_lefthand->value == 1.0F ) )
+ 	{
 diff --git a/ref_soft/r_edge.c b/ref_soft/r_edge.c
 index 0d1fdac..0cb2f46 100644
 --- a/ref_soft/r_edge.c
@@ -939,10 +1301,10 @@ index a6c015f..5689196 100644
  }
 diff --git a/ref_soft/r_lit.c b/ref_soft/r_lit.c
 new file mode 100644
-index 0000000..97757f0
+index 0000000..d6fdb2b
 --- /dev/null
 +++ b/ref_soft/r_lit.c
-@@ -0,0 +1,495 @@
+@@ -0,0 +1,559 @@
 +/*
 + * This program is free software; you can redistribute it and/or modify it
 + * under the terms of the GNU General Public License as published by the Free
@@ -1235,6 +1597,7 @@ index 0000000..97757f0
 +static pthread_mutex_t	lock = PTHREAD_MUTEX_INITIALIZER;
 +static pthread_cond_t	wake = PTHREAD_COND_INITIALIZER;
 +static int				nextjob, lastjob;	/* what the threads may take (under the lock) */
++static int				nextalias, lastalias;	/* the same for the models' points (under the lock) */
 +static qboolean			quit;				/* (under the lock) */
 +
 +static qboolean R_TakeJob (litjob_t *job)
@@ -1250,6 +1613,19 @@ index 0000000..97757f0
 +	while (!quit)
 +	{
 +		litjob_t	*job;
++
++		if (nextalias < lastalias)
++		{
++			int		entity = nextalias++;
++
++			if (R_TakeAliasWork (entity))
++			{
++				pthread_mutex_unlock (&lock);
++				R_DoAliasWork (entity);
++				pthread_mutex_lock (&lock);
++			}
++			continue;
++		}
 +
 +		if (nextjob >= lastjob)
 +		{
@@ -1288,6 +1664,57 @@ index 0000000..97757f0
 +
 +/*
 +================
++R_StartAliasWork
++
++The models of the entities below count may be prepared. R_EndAliasWork when
++all are drawn: from then on no thread looks at them.
++================
++*/
++qboolean R_HaveThreads (void)
++{
++#if SURFACE_THREADS
++	return R_StartThreads ();
++#else
++	return false;
++#endif
++}
++
++void R_StartAliasWork (int count)
++{
++#if SURFACE_THREADS
++	pthread_mutex_lock (&lock);
++	nextalias = 0;
++	lastalias = count;
++	pthread_cond_broadcast (&wake);
++	pthread_mutex_unlock (&lock);
++#endif
++}
++
++void R_EndAliasWork (void)
++{
++#if SURFACE_THREADS
++	pthread_mutex_lock (&lock);
++	nextalias = lastalias = 0;
++	pthread_mutex_unlock (&lock);
++#endif
++}
++
++/* Until another thread is done */
++void R_WaitForState (const int *state, int done)
++{
++	int		turns = 0;
++
++	while (__atomic_load_n (state, __ATOMIC_ACQUIRE) != done)
++	{
++#if SURFACE_THREADS
++		if (++turns > 200)
++			sched_yield ();
++#endif
++	}
++}
++
++/*
++================
 +R_StopLitThreads
 +
 +(they start again with the next surface)
@@ -1297,6 +1724,7 @@ index 0000000..97757f0
 +{
 +#if SURFACE_THREADS
 +	R_FinishLitSurfaces ();
++	R_EndAliasWork ();
 +	pthread_mutex_lock (&lock);
 +	quit = true;
 +	pthread_cond_broadcast (&wake);
@@ -1387,16 +1815,14 @@ index 0000000..97757f0
 +{
 +#if SURFACE_THREADS
 +	litjob_t	*job = &jobs[cache->job - 1];
-+	int			turns = 0;
 +
 +	if (R_TakeJob (job))
 +	{
 +		R_DrawLitSurface (job, blocklights);
 +		__atomic_store_n (&job->state, JOB_DONE, __ATOMIC_RELEASE);
 +	}
-+	else while (__atomic_load_n (&job->state, __ATOMIC_ACQUIRE) != JOB_DONE)
-+		if (++turns > 200)
-+			sched_yield ();
++	else
++		R_WaitForState (&job->state, JOB_DONE);
 +#endif
 +}
 +
@@ -1439,7 +1865,7 @@ index 0000000..97757f0
 +	numjobs = 0;
 +}
 diff --git a/ref_soft/r_local.h b/ref_soft/r_local.h
-index 743c58d..5b69844 100644
+index 743c58d..4d2289e 100644
 --- a/ref_soft/r_local.h
 +++ b/ref_soft/r_local.h
 @@ -372,6 +372,9 @@ typedef struct surfcache_s
@@ -1461,7 +1887,7 @@ index 743c58d..5b69844 100644
  
  extern int      d_vrectx, d_vrecty, d_vrectright_particle, d_vrectbottom_particle;
  
-@@ -542,7 +545,31 @@ void D_DrawSkyOverlaySpans (espan_t *pspan);
+@@ -542,7 +545,39 @@ void D_DrawSkyOverlaySpans (espan_t *pspan);
  extern byte palmap2[64][64][64];
  extern int  sw_colored_lighting_enabled;
  void SWR_BuildPalmap (void);
@@ -1491,10 +1917,18 @@ index 743c58d..5b69844 100644
 +void R_ForgetLitSurface (surfcache_t *cache);
 +void R_FinishLitSurfaces (void);
 +void R_StopLitThreads (void);
++
++void R_PrepareAliasModels (void);
++qboolean R_TakeAliasWork (int entity);
++void R_DoAliasWork (int entity);
++qboolean R_HaveThreads (void);
++void R_StartAliasWork (int count);
++void R_EndAliasWork (void);
++void R_WaitForState (const int *state, int done);
  
  
  extern int      *sintable;
-@@ -571,7 +598,12 @@ extern  float   xscale, yscale;
+@@ -571,7 +606,12 @@ extern  float   xscale, yscale;
  extern  float   xscaleinv, yscaleinv;
  extern  float   xscaleshrink, yscaleshrink;
  
@@ -1509,7 +1943,7 @@ index 743c58d..5b69844 100644
  	fixed8_t endvertu, fixed8_t endvertv);
  
 diff --git a/ref_soft/r_main.c b/ref_soft/r_main.c
-index 4b17617..ba58a0d 100644
+index 4b17617..21ea5e8 100644
 --- a/ref_soft/r_main.c
 +++ b/ref_soft/r_main.c
 @@ -371,6 +371,7 @@ SWR_Shutdown
@@ -1520,6 +1954,22 @@ index 4b17617..ba58a0d 100644
  	/* free z buffer */
  	if (d_pzbuffer)
  	{
+@@ -1027,10 +1028,15 @@ static void SWR_RenderFrame (refdef_t *fd)
+ 
+ 	SWR_PushDlights (r_refsoft_worldmodel);
+ 
++	if (r_drawentities->value)
++		R_PrepareAliasModels ();
++
+ 	R_EdgeDrawing ();
+ 
+ 	SWR_DrawEntitiesOnList ();
+ 
++	R_EndAliasWork ();
++
+ 	SWR_DrawParticles ();
+ 
+ 	SWR_DrawAlphaSurfaces();
 diff --git a/ref_soft/r_misc.c b/ref_soft/r_misc.c
 index 4a42990..c2fc6b6 100644
 --- a/ref_soft/r_misc.c

@@ -4,7 +4,7 @@ supported_extensions = "cue|ccd|toc|chd"
 corename = "Beetle PC-FX"
 license = "GPL-2.0-or-later"
 permissions = ""
-display_version = "h700-1"
+display_version = "h700-2"
 categories = "Emulator"
 
 manufacturer = "NEC"

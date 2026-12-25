@@ -3,15 +3,36 @@
 [PPSSPP](https://github.com/hrydgard/ppsspp) by Henrik Rydgård and contributors, at commit
 `facf1f401c5fe1cf56c66463352c80ec1f2f7419`, plus [h700.patch](h700.patch).
 
-**[Download](../../downloads/h700-psp-ppsspp-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+**[Download](../../downloads/h700-psp-ppsspp-3.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: RG35XX SP**
+**Tested on: PC only. The version before ran on an RG35XX SP**
 
 ## Results
 
-**There is a newer version, [release 3](release-3/README.md).** It should be much faster in scenes with many objects, but it has only been tested on a PC.
+Everything here is for the [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp). Its version 2 is much harder than version 1, so compare only numbers of the same version.
 
-This is release 2. On the handheld it ran the whole [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp), version 2, with a **score of 851 of 1000**. The check number was right.
+### This version, on a computer
+
+It is made for the scene WORLD, which was still far too heavy on the handheld. The version before sent about 1,900 drawing orders for each picture there, and the graphics driver needs time for every one. Drawing orders in the first 700 pictures of the benchmark (title page and start of WORLD): **424,752 before, 8,526 now.**
+
+By calculation, load of the emulator in version 2 of the benchmark, as a share of one processor core at 1512 MHz.
+**These numbers are calculated, not measured,** and the graphics chip isn't counted. Whether that chip keeps up with WORLD isn't known yet.
+
+| Scene | Drawing part | Main part |
+|---|---|---|
+| WORLD, without "Join Draws" | 99 % | 86 % |
+| WORLD | **15 %** | **73 %** |
+| CROWD | 22 % | 74 % |
+| EFFECTS | 21 % | 65 % |
+| LOGIC | 31 % | 73 % |
+
+- The whole benchmark gave the same 2,432 pictures with the option "Join Draws" on and off. So did 117 programs that draw, from PPSSPP's own tests (pspautotests).
+- For the version before, 46 of 51 of those tests for processor and sound gave the same results as the original. The other 5 differ only because of "Fast Vector Math", see below, and are the same with it turned off.
+- No real games were tried.
+
+### Version before, on an RG35XX SP
+
+It scored **851 of 1000** in version 2 of the benchmark. The check number was right.
 
 | Scene | Speed | Pictures a second (lowest) |
 |---|---|---|
@@ -20,46 +41,19 @@ This is release 2. On the handheld it ran the whole [PSP Benchmark](https://gith
 | EFFECTS | 99 % | 59.1 (57) |
 | LOGIC | 94 % | 56.1 (52) |
 
-- **WORLD is still too heavy.** Version 2 is much harder than version 1, in which the original core reached a score of 995.
-- Neither the original core nor release 1 was measured with version 2 on the handheld, so we can't say how much faster this one is there.
+- The original core reached a score of 995 in the easier version 1. It wasn't measured with version 2, so we can't say how much faster ours is there.
 - The sound output was running, but nobody has listened to it yet.
-
-By calculation, load of the emulator in [PSP Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/handhelds/psp), version 2, as a share of one processor core at 1512 MHz. **These numbers are calculated, not measured.** The emulator's parts run side by side, and the graphics chip isn't counted.
-
-| Scene | Release 2, busiest processor core |
-|---|---|
-| WORLD | **93 %** |
-| CROWD | **76 %** |
-| EFFECTS | **66 %** |
-| LOGIC | **79 %** |
-
-For release 1 there is only an older calculation, which came out too low. It still shows how much less work release 2 has:
-
-| Scene | Main part, release 1 | Release 2 | Drawing part, release 1 | Release 2 |
-|---|---|---|---|---|
-| WORLD | 88 % | **68 %** | 102 % | **83 %** |
-| CROWD | 90 % | **66 %** | 37 % | **32 %** |
-| EFFECTS | 66 % | **56 %** | 31 % | **26 %** |
-| LOGIC | 82 % | **68 %** | 54 % | **45 %** |
-
-Release 1 had 16 to 20 % less work in its main part than the original core, calculated with version 1 of the benchmark.
-
-- PPSSPP's own tests (pspautotests): of 51 programs for processor and sound 46 gave the same results as the original. The other 5 differ only because of "Fast Vector Math", see below, and are the same with it turned off. 117 programs that draw gave the same pictures on a computer.
-- The whole benchmark gave the same pictures as the original on a computer.
+- This run was made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 The file in the download ran the whole benchmark (version 2) on a computer, as ARM code in a simulated processor (qemu), and had the right check number `CDA7AD13` in its memory. The drawing was left out in that run.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
-
-The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
-
 ## What was changed
 
+- **Drawing:** objects that differ only in their place are sent together, up to 24 in one drawing order. **New option "Join Draws", on from the start.** If a game draws something in the wrong place, turn it off in the core options and restart.
 - **New option "Fast Vector Math", on from the start:** matrix math uses the handheld's own numbers instead of the PSP's exact rounding. **This is the one change that isn't exact:** the last digits differ from a real PSP. If a game or a replay goes wrong, turn it off in the core options and restart. Then the results are exact as before.
 - **Models:** the points of models are unpacked two at a time, in an order that suits this processor.
-- **Drawing:** draws that follow each other share their setup, so there are fewer calls to the graphics driver.
-- **Processor:** the translated code keeps more values in the processor's registers (since release 1).
-- **Sound:** the console's voices are mixed faster (since release 1).
+- **Processor:** the translated code keeps more values in the processor's registers.
+- **Sound:** the console's voices are mixed faster.
 
 ## Install in RetroArch
 

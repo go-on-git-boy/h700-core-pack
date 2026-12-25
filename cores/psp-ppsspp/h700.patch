@@ -17,9 +17,18 @@ index 74ab0bf6b..0504670d8 100644
  	// do so. Savings from avoiding memcpy can be significant.
  	uint32_t Push(const void *data, uint32_t numBytes, int alignment, GLRBuffer **buf) {
 diff --git a/Common/GPU/OpenGL/GLQueueRunner.cpp b/Common/GPU/OpenGL/GLQueueRunner.cpp
-index 7273678ef..0bd4d74e8 100644
+index 7273678ef..2fe22b406 100644
 --- a/Common/GPU/OpenGL/GLQueueRunner.cpp
 +++ b/Common/GPU/OpenGL/GLQueueRunner.cpp
+@@ -811,7 +811,7 @@ void GLQueueRunner::PerformBlit(const GLRStep &step) {
+ static void EnableDisableVertexArrays(uint32_t prevAttr, uint32_t newAttr) {
+ 	int enable = (~prevAttr) & newAttr;
+ 	int disable = prevAttr & (~newAttr);
+-	for (int i = 0; i < 7; i++) {  // SEM_MAX
++	for (int i = 0; i < 8; i++) {  // SEM_MAX
+ 		if (enable & (1 << i)) {
+ 			glEnableVertexAttribArray(i);
+ 		}
 @@ -862,6 +862,11 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
  	int depthFunc = -1;
  	GLuint curArrayBuffer = (GLuint)0;
@@ -32,7 +41,24 @@ index 7273678ef..0bd4d74e8 100644
  	bool depthEnabled = false;
  	bool stencilEnabled = false;
  	bool blendEnabled = false;
-@@ -1248,32 +1253,58 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+@@ -1167,6 +1172,16 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 			CHECK_GL_ERROR_IF_DEBUG();
+ 			break;
+ 		}
++		case GLRRenderCommand::UNIFORMMATRIXARRAY:
++		{
++			_dbg_assert_(curProgram);
++			if (*c.uniformMatrixArray.loc >= 0) {
++				glUniformMatrix4fv(*c.uniformMatrixArray.loc, c.uniformMatrixArray.count, false, c.uniformMatrixArray.m);
++			}
++			delete[] c.uniformMatrixArray.m;
++			CHECK_GL_ERROR_IF_DEBUG();
++			break;
++		}
+ 		case GLRRenderCommand::BINDTEXTURE:
+ 		{
+ 			GLint slot = c.texture.slot;
+@@ -1248,32 +1263,58 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
  			if (attrMask != layout->semanticsMask_) {
  				EnableDisableVertexArrays(attrMask, layout->semanticsMask_);
  				attrMask = layout->semanticsMask_;
@@ -112,7 +138,7 @@ index 7273678ef..0bd4d74e8 100644
  			}
  			if (c.draw.indexBuffer) {
  				GLuint buf = c.draw.indexBuffer->buffer_;
-@@ -1290,7 +1321,7 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+@@ -1290,7 +1331,7 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
  					glDrawElementsInstanced(c.draw.mode, c.draw.count, c.draw.indexType, (void *)(intptr_t)c.draw.indexOffset, c.draw.instances);
  				}
  			} else {
@@ -121,8 +147,40 @@ index 7273678ef..0bd4d74e8 100644
  			}
  			CHECK_GL_ERROR_IF_DEBUG();
  			break;
+@@ -1963,6 +2004,7 @@ const char *RenderCommandToString(GLRRenderCommand cmd) {
+ 	case GLRRenderCommand::UNIFORM4UI: return "UNIFORM4UI";
+ 	case GLRRenderCommand::UNIFORM4F: return "UNIFORM4F";
+ 	case GLRRenderCommand::UNIFORMMATRIX: return "UNIFORMMATRIX";
++	case GLRRenderCommand::UNIFORMMATRIXARRAY: return "UNIFORMMATRIXARRAY";
+ 	case GLRRenderCommand::TEXTURESAMPLER: return "TEXTURESAMPLER";
+ 	case GLRRenderCommand::TEXTURELOD: return "TEXTURELOD";
+ 	case GLRRenderCommand::VIEWPORT: return "VIEWPORT";
+diff --git a/Common/GPU/OpenGL/GLQueueRunner.h b/Common/GPU/OpenGL/GLQueueRunner.h
+index ee986319d..c8f68dcec 100644
+--- a/Common/GPU/OpenGL/GLQueueRunner.h
++++ b/Common/GPU/OpenGL/GLQueueRunner.h
+@@ -49,6 +49,7 @@ enum class GLRRenderCommand : uint8_t {
+ 	UNIFORM4UI,
+ 	UNIFORM4F,
+ 	UNIFORMMATRIX,
++	UNIFORMMATRIXARRAY,
+ 	TEXTURESAMPLER,
+ 	TEXTURELOD,
+ 	VIEWPORT,
+@@ -131,6 +132,11 @@ struct GLRRenderData {
+ 			const GLint *loc;
+ 			float m[16];
+ 		} uniformMatrix4;
++		struct {
++			const GLint *loc;
++			float *m;  // owned, new[]
++			int count;
++		} uniformMatrixArray;
+ 		struct {
+ 			uint32_t clearColor;
+ 			float clearZ;
 diff --git a/Common/GPU/OpenGL/GLRenderManager.h b/Common/GPU/OpenGL/GLRenderManager.h
-index 2e11c70b5..e657827dd 100644
+index 2e11c70b5..84c2ac683 100644
 --- a/Common/GPU/OpenGL/GLRenderManager.h
 +++ b/Common/GPU/OpenGL/GLRenderManager.h
 @@ -207,6 +207,10 @@ class GLRInputLayout {
@@ -136,26 +194,48 @@ index 2e11c70b5..e657827dd 100644
  };
  
  enum class GLRRunType {
+@@ -677,6 +681,19 @@ class GLRenderManager {
+ 		memcpy(data.uniformMatrix4.m, udata, sizeof(float) * 16);
+ 	}
+ 
++	// Takes ownership of udata, count * 16 floats made with new[].
++	void SetUniformM4x4Array(const GLint *loc, float *udata, int count) {
++		_dbg_assert_(curRenderStep_ && curRenderStep_->stepType == GLRStepType::RENDER);
++#ifdef _DEBUG
++		_dbg_assert_(curProgram_);
++#endif
++		GLRRenderData &data = curRenderStep_->commands.push_uninitialized();
++		data.cmd = GLRRenderCommand::UNIFORMMATRIXARRAY;
++		data.uniformMatrixArray.loc = loc;
++		data.uniformMatrixArray.m = udata;
++		data.uniformMatrixArray.count = count;
++	}
++
+ 	void SetUniformM4x4(const char *name, const float *udata) {
+ 		_dbg_assert_(curRenderStep_ && curRenderStep_->stepType == GLRStepType::RENDER);
+ #ifdef _DEBUG
 diff --git a/Core/Config.cpp b/Core/Config.cpp
-index 39bb5fd5d..2d8c04de1 100644
+index 39bb5fd5d..ee3ec4afe 100644
 --- a/Core/Config.cpp
 +++ b/Core/Config.cpp
-@@ -597,6 +597,7 @@ static constexpr ConfigSetting cpuSettings[] = {
+@@ -597,6 +597,8 @@ static constexpr ConfigSetting cpuSettings[] = {
  	// Was FastMemoryAccess, a user setting. Renamed so that everyone who turned it off gets it back on.
  	ConfigSetting("FastMemoryAccessDebug", SETTING(g_Config, bFastMemory), true, CfgFlag::PER_GAME)
  		.Label(I18NCat::SYSTEM, "Fast Memory"),
++	ConfigSetting("JoinDraws", SETTING(g_Config, bJoinDraws), true, CfgFlag::PER_GAME),
 +	ConfigSetting("FastVectorMath", SETTING(g_Config, bFastVectorMath), false, CfgFlag::PER_GAME),
  	ConfigSetting("EmulateMediaEngine", SETTING(g_Config, bEmulateMediaEngine), true, CfgFlag::REPORT)
  		.Label(I18NCat::DEVELOPER, "Enable ME emulation for homebrew"),
  	ConfigSetting("FunctionReplacements", SETTING(g_Config, bFuncReplacements), true, CfgFlag::PER_GAME | CfgFlag::REPORT),
 diff --git a/Core/Config.h b/Core/Config.h
-index 683bbd32e..59cc7072e 100644
+index 683bbd32e..bfd1abef6 100644
 --- a/Core/Config.h
 +++ b/Core/Config.h
-@@ -251,6 +251,7 @@ struct Config : public ConfigBlock {
+@@ -251,6 +251,8 @@ struct Config : public ConfigBlock {
  	bool bLogNativeCrashStackTraces;
  
  	bool bFastMemory;
++	bool bJoinDraws;  // OpenGL: draws that only differ in their world matrix go to the driver as one.
 +	bool bFastVectorMath;  // ARM64: the VFPU's dot products (so its matrix math) with the host's floats, not bit-exact.
  	int iCpuCore;
  	// Run homebrew's Media Engine code (Core/MIPS/MeCore.h). Global for now, in developer settings.
@@ -645,6 +725,177 @@ index 324ea1b4d..287a27096 100644
  		// IR Interpreter
  		bool optimizeForInterpreter;
  
+diff --git a/GPU/Common/DrawEngineCommon.cpp b/GPU/Common/DrawEngineCommon.cpp
+index 1298d5be7..6c36599a2 100644
+--- a/GPU/Common/DrawEngineCommon.cpp
++++ b/GPU/Common/DrawEngineCommon.cpp
+@@ -1380,6 +1380,10 @@ int DrawEngineCommon::ClipCullPrims(GEPrimitiveType prim, u8 *verts, const DecVt
+ // This is just a performance optimization. NOTE: This isn't compatible with really accurate culling,
+ // unless we refactor things a bit.
+ int DrawEngineCommon::ExtendNonIndexedPrim(const uint32_t *cmd, const uint32_t *stall, const VertexDecoder *dec, u32 vertTypeID, bool clockwise, int *bytesRead, bool isTriangle, ClipInfoFlags clipInfoFlags, int maxVerts) {
++	if (numBatchWorlds_ > 0 && !CanBatchWorlds(clipInfoFlags)) {
++		// Leave it to SubmitPrim, which flushes.
++		return 0;
++	}
+ 	if (clipInfoFlags & ClipInfoFlags::Valid) {
+ 		clipInfoFlags_ |= clipInfoFlags;
+ 	}
+@@ -1505,6 +1509,16 @@ bool DrawEngineCommon::SubmitPrim(const void *verts, const void *inds, GEPrimiti
+ 		clipInfoFlags_ = clipInfoFlags;
+ 	}
+ 
++	if (worldChanged_) {
++		if (numBatchWorlds_ >= MAX_BATCH_WORLDS || !CanBatchWorlds(clipInfoFlags_)) {
++			Flush();
++			if (clipInfoFlags & ClipInfoFlags::Valid) {
++				clipInfoFlags_ = clipInfoFlags;
++			}
++		}
++		worldChanged_ = false;
++	}
++
+ 	_dbg_assert_(numDrawVerts_ < MAX_DEFERRED_DRAW_VERTS);
+ 	_dbg_assert_(numDrawInds_ < MAX_DEFERRED_DRAW_INDS);
+ 
+@@ -1590,6 +1604,7 @@ bool DrawEngineCommon::SubmitPrim(const void *verts, const void *inds, GEPrimiti
+ 		dv.uvScale = LoadUVScaleOffset(gstate);
+ 		dv.indexLowerBound = lowerBound;
+ 		dv.indexUpperBound = upperBound;
++		dv.world = (u8)numBatchWorlds_;
+ 		dv.predecoded = false;
+ 		numVertsToDecode_ += upperBound - lowerBound + 1;
+ 	}
+diff --git a/GPU/Common/DrawEngineCommon.h b/GPU/Common/DrawEngineCommon.h
+index 9e9de62d8..7d5f68ef9 100644
+--- a/GPU/Common/DrawEngineCommon.h
++++ b/GPU/Common/DrawEngineCommon.h
+@@ -94,6 +94,23 @@ class DrawEngineCommon {
+ 		return numDrawVerts_ != 0 || alwaysFlush_;
+ 	}
+ 
++	// Before the world matrix changes, with draws queued: whether they can stay queued, to be drawn together with the
++	// next ones. Remembers their matrix then. If not, the caller has to flush.
++	bool KeepBatchForNewWorld() {
++		if (worldChanged_)
++			return true;
++		if (!worldBatchSupported_ || !CanBatchWorlds(clipInfoFlags_) || gstate.isModeThrough() || !CanUseHardwareTransform(prevPrim_))
++			return false;
++		memcpy(batchWorlds_[numBatchWorlds_++], gstate.worldMatrix, sizeof(gstate.worldMatrix));
++		worldChanged_ = true;
++		return true;
++	}
++	// Whether the material's ambient color and alpha make no difference to the queued draws: the vertices bring
++	// their own, and the material takes it.
++	bool QueuedDrawsIgnoreMaterialAmbient() const {
++		return worldBatchSupported_ && (lastVType_ & GE_VTYPE_COL_MASK) != GE_VTYPE_COL_NONE && (gstate.materialupdate & 1) != 0;
++	}
++
+ 	// This would seem to be unnecessary now, but is still required for splines/beziers to work in the software backend since SubmitPrim
+ 	// is different. Should probably refactor that.
+ 	// Note that vertTypeID should be computed using GetVertTypeID().
+@@ -196,7 +213,13 @@ class DrawEngineCommon {
+ 
+ 	// Whether an indexed draw can share the previous draw's vertex decode, by widening its index range.
+ 	bool CanExtendDecode(const void *verts, const void *inds, const VertexDecoder *dec) const {
+-		return inds && numDrawVerts_ > decodeVertsCounter_ && drawVerts_[numDrawVerts_ - 1].verts == verts && !dec->skinInDecode;
++		return inds && numDrawVerts_ > decodeVertsCounter_ && drawVerts_[numDrawVerts_ - 1].verts == verts && !dec->skinInDecode && !worldChanged_;
++	}
++
++	// Clipping and Z range checks on the CPU, and depth rasterization, know a single world matrix only. A draw that is
++	// tested for equal depth needs the same shader as the one that wrote it.
++	bool CanBatchWorlds(ClipInfoFlags flags) const {
++		return !useDepthRaster_ && !everUsedExactEqualDepth_ && !(flags & (ClipInfoFlags::CpuCull | ClipInfoFlags::SoftClipCull | ClipInfoFlags::MinMaxZCheck));
+ 	}
+ 
+ 	int ComputeNumVertsToDecode() const;
+@@ -292,6 +315,8 @@ class DrawEngineCommon {
+ 		anyCCWOrIndexed_ = false;
+ 		gstate_c.vertexFullAlpha = true;
+ 		clipInfoFlags_ = {};
++		numBatchWorlds_ = 0;
++		worldChanged_ = false;
+ 
+ 		// Now seems as good a time as any to reset the min/max coords, which we may examine later.
+ 		gstate_c.vertBounds.minU = 512;
+@@ -390,6 +415,7 @@ class DrawEngineCommon {
+ 		u32 vertexCount;
+ 		u16 indexLowerBound;
+ 		u16 indexUpperBound;
++		u8 world;  // index into batchWorlds_
+ 		bool predecoded;  // Already in decoded form (a tessellated curve), so DecodeVerts only copies it, if even that.
+ 	};
+ 
+@@ -406,6 +432,13 @@ class DrawEngineCommon {
+ 	enum { MAX_DEFERRED_DRAW_VERTS = 128 };  // If you change this to more than 256, change type of DeferredInds::vertDecodeIndex.
+ 	enum { MAX_DEFERRED_DRAW_INDS = 512 };  // Monster Hunter spams indexed calls that we end up merging.
+ 	DeferredVerts drawVerts_[MAX_DEFERRED_DRAW_VERTS];
++
++	// The world matrices of the queued draws. Those of the first numBatchWorlds_ are here, the draws after that have
++	// the current one in gstate. worldChanged_: that one has no draws yet.
++	bool worldBatchSupported_ = false;
++	bool worldChanged_ = false;
++	int numBatchWorlds_ = 0;
++	float batchWorlds_[MAX_BATCH_WORLDS][12];
+ 	uint32_t drawVertexOffsets_[MAX_DEFERRED_DRAW_VERTS];
+ 	// A cull mode change flushes, so all draws in a batch share this.
+ 	bool BatchTrianglesReversed() const { return numDrawInds_ > 0 && !drawInds_[0].clockwise; }
+diff --git a/GPU/Common/ShaderCommon.h b/GPU/Common/ShaderCommon.h
+index f5b7f2396..0c24f1d0f 100644
+--- a/GPU/Common/ShaderCommon.h
++++ b/GPU/Common/ShaderCommon.h
+@@ -160,6 +160,9 @@ enum class PspAttributeLocation {
+ 	COUNT
+ };
+ 
++// How many objects a draw can join (VS_BIT_WORLD_BATCH). Every OpenGL ES 2 device has room for this many matrices.
++constexpr int MAX_BATCH_WORLDS = 24;
++
+ // Pre-fetched attrs and uniforms (used by GL only).
+ enum {
+ 	ATTR_POSITION = 0,
+@@ -169,6 +172,7 @@ enum {
+ 	ATTR_CPU_LIT1 = 4,
+ 	ATTR_COLOR0 = 5,
+ 	ATTR_COLOR1 = 6,
++	ATTR_WORLD = 7,
+ 
+ 	ATTR_COUNT,
+ };
+diff --git a/GPU/Common/ShaderId.cpp b/GPU/Common/ShaderId.cpp
+index 3136d5a8d..e4ddf996b 100644
+--- a/GPU/Common/ShaderId.cpp
++++ b/GPU/Common/ShaderId.cpp
+@@ -70,6 +70,7 @@ std::string VShaderID::Description(bool includeID) const {
+ 	if (Bit(VS_BIT_SIMPLE_STEREO)) desc.C("SimpleStereo ");
+ 	if (Bit(VS_BIT_VERTEX_RANGE_CULLING)) desc.C("RangeCull ");
+ 	if (Bit(VS_BIT_CPU_LIT)) desc.C("CpuLit ");
++	if (Bit(VS_BIT_WORLD_BATCH)) desc.C("WorldBatch ");
+ 	if (Bit(VS_BIT_SCREEN_LINEAR)) desc.C("ScreenLinear ");
+ 
+ 	return desc.as_string();
+@@ -108,6 +109,7 @@ void ComputeVertexShaderID(VShaderID *id_out, u32 vertType, bool useHWTransform,
+ 		_dbg_assert_(!isModeThrough);
+ 		id.SetBit(VS_BIT_USE_HW_TRANSFORM);
+ 
++		id.SetBit(VS_BIT_WORLD_BATCH, (clipInfoFlags & ClipInfoFlags::WorldBatch) != 0);
+ 		id.SetBit(VS_BIT_HAS_NORMAL, vtypeHasNormal);
+ 		id.SetBit(VS_BIT_HAS_COLOR, vtypeHasColor);
+ 		id.SetBit(VS_BIT_HAS_TEXCOORD, vtypeHasTexcoord);
+diff --git a/GPU/Common/ShaderId.h b/GPU/Common/ShaderId.h
+index 9cea93ffc..cf5e7b64c 100644
+--- a/GPU/Common/ShaderId.h
++++ b/GPU/Common/ShaderId.h
+@@ -71,7 +71,9 @@ enum VShaderBit : uint8_t {
+ 	VS_BIT_CPU_LIT = 52,
+ 	// Colors and fog scaled by w for screen-linear interpolation (GPU_USE_SCREEN_LINEAR_COLOR).
+ 	VS_BIT_SCREEN_LINEAR = 53,
+-	// bits 54-63 are free.
++	// Several world matrices, picked by a vertex attribute (ClipInfoFlags::WorldBatch).
++	VS_BIT_WORLD_BATCH = 54,
++	// bits 55-63 are free.
+ };
+ 
+ static inline VShaderBit operator +(VShaderBit bit, int i) {
 diff --git a/GPU/Common/VertexDecoderArm64.cpp b/GPU/Common/VertexDecoderArm64.cpp
 index b746b298f..b2de01c37 100644
 --- a/GPU/Common/VertexDecoderArm64.cpp
@@ -882,11 +1133,72 @@ index 37bad8091..b48ccd766 100644
  	void Jit_WriteMatrixMul(int outOff, bool pos);
  	void Jit_WriteMorphColor(int outOff, bool checkAlpha = true);
  	void Jit_AnyS8ToFloat(int srcoff);
+diff --git a/GPU/Common/VertexShaderGenerator.cpp b/GPU/Common/VertexShaderGenerator.cpp
+index 25ec5b1b4..637c08c4f 100644
+--- a/GPU/Common/VertexShaderGenerator.cpp
++++ b/GPU/Common/VertexShaderGenerator.cpp
+@@ -138,6 +138,8 @@ bool GenerateVertexShader(const VShaderID &id, char *buffer, const ShaderLanguag
+ 	bool enableLighting = id.Bit(VS_BIT_LIGHTING_ENABLE);
+ 	// Colors lit on the CPU come in cpulit0 and cpulit1, and are used where cpulit1.a is set.
+ 	const bool cpuLit = id.Bit(VS_BIT_CPU_LIT) && useHWTransform && enableLighting;
++	// Only the OpenGL backend makes these.
++	const bool worldBatch = id.Bit(VS_BIT_WORLD_BATCH) && useHWTransform;
+ 	// See PVR_UNUSED_DYNAMIC_UBO_OVERRUN: every vertex shader reads the lights UBO, which is bound as dynamic either way.
+ 	const bool readUnusedLights = compat.shaderLanguage == GLSL_VULKAN && !enableLighting && !doShadeMapping && bugs.Has(Draw::Bugs::PVR_UNUSED_DYNAMIC_UBO_OVERRUN);
+ 	int matUpdate = id.Bits(VS_BIT_MATERIAL_UPDATE, 3);
+@@ -354,6 +356,11 @@ bool GenerateVertexShader(const VShaderID &id, char *buffer, const ShaderLanguag
+ 			*attrMask |= (1 << ATTR_CPU_LIT0) | (1 << ATTR_CPU_LIT1);
+ 		}
+ 
++		if (worldBatch) {
++			WRITE(p, "%s highp float worldIndex;\n", compat.attribute);
++			*attrMask |= 1 << ATTR_WORLD;
++		}
++
+ 		WRITE(p, "uniform vec4 u_xywh;\n");
+ 		WRITE(p, "uniform float u_NaN;\n");
+ 		*uniformMask |= DIRTY_FRAMEBUFFER_DIM;
+@@ -373,9 +380,15 @@ bool GenerateVertexShader(const VShaderID &id, char *buffer, const ShaderLanguag
+ 			WRITE(p, "uniform mat4 u_proj;\n");
+ 			*uniformMask |= DIRTY_VIEWPORT_UNIFORMS | DIRTY_PROJMATRIX;
+ 			// TODO: Use 4x3 matrices where possible (world and view and maybe tex, not proj).
+-			WRITE(p, "uniform mat4 u_world;\n");
++			if (worldBatch) {
++				// Set with each draw.
++				WRITE(p, "uniform mat4 u_worlds[%d];\n", MAX_BATCH_WORLDS);
++			} else {
++				WRITE(p, "uniform mat4 u_world;\n");
++				*uniformMask |= DIRTY_WORLDMATRIX;
++			}
+ 			WRITE(p, "uniform mat4 u_view;\n");
+-			*uniformMask |= DIRTY_WORLDMATRIX | DIRTY_VIEWMATRIX;
++			*uniformMask |= DIRTY_VIEWMATRIX;
+ 			if (doTextureTransform) {
+ 				WRITE(p, "uniform mediump mat4 u_texmtx;\n");
+ 				*uniformMask |= DIRTY_TEXMATRIX;
+@@ -534,6 +547,9 @@ bool GenerateVertexShader(const VShaderID &id, char *buffer, const ShaderLanguag
+ 		}
+ 	} else {
+ 		// Step 1: World Transform (bones/skinning is now always handled in decode)
++		if (worldBatch) {
++			WRITE(p, "  mat4 u_world = u_worlds[int(worldIndex)];\n");
++		}
+ 		WRITE(p, "  vec3 worldpos = mul(vec4(position, 1.0), u_world).xyz;\n");
+ 		if (hasNormal) {
+ 			WRITE(p, "  mediump vec3 worldnormal = normalizeOr001(mul(vec4(%snormal, 0.0), u_world).xyz);\n", flipNormal ? "-" : "");
 diff --git a/GPU/GLES/DrawEngineGLES.cpp b/GPU/GLES/DrawEngineGLES.cpp
-index 11514c70f..7867687e4 100644
+index 11514c70f..f894aba13 100644
 --- a/GPU/GLES/DrawEngineGLES.cpp
 +++ b/GPU/GLES/DrawEngineGLES.cpp
-@@ -92,11 +92,6 @@ void DrawEngineGLES::InitDeviceObjects() {
+@@ -53,6 +53,7 @@ enum {
+ DrawEngineGLES::DrawEngineGLES(Draw::DrawContext *draw) : inputLayoutMap_(16), draw_(draw) {
+ 	cpuCullSupported_ = true;
+ 	cpuLitStreamSupported_ = true;
++	worldBatchSupported_ = g_Config.bJoinDraws;
+ 	render_ = (GLRenderManager *)draw_->GetNativeObject(Draw::NativeObject::RENDER_MANAGER);
+ 
+ 	decOptions_.expand8BitNormalsToFloat = false;
+@@ -92,11 +93,6 @@ void DrawEngineGLES::InitDeviceObjects() {
  	entries.push_back({ ATTR_COLOR1, 3, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(TransformedVertex, color1_32) });
  	entries.push_back({ ATTR_NORMAL, 1, GL_FLOAT, GL_FALSE, offsetof(TransformedVertex, fog) });
  	softwareInputLayout_ = render_->CreateInputLayout(entries, stride);
@@ -898,7 +1210,7 @@ index 11514c70f..7867687e4 100644
  }
  
  void DrawEngineGLES::DestroyDeviceObjects() {
-@@ -122,9 +117,6 @@ void DrawEngineGLES::DestroyDeviceObjects() {
+@@ -122,9 +118,6 @@ void DrawEngineGLES::DestroyDeviceObjects() {
  	if (softwareInputLayout_)
  		render_->DeleteInputLayout(softwareInputLayout_);
  	softwareInputLayout_ = nullptr;
@@ -908,14 +1220,14 @@ index 11514c70f..7867687e4 100644
  
  	ClearInputLayoutMap();
  }
-@@ -194,15 +186,15 @@ static inline void VertexAttribSetup(int attrib, int fmt, int offset, std::vecto
+@@ -194,15 +187,15 @@ static inline void VertexAttribSetup(int attrib, int fmt, int offset, std::vecto
  }
  
  // TODO: Use VBO and get rid of the vertexData pointers - with that, we will supply only offsets
 -GLRInputLayout *DrawEngineGLES::SetupDecFmtForDraw(const DecVtxFormat &decFmt) {
 -	uint32_t key = decFmt.id;
-+GLRInputLayout *DrawEngineGLES::SetupDecFmtForDraw(const DecVtxFormat &decFmt, bool zeroCpuLit) {
-+	const uint32_t key = decFmt.id | (zeroCpuLit ? 0x80000000 : 0);
++GLRInputLayout *DrawEngineGLES::SetupDecFmtForDraw(const DecVtxFormat &decFmt, bool zeroCpuLit, bool worldBatch) {
++	const uint32_t key = decFmt.id | (zeroCpuLit ? 0x80000000 : 0) | (worldBatch ? 0x40000000 : 0);
  	GLRInputLayout *inputLayout;
  	if (inputLayoutMap_.Get(key, &inputLayout)) {
  		return inputLayout;
@@ -927,19 +1239,92 @@ index 11514c70f..7867687e4 100644
  		VertexAttribSetup(ATTR_CPU_LIT0, DEC_U8_4, decFmt.cpuLitOff, entries);
  		VertexAttribSetup(ATTR_CPU_LIT1, DEC_U8_4, decFmt.cpuLitOff + 4, entries);
  		entries[0].stream = 1;
-@@ -215,7 +207,10 @@ GLRInputLayout *DrawEngineGLES::SetupDecFmtForDraw(const DecVtxFormat &decFmt) {
+@@ -215,7 +208,18 @@ GLRInputLayout *DrawEngineGLES::SetupDecFmtForDraw(const DecVtxFormat &decFmt) {
  	VertexAttribSetup(ATTR_POSITION, DecVtxFormat::PosFmt(), decFmt.posoff, entries);
  
  	int stride = decFmt.stride;
 -	inputLayout = render_->CreateInputLayout(entries, stride, decFmt.cpuLit ? 8 : 0);
-+	inputLayout = render_->CreateInputLayout(entries, stride, decFmt.cpuLit && !zeroCpuLit ? 8 : 0);
++	int stride1 = decFmt.cpuLit && !zeroCpuLit ? 8 : 0;
++	if (worldBatch) {
++		// Draws clipped on the CPU aren't joined, so nothing else uses the second stream.
++		_dbg_assert_(stride1 == 0);
++		entries.push_back({ ATTR_WORLD, 1, GL_UNSIGNED_BYTE, GL_FALSE, 0 });
++		entries.back().stream = 1;
++		stride1 = 4;
++	}
++	inputLayout = render_->CreateInputLayout(entries, stride, stride1);
 +	inputLayout->firstCanMove = true;
 +	if (zeroCpuLit)
 +		inputLayout->zeroMask = (1 << ATTR_CPU_LIT0) | (1 << ATTR_CPU_LIT1);
  	inputLayoutMap_.Insert(key, inputLayout);
  	return inputLayout;
  }
-@@ -312,12 +307,12 @@ void DrawEngineGLES::Flush() {
+@@ -229,6 +233,24 @@ void DrawEngineGLES::Invalidate(InvalidationCallbackFlags flags) {
+ 	}
+ }
+ 
++// For the draws just decoded: sets their matrices, and pushes a stream with the number of its matrix for each vertex.
++void DrawEngineGLES::PushBatchWorlds(LinkedShader *program, int numWorlds, GLRBuffer **buffer, uint32_t *offset) {
++	float *matrices = new float[numWorlds * 16];
++	for (int i = 0; i < numWorlds; i++) {
++		// Without worldChanged_, the last one is still in gstate.
++		ConvertMatrix4x3To4x4Transposed(matrices + i * 16, i < numBatchWorlds_ ? batchWorlds_[i] : gstate.worldMatrix);
++	}
++	render_->SetUniformM4x4Array(&program->u_worlds, matrices, numWorlds);
++
++	u32 *dest = (u32 *)frameData_[render_->GetCurFrame()].pushVertex->Allocate(numDecodedVerts_ * 4, 4, buffer, offset);
++	for (int i = 0; i < numDrawVerts_; i++) {
++		const int count = drawVerts_[i].indexUpperBound - drawVerts_[i].indexLowerBound + 1;
++		for (int j = 0; j < count; j++) {
++			*dest++ = drawVerts_[i].world;
++		}
++	}
++}
++
+ void DrawEngineGLES::Flush() {
+ 	if (!numDrawVerts_) {
+ 		return;
+@@ -255,6 +277,19 @@ void DrawEngineGLES::Flush() {
+ 
+ 	GEPrimitiveType prim = prevPrim_;
+ 
++	// The world matrices of the queued draws. gstate may already have the next one.
++	float nextWorld[12];
++	const int numWorlds = worldChanged_ ? numBatchWorlds_ : numBatchWorlds_ + 1;
++	const bool worldBatch = numWorlds > 1;
++	if (worldChanged_ && !worldBatch) {
++		memcpy(nextWorld, gstate.worldMatrix, sizeof(nextWorld));
++		memcpy(gstate.worldMatrix, batchWorlds_[0], sizeof(nextWorld));
++	}
++	if (worldBatch != lastWorldBatch_) {
++		gstate_c.Dirty(DIRTY_VERTEXSHADER_STATE);
++		lastWorldBatch_ = worldBatch;
++	}
++
+ 	bool useHWTransform = CanUseHardwareTransform(prim);
+ 	if (clipInfoFlags_ & ClipInfoFlags::Valid) {
+ 		if (clipInfoFlags_ & ClipInfoFlags::SoftClipCull) {
+@@ -288,7 +323,7 @@ void DrawEngineGLES::Flush() {
+ 
+ 	CpuClip cpuClip = BeginCpuClip(useHWTransform);
+ 
+-	Shader *vshader = shaderManager_->ApplyVertexShader(useHWTransform, dec_->VertexType(), cpuClip.ShaderFlags(clipInfoFlags_), &vsid);
++	Shader *vshader = shaderManager_->ApplyVertexShader(useHWTransform, dec_->VertexType(), cpuClip.ShaderFlags(clipInfoFlags_) | (worldBatch ? ClipInfoFlags::WorldBatch : ClipInfoFlags::Empty), &vsid);
+ 	if (!vshader) {
+ 		// Both the requested shader and the software transform fallback failed to compile.
+ 		// Not much we can do here, let's skip drawing. Note that the failure is cached.
+@@ -297,6 +332,10 @@ void DrawEngineGLES::Flush() {
+ 	}
+ 
+ 	useHWTransform = vshader->UseHWTransform();  // In case shader compilation failed and it fell back.
++	if (worldBatch && !useHWTransform) {
++		// Not much we can do about this one.
++		worldBatchSupported_ = false;
++	}
+ 
+ 	if (useHWTransform) {
+ 		int vertexCount;
+@@ -312,12 +351,12 @@ void DrawEngineGLES::Flush() {
  				cpuClip.numVerts = numDecodedVerts_;
  			}
  			uint32_t size = cpuClip.numVerts * cpuClip.fmt.stride;
@@ -954,13 +1339,13 @@ index 11514c70f..7867687e4 100644
  			DecodeVerts(dec_, dest);
  		}
  
-@@ -360,17 +355,14 @@ void DrawEngineGLES::Flush() {
+@@ -360,17 +399,17 @@ void DrawEngineGLES::Flush() {
  			goto bail;
  		}
  
 -		GLRInputLayout *inputLayout = SetupDecFmtForDraw(cpuClip.fmt);
 +		// The stream for the CPU-lit colors is all zeroes if there are none, which takes no array.
-+		GLRInputLayout *inputLayout = SetupDecFmtForDraw(cpuClip.fmt, cpuClip.cpuLit && !cpuClip.cpuLitStream);
++		GLRInputLayout *inputLayout = SetupDecFmtForDraw(cpuClip.fmt, cpuClip.cpuLit && !cpuClip.cpuLitStream, worldBatch);
  		GLRBuffer *cpuLitBuffer = nullptr;
  		uint32_t cpuLitOffset = 0;
 -		if (cpuClip.cpuLit) {
@@ -975,39 +1360,206 @@ index 11514c70f..7867687e4 100644
 +			const uint32_t size = cpuClip.numVerts * 8;
 +			u8 *dest = (u8 *)frameData.pushVertex->Allocate(size, 4, &cpuLitBuffer, &cpuLitOffset);
 +			memcpy(dest, cpuClip.cpuLitStream, size);
++		}
++		if (worldBatch) {
++			PushBatchWorlds(program, numWorlds, &cpuLitBuffer, &cpuLitOffset);
  		}
  		if (useElements) {
  			if (vertexCount > 0) {
+@@ -497,6 +536,10 @@ void DrawEngineGLES::Flush() {
+ 	}
+ 
+ bail:
++	if (worldChanged_ && !worldBatch) {
++		memcpy(gstate.worldMatrix, nextWorld, sizeof(nextWorld));
++		gstate_c.Dirty(DIRTY_WORLDMATRIX);
++	}
+ 	ResetAfterDrawInline();
+ 	framebufferManager_->SetColorUpdated(gstate_c.skipDrawReason);
+ 	gpuCommon_->NotifyFlush();
 diff --git a/GPU/GLES/DrawEngineGLES.h b/GPU/GLES/DrawEngineGLES.h
-index f19eb29e3..fb75cff8c 100644
+index f19eb29e3..8e578a27d 100644
 --- a/GPU/GLES/DrawEngineGLES.h
 +++ b/GPU/GLES/DrawEngineGLES.h
-@@ -82,7 +82,7 @@ class DrawEngineGLES : public DrawEngineCommon {
+@@ -82,7 +82,8 @@ class DrawEngineGLES : public DrawEngineCommon {
  	void ApplyDrawState(int prim);
  	void ApplyDrawStateLate(bool setStencil, int stencilValue);
  
 -	GLRInputLayout *SetupDecFmtForDraw(const DecVtxFormat &decFmt);
-+	GLRInputLayout *SetupDecFmtForDraw(const DecVtxFormat &decFmt, bool zeroCpuLit);
++	void PushBatchWorlds(LinkedShader *program, int numWorlds, GLRBuffer **buffer, uint32_t *offset);
++	GLRInputLayout *SetupDecFmtForDraw(const DecVtxFormat &decFmt, bool zeroCpuLit, bool worldBatch);
  
  	struct FrameData {
  		GLPushBuffer *pushVertex;
-@@ -93,8 +93,6 @@ class DrawEngineGLES : public DrawEngineCommon {
+@@ -93,8 +94,7 @@ class DrawEngineGLES : public DrawEngineCommon {
  	DenseHashMap<uint32_t, GLRInputLayout *> inputLayoutMap_;
  
  	GLRInputLayout *softwareInputLayout_ = nullptr;
 -	// All zeroes, the stream of CPU-lit colors for draws with nothing lit on the CPU.
 -	GLRBuffer *zeroCpuLitStream_ = nullptr;
++	bool lastWorldBatch_ = false;
  	GLRenderManager *render_;
  
  	// Other
+diff --git a/GPU/GLES/ShaderManagerGLES.cpp b/GPU/GLES/ShaderManagerGLES.cpp
+index 22266edd2..3313604c5 100644
+--- a/GPU/GLES/ShaderManagerGLES.cpp
++++ b/GPU/GLES/ShaderManagerGLES.cpp
+@@ -85,7 +85,7 @@ LinkedShader::LinkedShader(GLRenderManager *render, VShaderID VSID, Shader *vs,
+ 	shaders.push_back(fs->shader);
+ 
+ 	std::vector<GLRProgram::Semantic> semantics;
+-	semantics.reserve(7);
++	semantics.reserve(8);
+ 	semantics.push_back({ ATTR_POSITION, "position" });
+ 	semantics.push_back({ ATTR_TEXCOORD, "texcoord" });
+ 	if (useHWTransform_)
+@@ -96,6 +96,7 @@ LinkedShader::LinkedShader(GLRenderManager *render, VShaderID VSID, Shader *vs,
+ 	semantics.push_back({ ATTR_CPU_LIT1, "cpulit1" });
+ 	semantics.push_back({ ATTR_COLOR0, "color0" });
+ 	semantics.push_back({ ATTR_COLOR1, "color1" });
++	semantics.push_back({ ATTR_WORLD, "worldIndex" });
+ 
+ 	std::vector<GLRProgram::UniformLocQuery> queries;
+ 	queries.push_back({ &u_tex, "tex" });
+@@ -124,6 +125,7 @@ LinkedShader::LinkedShader(GLRenderManager *render, VShaderID VSID, Shader *vs,
+ 	// Transform
+ 	queries.push_back({ &u_view, "u_view" });
+ 	queries.push_back({ &u_world, "u_world" });
++	queries.push_back({ &u_worlds, "u_worlds" });
+ 	queries.push_back({ &u_texmtx, "u_texmtx" });
+ 
+ 	// Lighting, texturing
+diff --git a/GPU/GLES/ShaderManagerGLES.h b/GPU/GLES/ShaderManagerGLES.h
+index bf278c21e..9b3220ea3 100644
+--- a/GPU/GLES/ShaderManagerGLES.h
++++ b/GPU/GLES/ShaderManagerGLES.h
+@@ -68,6 +68,7 @@ class LinkedShader {
+ 	int u_view;
+ 	int u_texmtx;
+ 	int u_world;
++	int u_worlds;
+ 	int u_mipBias;
+ 	int u_texLodBias;
+ 	int u_NaN;
+diff --git a/GPU/GPUCommon.cpp b/GPU/GPUCommon.cpp
+index 2411de962..5acdf0546 100644
+--- a/GPU/GPUCommon.cpp
++++ b/GPU/GPUCommon.cpp
+@@ -1710,6 +1710,13 @@ void GPUCommon::FastLoadBoneMatrix(u32 target) {
+ 	}
+ }
+ 
++// Draws that only differ in their world matrix can be joined.
++void GPUCommon::FlushForNewWorld() {
++	if (drawEngineCommon_->HasQueuedDraws() && !drawEngineCommon_->KeepBatchForNewWorld()) {
++		drawEngineCommon_->Flush();
++	}
++}
++
+ void GPUCommon::Execute_WorldMtxNum(u32 op, u32 diff) {
+ 	if (!currentList) {
+ 		gstate.worldmtxnum = (GE_CMD_WORLDMATRIXNUMBER << 24) | (op & 0xF);
+@@ -1733,7 +1740,7 @@ void GPUCommon::Execute_WorldMtxNum(u32 op, u32 diff) {
+ 		while ((src[i] >> 24) == GE_CMD_WORLDMATRIXDATA) {
+ 			const u32 newVal = src[i] << 8;
+ 			if (dst[i] != newVal) {
+-				Flush();
++				FlushForNewWorld();
+ 				dst[i] = newVal;
+ 				gstate_c.Dirty(DIRTY_WORLDMATRIX | DIRTY_WORLD_VIEW_PROJ_MATRIX | DIRTY_CULL_MATRIX);
+ 			}
+@@ -1756,7 +1763,7 @@ void GPUCommon::Execute_WorldMtxData(u32 op, u32 diff) {
+ 	int num = gstate.worldmtxnum & 0x00FFFFFF;
+ 	u32 newVal = op << 8;
+ 	if (num < 12 && newVal != ((const u32 *)gstate.worldMatrix)[num]) {
+-		Flush();
++		FlushForNewWorld();
+ 		((u32 *)gstate.worldMatrix)[num] = newVal;
+ 		gstate_c.Dirty(DIRTY_WORLDMATRIX | DIRTY_WORLD_VIEW_PROJ_MATRIX | DIRTY_CULL_MATRIX);
+ 	}
+diff --git a/GPU/GPUCommon.h b/GPU/GPUCommon.h
+index 5ea9d7604..6d494c6d9 100644
+--- a/GPU/GPUCommon.h
++++ b/GPU/GPUCommon.h
+@@ -213,6 +213,7 @@ class GPUCommon {
+ 	void Execute_ImmVertexAlphaPrim(u32 op, u32 diff);
+ 
+ 	// Matrix loads, with a fast path for the DATA commands following a NUM. SoftGPU has its own.
++	void FlushForNewWorld();
+ 	void Execute_WorldMtxNum(u32 op, u32 diff);
+ 	void Execute_WorldMtxData(u32 op, u32 diff);
+ 	void Execute_ViewMtxNum(u32 op, u32 diff);
+diff --git a/GPU/GPUCommonHW.cpp b/GPU/GPUCommonHW.cpp
+index e8483de1d..a174dce1f 100644
+--- a/GPU/GPUCommonHW.cpp
++++ b/GPU/GPUCommonHW.cpp
+@@ -219,8 +219,8 @@ const CommonCommandTableEntry commonCommandTable[] = {
+ 	{ GE_CMD_AMBIENTALPHA, FLAG_FLUSHBEFOREONCHANGE, DIRTY_AMBIENT },
+ 	{ GE_CMD_MATERIALDIFFUSE, FLAG_FLUSHBEFOREONCHANGE, DIRTY_MATDIFFUSE },
+ 	{ GE_CMD_MATERIALEMISSIVE, FLAG_FLUSHBEFOREONCHANGE, DIRTY_MATEMISSIVE },
+-	{ GE_CMD_MATERIALAMBIENT, FLAG_FLUSHBEFOREONCHANGE, DIRTY_MATAMBIENTALPHA },
+-	{ GE_CMD_MATERIALALPHA, FLAG_FLUSHBEFOREONCHANGE, DIRTY_MATAMBIENTALPHA },
++	{ GE_CMD_MATERIALAMBIENT, FLAG_EXECUTEONCHANGE, DIRTY_MATAMBIENTALPHA, &GPUCommonHW::Execute_MaterialAmbient },
++	{ GE_CMD_MATERIALALPHA, FLAG_EXECUTEONCHANGE, DIRTY_MATAMBIENTALPHA, &GPUCommonHW::Execute_MaterialAmbient },
+ 	{ GE_CMD_MATERIALSPECULAR, FLAG_FLUSHBEFOREONCHANGE, DIRTY_MATSPECULAR },
+ 	{ GE_CMD_MATERIALSPECULARCOEF, FLAG_FLUSHBEFOREONCHANGE, DIRTY_MATSPECULAR },
+ 
+@@ -858,6 +858,16 @@ void GPUCommonHW::FastRunLoop(DisplayList &list) {
+ 	downcount = 0;
+ }
+ 
++void GPUCommonHW::Execute_MaterialAmbient(u32 op, u32 diff) {
++	if (drawEngineCommon_->HasQueuedDraws() && !drawEngineCommon_->QueuedDrawsIgnoreMaterialAmbient()) {
++		// Restore and flush
++		gstate.cmdmem[op >> 24] ^= diff;
++		drawEngineCommon_->Flush();
++		gstate.cmdmem[op >> 24] ^= diff;
++	}
++	gstate_c.Dirty(DIRTY_MATAMBIENTALPHA);
++}
++
+ void GPUCommonHW::Execute_VertexTypeSkinning(u32 op, u32 diff) {
+ 	// Don't flush when weight count changes.
+ 	if (diff & ~GE_VTYPE_WEIGHTCOUNT_MASK) {
+diff --git a/GPU/GPUCommonHW.h b/GPU/GPUCommonHW.h
+index 54a4bca64..c037a9b18 100644
+--- a/GPU/GPUCommonHW.h
++++ b/GPU/GPUCommonHW.h
+@@ -51,6 +51,7 @@ class GPUCommonHW : public GPUCommon {
+ 	bool FramebufferDirty() override;
+ 	bool FramebufferReallyDirty() override;
+ 
++	void Execute_MaterialAmbient(u32 op, u32 diff);
+ 	void Execute_VertexTypeSkinning(u32 op, u32 diff);
+ 
+ 	void Execute_Prim(u32 op, u32 diff);
+diff --git a/GPU/GPUDefinitions.h b/GPU/GPUDefinitions.h
+index 7fcfa0bcc..eac0a3c41 100644
+--- a/GPU/GPUDefinitions.h
++++ b/GPU/GPUDefinitions.h
+@@ -225,6 +225,9 @@ enum class ClipInfoFlags {
+ 	// With GPU_USE_SCREEN_LINEAR_COLOR: no vertex is behind the near plane, so the GPU doesn't clip there and the
+ 	// draw can interpolate colors linearly in screen space (VS_BIT_SCREEN_LINEAR).
+ 	NoNearClip = 1024,
++	// The draw joins objects with world matrices of their own (DrawEngineCommon::KeepBatchForNewWorld). Only passed
++	// to the shader ID computation, at flush.
++	WorldBatch = 2048,
+ };
+ ENUM_CLASS_BITOPS(ClipInfoFlags);
+ 
 diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
-index 2bc992101..de67b1733 100644
+index 2bc992101..36a080244 100644
 --- a/libretro/libretro.cpp
 +++ b/libretro/libretro.cpp
-@@ -640,6 +640,10 @@ static void check_variables(CoreParameter &coreParam)
+@@ -640,6 +640,14 @@ static void check_variables(CoreParameter &coreParam)
           g_Config.bFastMemory = true;
     }
  
++   var.key = "ppsspp_join_draws";
++   if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
++      g_Config.bJoinDraws = strcmp(var.value, "disabled") != 0;
++
 +   var.key = "ppsspp_fast_vector_math";
 +   if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
 +      g_Config.bFastVectorMath = strcmp(var.value, "disabled") != 0;
@@ -1016,13 +1568,23 @@ index 2bc992101..de67b1733 100644
     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
     {
 diff --git a/libretro/libretro_core_options.h b/libretro/libretro_core_options.h
-index 119aa3ee3..a09b9438c 100644
+index 119aa3ee3..5914f9a00 100644
 --- a/libretro/libretro_core_options.h
 +++ b/libretro/libretro_core_options.h
-@@ -154,6 +154,16 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+@@ -154,6 +154,26 @@ struct retro_core_option_v2_definition option_defs_us[] = {
        BOOL_OPTIONS,
        "enabled"
     },
++   {
++      "ppsspp_join_draws",
++      "Join Draws (Restart)",
++      NULL,
++      "Objects that only differ in their place are drawn together, which saves a lot of work in the graphics driver. Turn it off if something is drawn in the wrong place.",
++      NULL,
++      "video",
++      BOOL_OPTIONS,
++      "enabled"
++   },
 +   {
 +      "ppsspp_fast_vector_math",
 +      "Fast Vector Math",
@@ -1036,3 +1598,174 @@ index 119aa3ee3..a09b9438c 100644
     {
        "ppsspp_ignore_bad_memory_access",
        "Ignore Bad Memory Accesses",
+@@ -499,7 +519,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_analog_is_circular",
+-      "Analog Circle vs Square Gate Compensation",
++      "Analog Gate Compensation",
+       NULL,
+       NULL,
+       NULL,
+@@ -714,7 +734,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_enable_wlan",
+-      "Enable Networking/WLAN (Beta, may break games)",
++      "Networking/WLAN (may break games)",
+       NULL,
+       NULL,
+       NULL,
+@@ -870,7 +890,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_change_pro_ad_hoc_server_address",
+-      "Change PRO Ad Hoc Server IP Address ('localhost' = multiple instances)",
++      "PRO Ad Hoc Server",
+       NULL,
+       NULL,
+       NULL,
+@@ -887,7 +907,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address01",
+-      "PRO Ad Hoc Server IP Address Pt  1: x--.---.---.---",
++      "PRO Ad Hoc IP Pt  1: x--.---.---.---",
+       NULL,
+       NULL,
+       NULL,
+@@ -897,7 +917,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address02",
+-      "PRO Ad Hoc Server IP Address Pt  2: -x-.---.---.---",
++      "PRO Ad Hoc IP Pt  2: -x-.---.---.---",
+       NULL,
+       NULL,
+       NULL,
+@@ -907,7 +927,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address03",
+-      "PRO Ad Hoc Server IP Address Pt  3: --x.---.---.---",
++      "PRO Ad Hoc IP Pt  3: --x.---.---.---",
+       NULL,
+       NULL,
+       NULL,
+@@ -917,7 +937,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address04",
+-      "PRO Ad Hoc Server IP Address Pt  4: ---.x--.---.---",
++      "PRO Ad Hoc IP Pt  4: ---.x--.---.---",
+       NULL,
+       NULL,
+       NULL,
+@@ -927,7 +947,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address05",
+-      "PRO Ad Hoc Server IP Address Pt  5: ---.-x-.---.---",
++      "PRO Ad Hoc IP Pt  5: ---.-x-.---.---",
+       NULL,
+       NULL,
+       NULL,
+@@ -937,7 +957,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address06",
+-      "PRO Ad Hoc Server IP Address Pt  6: ---.--x.---.---",
++      "PRO Ad Hoc IP Pt  6: ---.--x.---.---",
+       NULL,
+       NULL,
+       NULL,
+@@ -947,7 +967,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address07",
+-      "PRO Ad Hoc Server IP Address Pt  7: ---.---.x--.---",
++      "PRO Ad Hoc IP Pt  7: ---.---.x--.---",
+       NULL,
+       NULL,
+       NULL,
+@@ -957,7 +977,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address08",
+-      "PRO Ad Hoc Server IP Address Pt  8: ---.---.-x-.---",
++      "PRO Ad Hoc IP Pt  8: ---.---.-x-.---",
+       NULL,
+       NULL,
+       NULL,
+@@ -967,7 +987,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address09",
+-      "PRO Ad Hoc Server IP Address Pt  9: ---.---.--x.---",
++      "PRO Ad Hoc IP Pt  9: ---.---.--x.---",
+       NULL,
+       NULL,
+       NULL,
+@@ -977,7 +997,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address10",
+-      "PRO Ad Hoc Server IP Address Pt 10: ---.---.---.x--",
++      "PRO Ad Hoc IP Pt 10: ---.---.---.x--",
+       NULL,
+       NULL,
+       NULL,
+@@ -987,7 +1007,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address11",
+-      "PRO Ad Hoc Server IP Address Pt 11: ---.---.---.-x-",
++      "PRO Ad Hoc IP Pt 11: ---.---.---.-x-",
+       NULL,
+       NULL,
+       NULL,
+@@ -997,7 +1017,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_pro_ad_hoc_server_address12",
+-      "PRO Ad Hoc Server IP Address Pt 12: ---.---.---.--x",
++      "PRO Ad Hoc IP Pt 12: ---.---.---.--x",
+       NULL,
+       NULL,
+       NULL,
+@@ -1007,7 +1027,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_enable_upnp",
+-      "Enable UPnP (Need a few seconds to detect)",
++      "Enable UPnP (takes a few seconds)",
+       NULL,
+       NULL,
+       NULL,
+@@ -1017,7 +1037,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_upnp_use_original_port",
+-      "UPnP Use Original Port ('ON' = PSP compatibility)",
++      "UPnP Use Original Port",
+       NULL,
+       NULL,
+       NULL,
+@@ -1095,7 +1115,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_minimum_timeout",
+-      "Minimum Timeout (Override in ms, '0' = default)",
++      "Minimum Timeout (ms, 0 = default)",
+       NULL,
+       NULL,
+       NULL,
+@@ -1148,7 +1168,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+    },
+    {
+       "ppsspp_forced_first_connect",
+-      "Forced First Connect (Faster connect)",
++      "Forced First Connect",
+       NULL,
+       NULL,
+       NULL,

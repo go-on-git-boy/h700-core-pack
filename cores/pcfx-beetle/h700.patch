@@ -262,6 +262,20 @@ index 01a170a..c601001 100644
  		 RB_ADDBT(old_PC, RB_GETPC(), 0);			\
  		}					\
  		else					\
+diff --git a/mednafen/hw_video/huc6270/vdc.h b/mednafen/hw_video/huc6270/vdc.h
+index 4238737..321246d 100644
+--- a/mednafen/hw_video/huc6270/vdc.h
++++ b/mednafen/hw_video/huc6270/vdc.h
+@@ -226,6 +226,9 @@ class VDC
+         void Write16(bool A, uint16 V);
+         uint16 Read16(bool A, bool peek = FALSE);
+ 
++	// A VRAM DMA starts by itself in one of the next calls of Run().
++	INLINE bool DMAWaits(void) const { return DMAPending; }
++
+ 	int32 Run(int32 clocks, /*bool hs, bool vs,*/ uint16 *pixels, bool skip);
+ 
+ 
 diff --git a/mednafen/hw_video/huc6270/vdc_video.cpp b/mednafen/hw_video/huc6270/vdc_video.cpp
 index 1c8740d..59394bb 100644
 --- a/mednafen/hw_video/huc6270/vdc_video.cpp
@@ -276,11 +290,144 @@ index 1c8740d..59394bb 100644
    FixTileCache(A);
  
   pending_read = false;
+diff --git a/mednafen/pcfx/io-handler.inc b/mednafen/pcfx/io-handler.inc
+index 96eabd8..2f3d11f 100644
+--- a/mednafen/pcfx/io-handler.inc
++++ b/mednafen/pcfx/io-handler.inc
+@@ -15,11 +15,13 @@ static uint8 MDFN_FASTCALL port_rbyte(v810_timestamp_t &timestamp, uint32 A)
+  else if(A >= 0x300 && A <= 0x3FF) // FXVCE
+  {
+   timestamp += 4;
++  KING_CatchUp();
+   return(FXVCE_Read16(A));
+  }
+  else if(A >= 0x400 && A <= 0x5FF) // 0x400-0x4FF: VDC-A ; 0x500-0x5FF: VDC-B
+  {
+   timestamp += 4;
++  KING_CatchUp();
+   return(fx_vdc_chips[(A >> 8) & 0x1]->Read16((A & 4) >> 2));
+  }
+  else if(A >= 0x600 && A <= 0x6FF)
+@@ -73,11 +75,13 @@ static uint16 MDFN_FASTCALL port_rhword(v810_timestamp_t &timestamp, uint32 A)
+  else if(A >= 0x300 && A <= 0x3FF)
+  {
+   timestamp += 4;
++  KING_CatchUp();
+   return(FXVCE_Read16(A));
+  }
+  else if(A >= 0x400 && A <= 0x5FF) // 0x400-0x4FF: VDC-A ; 0x500-0x5FF: VDC-B
+  {
+   timestamp += 4;
++  KING_CatchUp();
+   return(fx_vdc_chips[(A >> 8) & 0x1]->Read16((A & 4) >> 2));
+  }
+  else if(A >= 0x600 && A <= 0x6FF)
+@@ -126,6 +130,7 @@ static void MDFN_FASTCALL port_wbyte(v810_timestamp_t &timestamp, uint32 A, uint
+   else if(A >= 0x300 && A <= 0x3FF) // FXVCE
+   {
+    timestamp += 2;
++   KING_CatchUp();
+    FXVCE_Write16(A, V);
+   }
+   else if(A >= 0x400 && A <= 0x5FF) // 0x400-0x4FF: VDC-A ; 0x500-0x5FF: VDC-B
+@@ -135,6 +140,7 @@ static void MDFN_FASTCALL port_wbyte(v810_timestamp_t &timestamp, uint32 A, uint
+    if(!(A & 4))
+     Last_VDC_AR[(A >> 8) & 0x1] = V;
+ 
++   KING_CatchUp();
+    fx_vdc_chips[(A >> 8) & 0x1]->Write16((A & 4) >> 2, V);
+   }
+   else if(A >= 0x600 && A <= 0x6FF)
+@@ -186,6 +192,7 @@ static void MDFN_FASTCALL port_whword(v810_timestamp_t &timestamp, uint32 A, uin
+   else if(A >= 0x300 && A <= 0x3FF)
+   {
+    timestamp += 2;
++   KING_CatchUp();
+    FXVCE_Write16(A, V);
+   }
+   else if(A >= 0x400 && A <= 0x5FF) // 0x400-0x4FF: VDC-A ; 0x500-0x5FF: VDC-B
+@@ -195,6 +202,7 @@ static void MDFN_FASTCALL port_whword(v810_timestamp_t &timestamp, uint32 A, uin
+    if(!(A & 4))
+     Last_VDC_AR[(A >> 8) & 0x1] = V;
+ 
++   KING_CatchUp();
+    fx_vdc_chips[(A >> 8) & 0x1]->Write16((A & 4) >> 2, V);
+   }
+   else if(A >= 0x600 && A <= 0x6FF)
 diff --git a/mednafen/pcfx/king.cpp b/mednafen/pcfx/king.cpp
-index 5a1b223..cb818f1 100644
+index 5a1b223..7524436 100644
 --- a/mednafen/pcfx/king.cpp
 +++ b/mednafen/pcfx/king.cpp
-@@ -1653,6 +1653,11 @@ static INLINE int32 max(int32 a, int32 b)
+@@ -764,8 +764,45 @@ static int32 CalcNextExternalEvent(int32 next_event)
+ 
+ static void MDFN_FASTCALL KING_RunGfx(int32 clocks);
+ 
++static VDC **vdc_chips;
++
++// Games write whole pictures to KRAM, one halfword at a time.  Nothing but the
++// next line, a DMA or the CD can see such a write, so that the chips needn't
++// catch up for every one of them.  KING_CatchUp() makes up for it before the
++// VDCs or the VCE are touched, because their registers don't know the time.
++static bool CatchUpNeeded;		// King is behind, and
++static v810_timestamp_t CatchUpTS;	// should be here.
++static bool VDCTouched;			// vdc_event may be out of date.
++
++static INLINE void KING_UpdateLater(const v810_timestamp_t timestamp)
++{
++ const int32 clocks = timestamp - king->lastts;
++
++ if(!VDCTouched && !vdc_chips[0]->DMAWaits() && !vdc_chips[1]->DMAWaits() && clocks >= 0 && (king->dma_cycle_counter & 0x40000000) && clocks < scsicd_ne && clocks < HPhaseCounter
++  && clocks < (fx_vce.vdc_event[0] * fx_vce.dot_clock_ratio - fx_vce.clock_divider)
++  && clocks < (fx_vce.vdc_event[1] * fx_vce.dot_clock_ratio - fx_vce.clock_divider))
++ {
++  CatchUpNeeded = true;
++  CatchUpTS = timestamp;
++ }
++ else
++  KING_Update(timestamp);
++}
++
++void KING_CatchUp(void)
++{
++ if(CatchUpNeeded)
++  KING_Update(CatchUpTS);
++
++ VDCTouched = true;
++}
++
+ v810_timestamp_t MDFN_FASTCALL KING_Update(const v810_timestamp_t timestamp)
+ {
++ CatchUpNeeded = false;
++ if(timestamp >= king->lastts + 4)	// At least one VDC clock
++  VDCTouched = false;
++
+  int32 clocks = timestamp - king->lastts;
+  uint32 running_timestamp = king->lastts;
+ 
+@@ -1134,7 +1171,10 @@ void KING_Write16(const v810_timestamp_t timestamp, uint32 A, uint16 V)
+  }
+  else
+  {
+-  KING_Update(timestamp);
++  if(king->AR >= 0x0C && king->AR <= 0x0E)	// KRAM addresses and data
++   KING_UpdateLater(timestamp);
++  else
++   KING_Update(timestamp);
+ 
+ 	      switch(king->AR)
+ 	      {
+@@ -1404,7 +1444,9 @@ void KING_Write16(const v810_timestamp_t timestamp, uint32 A, uint16 V)
+ 			   break;
+ 	      }
+ 
+-  PCFX_SetEvent(PCFX_EVENT_KING, timestamp + CalcNextExternalEvent(0x4FFFFFFF));	// TODO: Optimize this to only be called when necessary.
++  // The counters are those of the last update, which is before "timestamp" when
++  // KING_UpdateLater() has put one off.
++  PCFX_SetEvent(PCFX_EVENT_KING, king->lastts + CalcNextExternalEvent(0x4FFFFFFF));	// TODO: Optimize this to only be called when necessary.
+  }
+ }
+ 
+@@ -1653,6 +1695,11 @@ static INLINE int32 max(int32 a, int32 b)
   return(b);
  }
  
@@ -292,7 +439,7 @@ index 5a1b223..cb818f1 100644
  static void DrawBG(uint32 *target, int n, bool sub)
  {
   // Size out-of-bounds behaves as if the size is at its minimum, with caveats(TO BE INVESTIGATED).
-@@ -1844,6 +1849,40 @@ static void DrawBG(uint32 *target, int n, bool sub)
+@@ -1844,6 +1891,40 @@ static void DrawBG(uint32 *target, int n, bool sub)
            yaccum += c;	\
           }
  
@@ -333,7 +480,15 @@ index 5a1b223..cb818f1 100644
    if((bgmode & 0x7) == BGMODE_4 && rotate_mode)
    {
           ROTCODE_PRE;
-@@ -2344,6 +2383,10 @@ static void MixVDC(void)
+@@ -2105,7 +2186,6 @@ static uint32 INLINE YUV888_TO_PF(const uint32 yuv)
+ 
+ // FIXME: 
+ //static unsigned int lines_per_frame; //= (fx_vce.picture_mode & 0x1) ? 262 : 263;
+-static VDC **vdc_chips;
+ static MDFN_Surface *surface;
+ static MDFN_Rect *DisplayRect;
+ static int32 *LineWidths;
+@@ -2344,6 +2424,10 @@ static void MixVDC(void)
  }
  
  
@@ -344,7 +499,7 @@ index 5a1b223..cb818f1 100644
  static void MixLayers(void)
  {
     bpp_t *pXBuf = surface->pixels;
-@@ -2416,6 +2459,11 @@ static void MixLayers(void)
+@@ -2416,6 +2500,11 @@ static void MixLayers(void)
      else			
       BPC_Cache |= 0x008080;
  
@@ -356,7 +511,7 @@ index 5a1b223..cb818f1 100644
  #define DOCELLO(pixpoo) \
  	if((pixel[pixpoo] >> 28) != LAYER_VDC_SPR || ((vce_rendercache.SPBL >> ((vdc_linebuffer[x] & 0xF0)>> 4)) & 1))	\
          {	\
-@@ -2564,6 +2612,7 @@ static void MixLayers(void)
+@@ -2564,6 +2653,7 @@ static void MixLayers(void)
      #define YUV888_TO_xxx YUV888_TO_PF
      #include "king_mix_body.inc"
      #undef YUV888_TO_xxx
@@ -364,6 +519,24 @@ index 5a1b223..cb818f1 100644
  
      DisplayRect->w = fx_vce.dot_clock ? HighDotClockWidth : 256;
      DisplayRect->x = 0;
+@@ -2625,6 +2715,7 @@ static void MDFN_FASTCALL KING_RunGfx(int32 clocks)
+ 
+   while(HPhaseCounter <= 0)
+   {
++   VDCTouched = true;	// HSync() and VSync()
+    HPhase = (HPhase + 1) % HPHASE_COUNT;
+    switch(HPhase)
+    {
+diff --git a/mednafen/pcfx/king.h b/mednafen/pcfx/king.h
+index 14e9aa7..788594d 100644
+--- a/mednafen/pcfx/king.h
++++ b/mednafen/pcfx/king.h
+@@ -35,4 +35,5 @@ void KING_EndFrame(v810_timestamp_t timestamp);
+ void KING_ResetTS(v810_timestamp_t ts_base);
+ 
+ v810_timestamp_t MDFN_FASTCALL KING_Update(const v810_timestamp_t timestamp);
++void KING_CatchUp(void);	// Before every access to a VDC or the VCE.
+ #endif
 diff --git a/mednafen/pcfx/king_mix_neon.inc b/mednafen/pcfx/king_mix_neon.inc
 new file mode 100644
 index 0000000..79d35c8
@@ -769,6 +942,50 @@ index 0000000..481dc24
 +   DrawRotateLine<mode, false, false>(target, r);
 + }
 +}
+diff --git a/mednafen/pcfx/mem-handler.inc b/mednafen/pcfx/mem-handler.inc
+index 23c7bee..cdbd347 100644
+--- a/mednafen/pcfx/mem-handler.inc
++++ b/mednafen/pcfx/mem-handler.inc
+@@ -78,16 +78,19 @@ static uint16 MDFN_FASTCALL mem_rhword(v810_timestamp_t &timestamp, uint32 A)
+  else if(A >= 0xA0000000 && A <= 0xA3FFFFFF)
+  {
+   timestamp += 4;
++  KING_CatchUp();
+   return(FXVCE_Read16(0x4));
+  }
+  else if(A >= 0xA4000000 && A <= 0xA7FFFFFF)
+  {
+   timestamp += 4;
++  KING_CatchUp();
+   return(fx_vdc_chips[0]->Read16(1));
+  }
+  else if(A >= 0xA8000000 && A <= 0xABFFFFFF)
+  {
+   timestamp += 4;
++  KING_CatchUp();
+   return(fx_vdc_chips[1]->Read16(1));
+  }
+  else if(A >= 0xAC000000 && A <= 0xAFFFFFFF)
+@@ -233,16 +236,19 @@ static void MDFN_FASTCALL mem_whword(v810_timestamp_t &timestamp, uint32 A, uint
+  else if(A >= 0xB0000000 && A <= 0xB3FFFFFF)
+  {
+   timestamp += 2;
++  KING_CatchUp();
+   FXVCE_Write16(0x4, V);
+  }
+  else if(A >= 0xB4000000 && A <= 0xB7FFFFFF)
+  {
+   timestamp += 2;
++  KING_CatchUp();
+   fx_vdc_chips[0]->Write16(1, V);
+  }
+  else if(A >= 0xB8000000 && A <= 0xBBFFFFFF)
+  {
+   timestamp += 2;
++  KING_CatchUp();
+   fx_vdc_chips[1]->Write16(1, V);
+  }
+  else if(A >= 0xBC000000 && A <= 0xBFFFFFFF)
 diff --git a/mednafen/pcfx/soundbox.cpp b/mednafen/pcfx/soundbox.cpp
 index 24a66cd..84e5dca 100644
 --- a/mednafen/pcfx/soundbox.cpp
@@ -790,7 +1007,7 @@ index 24a66cd..84e5dca 100644
     return(FrameCount);
  }
 diff --git a/mednafen/sound/OwlResampler.cpp b/mednafen/sound/OwlResampler.cpp
-index 8201001..5623b57 100644
+index 8201001..0877971 100644
 --- a/mednafen/sound/OwlResampler.cpp
 +++ b/mednafen/sound/OwlResampler.cpp
 @@ -274,6 +274,61 @@ static void normalize( double* io, int size, double gain = 1.0 )
@@ -931,7 +1148,7 @@ index 8201001..5623b57 100644
  
     while(InputIndex < max)
     {
-@@ -532,52 +640,45 @@ int32 OwlResampler::Resample(OwlBuffer* in, const uint32 in_count, int16* out, c
+@@ -532,52 +640,178 @@ int32 OwlResampler::Resample(OwlBuffer* in, const uint32 in_count, int16* out, c
        InputIndex += PhaseStep[InputPhase];
     }
  
@@ -941,18 +1158,134 @@ index 8201001..5623b57 100644
 -      InputIndex -= in_count_WLO;
 -   }
 -   else
--   {
++   Finish(in, in_count, out, boobuf, count, InputPhase, InputIndex);
++
++   return(count);
++}
++
++#ifdef __aarch64__
++#include <pthread.h>
++
++// The sums of one picture's sound, shared with helper threads.  Every sample
++// is calculated for itself, so it doesn't matter which thread does which.
++class OwlHelpers
++{
++ public:
++
++ enum { MAX_THREADS = 2, PART = 64, MAX_PARTS = 1024 };
++
++ struct Part { uint32 InputIndex, InputPhase, count; };
++
++ OwlHelpers() : nthreads(0), nparts(0), next(0), done(0), quit(false)
++ {
++  pthread_mutex_init(&lock, NULL);
++  pthread_cond_init(&wake, NULL);
++  pthread_cond_init(&ready, NULL);
++
++  while(nthreads < MAX_THREADS && !pthread_create(&threads[nthreads], NULL, Main, this))
++   nthreads++;
++ }
++
++ ~OwlHelpers()
++ {
++  pthread_mutex_lock(&lock);
++  quit = true;
++  pthread_cond_broadcast(&wake);
++  pthread_mutex_unlock(&lock);
++
++  for(unsigned i = 0; i < nthreads; i++)
++   pthread_join(threads[i], NULL);
++
++  pthread_cond_destroy(&ready);
++  pthread_cond_destroy(&wake);
++  pthread_mutex_destroy(&lock);
++ }
++
++ // parts[] has to be filled in before.
++ void Run(unsigned count)
++ {
++  pthread_mutex_lock(&lock);
++  nparts = count;
++  next = 0;
++  done = 0;
++  if(nthreads && count > 1)
++   pthread_cond_broadcast(&wake);
++  Work();
++  while(done < nparts)
++   pthread_cond_wait(&ready, &lock);
++  nparts = 0;
++  next = 0;
++  pthread_mutex_unlock(&lock);
++ }
++
++ Part parts[MAX_PARTS];
++ const float *in0, *in1;
++ int32 *out0, *out1;
++ OwlBuffer::I32_F_Pudding* const* coeffs;
++ const uint32 *phase_next, *phase_step;
++ uint32 num_coeffs;
++
++ private:
++
++ // Called and left with the lock held.
++ void Work(void)
++ {
++  while(next < nparts)
++  {
++   const unsigned n = next++;
++   pthread_mutex_unlock(&lock);
++
++   uint32 index = parts[n].InputIndex;
++   uint32 phase = parts[n].InputPhase;
++   for(uint32 i = n * PART; i < n * PART + parts[n].count; i++)
+    {
 -      leftover = (int32)in_count_WLO - (int32)InputIndex;
 -      InputIndex = 0;
--   }
-+   Finish(in, in_count, out, boobuf, count, InputPhase, InputIndex);
++    DoMAC2(&in0[index], &in1[index], &coeffs[phase][0].f, num_coeffs, &out0[i], &out1[i]);
++    phase = phase_next[phase];
++    index += phase_step[phase];
+    }
  
 -   {
 -      int64 debias = in->debias;
-+   return(count);
-+}
++   pthread_mutex_lock(&lock);
++   if(++done == nparts)
++    pthread_cond_signal(&ready);
++  }
++ }
  
 -      for(uint32 x = 0; x < count; x++)
+-      {
+-         int32 sample = boobuf[x];
+-         int32 s;
++ static void* Main(void* arg)
++ {
++  OwlHelpers* h = (OwlHelpers*)arg;
+ 
+-         debias += ((((int64)sample << 16) - debias) * debias_multiplier) >> 16;
+-         s = SDP2<int32, 8>(sample - (debias >> 16));
++  pthread_mutex_lock(&h->lock);
++  while(!h->quit)
++  {
++   h->Work();
++   if(!h->quit)
++    pthread_cond_wait(&h->wake, &h->lock);
++  }
++  pthread_mutex_unlock(&h->lock);
++  return NULL;
++ }
+ 
+-         if(s < -32768 || s > 32767)
++ pthread_t threads[MAX_THREADS];
++ pthread_mutex_t lock;
++ pthread_cond_t wake, ready;
++ unsigned nthreads, nparts, next, done;
++ bool quit;
++};
++#else
++class OwlHelpers { };
++#endif
++
 +int32 OwlResampler::ResampleStereo(OwlBuffer* const* in, const uint32 in_count, int16* out, const uint32 max_out_count)
 +{
 +#ifdef __aarch64__
@@ -970,29 +1303,43 @@ index 8201001..5623b57 100644
 +      uint32 InputIndex = in[0]->InputIndex;
 +      uint32 count = 0;
 +
-+      while(InputIndex < max && count < half)
-       {
--         int32 sample = boobuf[x];
--         int32 s;
-+         DoMAC2(&InSamps0[InputIndex].f, &InSamps1[InputIndex].f, &FIR_Coeffs[InputPhase][0].f, NumCoeffs, &out0[count], &out1[count]);
-+         count++;
- 
--         debias += ((((int64)sample << 16) - debias) * debias_multiplier) >> 16;
--         s = SDP2<int32, 8>(sample - (debias >> 16));
--
--         if(s < -32768 || s > 32767)
--         {
++      if(!Helpers)
++         Helpers = new OwlHelpers;
++
++      unsigned parts = 0;
++      while(InputIndex < max && count < half && parts < OwlHelpers::MAX_PARTS)
++      {
++         OwlHelpers::Part* part = &Helpers->parts[parts++];
++         part->InputIndex = InputIndex;
++         part->InputPhase = InputPhase;
++         part->count = 0;
++         do
+          {
 -            if(s < -32768)
 -               s = -32768;
 -            else if(s > 32767)
 -               s = 32767;
 -         }
 -         out[x * 2] = s;
-+         InputPhase = PhaseNext[InputPhase];
-+         InputIndex += PhaseStep[InputPhase];
++            part->count++;
++            count++;
++            InputPhase = PhaseNext[InputPhase];
++            InputIndex += PhaseStep[InputPhase];
++         } while(InputIndex < max && count < half && part->count < OwlHelpers::PART);
        }
  
 -      in->debias = debias;
++      Helpers->in0 = &InSamps0[0].f;
++      Helpers->in1 = &InSamps1[0].f;
++      Helpers->out0 = out0;
++      Helpers->out1 = out1;
++      Helpers->coeffs = FIR_Coeffs;
++      Helpers->phase_next = PhaseNext;
++      Helpers->phase_step = PhaseStep;
++      Helpers->num_coeffs = NumCoeffs;
++      if(parts)
++         Helpers->Run(parts);
++
 +      Finish(in[0], in_count, out + 0, out0, count, InputPhase, InputIndex);
 +      Finish(in[1], in_count, out + 1, out1, count, InputPhase, InputIndex);
 +      return(count);
@@ -1015,11 +1362,37 @@ index 8201001..5623b57 100644
  }
  
  void OwlResampler::ResetBufResampState(OwlBuffer* buf)
+@@ -589,6 +823,8 @@ void OwlResampler::ResetBufResampState(OwlBuffer* buf)
+ 
+ OwlResampler::~OwlResampler()
+ {
++ delete Helpers;
++
+  if(PhaseNext)
+   free(PhaseNext);
+ 
+@@ -631,6 +867,8 @@ static float FilterDenormal(float v)
+ 
+ OwlResampler::OwlResampler(double input_rate, double output_rate, double rate_error, double debias_corner, int quality)
+ {
++ Helpers = NULL;
++
+  double *FilterBuf = NULL;
+  double cutoff;
+  double required_bandwidth;
 diff --git a/mednafen/sound/OwlResampler.h b/mednafen/sound/OwlResampler.h
-index 7dc7b96..f25b31e 100644
+index 7dc7b96..bf7743e 100644
 --- a/mednafen/sound/OwlResampler.h
 +++ b/mednafen/sound/OwlResampler.h
-@@ -101,6 +101,8 @@ class OwlResampler
+@@ -4,6 +4,7 @@
+ #include <vector>
+ 
+ class OwlResampler;
++class OwlHelpers;
+ class RavenBuffer;
+ 
+ class OwlBuffer
+@@ -101,6 +102,8 @@ class OwlResampler
  	~OwlResampler() MDFN_COLD;
  
  	int32 Resample(OwlBuffer* in, const uint32 in_count, int16* out, const uint32 max_out_count);
@@ -1028,11 +1401,13 @@ index 7dc7b96..f25b31e 100644
  	void ResetBufResampState(OwlBuffer* buf);
  
  	// Get the InputRate / OutputRate ratio, expressed as a / b
-@@ -137,6 +139,8 @@ class OwlResampler
+@@ -137,6 +140,10 @@ class OwlResampler
  	OwlBuffer::I32_F_Pudding **FIR_Coeffs;
  	OwlBuffer::I32_F_Pudding **FIR_Coeffs_Real;
  
 +	void Finish(OwlBuffer* in, const uint32 in_count, int16* out, const int32* boobuf, const uint32 count, const uint32 InputPhase, uint32 InputIndex);
++
++	OwlHelpers* Helpers;	// Made when it is needed first.
 +
  	std::vector<int32> IntermediateBuffer; //int32 boobuf[8192];
  

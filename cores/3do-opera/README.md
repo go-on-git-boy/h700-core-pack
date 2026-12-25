@@ -9,14 +9,14 @@
 
 ## Results
 
-This is release 2. **On the handheld it ran the whole [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do) at 99 % speed:** 42.4 seconds instead of 42.0, with 15 pictures a second in the console's own time in every scene, as it should be. The check number was right. The busiest part of the emulator took up to 51 % of one processor core. The time was taken from pictures of the screen, to about half a second.
+**On the handheld it ran the whole [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do) at 99 % speed:** 42.4 seconds instead of 42.0, with 15 pictures a second in the console's own time in every scene, as it should be. The check number was right. The busiest part of the emulator took up to 51 % of one processor core. The time was taken from pictures of the screen, to about half a second.
 
 - The sound output was running, but nobody has listened to it yet.
-- Neither the original core nor release 1 was measured there. No bought game was tried.
+- Neither the original core nor the version before was measured there. No bought game was tried.
 
-How much work release 2 saves, by calculation: load of the emulator in the [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do) as a share of one processor core at 1512 MHz, for the busiest core. **These numbers are calculated, not measured.**
+How much work this version saves, by calculation: load of the emulator in the [3DO Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/consoles/3do) as a share of one processor core at 1512 MHz, for the busiest core. **These numbers are calculated, not measured.**
 
-| Scene | Release 1, average | Release 2, average | Release 1, slowest pictures | Release 2, slowest pictures |
+| Scene | Version before, average | This version, average | Version before, slowest pictures | This version, slowest pictures |
 |---|---|---|---|---|
 | FLIGHT | 32 % | **29 %** | 32 % | **30 %** |
 | RACE | 74 % | **52 %** | 170 % | **91 %** |
@@ -25,7 +25,7 @@ How much work release 2 saves, by calculation: load of the emulator in the [3DO 
 
 - Two more processor cores help with the picture. They need 6 to 10 % on average.
 - Above 100 % the handheld can't keep up, so by this calculation a few pictures in CROWD could be late.
-- An older and less exact calculation gave 71 to 167 % for the original core, where release 1 had 30 to 70 %.
+- An older and less exact calculation gave 71 to 167 % for the original core, where the version before had 30 to 70 %.
 - On a computer, the whole benchmark gave exactly the same pictures and sound as the original core.
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `3AF2397F`.
@@ -36,8 +36,8 @@ The handheld tests were made on an RG35XX SP with our own system. Other firmware
 
 ## What was changed
 
-- **Several processor cores, new in release 2:** long lists of things to draw are shared by up to three cores. The option "CEL Engine Threads" sets how many. The picture is the same with any number.
-- **Order of the program, new in release 2:** [profile.txt](profile.txt) tells the compiler which lines run most. It changes no result.
+- **Several processor cores:** long lists of things to draw are shared by up to three cores. The option "CEL Engine Threads" sets how many. The picture is the same with any number.
+- **Order of the program:** [profile.txt](profile.txt) tells the compiler which lines run most. It changes no result.
 - **Picture:** decoded textures are kept and whole rows are drawn at once (not in the high resolution mode).
 - **Sound:** the sound chip's programs are decoded once and kept.
 - **Processor:** common instructions run in one tight loop, and the timers are counted together.

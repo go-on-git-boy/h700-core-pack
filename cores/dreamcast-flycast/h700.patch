@@ -1,7 +1,3 @@
-Changes to Flycast for Allwinner H700 handhelds, December 2026, by go-on-git-boy.
-License: GPL-2.0-or-later, like Flycast. What changed and why: README.md in this folder.
-Applies to https://github.com/flyinghead/flycast at 6c97987589022eb883dcdc02c02ed69f1c44d247
-
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 index 0115233..0b0354d 100644
 --- a/CMakeLists.txt
@@ -225,10 +221,10 @@ index f206767..5de36d7 100755
  	}
  	beep.deserialize(deser);
 diff --git a/core/hw/pvr/Renderer_if.cpp b/core/hw/pvr/Renderer_if.cpp
-index 09e5e24..330320c 100644
+index 09e5e24..cc0de04 100644
 --- a/core/hw/pvr/Renderer_if.cpp
 +++ b/core/hw/pvr/Renderer_if.cpp
-@@ -10,8 +10,19 @@
+@@ -10,8 +10,20 @@
  #include "hw/sh4/sh4_core.h"
  #include "hw/sh4/sh4_sched.h"
  #include "profiler/fc_profiler.h"
@@ -243,12 +239,13 @@ index 09e5e24..330320c 100644
 +#include "hw/aica/aica_if.h"
 +#include "hw/mem/addrspace.h"
 +#endif
++#include <algorithm>
 +#include <atomic>
 +#include <chrono>
  #include <mutex>
  #include <deque>
  
-@@ -35,6 +46,48 @@ u32 fb_watch_addr_end;
+@@ -35,6 +47,147 @@ u32 fb_watch_addr_end;
  bool fb_dirty;
  
  static bool pend_rend;
@@ -256,7 +253,7 @@ index 09e5e24..330320c 100644
 +// Frame skipping when the frontend runs one vblank at a time (VblankPacing)
 +static std::atomic<bool> frontendLate;
 +static double emuWaitMs;	// this vblank
-+static double emuWaitAvg;	// over the last ones
++static int leftOut;		// pictures, for the log
 +
 +// Counts the time the emu thread spends waiting for the renderer
 +class EmuWaitTimer
@@ -279,25 +276,341 @@ index 09e5e24..330320c 100644
 +	event.Wait();
 +}
 +
++// The emu thread waits at the end of the render until the renderer has read all it needs from the console's memory
++static bool vramInUse;	// for the frontend's thread
++
++// How long it has to wait for the frontend per vblank, in the last ones
++static double emuWaitAvg;
++
++#ifdef FC_TEST
++static bool oldRule() { static const bool on = getenv("FC_OLDRULE") != nullptr; return on; }
++#endif
++
++void rend_vram_done()
++{
++	if (vramInUse)
++	{
++#ifdef FC_TEST
++		// FC_PSLOW=N: reading the console's memory takes N us more
++		static const int us = getenv("FC_PSLOW") ? atoi(getenv("FC_PSLOW")) : 0;
++		const auto end = std::chrono::steady_clock::now() + std::chrono::microseconds(us);
++		while (std::chrono::steady_clock::now() < end)
++			;
++#endif
++		vramInUse = false;
++		renderEnd.Set();
++	}
++}
++
++static double vblankPeriod() {
++	return SPG_CONTROL.isPAL() ? 20.0 : 16.68;
++}
++
++static double nowMs() {
++	return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
++}
++
++// Set by the frontend's thread
++static std::atomic<double> runDue;		// when the frontend should have asked for the current vblank
++static std::atomic<double> drawingSince;	// the current or last picture
++static std::atomic<double> drawingMs;		// what the last picture took
++
++static double threadCpuMs()
++{
++#ifdef CLOCK_THREAD_CPUTIME_ID
++	timespec ts;
++	clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
++	return ts.tv_sec * 1000.0 + ts.tv_nsec / 1000000.0;
++#else
++	return nowMs();
++#endif
++}
++
++static void logDrawStats(const rend_context& rend)
++{
++	static double since;
++	const double now = nowMs();
++	drawStats.pictures++;
++	drawStats.vertices += rend.verts.size();
++	drawStats.strips += rend.global_param_op.size() + rend.global_param_pt.size();
++	for (const PolyParam& pp : rend.global_param_op)
++		drawStats.calls += pp.count >= 3;
++	for (const PolyParam& pp : rend.global_param_pt)
++		drawStats.calls += pp.count >= 3;
++	drawStats.sortedStrips += rend.global_param_tr.size();
++	if (rend.sortedTriangles.empty())
++		for (const PolyParam& pp : rend.global_param_tr)
++			drawStats.sortedCalls += pp.count >= 3;
++	else
++		drawStats.sortedCalls += rend.sortedTriangles.size();
++	if (now - since < 25000)
++		return;
++	if (now - since < 60000)
++	{
++		const DrawStats& d = drawStats;
++		const double n = d.pictures;
++		NOTICE_LOG(PVR, "%.1f pictures a second made in %.1f + %.1f ms each: %.0f strips in %.0f calls, %.0f sorted ones in %.0f calls, %.0f vertices, %.1f textures",
++				n * 1000 / (now - since), d.prepareMs / n, d.drawMs / n, d.strips / n, d.calls / n, d.sortedStrips / n, d.sortedCalls / n, d.vertices / n, d.textures / n);
++	}
++	drawStats = {};
++	since = now;
++}
++
++static double waitedMs;				// for the emu thread, in this run
++static std::atomic<double> waitedShare;	// of the time of the last ones
++static bool drawn;				// a picture in this run
++
++static void startRun()
++{
++	// The frontend knows the real time. If it isn't late it has kept up, was paused, or has given up catching up.
++	const double now = nowMs();
++	static double lastRun, waitedAvg, runAvg = 1;
++	waitedAvg += (waitedMs - waitedAvg) / 16;
++	runAvg += (std::min(now - lastRun, 200.0) - runAvg) / 16;
++	waitedShare = waitedAvg / runAvg;
++	waitedMs = 0;
++	lastRun = now;
++	runDue = frontendLate ? runDue + vblankPeriod() : now;
++	if (drawn)
++	{
++		// Showing the picture took its time too
++		if (frontendLate)
++			drawingMs = now - drawingSince;
++		drawn = false;
++	}
++}
++
++#ifdef FC_TEST
++// FC_RSLOW=N: drawing a picture takes N us more
++static void testSlowDrawing()
++{
++	static const int us = getenv("FC_RSLOW") ? atoi(getenv("FC_RSLOW")) : 0;
++	const auto end = std::chrono::steady_clock::now() + std::chrono::microseconds(us);
++	while (std::chrono::steady_clock::now() < end)
++		;
++}
++#endif
+ static bool rendererEnabled = true;
+ 
+ static bool presented;
+@@ -87,7 +240,7 @@ public:
+ 						// drift in long sessions: the SH4 keeps running ahead
+ 						// while pending Presents pile up. Drop the oldest
+ 						// pending Present to keep latency bounded.
+-						constexpr size_t MAX_QUEUE_DEPTH = 4;
++						constexpr size_t MAX_QUEUE_DEPTH = 8;	// with up to 5 vblanks
+ 						if (queue.size() >= MAX_QUEUE_DEPTH)
+ 						{
+ 							for (auto it = queue.begin(); it != queue.end(); ++it)
+@@ -123,6 +276,39 @@ public:
+ 		}
+ 	}
+ 
++	// The emu thread is one vblank ahead of the frontend, which shows one per screen refresh. While the frontend takes
++	// longer to draw a picture, the emu thread goes on as if it had come back in time: it would lose that time otherwise,
++	// and then the frontend the time that the emu thread needs to make up for it.
++	void enqueueVBlank(double period)
++	{
++#ifdef FC_TEST
++		static const int MaxAhead = getenv("FC_AHEAD") ? atoi(getenv("FC_AHEAD")) : oldRule() ? 1 : 5;
++#else
++		constexpr int MaxAhead = 5;
++#endif
++		while (true)
++		{
++			{
++				const lock_guard lock(mutex);
++				const int waiting = countVBlanks();
++				const double since = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - lastVBlank).count();
++				if (waiting == 0 || waiting < std::min<int>(MaxAhead, 0.5 + since / period))
++				{
++					queue.push_back({ VBlank, {} });
++					break;
++				}
++			}
++			dequeueEvent.Wait(4);
++		}
++		enqueueEvent.Set();
++	}
++
++	int waitingVBlanks()
++	{
++		const lock_guard lock(mutex);
++		return countVBlanks();
++	}
++
+ 	bool waitAndExecute(int timeoutMs = -1)
+ 	{
+ 		return execute(dequeue(timeoutMs));
+@@ -146,6 +332,10 @@ public:
+ 		dequeueEvent.Set();
+ 	}
+ private:
++	int countVBlanks() const {
++		return std::count_if(queue.begin(), queue.end(), [](const Message& m) { return m.type == VBlank; });
++	}
++
+ 	Message dequeue(int timeoutMs = -1)
+ 	{
+ 		FC_PROFILE_SCOPE;
+@@ -159,15 +349,22 @@ private:
+ 				{
+ 					msg = queue.front();
+ 					queue.pop_front();
++					if (msg.type == VBlank)
++						lastVBlank = std::chrono::steady_clock::now();
+ 				}
+ 			}
+ 			if (msg.type != NoMessage) {
+ 				dequeueEvent.Set();
+ 				break;
+ 			}
++			bool signaled = true;
++			const double start = nowMs();
+ 			if (timeoutMs == -1)
+ 				enqueueEvent.Wait();
+-			else if (!enqueueEvent.Wait(timeoutMs))
++			else
++				signaled = enqueueEvent.Wait(timeoutMs);
++			waitedMs += nowMs() - start;
++			if (!signaled)
+ 				break;
+ 		}
+ 		return msg;
+@@ -203,6 +400,9 @@ private:
+ 		TA_context *taContext = DequeueRender();
+ 		if (taContext == nullptr)
+ 			return;
++		const double start = nowMs();
++		const double cpu = threadCpuMs();
++		drawingSince = start;
+ 
+ 		// tile clipping is used to calculate framebuffer size in RTT below
+ 		setTileClipping(taContext->rend);
+@@ -218,24 +418,32 @@ private:
+ #endif
+ 		{
+ 			FC_PROFILE_SCOPE_NAMED("Renderer::Process");
++			// If rendering to texture or in full framebuffer emulation, continue locking until the frame is rendered
++			vramInUse = renderToScreen;
+ 			try {
+ 				renderer->Process(taContext);
+ 			} catch (...) {
+-				renderEnd.Set();
++				if (!renderToScreen)
++					renderEnd.Set();
++				rend_vram_done();
+ 				rend_allow_rollback();
+ 				FinishRender(taContext);
+ 				throw;
+ 			}
+ 		}
+ 
+-		if (renderToScreen)
+-			// If rendering to texture or in full framebuffer emulation, continue locking until the frame is rendered
+-			renderEnd.Set();
++		rend_vram_done();
++		const double prepared = threadCpuMs();
++		drawStats.prepareMs += prepared - cpu;
+ 		rend_allow_rollback();
+ 		{
+ 			FC_PROFILE_SCOPE_NAMED("Renderer::Render");
+ 			try {
+ 				renderer->Render();
++#ifdef FC_TEST
++				if (renderToScreen)
++					testSlowDrawing();
++#endif
+ 			} catch (...) {
+ 				if (!renderToScreen)
+ 					renderEnd.Set();
+@@ -249,6 +457,13 @@ private:
+ 		else if (config::DelayFrameSwapping && fb_w_cur == FB_R_SOF1)
+ 			present();
+ 
++		if (renderToScreen)
++		{
++			drawingMs = nowMs() - start;
++			drawn = true;
++			drawStats.drawMs += threadCpuMs() - prepared;
++			logDrawStats(taContext->rend);
++		}
+ 		//clear up & free data ..
+ 		FinishRender(taContext);
+ 	}
+@@ -284,10 +499,63 @@ private:
+ 	cResetEvent enqueueEvent;
+ 	cResetEvent dequeueEvent;
+ 	std::deque<Message> queue;
++	std::chrono::steady_clock::time_point lastVBlank;	// when the frontend took it
+ };
+ 
+ static PvrMessageQueue pvrQueue;
+ 
++// Called for each new picture. Waiting until the one before is ready costs time, but no picture. One that takes a bit
++// longer than usual is made up for in the vblanks after it, so it's only worth leaving one out when that isn't enough.
++// Even less so when the frontend is ready for this one, and never when it spends its time waiting, or when the emu thread
++// never waits for it: then it's the emu thread that is slow, and leaving out pictures doesn't make it faster.
 +bool rend_skip_late_frame()
 +{
 +	static int skipped;
-+	// Leaving out a picture doesn't help if the SH4 is what takes too long
-+	const bool rendererIsSlow = emuWaitAvg > 1.0;
-+	const int maxSkipped = config::AutoSkipFrame == 1 ? 1 : 3;
-+	if (config::AutoSkipFrame != 0 && frontendLate && skipped < maxSkipped
-+			&& (rendererIsSlow || config::AutoSkipFrame == 2))
++	const double period = vblankPeriod();
++	const double now = nowMs();
++	// How late this picture would be if it was drawn next
++	const double ready = std::max(now, drawingSince + drawingMs);
++	const double late = ready - (runDue + (pvrQueue.waitingVBlanks() + 1) * period);
++	// The frontend gives up on time that is more than 6 vblanks ago, and drawing the picture adds to it
++	const double limit = std::clamp(period * 5 - drawingMs, period / 2, period * (config::AutoSkipFrame == 1 ? 2.5 : 1.5));
++#ifdef FC_TEST
++	static const bool never = getenv("FC_PIXELS") != nullptr;
++	if (never)
++		return false;
++	if (oldRule())
++	{
++		if (frontendLate && skipped < 1 && emuWaitAvg > 1.0)
++		{
++			skipped++;
++			leftOut++;
++			return true;
++		}
++		skipped = 0;
++		return false;
++	}
++#endif
++#ifdef FC_TEST
++	{
++		static int n, over; static double sl, sw, sq, smax=-1e9; static int hist[8];
++		sl += late; sw += waitedShare; sq += pvrQueue.waitingVBlanks(); over += now < drawingSince + drawingMs;
++		hist[std::clamp((int)(late / period + 1), 0, 7)]++;
++		if (++n % 1200 == 0) {
++			NOTICE_LOG(PVR, "TEST Speed-detail late %.1f limit %.1f waitedShare %.2f queued %.2f still drawing %d%% skip mode %d hist %d %d %d %d %d %d %d %d", sl/1200, limit, sw/1200, sq/1200, over/12, (int)config::AutoSkipFrame, hist[0],hist[1],hist[2],hist[3],hist[4],hist[5],hist[6],hist[7]);
++			sl=sw=sq=0; over=0; memset(hist,0,sizeof hist);
++		}
++	}
++#endif
++	if (config::AutoSkipFrame != 0 && skipped < 3 && waitedShare < 0.4 && emuWaitAvg > 1.0
++			&& late > (ready > now ? limit : limit + period))
 +	{
 +		skipped++;
++		leftOut++;
 +		return true;
 +	}
 +	skipped = 0;
 +	return false;
 +}
- static bool rendererEnabled = true;
- 
- static bool presented;
-@@ -616,11 +669,112 @@ int rend_end_render(int tag, int cycles, int jitter, void *arg)
++
+ bool rend_single_frame(const bool& enabled)
+ {
+ 	FC_PROFILE_SCOPE;
+@@ -298,6 +566,7 @@ bool rend_single_frame(const bool& enabled)
+ 	{
+ 		// One vblank per call, drawn or not
+ 		vblankSeen = false;
++		startRun();
+ 		while (enabled && !vblankSeen)
+ 			if (!pvrQueue.waitAndExecute(timeout))
+ 				break;
+@@ -616,11 +885,123 @@ int rend_end_render(int tag, int cycles, int jitter, void *arg)
  		asic_RaiseInterrupt(holly_RENDER_DONE_vd);
  	}
  	if (pend_rend && config::ThreadedRendering)
@@ -354,7 +667,7 @@ index 09e5e24..330320c 100644
 +	}
 +#endif
 +	const clock::time_point now = clock::now();
-+	const double period = SPG_CONTROL.isPAL() ? 20.0 : 16.68;
++	const double period = vblankPeriod();
 +	const double elapsed = std::chrono::duration<double, std::milli>(now - last).count();
 +	last = now;
 +#ifdef CLOCK_THREAD_CPUTIME_ID
@@ -369,7 +682,7 @@ index 09e5e24..330320c 100644
 +	else if (elapsed < 100)	// else it was paused
 +	{
 +		// Only this thread's own work counts: when it waits for the renderer, a slower SH4 doesn't help
-+		load += (std::min(cpu - lastCpu, elapsed) / period - load) / 8;
++		load += (std::clamp(cpu - lastCpu, 0.0, elapsed) / period - load) / 8; // the thread is a new one after loading a state
 +#ifdef FC_TEST
 +		static const bool oldWay = getenv("FC_OLDCTL") != nullptr;
 +		if (oldWay)
@@ -394,11 +707,22 @@ index 09e5e24..330320c 100644
 +
 +	sum += slowdown;
 +	sumLoad += load;
++#ifdef FC_TEST
++	{
++		static clock::time_point t0; static int n, f0;
++		if (++n % 600 == 0) {
++			const double s = std::chrono::duration<double>(now - t0).count();
++			NOTICE_LOG(PVR, "TEST Speed %.0f%% drawn %.1f/s left out %d draw %.1f ms load %.0f%%", 600 * period / 10 / s, (FrameCount - f0) / s, leftOut, (double)drawingMs, load * 100);
++			t0 = now; f0 = FrameCount;
++		}
++	}
++#endif
 +	if (++count == 1500)
 +	{
 +		const u64 skipped = sh4_idle_skipped_cycles(), cycles = sh4_sched_now64();
-+		NOTICE_LOG(PVR, "SH4 at %d MHz on average, host CPU load %d%%, waiting %d%% of the time", (int)(200 * count / sum),
-+				(int)(sumLoad * 100 / count), (int)((skipped - lastSkipped) * 100 / std::max<u64>(cycles - lastNow, 1)));
++		NOTICE_LOG(PVR, "SH4 at %d MHz on average, host CPU load %d%%, waiting %d%% of the time, %d pictures left out", (int)(200 * count / sum),
++				(int)(sumLoad * 100 / count), cycles > lastNow ? (int)std::min<u64>((skipped - lastSkipped) * 100 / (cycles - lastNow), 100) : 0 /* a state was loaded */, leftOut);
++		leftOut = 0;
 +		lastSkipped = skipped;
 +		lastNow = cycles;
 +		count = 0;
@@ -410,16 +734,17 @@ index 09e5e24..330320c 100644
  void rend_vblank()
  {
  	if (config::EmulateFramebuffer
-@@ -642,8 +796,16 @@ void rend_vblank()
+@@ -642,8 +1023,16 @@ void rend_vblank()
  	emu.vblank();
  	swapIntervalDetector.vblank();
  	if (config::VblankPacing && config::ThreadedRendering)
-+	{
- 		// Only one can be queued, so the emu thread waits here for the frontend
+-		// Only one can be queued, so the emu thread waits here for the frontend
 -		pvrQueue.enqueue(PvrMessageQueue::VBlank);
++	{
++		// The emu thread waits here for the frontend
 +		{
 +			EmuWaitTimer _;
-+			pvrQueue.enqueue(PvrMessageQueue::VBlank);
++			pvrQueue.enqueueVBlank(vblankPeriod());
 +		}
 +		adaptSh4Speed();
 +		emuWaitAvg += (emuWaitMs - emuWaitAvg) / 16;
@@ -429,15 +754,16 @@ index 09e5e24..330320c 100644
  
  void check_framebuffer_write()
 diff --git a/core/hw/pvr/Renderer_if.h b/core/hw/pvr/Renderer_if.h
-index 5fdb5de..5b78dda 100644
+index 5fdb5de..d263673 100644
 --- a/core/hw/pvr/Renderer_if.h
 +++ b/core/hw/pvr/Renderer_if.h
-@@ -20,6 +20,9 @@ void rend_disable_rollback();
+@@ -20,6 +20,10 @@ void rend_disable_rollback();
  void rend_start_rollback();
  void rend_allow_rollback();
  void rend_enable_renderer(bool enabled);
 +void rend_set_frontend_late(bool late);
 +bool rend_skip_late_frame();
++void rend_vram_done();
 +void rend_wait_frame_finished(cResetEvent& event);
  bool rend_is_enabled();
  void rend_serialize(Serializer& ser);
@@ -462,6 +788,733 @@ index 379dc38..2a38d7a 100644
  		else if (config::ThreadedRendering && rqueue != nullptr
  				&& (config::AutoSkipFrame == 0 || (config::AutoSkipFrame == 1 && SH4FastEnough)))
  			// The previous render hasn't completed yet so we wait.
+diff --git a/core/hw/pvr/ta_ctx.h b/core/hw/pvr/ta_ctx.h
+index ec69495..5fd7f2e 100644
+--- a/core/hw/pvr/ta_ctx.h
++++ b/core/hw/pvr/ta_ctx.h
+@@ -56,6 +56,9 @@ struct PolyParam
+ 	bool envMapping[2];
+ 	bool constantColor[2];
+ 
++	u32 minVtx;		// range of the vertices used, once there is an index
++	u32 maxVtx;
++
+ 	void init()
+ 	{
+ 		first = 0;
+@@ -81,6 +84,8 @@ struct PolyParam
+ 		envMapping[1] = false;
+ 		constantColor[0] = false;
+ 		constantColor[1] = false;
++		minVtx = ~0u;
++		maxVtx = 0;
+ 	}
+ 
+ 	bool equivalentIgnoreCullingDirection(const PolyParam& other) const
+@@ -225,6 +230,8 @@ struct SortedTriangle
+ 	u32 polyIndex;
+ 	u32 first;
+ 	u32 count;
++	u32 minVtx = ~0u;
++	u32 maxVtx = 0;
+ };
+ 
+ struct Rect
+@@ -421,6 +428,23 @@ void sortTriangles(rend_context& ctx, RenderPass& pass, const RenderPass& previo
+ void sortPolyParams(std::vector<PolyParam>& polys, int first, int end, rend_context& ctx);
+ void fix_texture_bleeding(const std::vector<PolyParam>& polys, int first, int end, rend_context& ctx);
+ void makeIndex(std::vector<PolyParam>& polys, int first, int end, bool merge, rend_context& ctx);
++// What the pictures were made of, for the log. Only the render thread uses it.
++struct DrawStats
++{
++	int pictures;
++	int strips;
++	int calls;		// for the opaque and punch-through ones
++	int sortedStrips;	// translucent
++	int sortedCalls;
++	int vertices;
++	int textures;
++	double prepareMs;
++	double drawMs;
++};
++extern DrawStats drawStats;
++
++// Sorts the translucent strips and groups all of them
++void groupPolyParams(rend_context& ctx, const RenderPass& pass, const RenderPass& previousPass, bool sortTranslucent, bool groupTranslucent);
+ void makePrimRestartIndex(std::vector<PolyParam>& polys, int first, int end, bool merge, rend_context& ctx);
+ 
+ class TAParserException : public FlycastException
+diff --git a/core/hw/pvr/ta_util.cpp b/core/hw/pvr/ta_util.cpp
+index d9ed2b4..4ef184e 100644
+--- a/core/hw/pvr/ta_util.cpp
++++ b/core/hw/pvr/ta_util.cpp
+@@ -18,10 +18,14 @@
+  */
+ #include "ta_ctx.h"
+ #include "pvr_mem.h"
++#include "util/worker_thread.h"
++#include <array>
+ #include <algorithm>
+ #include <glm/glm.hpp>
+ #include <glm/gtc/type_ptr.hpp>
+ 
++DrawStats drawStats;
++
+ //
+ // Check if a vertex has NaN or huge x,y,z values
+ //
+@@ -159,7 +163,7 @@ void sortTriangles(rend_context& ctx, RenderPass& pass, const RenderPass& previo
+ 
+ 		if (idx != pid)
+ 		{
+-			SortedTriangle cur = { (u32)(&pp_base[pid] - &ctx.global_param_tr[0]), (u32)(idxSize + i * 3), 0 };
++			SortedTriangle cur = { (u32)(&pp_base[pid] - &ctx.global_param_tr[0]), (u32)(idxSize + i * 3), 0, ~0u, 0 };
+ 
+ 			if (idx != -1)
+ 			{
+@@ -170,6 +174,12 @@ void sortTriangles(rend_context& ctx, RenderPass& pass, const RenderPass& previo
+ 			ctx.sortedTriangles.push_back(cur);
+ 			idx = pid;
+ 		}
++		SortedTriangle& current = ctx.sortedTriangles.back();
++		for (int j = 0; j < 3; j++)
++		{
++			current.minVtx = std::min(current.minVtx, midx[j]);
++			current.maxVtx = std::max(current.maxVtx, midx[j]);
++		}
+ 	}
+ 
+ 	if (!triangleList.empty())
+@@ -189,11 +199,6 @@ void sortTriangles(rend_context& ctx, RenderPass& pass, const RenderPass& previo
+ #endif
+ }
+ 
+-static bool operator<(const PolyParam& left, const PolyParam& right)
+-{
+-	return left.zvZ < right.zvZ;
+-}
+-
+ void sortPolyParams(std::vector<PolyParam>& polys, int first, int end, rend_context& ctx)
+ {
+ 	if (end - first <= 1)
+@@ -254,7 +259,17 @@ void sortPolyParams(std::vector<PolyParam>& polys, int first, int end, rend_cont
+ 		}
+ 	}
+ 
+-	std::stable_sort(&polys[first], pp_end);
++	// They are big, so only move each one once
++	thread_local std::vector<std::pair<float, int>> order;
++	thread_local std::vector<PolyParam> sorted;
++	order.clear();
++	for (int i = first; i < end; i++)
++		order.emplace_back(polys[i].zvZ, i);
++	std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
++	sorted.clear();
++	for (const auto& entry : order)
++		sorted.push_back(polys[entry.second]);
++	std::copy(sorted.begin(), sorted.end(), polys.begin() + first);
+ }
+ 
+ void getRegionTileAddrAndSize(u32& address, u32& size)
+@@ -361,6 +376,510 @@ void fix_texture_bleeding(const std::vector<PolyParam>& polys, int first, int en
+ 	}
+ }
+ 
++//
++// Each change of the state costs the host's graphics driver a lot of time, and games draw many small strips in the
++// order of the scene. Put those with the same state next to each other, so that makePrimRestartIndex() can merge them.
++// A strip is only moved in front of others if that can't change any pixel: where none of its triangles overlaps one of
++// theirs, or where the depth test decides which one is seen.
++//
++namespace
++{
++struct Box
++{
++	float x0, y0, z0, x1, y1, z1;
++
++	bool overlaps(const Box& o) const {
++		return x0 < o.x1 && o.x0 < x1 && y0 < o.y1 && o.y0 < y1 && z0 <= o.z1 && o.z0 <= z1;
++	}
++	bool overlapsXY(const Box& o) const {
++		return x0 < o.x1 && o.x0 < x1 && y0 < o.y1 && o.y0 < y1;
++	}
++	void add(const Box& o)
++	{
++		x0 = std::min(x0, o.x0); y0 = std::min(y0, o.y0); z0 = std::min(z0, o.z0);
++		x1 = std::max(x1, o.x1); y1 = std::max(y1, o.y1); z1 = std::max(z1, o.z1);
++	}
++};
++
++struct GroupStrip
++{
++	Box box;
++	int poly;
++	int next;		// in the same group
++};
++
++struct StripGroup
++{
++	int first;
++	int last;
++	int sameHash;	// older group
++	u32 hash;
++	bool depthDecides;
++};
++
++struct Trig
++{
++	const Vertex *v[3];
++
++	// > 0: on the left of the side
++	static float side(const Vertex& a, const Vertex& b, const Vertex& p) {
++		return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
++	}
++
++	float area() const {
++		return side(*v[0], *v[1], *v[2]);
++	}
++
++	// Are the other triangle's corners in the plane of this one? 1/W is linear on the screen.
++	bool samePlane(const Trig& o, float area) const
++	{
++		const Vertex& a = *v[0];
++		const float zb = v[1]->z - a.z;
++		const float zc = v[2]->z - a.z;
++		for (int j = 0; j < 3; j++)
++		{
++			const Vertex& p = *o.v[j];
++			const float c = side(a, *v[1], p) / area;
++			const float b = -side(a, *v[2], p) / area;
++			const float z = a.z + b * zb + c * zc;
++			if (!(fabsf(z - p.z) <= (fabsf(z) + fabsf(p.z)) * 0.002f))
++				return false;
++		}
++		return true;
++	}
++};
++}
++
++// Four numbers at a time
++typedef float Float4 __attribute__((vector_size(16)));
++typedef int Int4 __attribute__((vector_size(16)));
++
++struct Box4
++{
++	Float4 low;
++	Float4 high;
++
++	bool touches(const Box4& o) const
++	{
++		const Int4 apart = (low > o.high) | (o.low > high);
++		u64 any[2];
++		memcpy(any, &apart, sizeof(any));
++		return (any[0] | any[1]) == 0;
++	}
++};
++
++// The three sides of a triangle
++struct Sides
++{
++	Float4 x, y, dx, dy, tolerance;
++
++	Sides() = default;
++	Sides(const Trig& t, float area)
++	{
++		const Vertex& a = *t.v[0];
++		const Vertex& b = *t.v[1];
++		const Vertex& c = *t.v[2];
++		x = Float4 { a.x, b.x, c.x, c.x };
++		y = Float4 { a.y, b.y, c.y, c.y };
++		dx = Float4 { b.x, c.x, a.x, a.x } - x;
++		dy = Float4 { b.y, c.y, a.y, a.y } - y;
++		// Two strips that share a side don't overlap, whatever the rounding says (1/64 pixel)
++		tolerance = ((dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy)) * (1.f / 64.f);
++		if (area < 0)
++		{
++			dx = -dx;
++			dy = -dy;
++		}
++	}
++
++	// Is there a side that has all of the other triangle on its outer side?
++	bool separates(const Trig& o) const
++	{
++		Int4 outside = Int4{} - 1;
++		for (const Vertex *p : o.v)
++			outside &= dx * (p->y - y) - dy * (p->x - x) <= tolerance;
++		u64 any[2];
++		memcpy(any, &outside, sizeof(any));
++		return (any[0] | any[1]) != 0;
++	}
++};
++
++// Can it make a difference if strip b is drawn before or after strip a?
++// Counts the triangles that had to be compared.
++static bool orderMatters(const PolyParam& a, const Box& boxA, const PolyParam& b, const Box& boxB,
++		const Vertex *verts, bool depthDecides, int& work)
++{
++	if ((a.count - 2) * (b.count - 2) > 256)
++		return true;
++	const auto stripBox = [depthDecides](const Box& box) {
++		return Box4 { { box.x0, box.y0, depthDecides ? box.z0 : 0.f, 0.f }, { box.x1, box.y1, depthDecides ? box.z1 : 0.f, 0.f } };
++	};
++	const auto trigBox = [depthDecides](const Trig& t) {
++		const Float4 p0 { t.v[0]->x, t.v[0]->y, depthDecides ? t.v[0]->z : 0.f, 0.f };
++		const Float4 p1 { t.v[1]->x, t.v[1]->y, depthDecides ? t.v[1]->z : 0.f, 0.f };
++		const Float4 p2 { t.v[2]->x, t.v[2]->y, depthDecides ? t.v[2]->z : 0.f, 0.f };
++		const Float4 low = p0 < p1 ? p0 : p1;
++		const Float4 high = p0 > p1 ? p0 : p1;
++		return Box4 { low < p2 ? low : p2, high > p2 ? high : p2 };
++	};
++	// Only the triangles of b that are near a
++	struct Near
++	{
++		Box4 box;
++		Trig trig;
++		Sides sides;
++		float area;
++	};
++	Near near[256];
++	int count = 0;
++	const Box4 allA = stripBox(boxA);
++	for (u32 j = 2; j < b.count; j++)
++	{
++		const Vertex *vb = &verts[b.first + j];
++		Near& n = near[count];
++		n.trig = { { vb - 2, vb - 1, vb } };
++		n.box = trigBox(n.trig);
++		if (!n.box.touches(allA))
++			continue;
++		n.area = n.trig.area();
++		if (fabsf(n.area) < 1e-6f)
++			continue;
++		n.sides = Sides(n.trig, n.area);
++		count++;
++	}
++	work += b.count / 4 + 1;
++	if (count == 0)
++		return false;
++	const Box4 allB = stripBox(boxB);
++	for (u32 i = 2; i < a.count; i++)
++	{
++		const Vertex *va = &verts[a.first + i];
++		const Trig ta { { va - 2, va - 1, va } };
++		const Box4 box = trigBox(ta);
++		if (!box.touches(allB))
++			continue;
++		const float areaA = ta.area();
++		if (fabsf(areaA) < 1e-6f)
++			continue;
++		const Sides sidesA(ta, areaA);
++		for (int j = 0; j < count; j++)
++		{
++			if (!box.touches(near[j].box))
++				continue;
++			work++;
++			const Trig& tb = near[j].trig;
++			if (sidesA.separates(tb) || near[j].sides.separates(ta))
++				continue;
++			if (!depthDecides || ta.samePlane(tb, areaA) || tb.samePlane(ta, near[j].area))
++				return true;
++		}
++	}
++	return false;
++}
++
++static u32 stateHash(const PolyParam& pp)
++{
++	u32 h = pp.tcw.full * 0x9E3779B1u;
++	h = (h ^ (h >> 15) ^ pp.tsp.full) * 0x85EBCA77u;
++	h = (h ^ (h >> 13) ^ (pp.pcw.full & 0x300CE) ^ (pp.isp.full & 0xF4000000) ^ pp.tileclip * 31) * 0xC2B2AE3Du;
++	return h ^ (h >> 16);
++}
++
++namespace
++{
++class StripGrouper
++{
++public:
++	// The vertices of [first, end) go to newVerts in their new order, at the same place as a whole. Returns false if
++	// nothing was changed.
++	// sorted: these are blended in this order and don't write their depth
++	bool run(std::vector<PolyParam>& polys, int first, int end, const Vertex *verts, Vertex *newVerts, bool sorted);
++
++	// The vertices that were written
++	u32 firstVtx = 0;
++	u32 endVtx = 0;
++
++private:
++	static constexpr int HashSize = 256;
++	static constexpr int CellShift = 4;
++	// Compared triangles. There has to be an end in a scene where everything overlaps.
++	static constexpr int MaxWork = 60000;
++	static constexpr int CellsX = 40;
++	static constexpr int CellsY = 30;
++
++	// The strips in each cell of the screen
++	struct Entries
++	{
++		Float4 x0, y0, z0, x1, y1, z1;
++		Int4 group;
++		int strip[4];
++		int count;
++		int next;
++		int newestGroup;	// in this one and the next ones
++	};
++	struct Cell
++	{
++		int first;
++		int newestGroup;
++	};
++
++	std::vector<GroupStrip> strips;
++	std::vector<int> tested;	// the last strip that each one has been compared with
++	std::vector<StripGroup> groups;
++	std::vector<PolyParam> newPolys;
++	std::vector<Entries> entries;
++	int newest[HashSize];
++	Cell cells[CellsY][CellsX];
++};
++
++bool StripGrouper::run(std::vector<PolyParam>& polys, int first, int end, const Vertex *verts, Vertex *newVerts, bool sorted)
++{
++	strips.clear();
++	tested.clear();
++	groups.clear();
++	entries.clear();
++	std::fill(std::begin(newest), std::end(newest), -1);
++	std::fill(&cells[0][0], &cells[0][0] + CellsX * CellsY, Cell{ -1, -1 });
++
++	int barrier = 0;	// groups before this one can't take anything any more
++	int joined = 0;
++	firstVtx = ~0u;
++	endVtx = 0;
++	u32 vtxCount = 0;
++	int totalWork = 0;
++
++	for (int i = first; i < end; i++)
++	{
++		const PolyParam& pp = polys[i];
++		if (pp.isNaomi2())
++			return false;
++		firstVtx = std::min(firstVtx, pp.first);
++		endVtx = std::max(endVtx, pp.first + pp.count);
++		vtxCount += pp.count;
++
++		GroupStrip strip { { 1e38f, 1e38f, 1e38f, -1e38f, -1e38f, -1e38f }, i, -1 };
++		bool ordinary = sorted || pp.isp.DepthMode == 4 || pp.isp.DepthMode == 6;
++		for (u32 v = pp.first; v < pp.first + pp.count; v++)
++		{
++			const Vertex& vtx = verts[v];
++			// also false for a NaN
++			ordinary = ordinary && fabsf(vtx.x) < 1e6f && fabsf(vtx.y) < 1e6f && fabsf(vtx.z) < 1e6f;
++			strip.box.add({ vtx.x, vtx.y, vtx.z, vtx.x, vtx.y, vtx.z });
++		}
++		const bool depthDecides = !sorted && !pp.isp.ZWriteDis && pp.tsp.SrcInstr == 1 && pp.tsp.DstInstr == 0;
++		const u32 hash = stateHash(pp);
++		// What is off the screen counts for the cells at the border
++		int cx0 = 0, cy0 = 0, cx1 = CellsX - 1, cy1 = CellsY - 1;
++		if (ordinary && pp.count > 0)
++		{
++			cx0 = std::clamp((int)strip.box.x0 >> CellShift, 0, CellsX - 1);
++			cy0 = std::clamp((int)strip.box.y0 >> CellShift, 0, CellsY - 1);
++			cx1 = std::clamp((int)strip.box.x1 >> CellShift, 0, CellsX - 1);
++			cy1 = std::clamp((int)strip.box.y1 >> CellShift, 0, CellsY - 1);
++		}
++		// What isn't decided by the depth has them all
++		const float z0 = depthDecides ? strip.box.z0 : -1e38f;
++		const float z1 = depthDecides ? strip.box.z1 : 1e38f;
++		int group = -1;
++		int work = 0;
++		if (ordinary && pp.count >= 3)
++		{
++			for (int g = newest[hash % HashSize]; g >= barrier; g = groups[g].sameHash)
++			{
++				// Joining strips of the other direction would repeat a vertex, and round the depth differently
++				const PolyParam& other = polys[strips[groups[g].first].poly];
++				if (groups[g].hash == hash && other.isp.CullMode == pp.isp.CullMode && other.equivalentIgnoreCullingDirection(pp))
++				{
++					group = g;
++					break;
++				}
++			}
++			const Float4 qx0 = Float4{} + strip.box.x0, qy0 = Float4{} + strip.box.y0, qz0 = Float4{} + z0;
++			const Float4 qx1 = Float4{} + strip.box.x1, qy1 = Float4{} + strip.box.y1, qz1 = Float4{} + z1;
++			const Int4 qgroup = Int4{} + group;
++			for (int y = cy0; y <= cy1 && group >= 0; y++)
++				for (int x = cx0; x <= cx1 && group >= 0; x++)
++				{
++					if (cells[y][x].newestGroup <= group)
++						continue;
++					for (int e = cells[y][x].first; e >= 0 && group >= 0; e = entries[e].next)
++					{
++						const Entries& en = entries[e];
++						if (en.newestGroup <= group)
++							break;
++						const Int4 hit = (en.group > qgroup) & (en.x0 < qx1) & (qx0 < en.x1) & (en.y0 < qy1) & (qy0 < en.y1)
++								& (en.z0 <= qz1) & (qz0 <= en.z1);
++						u64 any[2];
++						memcpy(any, &hit, sizeof(any));
++						if ((any[0] | any[1]) == 0)
++							continue;
++						for (int k = en.count - 1; k >= 0; k--)
++						{
++							// A strip can be in many cells
++							if (hit[k] == 0 || tested[en.strip[k]] == i)
++								continue;
++							tested[en.strip[k]] = i;
++							const GroupStrip& other = strips[en.strip[k]];
++							const bool depth = depthDecides && groups[en.group[k]].depthDecides;
++							if (totalWork + work > MaxWork || orderMatters(pp, strip.box, polys[other.poly], other.box, verts, depth, work))
++							{
++								group = -1;
++								break;
++							}
++						}
++					}
++				}
++		}
++		const int index = strips.size();
++		strips.push_back(strip);
++		tested.push_back(-1);
++		totalWork += work;
++		if (group >= 0)
++		{
++			StripGroup& g = groups[group];
++			strips[g.last].next = index;
++			g.last = index;
++			joined += group != (int)groups.size() - 1;
++		}
++		else
++		{
++			groups.push_back({ index, index, newest[hash % HashSize], hash, depthDecides });
++			newest[hash % HashSize] = groups.size() - 1;
++			if (!ordinary)
++				barrier = groups.size();
++			group = groups.size() - 1;
++		}
++		if (!ordinary)
++			// Nothing can go in front of it
++			continue;
++		for (int y = cy0; y <= cy1; y++)
++			for (int x = cx0; x <= cx1; x++)
++			{
++				Cell& cell = cells[y][x];
++				if (cell.first < 0 || entries[cell.first].count == 4)
++				{
++					entries.emplace_back();
++					Entries& en = entries.back();
++					en.group = Int4{} - 1;
++					en.count = 0;
++					en.next = cell.first;
++					cell.first = entries.size() - 1;
++				}
++				Entries& en = entries[cell.first];
++				const int k = en.count++;
++				en.x0[k] = strip.box.x0;
++				en.y0[k] = strip.box.y0;
++				en.z0[k] = z0;
++				en.x1[k] = strip.box.x1;
++				en.y1[k] = strip.box.y1;
++				en.z1[k] = z1;
++				en.group[k] = group;
++				en.strip[k] = index;
++				cell.newestGroup = std::max(cell.newestGroup, group);
++				en.newestGroup = cell.newestGroup;
++			}
++	}
++	// All the vertices are moved, so there can't be any others between them
++	if (vtxCount != endVtx - firstVtx || (joined == 0 && !sorted))
++		return false;
++
++	newPolys.clear();
++	u32 vtx = firstVtx;
++	for (const StripGroup& g : groups)
++		for (int s = g.first; s >= 0; s = strips[s].next)
++		{
++			const PolyParam& pp = polys[strips[s].poly];
++			newPolys.push_back(pp);
++			newPolys.back().first = vtx;
++			std::copy(verts + pp.first, verts + pp.first + pp.count, newVerts + vtx);
++			vtx += pp.count;
++		}
++	std::copy(newPolys.begin(), newPolys.end(), polys.begin() + first);
++	return true;
++}
++}
++
++void groupPolyParams(rend_context& ctx, const RenderPass& pass, const RenderPass& previousPass, bool sortTranslucent, bool groupTranslucent)
++{
++	struct Job
++	{
++		StripGrouper grouper;
++		std::vector<PolyParam> *polys;
++		int first;
++		int end;
++		bool sort;
++		bool group;
++		bool done;
++	};
++	static std::array<Job, 4> jobs;
++	static std::array<WorkerThread, 2> workers { WorkerThread("Flycast-group1"), WorkerThread("Flycast-group2") };
++	static std::vector<Vertex> newVerts;
++
++#ifdef FC_TEST
++	static const bool off = getenv("FC_NOGROUP") != nullptr;
++#else
++	constexpr bool off = false;
++#endif
++	// The big list of opaque strips is grouped in two halves. That costs a few more draw calls, but takes less than
++	// half the time.
++	constexpr int Half = 1000;
++	const int opFirst = previousPass.op_count;
++	const int opEnd = pass.op_count;
++	const int opMiddle = opEnd - opFirst >= Half * 2 ? (opFirst + opEnd) / 2 : opEnd;
++	const auto prepare = [](Job& job, std::vector<PolyParam>& polys, int first, int end, bool sort, bool group) {
++		job.polys = &polys;
++		job.first = first;
++		job.end = end;
++		job.sort = sort;
++		job.group = group && !off && end - first >= 8;
++		job.done = false;
++	};
++	prepare(jobs[0], ctx.global_param_op, opFirst, opMiddle, false, true);
++	prepare(jobs[1], ctx.global_param_pt, previousPass.pt_count, pass.pt_count, false, true);
++	prepare(jobs[2], ctx.global_param_op, opMiddle, opEnd, false, true);
++	prepare(jobs[3], ctx.global_param_tr, previousPass.tr_count, pass.tr_count, sortTranslucent, groupTranslucent);
++
++	newVerts.resize(ctx.verts.size());
++	const auto run = [&ctx](Job& job) {
++		if (job.sort)
++			sortPolyParams(*job.polys, job.first, job.end, ctx);
++		if (job.group)
++			job.done = job.grouper.run(*job.polys, job.first, job.end, ctx.verts.data(), newVerts.data(), job.sort);
++	};
++	// Waking up another thread takes time too
++	std::array<std::future<void>, 2> others;
++	for (int i = 0; i < 2; i++)
++		if (jobs[i + 2].end - jobs[i + 2].first >= 200)
++			others[i] = workers[i].runFuture(run, std::ref(jobs[i + 2]));
++	run(jobs[0]);
++	run(jobs[1]);
++	for (int i = 0; i < 2; i++)
++	{
++		if (others[i].valid())
++			others[i].get();
++		else
++			run(jobs[i + 2]);
++	}
++
++	// The vertices of the lists that didn't change are needed as well
++	std::array<std::pair<u32, u32>, 4> written;
++	int count = 0;
++	for (const Job& job : jobs)
++		if (job.done)
++			written[count++] = { job.grouper.firstVtx, job.grouper.endVtx };
++	if (count == 0)
++		return;
++	std::sort(written.begin(), written.begin() + count);
++	u32 next = 0;
++	for (int i = 0; i < count; i++)
++	{
++		std::copy(ctx.verts.begin() + next, ctx.verts.begin() + written[i].first, newVerts.begin() + next);
++		next = written[i].second;
++	}
++	std::copy(ctx.verts.begin() + next, ctx.verts.end(), newVerts.begin() + next);
++	ctx.verts.swap(newVerts);
++}
++
+ //
+ // Create the vertex index, eliminating invalid vertices and merging strips when possible.
+ // Use primitive restart when merging strips.
+@@ -383,11 +902,15 @@ void makePrimRestartIndex(std::vector<PolyParam>& polys, int first, int end, boo
+ 			ctx.idx.push_back(~0);
+ 			dupe_next_vtx = poly->isp.CullMode >= 2 && poly->isp.CullMode != last_poly->isp.CullMode;
+ 			first_index = last_poly->first;
++			last_poly->minVtx = std::min(last_poly->minVtx, poly->first);
++			last_poly->maxVtx = std::max(last_poly->maxVtx, poly->first + std::max(poly->count, 1u) - 1);
+ 		}
+ 		else
+ 		{
+ 			last_poly = poly;
+ 			first_index = ctx.idx.size();
++			poly->minVtx = poly->first;
++			poly->maxVtx = poly->first + std::max(poly->count, 1u) - 1;
+ 		}
+ 		int last_good_vtx = -1;
+ 		for (u32 i = 0; i < poly->count; i++)
+diff --git a/core/hw/pvr/ta_vtx.cpp b/core/hw/pvr/ta_vtx.cpp
+index 22fca39..786bfbc 100644
+--- a/core/hw/pvr/ta_vtx.cpp
++++ b/core/hw/pvr/ta_vtx.cpp
+@@ -8,6 +8,7 @@
+ #include "ta_ctx.h"
+ #include "pvr_mem.h"
+ #include "Renderer_if.h"
++#include "rend/TexCache.h"
+ #include "cfg/option.h"
+ 
+ #include <algorithm>
+@@ -1179,24 +1180,23 @@ static void parseRenderPass(RenderPass& pass, const RenderPass& previousPass, re
+ 		fix_texture_bleeding(ctx.global_param_pt, previousPass.pt_count, pass.pt_count, ctx);
+ 		fix_texture_bleeding(ctx.global_param_tr, previousPass.tr_count, pass.tr_count, ctx);
+ 	}
++	const bool sortStrips = pass.autosort && !perPixel && config::PerStripSorting;
+ 	if (primRestart)
+ 	{
++		groupPolyParams(ctx, pass, previousPass, sortStrips, mergeTranslucent && !perPixel);
+ 		makePrimRestartIndex(ctx.global_param_op, previousPass.op_count, pass.op_count, true, ctx);
+ 		makePrimRestartIndex(ctx.global_param_pt, previousPass.pt_count, pass.pt_count, true, ctx);
+ 	}
+ 	else
+ 	{
++		if (sortStrips)
++			sortPolyParams(ctx.global_param_tr, previousPass.tr_count, pass.tr_count, ctx);
+ 		makeIndex(ctx.global_param_op, previousPass.op_count, pass.op_count, true, ctx);
+ 		makeIndex(ctx.global_param_pt, previousPass.pt_count, pass.pt_count, true, ctx);
+ 	}
+ 	pass.sorted_tr_count = previousPass.sorted_tr_count;
+-	if (pass.autosort && !perPixel)
+-	{
+-		if (config::PerStripSorting)
+-			sortPolyParams(ctx.global_param_tr, previousPass.tr_count, pass.tr_count, ctx);
+-		else
+-			sortTriangles(ctx, pass, previousPass);
+-	}
++	if (pass.autosort && !perPixel && !config::PerStripSorting)
++		sortTriangles(ctx, pass, previousPass);
+ 	// sortTriangles already created the index
+ 	if (!pass.autosort || perPixel || config::PerStripSorting)
+ 	{
+@@ -1224,6 +1224,7 @@ static void ta_parse_vdrc(TA_context* ctx, bool primRestart)
+ 	vd_ctx = ctx;
+ 
+ 	ta_parse_reset();
++	BaseTextureCacheData::newPicture();
+ 
+ 	PolyParam *bgpp = &vd_rc.global_param_op.front();
+ 	if (bgpp->pcw.Texture)
+@@ -1269,13 +1270,17 @@ static void ta_parse_vdrc(TA_context* ctx, bool primRestart)
+ 			render_pass.sorted_tr_count = 0;
+ 			render_pass.mvo_count = vd_rc.global_param_mvo.size();
+ 			render_pass.mvo_tr_count = vd_rc.global_param_mvo_tr.size();
+-
+-			parseRenderPass(render_pass, previousPass, vd_rc, primRestart);
+-			previousPass = render_pass;
+ 		}
+ 		childCtx = childCtx->nextContext;
+ 		pass++;
+ 	}
++	// The rest works with what has been read
++	rend_vram_done();
++	for (RenderPass& render_pass : vd_rc.render_passes)
++	{
++		parseRenderPass(render_pass, previousPass, vd_rc, primRestart);
++		previousPass = render_pass;
++	}
+ 
+ 	vd_ctx = nullptr;
+ }
 diff --git a/core/hw/sh4/CMakeLists.txt b/core/hw/sh4/CMakeLists.txt
 index e112588..01319d2 100644
 --- a/core/hw/sh4/CMakeLists.txt
@@ -2836,10 +3889,225 @@ index 426ddb4..695debb 100644
  }
  void Arm64RegAlloc::Preload_FPU(u32 reg, eFReg nreg)
 diff --git a/core/rend/TexCache.cpp b/core/rend/TexCache.cpp
-index 6d45ead..ab72415 100644
+index 6d45ead..135e0e4 100644
 --- a/core/rend/TexCache.cpp
 +++ b/core/rend/TexCache.cpp
-@@ -1128,7 +1128,7 @@ static void writeTexture(u32 width, u32 height, const u8 *data, u16 *dst, FB_W_C
+@@ -15,6 +15,7 @@
+     along with Flycast.  If not, see <https://www.gnu.org/licenses/>.
+ */
+ #include "TexCache.h"
++#include "hw/pvr/ta_ctx.h"
+ #include "xbrz/xbrz.h"
+ #include "hw/pvr/pvr_mem.h"
+ #include "hw/mem/addrspace.h"
+@@ -40,6 +41,10 @@ static inline void initVramLocks() {
+ 		VramLocks = new std::vector<vram_block*>[VRAM_SIZE_MAX / PAGE_SIZE];
+ }
+ 
++static bool isPageFree(const std::vector<vram_block*>& list) {
++	return std::all_of(list.begin(), list.end(), [](const vram_block *block) { return block == nullptr; });
++}
++
+ //List functions
+ //
+ static void vramlock_list_remove(vram_block* block)
+@@ -62,19 +67,29 @@ static void vramlock_list_add(vram_block* block)
+ {
+ 	u32 base = block->start / PAGE_SIZE;
+ 	u32 end = block->end / PAGE_SIZE;
++	// Neighbouring pages are protected with one system call
++	u32 toProtect = 0;
++	auto protect = [&toProtect](u32 page) {
++		if (toProtect != 0)
++			addrspace::protectVram((page - toProtect) * PAGE_SIZE, toProtect * PAGE_SIZE);
++		toProtect = 0;
++	};
+ 
+ 	for (u32 i = base; i <= end; i++)
+ 	{
+ 		std::vector<vram_block*>& list = VramLocks[i];
+ 		// If the list is empty then we need to protect vram, otherwise it's already been done
+-		if (list.empty() || std::all_of(list.begin(), list.end(), [](vram_block *block) { return block == nullptr; }))
+-			addrspace::protectVram(i * PAGE_SIZE, PAGE_SIZE);
++		if (isPageFree(list))
++			toProtect++;
++		else
++			protect(i);
+ 		auto it = std::find(list.begin(), list.end(), nullptr);
+ 		if (it != list.end())
+ 			*it = block;
+ 		else
+ 			list.push_back(block);
+ 	}
++	protect(end + 1);
+ }
+  
+ static std::mutex vramlist_lock;
+@@ -89,11 +104,15 @@ bool VramLockedWriteOffset(size_t offset)
+ 
+ 	{
+ 		std::lock_guard<std::mutex> lockguard(vramlist_lock);
++		u32 first = addr_hash;
++		u32 last = addr_hash;
+ 
+ 		for (auto& lock : list)
+ 		{
+ 			if (lock != nullptr)
+ 			{
++				first = std::min(first, lock->start / PAGE_SIZE);
++				last = std::max(last, lock->end / PAGE_SIZE);
+ 				lock->texture->invalidate();
+ 
+ 				if (lock != nullptr)
+@@ -105,7 +124,15 @@ bool VramLockedWriteOffset(size_t offset)
+ 		}
+ 		list.clear();
+ 
+-		addrspace::unprotectVram((u32)(offset & ~PAGE_MASK), PAGE_SIZE);
++		// The rest of these textures is probably going to be overwritten as well.
++		// Unprotect all their pages now, except the ones that other textures still need.
++		u32 begin = addr_hash;
++		while (begin > first && isPageFree(VramLocks[begin - 1]))
++			VramLocks[--begin].clear();
++		u32 end = addr_hash;
++		while (end < last && isPageFree(VramLocks[end + 1]))
++			VramLocks[++end].clear();
++		addrspace::unprotectVram(begin * PAGE_SIZE, (end - begin + 1) * PAGE_SIZE);
+ 	}
+ 
+ 	return true;
+@@ -227,7 +254,50 @@ void BaseTextureCacheData::PrintTextureName()
+ }
+ 
+ //true if : dirty or paletted texture and hashes don't match
+-bool BaseTextureCacheData::NeedsUpdate() {
++static u32 textureEpoch;
++
++void BaseTextureCacheData::newPicture() {
++	textureEpoch++;
++}
++
++u64 BaseTextureCacheData::hashContent() const
++{
++	const u32 end = std::min<u32>(mmStartAddress + size, VRAM_SIZE);
++	return startAddress < end ? XXH3_64bits(&vram[startAddress], end - startAddress) : 0;
++}
++
++// Everything besides the video memory and the palette that has an effect on the decoded texture
++u32 BaseTextureCacheData::decodeSettings() const
++{
++	return (TEXT_CONTROL & 31)
++			| (tcw.StrideSel << 5)
++			| ((PAL_RAM_CTRL & 3) << 6)
++			| ((u32)(bool)config::UseMipmaps << 8)
++			| ((u32)(int)config::TextureUpscale << 9)
++			| ((u32)(int)config::MaxFilteredTextureSize << 13);
++}
++
++bool BaseTextureCacheData::NeedsUpdate()
++{
++	if (streaming && dirty == 0 && lastEpoch != textureEpoch)
++	{
++		// This texture isn't protected so its content must be compared
++		lastEpoch = textureEpoch;
++		lastFrame = FrameCount;
++		if (++unchanged >= 8)
++		{
++			// Not changing anymore. Protected before it is compared so that no change is missed.
++			streaming = false;
++			changes = 0;
++			protectVRam();
++		}
++		newHash = hashContent();
++		if (newHash != contentHash)
++		{
++			hashReady = true;
++			dirty = std::max(FrameCount, 1u);
++		}
++	}
+ 	bool rc = dirty != 0;
+ 	if (tex_type != TextureType::_8)
+ 	{
+@@ -435,11 +505,67 @@ void BaseTextureCacheData::ComputeHash()
+ 	}
+ }
+ 
++// Called when the texture may have changed. Returns true if it's identical to what has been decoded last time.
++// Textures that change all the time aren't protected anymore, because catching the first write to them and
++// protecting them again takes longer than comparing their content.
++bool BaseTextureCacheData::isContentKnown()
++{
++	const bool wasDirty = dirty != 0;
++	dirty = 0;
++	if (wasDirty)
++	{
++		changes = textureEpoch - lastChange <= 4 ? changes + 1 : 0;
++		lastChange = textureEpoch;
++		if (changes >= 3 && !streaming)
++		{
++			streaming = true;
++			unchanged = 0;
++		}
++	}
++	lastEpoch = textureEpoch;
++	lastFrame = FrameCount;
++	if (!streaming)
++		// First, so that no change is missed
++		protectVRam();
++	const u64 hash = hashReady ? newHash : hashContent();
++	hashReady = false;
++	const u32 settings = decodeSettings();
++	const bool samePalette = !IsPaletted() || IsGpuHandledPaletted(tsp, tcw, area)
++			|| palette_hash == (tcw.PixelFmt == PixelPal4 ? pal_hash_16[tcw.PalSelect] : pal_hash_256[tcw.PalSelect >> 4]);
++	const bool known = contentValid && hash == contentHash && settings == contentSettings && samePalette;
++	if (hash != contentHash)
++		unchanged = 0;
++	contentHash = hash;
++	contentSettings = settings;
++	contentValid = true;
++
++	return known;
++}
++
+ bool BaseTextureCacheData::Update()
+ {
++	bool compare = !custom_texture.enabled() && !config::DumpTextures
++			&& startAddress <= VRAM_SIZE && mmStartAddress + size <= VRAM_SIZE;
++#ifdef FC_TEST
++	static const bool noCompare = getenv("FC_NOTEXCMP") != nullptr;
++	if (noCompare)
++		compare = false;
++#endif
++	if (!compare) {
++		streaming = false;
++		contentValid = false;
++	}
++	else if (isContentKnown())
++	{
++		if (IsPaletted())
++			palette_hash = tcw.PixelFmt == PixelPal4 ? pal_hash_16[tcw.PalSelect] : pal_hash_256[tcw.PalSelect >> 4];
++		return true;
++	}
++	drawStats.textures++;
+ 	//texture state tracking stuff
+ 	Updates++;
+-	dirty = 0;
++	if (!compare)
++		dirty = 0;
+ 	gpuPalette = false;
+ 	tex_type = tex->type;
+ 
+@@ -680,7 +806,8 @@ bool BaseTextureCacheData::Update()
+ 		mipmapped = false;
+ 	}
+ 	//lock the texture to detect changes in it
+-	protectVRam();
++	if (!compare)
++		protectVRam();
+ 
+ 	UploadToGPU(upscaled_w, upscaled_h, (const u8 *)temp_tex_buffer, IsMipmapped(), mipmapped);
+ 	if (config::DumpTextures)
+@@ -1128,7 +1255,7 @@ static void writeTexture(u32 width, u32 height, const u8 *data, u16 *dst, FB_W_C
  	int xmax = std::min<int>(clip.bottomRight().x + 1, width);
  	xmax = std::min<int>(xmax, linestride / 2);
  	TexPixelWriter pixWriter(dst + clip.origin.y * (width + destPadding / 2) + xmin);
@@ -2848,6 +4116,76 @@ index 6d45ead..ab72415 100644
  	const int deltaPix = xmin + std::min(linestride / 2, width) - xmax;
  	destPadding += deltaPix * 2;
  	srcPadding += deltaPix * 4;
+diff --git a/core/rend/TexCache.h b/core/rend/TexCache.h
+index 65f5ed9..cb7c661 100644
+--- a/core/rend/TexCache.h
++++ b/core/rend/TexCache.h
+@@ -78,6 +78,17 @@ public:
+ 		custom_load_in_progress = 0;
+ 		gpuPalette = other.gpuPalette;
+ 		area = other.area;
++		streaming = other.streaming;
++		contentValid = other.contentValid;
++		hashReady = other.hashReady;
++		newHash = other.newHash;
++		contentHash = other.contentHash;
++		contentSettings = other.contentSettings;
++		lastEpoch = other.lastEpoch;
++		lastChange = other.lastChange;
++		lastFrame = other.lastFrame;
++		changes = other.changes;
++		unchanged = other.unchanged;
+ 	}
+ 
+ 	TSP tsp;        	//dreamcast texture parameters
+@@ -114,6 +125,21 @@ public:
+ 	bool gpuPalette;
+ 	u8 area;
+ 
++	// Textures that change all the time
++	bool streaming = false;		// not protected, compared before each use
++	bool contentValid = false;	// the fields below match the texture that is on the GPU
++	bool hashReady = false;		// newHash has just been calculated
++	u64 newHash = 0;
++	u64 contentHash = 0;
++	u32 contentSettings = 0;
++	u32 lastEpoch = 0;
++	u32 lastChange = 0;
++	u32 lastFrame = 0;
++	u32 changes = 0;
++	u32 unchanged = 0;
++
++	static void newPicture();
++
+ 	void PrintTextureName();
+ 	virtual std::string GetId() = 0;
+ 
+@@ -154,6 +180,15 @@ public:
+ 	void CheckCustomTexture();
+ 	//true if : dirty or paletted texture and hashes don't match
+ 	bool NeedsUpdate();
++	bool isContentKnown();
++	u64 hashContent() const;
++	u32 decodeSettings() const;
++	// The texture on the GPU isn't made from video memory anymore
++	void forgetContent() {
++		streaming = false;
++		contentValid = false;
++		hashReady = false;
++	}
+ 	virtual bool Delete();
+ 	virtual ~BaseTextureCacheData() = default;
+ 	void protectVRam();
+@@ -249,7 +284,8 @@ public:
+ 
+ 		for (const auto& [id, texture] : cache)
+ 		{
+-			if (texture.dirty && texture.dirty < TargetFrame)
++			if ((texture.dirty && texture.dirty < TargetFrame)
++					|| (texture.streaming && texture.lastFrame < TargetFrame))
+ 				list.push_back(id);
+ 
+ 			if (list.size() > 5)
 diff --git a/core/rend/gles/CMakeLists.txt b/core/rend/gles/CMakeLists.txt
 index 2eb5d7a..2af3acc 100644
 --- a/core/rend/gles/CMakeLists.txt
@@ -2860,8 +4198,33 @@ index 2eb5d7a..2af3acc 100644
          quad.cpp
          postprocess.cpp
          postprocess.h
+diff --git a/core/rend/gles/gldraw.cpp b/core/rend/gles/gldraw.cpp
+index 76bb580..75ccaa7 100644
+--- a/core/rend/gles/gldraw.cpp
++++ b/core/rend/gles/gldraw.cpp
+@@ -302,8 +302,7 @@ void DrawList(const std::vector<PolyParam>& gply, int first, int count)
+ 			// depthFunc = never
+ 			continue;
+ 		SetGPState<Type,SortingEnabled>(params);
+-		glDrawElements(GL_TRIANGLE_STRIP, params->count, gl.index_type,
+-				(GLvoid*)(gl.get_index_size() * params->first)); glCheck();
++		drawIndexed(GL_TRIANGLE_STRIP, params->minVtx, params->maxVtx, params->count, params->first); glCheck();
+ 	}
+ }
+ 
+@@ -320,8 +319,8 @@ static void drawSorted(int first, int count, bool multipass)
+ 	{
+ 		const PolyParam* params = &gl.rendContext->global_param_tr[gl.rendContext->sortedTriangles[p].polyIndex];
+ 		SetGPState<ListType_Translucent,true>(params);
+-		glDrawElements(GL_TRIANGLES, gl.rendContext->sortedTriangles[p].count, gl.index_type,
+-				(GLvoid*)(gl.get_index_size() * gl.rendContext->sortedTriangles[p].first));
++		const SortedTriangle& triangles = gl.rendContext->sortedTriangles[p];
++		drawIndexed(GL_TRIANGLES, triangles.minVtx, triangles.maxVtx, triangles.count, triangles.first);
+ 	}
+ 
+ 	if (multipass && config::TranslucentPolygonDepthMask)
 diff --git a/core/rend/gles/gles.cpp b/core/rend/gles/gles.cpp
-index 945ecf7..0de72f3 100644
+index 945ecf7..718d8e8 100644
 --- a/core/rend/gles/gles.cpp
 +++ b/core/rend/gles/gles.cpp
 @@ -119,7 +119,11 @@ void main()
@@ -2915,7 +4278,7 @@ index 945ecf7..0de72f3 100644
  
  	gl.ofbo.framebuffer.reset();
  	glcache.DeleteTextures(1, &gl.dcfb.tex);
-@@ -620,6 +629,77 @@ void findGLVersion()
+@@ -620,6 +629,93 @@ void findGLVersion()
  #endif
  }
  
@@ -2925,6 +4288,7 @@ index 945ecf7..0de72f3 100644
 +static void (GL_APIENTRY *clipControl)(GLenum origin, GLenum depth);
 +static void (GL_APIENTRY *enable)(GLenum cap);
 +static void (GL_APIENTRY *disable)(GLenum cap);
++static void (GL_APIENTRY *drawRangeElements)(GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const void *indices);
 +static void (GL_APIENTRY *invalidateFramebuffer)(GLenum target, GLsizei count, const GLenum *attachments);
 +
 +// The pixel shaders compute the logarithm of 1/W for the depth. A tile based GPU (Mali) can then only find out after
@@ -2935,9 +4299,11 @@ index 945ecf7..0de72f3 100644
 +{
 +	gl.earlyDepth = false;
 +	invalidateFramebuffer = nullptr;
++	drawRangeElements = nullptr;
 +	if (!gl.is_gles || gl.gl_major < 3)
 +		return;
 +	invalidateFramebuffer = (decltype(invalidateFramebuffer))hw_render.get_proc_address("glInvalidateFramebuffer");
++	drawRangeElements = (decltype(drawRangeElements))hw_render.get_proc_address("glDrawRangeElements");
 +	bool clip = false, clamp = false;
 +	// glsm has no working glGetStringi
 +	auto getStringi = (const GLubyte *(GL_APIENTRY *)(GLenum name, GLuint index))hw_render.get_proc_address("glGetStringi");
@@ -2969,6 +4335,16 @@ index 945ecf7..0de72f3 100644
 +		disable(0x864F);
 +}
 +
++// Some drivers (Mali) need to know the range, and would have to look for it in the index
++void drawIndexed(GLenum mode, u32 minVtx, u32 maxVtx, u32 count, u32 first)
++{
++	const void *indices = (const void *)(gl.get_index_size() * (size_t)first);
++	if (drawRangeElements != nullptr && minVtx <= maxVtx)
++		drawRangeElements(mode, minVtx, maxVtx, count, gl.index_type, indices);
++	else
++		glDrawElements(mode, count, gl.index_type, indices);
++}
++
 +void discardDepth()
 +{
 +	if (invalidateFramebuffer == nullptr)
@@ -2984,6 +4360,9 @@ index 945ecf7..0de72f3 100644
 +}
 +void discardDepth() {
 +}
++void drawIndexed(GLenum mode, u32 minVtx, u32 maxVtx, u32 count, u32 first) {
++	glDrawElements(mode, count, gl.index_type, (const void *)(gl.get_index_size() * (size_t)first));
++}
 +#endif
 +
 +static bool useEarlyDepth() {
@@ -2993,7 +4372,7 @@ index 945ecf7..0de72f3 100644
  struct ShaderUniforms_t ShaderUniforms;
  
  GLuint gl_CompileShader(const char* shader,GLuint type)
-@@ -765,6 +845,7 @@ public:
+@@ -765,6 +861,7 @@ public:
  	VertexSource(bool gouraud, bool divPosZ) : OpenGlSource() {
  		addConstant("pp_Gouraud", gouraud);
  		addConstant("DIV_POS_Z", divPosZ);
@@ -3001,7 +4380,7 @@ index 945ecf7..0de72f3 100644
  
  		addSource(VertexCompatShader);
  		addSource(GouraudSource);
-@@ -791,6 +872,7 @@ public:
+@@ -791,6 +888,7 @@ public:
  		addConstant("pp_TriLinear", s->trilinear);
  		addConstant("pp_Palette", s->palette);
  		addConstant("DIV_POS_Z", s->divPosZ);
@@ -3009,7 +4388,7 @@ index 945ecf7..0de72f3 100644
  		addConstant("DITHERING", s->dithering);
  
  		addSource(PixelCompatShader);
-@@ -880,6 +962,7 @@ static void create_modvol_shader()
+@@ -880,6 +978,7 @@ static void create_modvol_shader()
  	OpenGlSource fragmentShader;
  	fragmentShader.addConstant("pp_Gouraud", 0)
  			.addConstant("DIV_POS_Z", config::NativeDepthInterpolation)
@@ -3017,7 +4396,7 @@ index 945ecf7..0de72f3 100644
  			.addSource(PixelCompatShader)
  			.addSource(GouraudSource)
  			.addSource(ModifierVolumeShader);
-@@ -893,6 +976,7 @@ static void create_modvol_shader()
+@@ -893,6 +992,7 @@ static void create_modvol_shader()
  	{
  		N2VertexSource n2vertexShader(false, true, false);
  		fragmentShader.setConstant("DIV_POS_Z", false);
@@ -3025,7 +4404,7 @@ index 945ecf7..0de72f3 100644
  		gl.n2ModVolShader.program = gl_CompileAndLink(n2vertexShader.generate().c_str(), fragmentShader.generate().c_str());
  		gl.n2ModVolShader.ndcMat = glGetUniformLocation(gl.n2ModVolShader.program, "ndcMat");
  		gl.n2ModVolShader.sp_ShaderColor = glGetUniformLocation(gl.n2ModVolShader.program, "sp_ShaderColor");
-@@ -909,6 +993,7 @@ static void gl_create_resources()
+@@ -909,6 +1009,7 @@ static void gl_create_resources()
  		return;
  
  	findGLVersion();
@@ -3033,7 +4412,7 @@ index 945ecf7..0de72f3 100644
  
  #ifndef LIBRETRO
  	if (gl.gl_major >= 3)
-@@ -1101,6 +1186,7 @@ static void upload_vertex_indices()
+@@ -1101,6 +1202,7 @@ static void upload_vertex_indices()
  
  bool OpenGLRenderer::renderFrame(int width, int height)
  {
@@ -3041,7 +4420,7 @@ index 945ecf7..0de72f3 100644
  	if (!config::EmulateFramebuffer)
  		initVideoRoutingFrameBuffer();
  	
-@@ -1121,7 +1207,7 @@ bool OpenGLRenderer::renderFrame(int width, int height)
+@@ -1121,7 +1223,7 @@ bool OpenGLRenderer::renderFrame(int width, int height)
  
  	ShaderUniforms.depth_coefs[0] = 2.f / vtx_max_fZ;
  	ShaderUniforms.depth_coefs[1] = -1.f;
@@ -3050,19 +4429,39 @@ index 945ecf7..0de72f3 100644
  	ShaderUniforms.depth_coefs[3] = 0;
  
  	//VERT and RAM fog color constants
-@@ -1273,7 +1359,10 @@ bool OpenGLRenderer::renderFrame(int width, int height)
+@@ -1273,7 +1375,30 @@ bool OpenGLRenderer::renderFrame(int width, int height)
  		glcache.Enable(GL_SCISSOR_TEST);
  	}
  
 +	setDepthRange(true);
  	DrawStrips();
 +	setDepthRange(false);
++#ifdef FC_TEST
++	// FC_PIXELS=N: checksum of every Nth picture
++	static const int pixelsEvery = getenv("FC_PIXELS") ? atoi(getenv("FC_PIXELS")) : 0;
++	static int pictures;
++	if (pixelsEvery > 0 && !is_rtt && ++pictures % pixelsEvery == 0)
++	{
++		std::vector<u32> px(width * height);
++		glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
++		u64 h = 1469598103934665603ull;
++		for (u32 p : px)
++			h = (h ^ p) * 1099511628211ull;
++		NOTICE_LOG(RENDERER, "PIXELS %d %016llx", pictures, (unsigned long long)h);
++		if (getenv("FC_PIXDUMP") && pictures == atoi(getenv("FC_PIXDUMP")))
++		{
++			FILE *f = fopen((std::string("/tmp/fc/o/px") + (getenv("FC_NOGROUP") ? "0" : "1")).c_str(), "wb");
++			fwrite(px.data(), 4, px.size(), f);
++			fclose(f);
++		}
++	}
++#endif
 +	discardDepth();
  #ifdef LIBRETRO
  	if (!is_rtt && !config::EmulateFramebuffer)
  		postProcessor.render(glsm_get_current_framebuffer());
 diff --git a/core/rend/gles/gles.h b/core/rend/gles/gles.h
-index cae5ec4..57aa837 100755
+index cae5ec4..7c38477 100755
 --- a/core/rend/gles/gles.h
 +++ b/core/rend/gles/gles.h
 @@ -312,6 +312,8 @@ struct gl_ctx
@@ -3074,17 +4473,18 @@ index cae5ec4..57aa837 100755
  	rend_context *rendContext = nullptr;
  	TransformMatrix matrices;
  
-@@ -320,6 +322,9 @@ struct gl_ctx
+@@ -320,6 +322,10 @@ struct gl_ctx
  
  extern gl_ctx gl;
  
 +// The depth and stencil of the bound framebuffer won't be needed anymore, so the GPU needn't write them to memory
 +void discardDepth();
++void drawIndexed(GLenum mode, u32 minVtx, u32 maxVtx, u32 count, u32 first);
 +
  inline void GlVertexArray::bindVertexArray(GLuint vao)
  {
  #ifndef GLES2
-@@ -381,6 +386,13 @@ void SetMVS_Mode(ModifierVolumeMode mv_mode, ISP_Modvol ispc);
+@@ -381,6 +387,13 @@ void SetMVS_Mode(ModifierVolumeMode mv_mode, ISP_Modvol ispc);
  
  GLuint BindRTT(bool withDepthBuffer = true);
  void ReadRTTBuffer();
@@ -3099,7 +4499,7 @@ index cae5ec4..57aa837 100755
  GLuint init_output_framebuffer(int width, int height);
  void writeFramebufferToVRAM();
 diff --git a/core/rend/gles/gltex.cpp b/core/rend/gles/gltex.cpp
-index 075b8eb..8b50a9a 100644
+index 075b8eb..c60ece1 100644
 --- a/core/rend/gles/gltex.cpp
 +++ b/core/rend/gles/gltex.cpp
 @@ -245,14 +245,26 @@ void ReadRTTBuffer()
@@ -3143,7 +4543,15 @@ index 075b8eb..8b50a9a 100644
  
  			WriteTextureToVRam(w, h, p, dst, gl.rendContext->fb_W_CTRL, linestride, gl.rendContext->fbClip);
  		}
-@@ -406,7 +419,9 @@ void GlFramebuffer::makeFramebuffer(bool withDepth)
+@@ -281,6 +294,7 @@ void ReadRTTBuffer()
+ 			// not allocated by glTexStorage2D
+ 			texture_data->storage = {};
+ 			texture_data->dirty = 0;
++			texture_data->forgetContent();
+ 			texture_data->unprotectVRam();
+ 		}
+ 	}
+@@ -406,7 +420,9 @@ void GlFramebuffer::makeFramebuffer(bool withDepth)
  		if (gl.is_gles)
  		{
  #if defined(GL_DEPTH24_STENCIL8)

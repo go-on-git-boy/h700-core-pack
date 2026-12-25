@@ -5,7 +5,7 @@ corename = "vitaQuake 2"
 categories = "Game"
 license = "GPLv2"
 permissions = ""
-display_version = "h700-1"
+display_version = "h700-2"
 
 manufacturer = "Id Software"
 systemname = "Quake II Game Engine"

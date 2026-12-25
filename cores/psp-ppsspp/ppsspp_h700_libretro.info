@@ -4,7 +4,7 @@ supported_extensions = "elf|iso|cso|prx|pbp|chd"
 corename = "PPSSPP"
 license = "GPLv2"
 permissions = ""
-display_version = "h700-2"
+display_version = "h700-3"
 categories = "Emulator"
 
 manufacturer = "Sony"
