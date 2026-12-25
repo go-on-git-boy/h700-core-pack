@@ -1157,15 +1157,14 @@
      "id": "consoles/atari2600/Atari 2600 Benchmark.a26",
      "kind": "game",
      "name": "Atari 2600",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/atari2600",
      "paths": [
       "consoles/atari2600/Atari 2600 Benchmark.a26",
-      "consoles/atari2600/README.md",
-      "consoles/atari2600/cc65-LICENSE.txt"
+      "consoles/atari2600/README.md"
      ],
      "noSale": false,
-     "size": 21693
+     "size": 528900
     },
     {
      "id": "consoles/atari5200/Atari 5200 Benchmark.a52",
