@@ -9,7 +9,7 @@
 
 ## Results
 
-**On an RG35XX SP:** full speed in version 1 of the benchmark, 41.8 seconds instead of 42, with at most 53 % of one processor core, and the right check number (`EF53E96C`). "Restart" in the middle of the run worked. Version 2 hasn't run there yet. The time was taken from pictures of the screen, to about half a second. The sound output was running, but nobody has listened to it yet.
+**On an RG35XX SP:** full speed in version 1 of the benchmark, 41.8 seconds instead of 42, with at most 53 % of one processor core, and the right check number (`EF53E96C`). "Restart" in the middle of the run worked. Version 2 ran at full speed too: 42.4 seconds, with at most 53 % and the right check number (`07DABD46`). The time was taken from pictures of the screen, to about half a second. The sound output was running, but nobody has listened to it yet.
 
 By calculation, not measured: load in the C128 game of our [C64 and C128 Benchmarks](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/computers/c64-c128), version 1, as a share of one processor core at 1512 MHz. The second number is the slowest of 20 pictures of the scene.
 

@@ -29,7 +29,7 @@ Each core is here once, in its newest version.
 | **Atari Jaguar**<br>[Virtual Jaguar](cores/jaguar-virtualjaguar/README.md) | 99 % speed | [patch and build script only](cores/jaguar-virtualjaguar/README.md) |
 | **Quake**<br>[TyrQuake](cores/quake-tyrquake/README.md) | About 98 % speed. Starts in NextUI's own player, where the original stops at its start text | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake-tyrquake-1.zip) |
 | **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | About 92 % speed, **not full speed**. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-2.zip) |
-| **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | Full speed with at most 33 % of one processor core in version 1 of our benchmark. By calculation the original is too heavy in two of its scenes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
+| **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | Full speed with at most 74 % of one processor core in version 2 of our benchmark. By calculation the original is too heavy already in version 1 | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
 | **P/ECE**<br>[piece-emu](cores/p-ece-piece-emu/README.md) | Full speed with at most 24 % of one processor core. By calculation the original is too heavy for the handheld. Starts in NextUI's own player, where the original crashes | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-p-ece-piece-emu-1.zip) |
 | **Dingoo A320**<br>[DingooEmu](cores/dingoo-a320-dingooemu/README.md) | Full speed with at most 30 % of one processor core. By calculation the original is too heavy for the handheld | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dingoo-a320-dingooemu-1.zip) |
 | **Cassette Vision**<br>[PD777](cores/cassette-vision-pd777/README.md) | Full speed with at most 21 % of one processor core. Speed, sound and buttons repaired | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-cassette-vision-pd777-1.zip) |
@@ -79,8 +79,10 @@ of every scene.
 | Commander X16, x16emu | version 1 | not measured | **98 %** speed | up to 79 % |
 | Philips CD-i, CDi 2015 | version 1 | not measured | **98 %** speed | up to 61 % |
 | Commodore 128, VICE x128 | version 1 | full speed, up to 92 % load | **full** speed | up to 53 % |
+| Commodore 128, VICE x128 | version 2 | not measured | **99 %** speed | up to 53 % |
 | Uzebox, Uzem | version 1 | not measured | **98 %** speed | up to 47 % |
 | MicroW8, uw8 | version 1 | not measured | **99 %** speed | up to 33 % |
+| MicroW8, uw8 | version 2 | not measured | **99 %** speed | up to 74 % |
 | Dingoo A320, DingooEmu | version 2 | not measured | **99 %** speed | up to 30 % |
 | P/ECE, piece-emu | version 2 | not measured | **99 %** speed | up to 24 % |
 | Cassette Vision, PD777 | version 1 | not measured | **99 %** speed | up to 21 % |

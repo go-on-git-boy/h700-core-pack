@@ -9,7 +9,7 @@
 
 ## Results
 
-**On an RG35XX SP:** full speed in version 1 of the benchmark, 42.2 seconds instead of 42.0, with at most 33 % of one processor core, and the right check number (`4C48F2C6`). Version 2 hasn't run there yet. The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
+**On an RG35XX SP:** full speed in version 1 of the benchmark, 42.2 seconds instead of 42.0, with at most 33 % of one processor core, and the right check number (`4C48F2C6`). Version 2, which is about twice as hard, ran at full speed too: 42.2 seconds, with at most 74 % and the right check number (`411AF5F0`). The time was taken from pictures of the screen, to about half a second. The original core wasn't measured there. The sound output was running, but nobody has listened to it yet.
 
 By calculation, not measured: load in the [MicroW8 Engine Benchmark](https://github.com/go-on-git-boy/emulator-benchmark-roms/tree/main/engines/microw8), version 1, as a share of one processor core at 1512 MHz:
 
