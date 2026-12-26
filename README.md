@@ -139,6 +139,48 @@ A whole run on a computer. These haven't run on the handheld yet.
 | **Pioneer LaserActive**<br>[Geargrafx](cores/laseractive-geargrafx/README.md) | 35 / 70 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-laseractive-geargrafx-1.zip) |
 | **V.Smile**<br>[veesem](cores/v-smile-veesem/README.md) | 25 / 77 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-v-smile-veesem-1.zip) |
 
+<!-- baseline -->
+## Baseline: the stock cores on the RG35XX SP
+
+For reference, the unchanged stock core of every core we changed will be run on the same handheld with the same benchmark. Until then it says "not run yet". 0 of 32 have been measured with the current benchmarks.
+
+| Core | Stock core |
+|---|---|
+| [PlayStation Portable: PPSSPP](cores/psp-ppsspp/README.md) | not run yet |
+| [Nintendo 64: Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | older test (benchmark version 3): 442 of 1000, ours 994 |
+| [Super Nintendo: Snes9x](cores/snes-snes9x/README.md) | older test (version 2): 98 % speed, ours 99 % |
+| [Game Boy Advance: mGBA](cores/gba-mgba/README.md) | not run yet |
+| [Dreamcast: Flycast](cores/dreamcast-flycast/README.md) | older test (version 2): 738 of 1000, ours 982 |
+| [Neo Geo CD: NeoCD](cores/neo-geo-cd-neocd/README.md) | not run yet |
+| [3DO: Opera](cores/3do-opera/README.md) | not run yet |
+| [Atari Jaguar: Virtual Jaguar](cores/jaguar-virtualjaguar/README.md) | not run yet |
+| [NEC PC-FX: Beetle PC-FX](cores/pcfx-beetle/README.md) | not run yet |
+| [Sega Saturn: YabaSanshiro](cores/saturn-yabasanshiro/README.md) | not run yet |
+| [Philips CD-i: CDi 2015](cores/cdi-mame2015/README.md) | not run yet |
+| [Cassette Vision: PD777](cores/cassette-vision-pd777/README.md) | not run yet |
+| [Arduboy: Arduous](cores/arduboy-arduous/README.md) | not run yet |
+| [Uzebox: Uzem](cores/uzebox-uzem/README.md) | not run yet |
+| [P/ECE: piece-emu](cores/p-ece-piece-emu/README.md) | not run yet |
+| [Dingoo A320: DingooEmu](cores/dingoo-a320-dingooemu/README.md) | not run yet |
+| [Commodore 128: VICE x128](cores/c128-vice-x128/README.md) | not run yet |
+| [Apple II: AppleWin](cores/apple2-applewin/README.md) | not run yet |
+| [BBC Micro: b2](cores/bbc-b2/README.md) | not run yet |
+| [Commander X16: x16emu](cores/x16-x16emu/README.md) | not run yet |
+| [Philips P2000T: M2000](cores/p2000t-m2000/README.md) | not run yet |
+| [PICO-8: FAKE-08](cores/pico8-fake08/README.md) | older test (version 2): 76 % speed, ours 99 % |
+| [MicroW8: uw8](cores/microw8-uw8/README.md) | not run yet |
+| [Quake: TyrQuake](cores/quake-tyrquake/README.md) | not run yet |
+| [Quake II: vitaQuakeII](cores/quake2-vitaquake2/README.md) | not run yet |
+| [Doom: PrBoom](cores/doom-prboom/README.md) | older test (version 2): 65 % speed, ours 94 % |
+| [TIC-80: TIC-80](cores/tic80-tic80/README.md) | not run yet |
+| [WASM-4: WASM-4](cores/wasm4-wasm4/README.md) | not run yet |
+| [Game Boy Advance: gpSP](cores/gba-gpsp/README.md) | not run yet |
+| [Pioneer LaserActive: Geargrafx](cores/laseractive-geargrafx/README.md) | not run yet |
+| [V.Smile: veesem](cores/v-smile-veesem/README.md) | not run yet |
+| [Super A'can: Funacan, the usual core](cores/super-acan-funacan/README.md) | not run yet |
+
+<!-- /baseline -->
+
 ## Benchmark numbers
 
 What each core gained is in short sentences on **[the results page](RESULTS.md)**, with all measured and calculated numbers.
