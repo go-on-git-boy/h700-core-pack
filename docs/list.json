@@ -1,5 +1,5 @@
 {
- "date": "2026-12-25",
+ "date": "2026-12-26",
  "groups": [
   {
    "kind": "core",
@@ -257,6 +257,30 @@
      ],
      "noSale": false,
      "size": 1575777
+    },
+    {
+     "id": "downloads/h700-tic80-tic80-1.zip",
+     "kind": "core",
+     "name": "TIC-80",
+     "detail": "TIC-80",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/tic80-tic80",
+     "paths": [
+      "downloads/h700-tic80-tic80-1.zip"
+     ],
+     "noSale": false,
+     "size": 2323648
+    },
+    {
+     "id": "downloads/h700-wasm4-wasm4-1.zip",
+     "kind": "core",
+     "name": "WASM-4",
+     "detail": "WASM-4",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/wasm4-wasm4",
+     "paths": [
+      "downloads/h700-wasm4-wasm4-1.zip"
+     ],
+     "noSale": false,
+     "size": 157508
     }
    ]
   },
@@ -732,6 +756,66 @@
      ],
      "noSale": false,
      "size": 48554
+    },
+    {
+     "id": "downloads/h700-scummvm-scummvm-1.zip",
+     "kind": "core",
+     "name": "ScummVM adventure games",
+     "detail": "ScummVM",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/scummvm-scummvm",
+     "paths": [
+      "downloads/h700-scummvm-scummvm-1.zip"
+     ],
+     "noSale": false,
+     "size": 48504938
+    },
+    {
+     "id": "downloads/h700-wolf3d-ecwolf-1.zip",
+     "kind": "core",
+     "name": "Wolfenstein 3D",
+     "detail": "ECWolf",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/wolf3d-ecwolf",
+     "paths": [
+      "downloads/h700-wolf3d-ecwolf-1.zip"
+     ],
+     "noSale": false,
+     "size": 1253783
+    },
+    {
+     "id": "downloads/h700-lowresnx-lowresnx-1.zip",
+     "kind": "core",
+     "name": "LowRes NX",
+     "detail": "LowRes NX",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/lowresnx-lowresnx",
+     "paths": [
+      "downloads/h700-lowresnx-lowresnx-1.zip"
+     ],
+     "noSale": false,
+     "size": 61437
+    },
+    {
+     "id": "downloads/h700-chip8-jaxe-1.zip",
+     "kind": "core",
+     "name": "CHIP-8, S-CHIP and XO-CHIP",
+     "detail": "JAXE",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/chip8-jaxe",
+     "paths": [
+      "downloads/h700-chip8-jaxe-1.zip"
+     ],
+     "noSale": false,
+     "size": 18091
+    },
+    {
+     "id": "downloads/h700-super-acan-funacan-1.zip",
+     "kind": "core",
+     "name": "Super A'can",
+     "detail": "Funacan",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/super-acan-funacan",
+     "paths": [
+      "downloads/h700-super-acan-funacan-1.zip"
+     ],
+     "noSale": false,
+     "size": 484569
     }
    ]
   },
@@ -752,16 +836,28 @@
      "size": 324686
     },
     {
-     "id": "downloads/h700-tic80-tic80-1.zip",
+     "id": "downloads/h700-laseractive-geargrafx-1.zip",
      "kind": "core",
-     "name": "TIC-80",
-     "detail": "TIC-80",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/tic80-tic80",
+     "name": "Pioneer LaserActive",
+     "detail": "Geargrafx",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/laseractive-geargrafx",
      "paths": [
-      "downloads/h700-tic80-tic80-1.zip"
+      "downloads/h700-laseractive-geargrafx-1.zip"
      ],
      "noSale": false,
-     "size": 2323627
+     "size": 857553
+    },
+    {
+     "id": "downloads/h700-v-smile-veesem-1.zip",
+     "kind": "core",
+     "name": "V.Smile",
+     "detail": "veesem",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/v-smile-veesem",
+     "paths": [
+      "downloads/h700-v-smile-veesem-1.zip"
+     ],
+     "noSale": false,
+     "size": 252538
     }
    ]
   },
@@ -1026,14 +1122,14 @@
      "id": "consoles/saturn/Saturn Benchmark.zip",
      "kind": "game",
      "name": "Sega Saturn",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/saturn",
      "paths": [
       "consoles/saturn/Saturn Benchmark.zip",
       "consoles/saturn/README.md"
      ],
      "noSale": false,
-     "size": 296036
+     "size": 7409316
     },
     {
      "id": "consoles/dreamcast/Dreamcast Benchmark.zip",
@@ -1079,40 +1175,40 @@
      "id": "consoles/turbografx-16/TurboGrafx-16 Benchmark.pce",
      "kind": "game",
      "name": "TurboGrafx-16 / PC Engine",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/turbografx-16",
      "paths": [
       "consoles/turbografx-16/TurboGrafx-16 Benchmark.pce",
       "consoles/turbografx-16/README.md"
      ],
      "noSale": false,
-     "size": 267048
+     "size": 2626221
     },
     {
      "id": "consoles/supergrafx/SuperGrafx Benchmark.sgx",
      "kind": "game",
      "name": "SuperGrafx",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/supergrafx",
      "paths": [
       "consoles/supergrafx/SuperGrafx Benchmark.sgx",
       "consoles/supergrafx/README.md"
      ],
      "noSale": false,
-     "size": 267664
+     "size": 2625600
     },
     {
      "id": "consoles/turbografx-cd/TurboGrafx-CD Benchmark.zip",
      "kind": "game",
      "name": "TurboGrafx-CD / PC Engine CD",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/turbografx-cd",
      "paths": [
       "consoles/turbografx-cd/TurboGrafx-CD Benchmark.zip",
       "consoles/turbografx-cd/README.md"
      ],
      "noSale": false,
-     "size": 8547629
+     "size": 8850803
     },
     {
      "id": "consoles/pcfx/PC-FX Benchmark.zip",
@@ -1417,14 +1513,14 @@
      "id": "consoles/colecovision/ColecoVision Benchmark.col",
      "kind": "game",
      "name": "ColecoVision",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/colecovision",
      "paths": [
       "consoles/colecovision/ColecoVision Benchmark.col",
       "consoles/colecovision/README.md"
      ],
      "noSale": false,
-     "size": 37302
+     "size": 1053101
     },
     {
      "id": "consoles/creativision/CreatiVision Benchmark.rom",
@@ -1494,17 +1590,17 @@
      "size": 36886
     },
     {
-     "id": "consoles/intellivision/Intellivision Benchmark.int",
+     "id": "consoles/intellivision/Intellivision Benchmark.rom",
      "kind": "game",
      "name": "Intellivision",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/intellivision",
      "paths": [
-      "consoles/intellivision/Intellivision Benchmark.int",
+      "consoles/intellivision/Intellivision Benchmark.rom",
       "consoles/intellivision/README.md"
      ],
      "noSale": false,
-     "size": 28963
+     "size": 92613
     },
     {
      "id": "consoles/vc4000/Interton VC 4000 Benchmark.bin",
@@ -1575,14 +1671,14 @@
      "id": "consoles/odyssey2/Odyssey 2 Benchmark.bin",
      "kind": "game",
      "name": "Odyssey 2 / Videopac",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/odyssey2",
      "paths": [
       "consoles/odyssey2/Odyssey 2 Benchmark.bin",
       "consoles/odyssey2/README.md"
      ],
      "noSale": false,
-     "size": 16812
+     "size": 15649
     },
     {
      "id": "consoles/videopac-plus/Videopac+ G7400 Benchmark.zip",
@@ -1627,14 +1723,14 @@
      "id": "consoles/super-acan/Super Acan Benchmark.zip",
      "kind": "game",
      "name": "Super A'can",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/super-acan",
      "paths": [
       "consoles/super-acan/Super Acan Benchmark.zip",
       "consoles/super-acan/README.md"
      ],
      "noSale": false,
-     "size": 37631
+     "size": 37956
     },
     {
      "id": "consoles/tv-boy/tvboyn.zip",
@@ -1726,7 +1822,7 @@
       "consoles/v-smile/README.md"
      ],
      "noSale": false,
-     "size": 260306
+     "size": 260749
     },
     {
      "id": "consoles/xavixport/xavtenni.zip",
@@ -2408,7 +2504,7 @@
       "handhelds/game-pocket/README.md"
      ],
      "noSale": false,
-     "size": 17923
+     "size": 17999
     },
     {
      "id": "handhelds/game-com/Game.com Benchmark.zip",
@@ -2958,14 +3054,14 @@
      "id": "computers/sam/SAM Coupe Benchmark.mgt",
      "kind": "game",
      "name": "SAM Coupé",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/sam",
      "paths": [
       "computers/sam/SAM Coupe Benchmark.mgt",
       "computers/sam/README.md"
      ],
      "noSale": false,
-     "size": 823071
+     "size": 823263
     },
     {
      "id": "computers/atom/Acorn Atom Benchmark.atm",
@@ -3105,14 +3201,14 @@
      "id": "computers/pc6001/NEC PC-6001 Benchmark.bin",
      "kind": "game",
      "name": "NEC PC-6001",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/pc6001",
      "paths": [
       "computers/pc6001/NEC PC-6001 Benchmark.bin",
       "computers/pc6001/README.md"
      ],
      "noSale": false,
-     "size": 20367
+     "size": 20565
     },
     {
      "id": "computers/pc8001/NEC PC-8001 Benchmark.cmt",
@@ -3301,14 +3397,14 @@
      "id": "computers/jr100/JR-100 Benchmark.prg",
      "kind": "game",
      "name": "National JR-100",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/jr100",
      "paths": [
       "computers/jr100/JR-100 Benchmark.prg",
       "computers/jr100/README.md"
      ],
      "noSale": false,
-     "size": 13945
+     "size": 14099
     },
     {
      "id": "computers/bmjr/Basic Master Jr Benchmark.mot",
@@ -3342,7 +3438,7 @@
      "id": "computers/multi8/Multi 8 Benchmark.bin",
      "kind": "game",
      "name": "Mitsubishi Multi 8",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/multi8",
      "paths": [
       "computers/multi8/Multi 8 Benchmark.bin",
@@ -3350,7 +3446,7 @@
       "computers/multi8/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 12811
+     "size": 12965
     },
     {
      "id": "computers/pasopia/Pasopia Benchmark.bin",
@@ -3525,7 +3621,7 @@
       "computers/kim1/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 16045
+     "size": 16121
     },
     {
      "id": "computers/vip/VIP Benchmark.bin",
@@ -3558,14 +3654,14 @@
      "id": "computers/poly88/Poly-88 Benchmark.img",
      "kind": "game",
      "name": "PolyMorphic Poly-88",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/poly88",
      "paths": [
       "computers/poly88/Poly-88 Benchmark.img",
       "computers/poly88/README.md"
      ],
      "noSale": false,
-     "size": 14074
+     "size": 14246
     },
     {
      "id": "computers/sol20/Sol-20 Benchmark.bin",
@@ -3585,14 +3681,14 @@
      "id": "computers/cd2650/Signetics 2650 Benchmark.pgm",
      "kind": "game",
      "name": "Central Data 2650 (Signetics 2650)",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/cd2650",
      "paths": [
       "computers/cd2650/Signetics 2650 Benchmark.pgm",
       "computers/cd2650/README.md"
      ],
      "noSale": false,
-     "size": 28552
+     "size": 28693
     },
     {
      "id": "computers/pdp1/PDP-1 Benchmark.zip",
@@ -3624,7 +3720,7 @@
      "id": "computers/osi/Challenger 1P Benchmark.bin",
      "kind": "game",
      "name": "Ohio Scientific Challenger 1P",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/osi",
      "paths": [
       "computers/osi/Challenger 1P Benchmark.bin",
@@ -3633,13 +3729,13 @@
       "computers/osi/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 15858
+     "size": 16012
     },
     {
      "id": "computers/microtan/Microtan 65 Benchmark.m65",
      "kind": "game",
      "name": "Tangerine Microtan 65",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/microtan",
      "paths": [
       "computers/microtan/Microtan 65 Benchmark.m65",
@@ -3647,7 +3743,7 @@
       "computers/microtan/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 15776
+     "size": 15902
     },
     {
      "id": "computers/nascom/Nascom 2 Benchmark.nas",
@@ -3666,7 +3762,7 @@
      "id": "computers/osborne/OSBENCH.COM",
      "kind": "game",
      "name": "Osborne 1",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/osborne",
      "paths": [
       "computers/osborne/OSBENCH.COM",
@@ -3674,20 +3770,20 @@
       "computers/osborne/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 19466
+     "size": 19658
     },
     {
      "id": "computers/kaypro/KPBENCH.COM",
      "kind": "game",
      "name": "Kaypro II",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/kaypro",
      "paths": [
       "computers/kaypro/KPBENCH.COM",
       "computers/kaypro/README.md"
      ],
      "noSale": false,
-     "size": 18611
+     "size": 18752
     },
     {
      "id": "computers/triton/Triton Benchmark.bin",
@@ -3714,7 +3810,7 @@
       "computers/camplynx/README.md"
      ],
      "noSale": false,
-     "size": 26724
+     "size": 26735
     },
     {
      "id": "computers/adam/Coleco Adam Benchmark.col",
@@ -3893,14 +3989,14 @@
      "id": "computers/hp85/HP-85 Benchmark.zip",
      "kind": "game",
      "name": "HP-85",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/hp85",
      "paths": [
       "computers/hp85/HP-85 Benchmark.zip",
       "computers/hp85/README.md"
      ],
      "noSale": false,
-     "size": 9226
+     "size": 9380
     },
     {
      "id": "computers/interact/Interact Benchmark.bin",
@@ -3920,14 +4016,14 @@
      "id": "computers/jupace/Jupiter Ace Benchmark.ace",
      "kind": "game",
      "name": "Jupiter Ace",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/jupace",
      "paths": [
       "computers/jupace/Jupiter Ace Benchmark.ace",
       "computers/jupace/README.md"
      ],
      "noSale": false,
-     "size": 12228
+     "size": 12382
     },
     {
      "id": "computers/abc80/ABC 80 Benchmark.bac",
@@ -4279,7 +4375,7 @@
       "arcade/st-v/README.md"
      ],
      "noSale": false,
-     "size": 194458
+     "size": 194466
     },
     {
      "id": "arcade/naomi/Naomi Benchmark.zip",
@@ -4528,14 +4624,14 @@
      "id": "engines/wolf3d/Wolf Engine Benchmark.zip",
      "kind": "game",
      "name": "Wolfenstein 3D engine",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/wolf3d",
      "paths": [
       "engines/wolf3d/Wolf Engine Benchmark.zip",
       "engines/wolf3d/README.md"
      ],
      "noSale": false,
-     "size": 530544
+     "size": 530726
     },
     {
      "id": "engines/cavestory/Cave Story Engine Benchmark.zip",
@@ -4554,27 +4650,27 @@
      "id": "engines/flashback/Flashback Engine Benchmark.zip",
      "kind": "game",
      "name": "Flashback engine",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/flashback",
      "paths": [
       "engines/flashback/Flashback Engine Benchmark.zip",
       "engines/flashback/README.md"
      ],
      "noSale": false,
-     "size": 493669
+     "size": 493796
     },
     {
      "id": "engines/scummvm/ScummVM Engine Benchmark.zip",
      "kind": "game",
      "name": "ScummVM",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/scummvm",
      "paths": [
       "engines/scummvm/ScummVM Engine Benchmark.zip",
       "engines/scummvm/README.md"
      ],
      "noSale": false,
-     "size": 177925
+     "size": 178061
     },
     {
      "id": "engines/pico8/PICO-8 Benchmark.p8",
@@ -4593,27 +4689,27 @@
      "id": "engines/tic80/TIC-80 Engine Benchmark.tic",
      "kind": "game",
      "name": "TIC-80",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/tic80",
      "paths": [
       "engines/tic80/TIC-80 Engine Benchmark.tic",
       "engines/tic80/README.md"
      ],
      "noSale": false,
-     "size": 69678
+     "size": 69718
     },
     {
      "id": "engines/wasm4/WASM-4 Engine Benchmark.wasm",
      "kind": "game",
      "name": "WASM-4",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/wasm4",
      "paths": [
       "engines/wasm4/WASM-4 Engine Benchmark.wasm",
       "engines/wasm4/README.md"
      ],
      "noSale": false,
-     "size": 55861
+     "size": 56107
     },
     {
      "id": "engines/microw8/MicroW8 Engine Benchmark.uw8",
@@ -4632,14 +4728,14 @@
      "id": "engines/lowresnx/LowRes NX Engine Benchmark.nx",
      "kind": "game",
      "name": "LowRes NX",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/lowresnx",
      "paths": [
       "engines/lowresnx/LowRes NX Engine Benchmark.nx",
       "engines/lowresnx/README.md"
      ],
      "noSale": false,
-     "size": 51362
+     "size": 51500
     },
     {
      "id": "engines/vircon32/Vircon32 Benchmark.v32",
@@ -4659,14 +4755,14 @@
      "id": "engines/chip8/CHIP-8 Engine Benchmark.xo8",
      "kind": "game",
      "name": "CHIP-8 (XO-CHIP)",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/chip8",
      "paths": [
       "engines/chip8/CHIP-8 Engine Benchmark.xo8",
       "engines/chip8/README.md"
      ],
      "noSale": false,
-     "size": 67185
+     "size": 67318
     },
     {
      "id": "engines/glulx/glulx-benchmark.gblorb",
@@ -4816,6 +4912,11 @@
    "system": "Galaksija",
    "core": "Galaksija",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/galaksija-galaksija"
+  },
+  {
+   "system": "Flashback",
+   "core": "REminiscence",
+   "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/flashback-reminiscence"
   }
  ]
 }
