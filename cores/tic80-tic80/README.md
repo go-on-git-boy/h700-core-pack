@@ -7,31 +7,33 @@
 
 **[Download](../../downloads/h700-tic80-tic80-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** Needs 46 to 56 % of a processor core in our benchmark instead of 73 to 116 %, by calculation. So the usual core should be too slow for two of the four scenes, and this one fast enough for all. The gain is for games in Lua, Moonscript and Fennel.
+**In short:** Full speed on the handheld, 43 % of a processor core on average. By calculation the usual core needs 73 to 116 %. The gain is for games in Lua, Moonscript and Fennel.
 
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
 |---|---|---|---|
-| **Out of 100** | 57 | **77** | **–** |
-| Runs, up to 10 | 10 | 10 | – |
-| Faults, up to 15 | 10 | 10 | – |
-| Speed, up to 25 | 19 | 25 | – |
+| **Out of 100** | 57 | **77** | **at least 69** |
+| Runs, up to 10 | 10 | 10 | 10 |
+| Faults, up to 15 | 10 | 10 | 10 |
+| Speed, up to 25 | 19 | 25 | 25 |
 | Stutter, up to 15 | 0 | 9 | – |
-| Battery, up to 15 | 5 | 10 | – |
-| Accuracy, up to 20 | 13 | 13 | – |
+| Battery, up to 15 | 5 | 10 | 11 |
+| Accuracy, up to 20 | 13 | 13 | 13 |
 
-"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. It hasn't run there yet.
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. "At least": a part wasn't measured and got no points.
 
-Still to gain: Saved states. Not run on the handheld yet. [How the points are given](../../SCORES.md).
+Still to gain: Saved states. [How the points are given](../../SCORES.md).
 <!-- /score -->
 
 ## Results
 
 Everything here is for the [TIC-80 Engine Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/tic80), version 2.
+
+**On an RG35XX SP:** full speed in the whole benchmark, 42.5 seconds instead of 42.0, and the right check number (`C37E5E47`). Load of one processor core: 43 % on average, up to 70 % of the clock at that moment. The time was taken from pictures of the screen, to about half a second. The usual core wasn't measured there. Nobody has listened to the sound.
 
 By calculation, load as a share of one processor core at 1512 MHz, average of 20 pictures, the slowest picture in brackets. **These numbers are calculated, not measured.**
 
@@ -43,12 +45,15 @@ By calculation, load as a share of one processor core at 1512 MHz, average of 20
 | BATTLE | 73 % (84) | **46 %** (57) |
 
 - By this calculation the usual core is too slow for the first two scenes, and this one runs all four at full speed.
-- **It hasn't run on the handheld yet.**
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,100 pictures and the sound were exactly the same as from the original source, with the right check number `C37E5E47`.
 - **The gain is for games written in Lua,** and in Moonscript and Fennel, which become Lua. Most TIC-80 games are in Lua. For JavaScript, Python, Wren, Squirrel and WebAssembly only the drawing got faster.
 - 17 demo programs of TIC-80 with button presses, 10 programs that draw random things, and about 1,450 random Lua programs gave the same results in both cores.
 - **Saved states don't bring the game back,** as in the usual core: a state holds only the 1 KB that a game saves for itself. That works as before.
 - **No games of other people were tried,** apart from the demos.
+
+The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

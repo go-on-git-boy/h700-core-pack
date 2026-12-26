@@ -1,0 +1,1260 @@
+diff --git a/source/m3_compile.c b/source/m3_compile.c
+index dd9fce2..7b0598f 100644
+--- a/source/m3_compile.c
++++ b/source/m3_compile.c
+@@ -14,6 +14,12 @@
+ #include "m3_exception.h"
+ #include "m3_info.h"
+ 
++// native code for the operations that run most (wasm3 itself runs the others)
++#if defined (__aarch64__) && defined (__linux__) && ! defined (M3_NO_JIT) && ! d_m3EnableOpProfiling && ! d_m3EnableOpTracing
++#   define d_m3Jit 1
++#   include "m3_jit_a64.h"
++#endif
++
+ //----- EMIT --------------------------------------------------------------------------------------------------------------
+ 
+ static inline
+@@ -38,6 +44,9 @@ M3Result  EnsureCodePageNumLines  (IM3Compilation o, u32 i_numLines)
+             m3log (emit, "bridging new code page from: %d %p (free slots: %d) to: %d", o->page->info.sequence, GetPC (o), NumFreeLines (o->page), page->info.sequence);
+             d_m3Assert (NumFreeLines (o->page) >= 2);
+ 
++#if d_m3Jit
++            Jit_Note (GetPagePC (o->page));
++#endif
+             EmitWord (o->page, op_Branch);
+             EmitWord (o->page, GetPagePC (page));
+ 
+@@ -72,6 +81,9 @@ M3Result  EmitOp  (IM3Compilation o, IM3Operation i_operation)
+ # if d_m3RecordBacktraces
+             EmitMappingEntry (o->page, o->lastOpcodeStart - o->module->wasmStart);
+ # endif // d_m3RecordBacktraces
++#if d_m3Jit
++            Jit_Note (GetPagePC (o->page));
++#endif
+             EmitWord (o->page, i_operation);
+         }
+     }
+@@ -2923,6 +2935,9 @@ _   (ReserveConstants (o));
+ 
+     o->block.blockStackIndex = o->stackFirstDynamicIndex = o->stackIndex;                           m3log (compile, "start stack index: %d",
+                                                                                                           (u32) o->stackFirstDynamicIndex);
++#if d_m3Jit
++    Jit_Begin ();
++#endif
+ _   (EmitOp (o, op_Entry));
+     EmitPointer (o, io_function);
+ 
+@@ -2944,9 +2959,21 @@ _   (CompileBlockStatements (o));
+         _throwifnull(io_function->constants);
+     }
+ 
++#if d_m3Jit
++    Jit_Function (io_function);
++#endif
++
+ } _catch:
+ 
+     ReleaseCompilationCodePage (o);
+ 
+     return result;
+ }
++
++
++void  ReleaseJit  (IM3Runtime i_runtime)
++{
++#if d_m3Jit
++    Jit_Free (i_runtime);
++#endif
++}
+diff --git a/source/m3_env.c b/source/m3_env.c
+index 83f4976..a5b66bf 100644
+--- a/source/m3_env.c
++++ b/source/m3_env.c
+@@ -234,6 +234,7 @@ void  Runtime_Release  (IM3Runtime i_runtime)
+     Environment_ReleaseCodePages (i_runtime->environment, i_runtime->pagesOpen);
+     Environment_ReleaseCodePages (i_runtime->environment, i_runtime->pagesFull);
+ 
++    ReleaseJit (i_runtime);
+     m3_Free (i_runtime->originStack);
+     m3_Free (i_runtime->memory.mallocated);
+ }
+diff --git a/source/m3_env.h b/source/m3_env.h
+index 443cfe8..ac9f2de 100644
+--- a/source/m3_env.h
++++ b/source/m3_env.h
+@@ -197,10 +197,13 @@ typedef struct M3Runtime
+ #endif
+ 
+ 	u32						newCodePageSequence;
++
++    void *                  jit;            // native code, see m3_jit_a64.h
+ }
+ M3Runtime;
+ 
+ void                        InitRuntime                 (IM3Runtime io_runtime, u32 i_stackSizeInBytes);
++void                        ReleaseJit                  (IM3Runtime i_runtime);
+ void                        Runtime_Release             (IM3Runtime io_runtime);
+ 
+ M3Result                    ResizeMemory                (IM3Runtime io_runtime, u32 i_numPages);
+diff --git a/source/m3_jit_a64.h b/source/m3_jit_a64.h
+new file mode 100644
+index 0000000..8cfa189
+--- /dev/null
++++ b/source/m3_jit_a64.h
+@@ -0,0 +1,1155 @@
++//
++//  m3_jit_a64.h
++//
++//  Turns the operations that the wasm3 compiler emitted for one function into
++//  AArch64 code. Included once, by m3_compile.c, which has the operations.
++//
++//  The operations stay as they are, and every operation this file doesn't know
++//  (calls, memory.grow ...) is still run by wasm3 itself. Where wasm3 can get to
++//  an operation that has native code (start of the function, branch targets, after
++//  an unknown operation), its word is replaced by the address of that code, which
++//  has the calling convention of an operation: x0 = pc, x1 = sp, x2 = memory,
++//  x3 = r0, d0 = fp0. Stack slots are always written, so native code can stop
++//  before any operation and let wasm3 go on there; it does so for each memory
++//  access near or over the end of the memory and each division that traps.
++//
++//  Loops: op_Loop calls its body as a C function, native code just branches. All
++//  loops of a function are native, or none of its code is.
++
++#ifndef m3_jit_a64_h
++#define m3_jit_a64_h
++
++#include <stddef.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <unistd.h>
++
++// x5-x15 and v16-v31 keep values, x16 = start of memory, x17 = its length - 8,
++// x0, x4 and v1 are for one operation only
++#define JIT_INTS    11
++#define JIT_REGS    27
++#define JIT_NONE    -1
++#define JIT_FLAGS   -2
++
++enum { T_I32, T_I64, T_F32, T_F64 };
++
++typedef enum
++{
++    J_UNKNOWN, J_BIN, J_CMP, J_FBIN, J_FCMP, J_DIV, J_REM, J_EQZ, J_CLZ, J_CTZ, J_EXT, J_FUN, J_TRUNC, J_SAT, J_CVT, J_REINT, J_FCVT,
++    J_LOAD, J_STORE, J_GETG, J_SETG, J_SETGS, J_SETREG, J_SETSLOT, J_PSETSLOT, J_COPY, J_PCOPY, J_SELECT, J_CONST,
++    J_BRANCH, J_IF, J_BRIF, J_LOOP, J_CONT, J_CONTIF, J_RET, J_TABLE
++}
++JitKind;
++
++enum { B_ADD, B_SUB, B_MUL, B_AND, B_OR, B_XOR, B_SHL, B_SHR, B_SAR, B_ROR, B_ROL };
++enum { F_ADD, F_SUB, F_MUL, F_DIV };
++
++// where an operand comes from: a register of wasm3 or a slot
++enum { F_R, F_S, F_RS, F_SR, F_SS, F_RR };
++
++typedef struct { IM3Operation op; u8 kind, type, sub, form, t2; } JitOp;
++
++#define J3(TYPE,NAME,K,T,S)     { op_##TYPE##_##NAME##_rs, K, T, S, F_RS, 0 }, { op_##TYPE##_##NAME##_ss, K, T, S, F_SS, 0 },
++#define J4(TYPE,NAME,K,T,S)     J3 (TYPE, NAME, K, T, S) { op_##TYPE##_##NAME##_sr, K, T, S, F_SR, 0 },
++#define J2(NAME,K,T,S,T2)       { op_##NAME##_r, K, T, S, F_R, T2 }, { op_##NAME##_s, K, T, S, F_S, T2 },
++// first the target, then the source
++#define JC(NAME,K,T,S,T2)       { op_##NAME##_r_r, K, T, S, F_RR, T2 }, { op_##NAME##_r_s, K, T, S, F_RS, T2 }, \
++                                { op_##NAME##_s_r, K, T, S, F_SR, T2 }, { op_##NAME##_s_s, K, T, S, F_SS, T2 },
++#define JL(D,S,TD,SIZE,SGN)     { op_##D##_Load_##S##_r, J_LOAD, TD, SGN, F_R, SIZE }, { op_##D##_Load_##S##_s, J_LOAD, TD, SGN, F_S, SIZE },
++#define JS(D,S,TD,SIZE)         { op_##D##_Store_##S##_rs, J_STORE, TD, 0, F_RS, SIZE }, { op_##D##_Store_##S##_sr, J_STORE, TD, 0, F_SR, SIZE }, \
++                                { op_##D##_Store_##S##_ss, J_STORE, TD, 0, F_SS, SIZE },
++#define JFSEL(F,T)              { op_Select_##F##_rss, J_SELECT, T, F_R, F_SS, 0 }, { op_Select_##F##_rrs, J_SELECT, T, F_R, F_SR, 0 }, { op_Select_##F##_rsr, J_SELECT, T, F_R, F_RS, 0 }, \
++                                { op_Select_##F##_sss, J_SELECT, T, F_S, F_SS, 0 }, { op_Select_##F##_srs, J_SELECT, T, F_S, F_SR, 0 }, { op_Select_##F##_ssr, J_SELECT, T, F_S, F_RS, 0 },
++#define JISEL(F,T)              { op_Select_##F##_rss, J_SELECT, T, F_R, F_SS, 0 }, { op_Select_##F##_srs, J_SELECT, T, F_S, F_SR, 0 }, \
++                                { op_Select_##F##_ssr, J_SELECT, T, F_S, F_RS, 0 }, { op_Select_##F##_sss, J_SELECT, T, F_S, F_SS, 0 },
++#define JMOVE(F,T)              { op_SetRegister_##F, J_SETREG, T, 0, 0, 0 }, { op_SetSlot_##F, J_SETSLOT, T, 0, 0, 0 }, { op_PreserveSetSlot_##F, J_PSETSLOT, T, 0, 0, 0 },
++
++// condition codes
++enum { C_EQ = 0, C_NE = 1, C_HS = 2, C_LO = 3, C_MI = 4, C_VS = 6, C_HI = 8, C_LS = 9, C_GE = 10, C_LT = 11, C_GT = 12, C_LE = 13 };
++
++static const JitOp c_jitOps [] =
++{
++#define JINT(I,U,T) \
++    J3 (I, Equal, J_CMP, T, C_EQ)               J3 (I, NotEqual, J_CMP, T, C_NE) \
++    J4 (I, LessThan, J_CMP, T, C_LT)            J4 (I, GreaterThan, J_CMP, T, C_GT) \
++    J4 (I, LessThanOrEqual, J_CMP, T, C_LE)     J4 (I, GreaterThanOrEqual, J_CMP, T, C_GE) \
++    J4 (U, LessThan, J_CMP, T, C_LO)            J4 (U, GreaterThan, J_CMP, T, C_HI) \
++    J4 (U, LessThanOrEqual, J_CMP, T, C_LS)     J4 (U, GreaterThanOrEqual, J_CMP, T, C_HS) \
++    J3 (I, Add, J_BIN, T, B_ADD)                J3 (I, Multiply, J_BIN, T, B_MUL) \
++    J4 (I, Subtract, J_BIN, T, B_SUB)           J4 (U, ShiftLeft, J_BIN, T, B_SHL) \
++    J4 (I, ShiftRight, J_BIN, T, B_SAR)         J4 (U, ShiftRight, J_BIN, T, B_SHR) \
++    J3 (U, And, J_BIN, T, B_AND)                J3 (U, Or, J_BIN, T, B_OR) \
++    J3 (U, Xor, J_BIN, T, B_XOR)                J4 (U, Rotl, J_BIN, T, B_ROL) \
++    J4 (U, Rotr, J_BIN, T, B_ROR) \
++    J4 (U, Divide, J_DIV, T, 0)                 J4 (I, Divide, J_DIV, T, 1) \
++    J4 (U, Remainder, J_REM, T, 0)              J4 (I, Remainder, J_REM, T, 1) \
++    J2 (I##_EqualToZero, J_EQZ, T, 0, 0)        J2 (U##_Clz, J_CLZ, T, 0, 0) \
++    J2 (U##_Ctz, J_CTZ, T, 0, 0)
++
++    JINT (i32, u32, T_I32)
++    JINT (i64, u64, T_I64)
++
++    J2 (i32_Wrap_i64, J_EXT, T_I32, 0, T_I32)
++    J2 (i32_Extend8_s, J_EXT, T_I32, 1, T_I32)  J2 (i32_Extend16_s, J_EXT, T_I32, 2, T_I32)
++    J2 (i64_Extend8_s, J_EXT, T_I64, 1, T_I64)  J2 (i64_Extend16_s, J_EXT, T_I64, 2, T_I64)
++    J2 (i64_Extend32_s, J_EXT, T_I64, 3, T_I64)
++    J2 (i64_Extend_i32, J_EXT, T_I64, 3, T_I32) J2 (i64_Extend_u32, J_EXT, T_I64, 0, T_I32)
++
++#define JFLOAT(F,T) \
++    J3 (F, Equal, J_FCMP, T, C_EQ)              J3 (F, NotEqual, J_FCMP, T, C_NE) \
++    J4 (F, LessThan, J_FCMP, T, C_MI)           J4 (F, GreaterThan, J_FCMP, T, C_GT) \
++    J4 (F, LessThanOrEqual, J_FCMP, T, C_LS)    J4 (F, GreaterThanOrEqual, J_FCMP, T, C_GE) \
++    J3 (F, Add, J_FBIN, T, F_ADD)               J3 (F, Multiply, J_FBIN, T, F_MUL) \
++    J4 (F, Subtract, J_FBIN, T, F_SUB)          J4 (F, Divide, J_FBIN, T, F_DIV) \
++    J2 (F##_Abs, J_FUN, T, 1, 0)                J2 (F##_Negate, J_FUN, T, 2, 0)     J2 (F##_Sqrt, J_FUN, T, 3, 0) \
++    J2 (F##_Nearest, J_FUN, T, 8, 0)            J2 (F##_Ceil, J_FUN, T, 9, 0)       J2 (F##_Floor, J_FUN, T, 10, 0) \
++    J2 (F##_Trunc, J_FUN, T, 11, 0) \
++    JC (i32_Trunc_##F, J_TRUNC, T_I32, 0, T)    JC (u32_Trunc_##F, J_TRUNC, T_I32, 1, T) \
++    JC (i32_TruncSat_##F, J_SAT, T_I32, 0, T)   JC (u32_TruncSat_##F, J_SAT, T_I32, 1, T) \
++    JC (i64_TruncSat_##F, J_SAT, T_I64, 0, T)   JC (u64_TruncSat_##F, J_SAT, T_I64, 1, T) \
++    JC (F##_Convert_i32, J_CVT, T, 0, T_I32)    JC (F##_Convert_u32, J_CVT, T, 1, T_I32) \
++    JC (F##_Convert_i64, J_CVT, T, 0, T_I64)    JC (F##_Convert_u64, J_CVT, T, 1, T_I64) \
++    JFSEL (F, T) \
++    { op_##F##_Store_##F##_rr, J_STORE, T, 0, F_RR, 0 },
++
++    JFLOAT (f32, T_F32)
++    JFLOAT (f64, T_F64)
++    J2 (f32_Demote_f64, J_FCVT, T_F32, 0, T_F64)            J2 (f64_Promote_f32, J_FCVT, T_F64, 0, T_F32)
++    JC (i32_Reinterpret_f32, J_REINT, T_I32, 0, T_F32)      JC (i64_Reinterpret_f64, J_REINT, T_I64, 0, T_F64)
++    JC (f32_Reinterpret_i32, J_REINT, T_F32, 0, T_I32)      JC (f64_Reinterpret_i64, J_REINT, T_F64, 0, T_I64)
++
++    JL (f32, f32, T_F32, 4, 0)  JL (f64, f64, T_F64, 8, 0)
++    JL (i32, i8,  T_I32, 1, 1)  JL (i32, u8,  T_I32, 1, 0)  JL (i32, i16, T_I32, 2, 1)  JL (i32, u16, T_I32, 2, 0)  JL (i32, i32, T_I32, 4, 0)
++    JL (i64, i8,  T_I64, 1, 1)  JL (i64, u8,  T_I64, 1, 0)  JL (i64, i16, T_I64, 2, 1)  JL (i64, u16, T_I64, 2, 0)
++    JL (i64, i32, T_I64, 4, 1)  JL (i64, u32, T_I64, 4, 0)  JL (i64, i64, T_I64, 8, 0)
++    JS (f32, f32, T_F32, 4)     JS (f64, f64, T_F64, 8)
++    JS (i32, u8, T_I32, 1)      JS (i32, i16, T_I32, 2)     JS (i32, i32, T_I32, 4)
++    JS (i64, u8, T_I64, 1)      JS (i64, i16, T_I64, 2)     JS (i64, i32, T_I64, 4)     JS (i64, i64, T_I64, 8)
++
++    { op_GetGlobal_s32, J_GETG, T_I32, 0, 0, 0 },   { op_GetGlobal_s64, J_GETG, T_I64, 0, 0, 0 },
++    { op_SetGlobal_i32, J_SETG, T_I32, 0, 0, 0 },   { op_SetGlobal_i64, J_SETG, T_I64, 0, 0, 0 },
++    { op_SetGlobal_f32, J_SETG, T_F32, 0, 0, 0 },   { op_SetGlobal_f64, J_SETG, T_F64, 0, 0, 0 },
++    { op_SetGlobal_s32, J_SETGS, T_I32, 0, 0, 0 },  { op_SetGlobal_s64, J_SETGS, T_I64, 0, 0, 0 },
++    JMOVE (i32, T_I32)  JMOVE (i64, T_I64)  JMOVE (f32, T_F32)  JMOVE (f64, T_F64)
++    { op_CopySlot_32, J_COPY, T_I32, 0, 0, 0 },     { op_PreserveCopySlot_32, J_PCOPY, T_I32, 0, 0, 0 },
++    { op_CopySlot_64, J_COPY, T_I64, 0, 0, 0 },     { op_PreserveCopySlot_64, J_PCOPY, T_I64, 0, 0, 0 },
++    { op_Const32, J_CONST, T_I32, 0, 0, 0 },        { op_Const64, J_CONST, T_I64, 0, 0, 0 },
++    JISEL (i32, T_I32)  JISEL (i64, T_I64)
++
++    { op_Branch, J_BRANCH, 0, 0, 0, 0 },
++    { op_If_r, J_IF, 0, 0, F_R, 0 },                { op_If_s, J_IF, 0, 0, F_S, 0 },
++    { op_BranchIfPrologue_r, J_IF, 0, 0, F_R, 0 },  { op_BranchIfPrologue_s, J_IF, 0, 0, F_S, 0 },
++    { op_BranchIf_r, J_BRIF, 0, 0, F_R, 0 },        { op_BranchIf_s, J_BRIF, 0, 0, F_S, 0 },
++    { op_Loop, J_LOOP, 0, 0, 0, 0 },                { op_ContinueLoop, J_CONT, 0, 0, 0, 0 },
++    { op_ContinueLoopIf, J_CONTIF, 0, 0, F_R, 0 },
++    { op_Return, J_RET, 0, 0, 0, 0 },               { op_End, J_RET, 0, 0, 0, 0 },
++    { op_BranchTable, J_TABLE, 0, 0, 0, 0 },
++};
++
++#define JIT_HASH 4096
++static u16              s_jitHash [JIT_HASH];       // number in c_jitOps + 1
++static const JitOp      s_jitUnknown;
++
++// the operations of the function being compiled
++static pc_t *           s_jitPcs;
++static u32              s_jitNumPcs, s_jitMaxPcs;
++static bool             s_jitLost;
++
++static void  Jit_Begin  (void)
++{
++    s_jitNumPcs = 0;
++    s_jitLost = false;
++}
++
++static void  Jit_Note  (pc_t i_pc)
++{
++    if (s_jitNumPcs == s_jitMaxPcs)
++    {
++        u32 max = s_jitMaxPcs ? s_jitMaxPcs * 2 : 4096;
++        pc_t * pcs = (pc_t *) realloc (s_jitPcs, max * sizeof (pc_t));
++        if (not pcs) { s_jitLost = true; return; }
++        s_jitPcs = pcs; s_jitMaxPcs = max;
++    }
++    s_jitPcs [s_jitNumPcs++] = i_pc;
++}
++
++static u32  Jit_HashOf  (const void * i_op)     { return (u32) (((uintptr_t) i_op >> 2) * 2654435761u) >> 20; }
++
++static const JitOp *  Jit_Find  (const void * i_op)
++{
++    static bool s_ready;
++    if (not s_ready)
++    {
++        for (u32 i = 0; i < sizeof (c_jitOps) / sizeof (c_jitOps [0]); ++i)
++        {
++            u32 h = Jit_HashOf ((const void *) c_jitOps [i].op);
++            while (s_jitHash [h]) h = (h + 1) % JIT_HASH;
++            s_jitHash [h] = (u16) (i + 1);
++        }
++        s_ready = true;
++    }
++    for (u32 h = Jit_HashOf (i_op); s_jitHash [h]; h = (h + 1) % JIT_HASH)
++        if ((const void *) c_jitOps [s_jitHash [h] - 1].op == i_op)
++            return & c_jitOps [s_jitHash [h] - 1];
++    return & s_jitUnknown;
++}
++
++//---------------------------------------------------------------------------------------------------------------------------------
++
++typedef struct { u8 used, pinned; u8 type; u32 age; i32 slots [4]; } JitReg;
++
++typedef struct { const JitOp * j; u8 live, label, entry; i32 at; } JitRec;      // live: 1 = r0, 2 = fp0, when the operation starts
++
++typedef struct { u32 at; i32 rec; } JitFix;                 // a branch to an operation
++
++typedef struct { u32 at [3]; u8 num; i32 rec; i8 r0, fp0; u8 live, r0type, fp0type; } JitBail;
++
++typedef struct
++{
++    IM3Function     function;
++    JitRec *        recs;       u32 numRecs;
++    u32 *           code;       u32 num, max;
++    JitFix *        fixes;      u32 numFixes, maxFixes;
++    JitBail *       bails;      u32 numBails, maxBails;
++    JitReg          regs [JIT_REGS];
++    i8              r0, fp0;            // which register has them; JIT_NONE: x3, d0
++    u8              cond;
++    u32             clock;
++    i32             bail;               // of this operation, or -1
++    i32             rec;
++    i32             constFirst, constEnd;
++    bool            failed;
++}
++Jit;
++
++static void *  Jit_Grow  (Jit * j, void * i_array, u32 i_num, u32 * io_max, size_t i_size)
++{
++    if (i_num < * io_max) return i_array;
++    u32 max = * io_max ? * io_max * 2 : 256;
++    void * a = realloc (i_array, max * i_size);
++    if (not a) { j->failed = true; return i_array; }
++    * io_max = max;
++    return a;
++}
++
++static void  E  (Jit * j, u32 i_word)
++{
++    j->code = (u32 *) Jit_Grow (j, j->code, j->num, & j->max, 4);
++    if (not j->failed) j->code [j->num++] = i_word;
++}
++
++static u32  XR  (i32 i_reg)     { return (u32) (i_reg + 5); }               // number of the machine's register
++static u32  VR  (i32 i_reg)     { return (u32) (i_reg - JIT_INTS + 16); }
++static bool IsF (u8 t)          { return t >= T_F32; }
++static bool Is64 (u8 t)         { return t & 1; }
++
++static void  EmitImm  (Jit * j, u32 d, u64 v)
++{
++    bool done = false;
++    u32 zeros = 0, ones = 0;
++    for (int i = 0; i < 64; i += 16) { u32 p = (v >> i) & 0xffff; zeros += p == 0; ones += p == 0xffff; }
++    if (ones > zeros)
++    {
++        for (int i = 0; i < 4; ++i)
++        {
++            u32 p = (v >> (i * 16)) & 0xffff;
++            if (p == 0xffff and not (i == 3 and not done)) continue;
++            E (j, (done ? 0xF2800000 : 0x92800000) | (u32) i << 21 | (done ? p : p ^ 0xffff) << 5 | d);
++            done = true;
++        }
++    }
++    else
++    {
++        for (int i = 0; i < 4; ++i)
++        {
++            u32 p = (v >> (i * 16)) & 0xffff;
++            if (p == 0 and not (i == 3 and not done)) continue;
++            E (j, (done ? 0xF2800000 : 0xD2800000) | (u32) i << 21 | p << 5 | d);
++            done = true;
++        }
++    }
++}
++
++// the N, immr and imms fields of an immediate of and/orr/eor
++static bool  LogicImm  (u64 v, bool i_64, u32 * o_bits)
++{
++    if (not i_64) v = (v & 0xffffffff) | v << 32;
++    if (v == 0 or ~v == 0) return false;
++    u32 size = 64;
++    while (size > 2)
++    {
++        u32 h = size / 2; u64 m = (1ull << h) - 1;
++        if ((v & m) != ((v >> h) & m)) break;
++        size = h;
++    }
++    u64 m = size == 64 ? ~0ull : (1ull << size) - 1, x = v & m;
++    for (u32 r = 0; r < size; ++r)
++    {
++        u64 y = r ? ((x << r) | (x >> (size - r))) & m : x;                 // y = x rotated left
++        if ((y & (y + 1)) == 0)                                             // ones from bit 0 on
++        {
++            u32 n = (u32) __builtin_popcountll (y);
++            u32 imms = size == 64 ? n - 1 : ((~(size * 2 - 1)) & 0x3f) | (n - 1);
++            * o_bits = (size == 64 ? 1u << 22 : 0) | r << 16 | (imms & 0x3f) << 10;
++            return true;
++        }
++    }
++    return false;
++}
++
++static void  Pin  (Jit * j, i32 r)          { j->regs [r].pinned = 1; j->regs [r].age = ++j->clock; }
++
++static i32  NewReg  (Jit * j, u8 t)
++{
++    i32 from = IsF (t) ? JIT_INTS : 0, to = IsF (t) ? JIT_REGS : JIT_INTS, best = -1;
++    for (i32 r = from; r < to; ++r)
++    {
++        JitReg * g = & j->regs [r];
++        if (g->pinned or r == j->r0 or r == j->fp0) continue;
++        if (not g->used) { best = r; break; }
++        if (best < 0 or g->age < j->regs [best].age) best = r;
++    }
++    JitReg * g = & j->regs [best];
++    g->used = 1; g->type = t;
++    g->slots [0] = g->slots [1] = g->slots [2] = g->slots [3] = -1;
++    Pin (j, best);
++    return best;
++}
++
++static void  Forget  (Jit * j)
++{
++    for (i32 r = 0; r < JIT_REGS; ++r) j->regs [r].used = j->regs [r].pinned = 0;
++    j->r0 = j->fp0 = JIT_NONE;
++}
++
++static i32  Width  (u8 t)       { return Is64 (t) ? 2 : 1; }
++
++// unused registers become free: no slot, not r0 or fp0
++static void  Tidy  (Jit * j)
++{
++    for (i32 r = 0; r < JIT_REGS; ++r)
++    {
++        JitReg * g = & j->regs [r];
++        g->pinned = 0;
++        if (g->used and r != j->r0 and r != j->fp0 and g->slots [0] < 0 and g->slots [1] < 0 and g->slots [2] < 0 and g->slots [3] < 0)
++            g->used = 0;
++    }
++}
++
++static bool  IsConst  (Jit * j, i32 i_slot, u8 t, u64 * o_value)
++{
++    if (i_slot < j->constFirst or i_slot + Width (t) > j->constEnd) return false;
++    const u32 * c = (const u32 *) j->function->constants + (i_slot - j->constFirst);
++    * o_value = c [0];
++    if (Is64 (t)) * o_value |= (u64) c [1] << 32;
++    return true;
++}
++
++static void  EmitSlot  (Jit * j, bool i_store, i32 i_slot, u8 t, u32 i_reg)
++{
++    static const u32 load  [4] = { 0xB9400000, 0xF9400000, 0xBD400000, 0xFD400000 };
++    u32 op = load [t] - (i_store ? 0x400000 : 0);
++    u32 bytes = (u32) i_slot * 4;
++    if (i_slot < 0 or (Is64 (t) and (bytes & 7)) or (bytes >> (Is64 (t) ? 3 : 2)) > 4095) { j->failed = true; return; }
++    E (j, op | (bytes >> (Is64 (t) ? 3 : 2)) << 10 | 1 << 5 | i_reg);
++}
++
++static i32  ReadSlot  (Jit * j, i32 i_slot, u8 t)
++{
++    for (i32 r = 0; r < JIT_REGS; ++r)
++    {
++        JitReg * g = & j->regs [r];
++        if (g->used and g->type == t)
++            for (int i = 0; i < 4; ++i)
++                if (g->slots [i] == i_slot) { Pin (j, r); return r; }
++    }
++    i32 r = NewReg (j, t);
++    u64 v;
++    if (not IsF (t) and IsConst (j, i_slot, t, & v)) EmitImm (j, XR (r), v);
++    else EmitSlot (j, false, i_slot, t, IsF (t) ? VR (r) : XR (r));
++    j->regs [r].slots [0] = i_slot;
++    return r;
++}
++
++static void  WriteSlot  (Jit * j, i32 i_slot, u8 t, i32 i_reg)
++{
++    if (i_slot + Width (t) > j->constFirst and i_slot < j->constEnd) { j->failed = true; return; }
++    EmitSlot (j, true, i_slot, t, IsF (t) ? VR (i_reg) : XR (i_reg));
++    for (i32 r = 0; r < JIT_REGS; ++r)
++    {
++        JitReg * g = & j->regs [r];
++        if (g->used)
++            for (int i = 0; i < 4; ++i)
++                if (g->slots [i] >= 0 and g->slots [i] < i_slot + Width (t) and i_slot < g->slots [i] + Width (g->type)) g->slots [i] = -1;
++    }
++    JitReg * g = & j->regs [i_reg];
++    if (g->type == t)
++        for (int i = 0; i < 4; ++i)
++            if (g->slots [i] < 0) { g->slots [i] = i_slot; break; }
++}
++
++static void  EmitCset  (Jit * j, u32 d, u8 i_cond)      { E (j, 0x1A9F07E0 | (u32) (i_cond ^ 1) << 12 | d); }
++
++static void  FlagsToReg  (Jit * j)
++{
++    if (j->r0 == JIT_FLAGS)
++    {
++        i32 r = NewReg (j, T_I32);
++        EmitCset (j, XR (r), j->cond);
++        j->r0 = (i8) r;
++    }
++}
++
++static i32  ReadReg  (Jit * j, u8 t)        // r0 or fp0
++{
++    if (not IsF (t))
++    {
++        FlagsToReg (j);
++        i32 r = j->r0;
++        if (r >= 0 and (j->regs [r].type == t or t == T_I64)) { Pin (j, r); return r; }
++        i32 n = NewReg (j, t);              // a 32-bit value always has a clean upper half here
++        E (j, (Is64 (t) ? 0xAA0003E0 : 0x2A0003E0) | (r >= 0 ? XR (r) : 3) << 16 | XR (n));
++        j->r0 = (i8) n;
++        return n;
++    }
++    i32 r = j->fp0;
++    if (r >= 0 and j->regs [r].type == t) { Pin (j, r); return r; }
++    if (r >= 0) Pin (j, r);
++    i32 n = NewReg (j, t);
++    if (r >= 0)             E (j, (t == T_F32 ? 0x1E624000 : 0x1E22C000) | VR (r) << 5 | VR (n));
++    else if (t == T_F32)    E (j, 0x1E624000 | VR (n));                     // fcvt s, d0
++    else                    E (j, 0x1E604000 | VR (n));                     // fmov d, d0
++    j->fp0 = (i8) n;
++    return n;
++}
++
++static void  SetReg  (Jit * j, i32 r)       { if (r < JIT_INTS) j->r0 = (i8) r; else j->fp0 = (i8) r; }
++
++// r0 and fp0 to where wasm3 has them
++static bool  NeedsHome  (Jit * j, u8 i_live)    { return ((i_live & 1) and j->r0 != JIT_NONE) or ((i_live & 2) and j->fp0 != JIT_NONE); }
++
++static void  EmitHome  (Jit * j, u8 i_live, i32 r0, u8 i_cond, i32 fp0, u8 i_fp0type)
++{
++    if (i_live & 1)
++    {
++        if (r0 == JIT_FLAGS)    EmitCset (j, 3, i_cond);
++        else if (r0 >= 0)       E (j, 0xAA0003E0 | XR (r0) << 16 | 3);
++    }
++    if ((i_live & 2) and fp0 >= 0)
++        E (j, (i_fp0type == T_F32 ? 0x1E22C000 : 0x1E604000) | VR (fp0) << 5);
++}
++
++static void  Home  (Jit * j, u8 i_live)     { EmitHome (j, i_live, j->r0, j->cond, j->fp0, j->fp0 >= 0 ? j->regs [j->fp0].type : 0); }
++
++static i32  FindRec  (Jit * j, pc_t i_pc);
++
++static void  EmitBranch  (Jit * j, u32 i_op, i32 i_rec)     // the offset follows later
++{
++    j->fixes = (JitFix *) Jit_Grow (j, j->fixes, j->numFixes, & j->maxFixes, sizeof (JitFix));
++    if (j->failed) return;
++    j->fixes [j->numFixes].at = j->num;
++    j->fixes [j->numFixes++].rec = i_rec;
++    E (j, i_op);
++}
++
++static bool  PatchBranch  (u32 * io_word, i64 i_offset)
++{
++    u32 w = * io_word;
++    if ((w & 0xFC000000) == 0x14000000)
++    {
++        if (i_offset < -(1 << 25) or i_offset >= (1 << 25)) return false;
++        * io_word = w | ((u32) i_offset & 0x3ffffff);
++    }
++    else                                                                    // b.cond, cbz, cbnz
++    {
++        if (i_offset < -(1 << 18) or i_offset >= (1 << 18)) return false;
++        * io_word = w | ((u32) i_offset & 0x7ffff) << 5;
++    }
++    return true;
++}
++
++// a branch to wasm3's own version of this operation
++static void  BailIf  (Jit * j, u32 i_branch)
++{
++    if (j->bail < 0)
++    {
++        j->bails = (JitBail *) Jit_Grow (j, j->bails, j->numBails, & j->maxBails, sizeof (JitBail));
++        if (j->failed) return;
++        j->bail = (i32) j->numBails++;
++        j->bails [j->bail].num = 0;
++    }
++    JitBail * b = & j->bails [j->bail];
++    if (b->num == 3) { j->failed = true; return; }
++    b->at [b->num++] = j->num;
++    b->rec = j->rec;
++    b->live = j->recs [j->rec].live;
++    b->r0 = j->r0; b->fp0 = j->fp0;
++    b->fp0type = j->fp0 >= 0 ? j->regs [j->fp0].type : 0;
++    E (j, i_branch);
++}
++
++static void  EmitCmpImm  (Jit * j, bool i_64, u32 n, i64 v)     // compares any number that fits
++{
++    if (v >= 0) E (j, 0x7100001F | (u32) i_64 << 31 | (u32) v << 10 | n << 5);
++    else        E (j, 0x3100001F | (u32) i_64 << 31 | (u32) -v << 10 | n << 5);
++}
++
++static bool  Small  (u64 v, u8 t, i64 * o)
++{
++    * o = Is64 (t) ? (i64) v : (i64) (i32) v;
++    return * o > -4096 and * o < 4096;
++}
++
++// first and second operand; the second can be a constant
++static void  Operands  (Jit * j, const JitOp * d, pc_t p, i32 * a, i32 * b, bool * o_const, u64 * o_value)
++{
++    * o_const = false; * b = -1;
++    if (d->form == F_RS)                                    // slot, register
++    {
++        * a = ReadSlot (j, * (i32 *) p, d->type);
++        * b = ReadReg (j, d->type);
++    }
++    else if (d->form == F_SR)                               // register, slot
++    {
++        * a = ReadReg (j, d->type);
++        if (not IsF (d->type) and IsConst (j, * (i32 *) p, d->type, o_value)) * o_const = true;
++        else * b = ReadSlot (j, * (i32 *) p, d->type);
++    }
++    else                                                    // two slots, the second operand first
++    {
++        * a = ReadSlot (j, * (i32 *) (p + 1), d->type);
++        if (not IsF (d->type) and IsConst (j, * (i32 *) p, d->type, o_value)) * o_const = true;
++        else * b = ReadSlot (j, * (i32 *) p, d->type);
++    }
++}
++
++static void  Binary  (Jit * j, const JitOp * d, pc_t p)
++{
++    i32 a, b; bool isConst; u64 v = 0; u32 sf = Is64 (d->type) ? 1u << 31 : 0, bits = Is64 (d->type) ? 64 : 32;
++    u8 sub = d->sub;
++    JitOp swapped = * d;
++    // "slot, register" of an operation that can be turned round, with a constant slot
++    if (d->form == F_RS and (sub == B_ADD or sub == B_MUL or sub == B_AND or sub == B_OR or sub == B_XOR) and IsConst (j, * (i32 *) p, d->type, & v))
++        swapped.form = F_SR;
++    Operands (j, & swapped, p, & a, & b, & isConst, & v);
++    i32 r = -1; u32 A = XR (a), B = b >= 0 ? XR (b) : 0, f; i64 s;
++    if (isConst)
++    {
++        if (sub == B_ADD or sub == B_SUB)
++        {
++            if (Small (v, d->type, & s))
++            {
++                if (sub == B_SUB) s = -s;
++                r = NewReg (j, d->type);
++                E (j, (s >= 0 ? 0x11000000 : 0x51000000) | sf | (u32) (s >= 0 ? s : -s) << 10 | A << 5 | XR (r));
++            }
++        }
++        else if (sub == B_AND or sub == B_OR or sub == B_XOR)
++        {
++            if (LogicImm (v, Is64 (d->type), & f))
++            {
++                r = NewReg (j, d->type);
++                E (j, (sub == B_AND ? 0x12000000 : sub == B_OR ? 0x32000000 : 0x52000000) | sf | f | A << 5 | XR (r));
++            }
++        }
++        else if (sub == B_MUL)
++        {
++            if (not Is64 (d->type)) v &= 0xffffffff;
++            if (v and (v & (v - 1)) == 0)
++            {
++                u32 n = (u32) __builtin_ctzll (v);
++                r = NewReg (j, d->type);
++                E (j, (Is64 (d->type) ? 0xD3400000 : 0x53000000) | ((bits - n) & (bits - 1)) << 16 | (bits - 1 - n) << 10 | A << 5 | XR (r));
++            }
++        }
++        else
++        {
++            u32 n = (u32) v & (bits - 1), D;
++            r = NewReg (j, d->type); D = XR (r);
++            u32 ubfm = Is64 (d->type) ? 0xD3400000 : 0x53000000, sbfm = Is64 (d->type) ? 0x93400000 : 0x13000000;
++            if (sub == B_SHL)       E (j, ubfm | ((bits - n) & (bits - 1)) << 16 | (bits - 1 - n) << 10 | A << 5 | D);
++            else if (sub == B_SHR)  E (j, ubfm | n << 16 | (bits - 1) << 10 | A << 5 | D);
++            else if (sub == B_SAR)  E (j, sbfm | n << 16 | (bits - 1) << 10 | A << 5 | D);
++            else
++            {
++                if (sub == B_ROL) n = (bits - n) & (bits - 1);
++                E (j, (Is64 (d->type) ? 0x93C00000 : 0x13800000) | A << 16 | n << 10 | A << 5 | D);
++            }
++        }
++        if (r >= 0) { SetReg (j, r); return; }
++        b = NewReg (j, d->type); B = XR (b);
++        EmitImm (j, B, Is64 (d->type) ? v : v & 0xffffffff);
++    }
++    r = NewReg (j, d->type);
++    static const u32 ops [] = { 0x0B000000, 0x4B000000, 0x1B007C00, 0x0A000000, 0x2A000000, 0x4A000000, 0x1AC02000, 0x1AC02400, 0x1AC02800, 0x1AC02C00, 0x1AC02C00 };
++    if (sub == B_ROL) { E (j, 0x4B0003E4 | sf | B << 16); B = 4; }          // neg x4, b
++    E (j, ops [sub] | sf | B << 16 | A << 5 | XR (r));
++    SetReg (j, r);
++}
++
++static void  Divide  (Jit * j, const JitOp * d, pc_t p)
++{
++    i32 a, b; bool isConst; u64 v = 0; u32 sf = Is64 (d->type) ? 1u << 31 : 0;
++    Operands (j, d, p, & a, & b, & isConst, & v);
++    if (isConst)
++    {
++        if (not Is64 (d->type)) v &= 0xffffffff;
++        bool minus = d->sub and v == (Is64 (d->type) ? ~0ull : 0xffffffffull);
++        u64 m = v - 1;
++        if (not d->sub and v and (v & m) == 0)
++        {
++            u32 n = (u32) __builtin_ctzll (v), bits = Is64 (d->type) ? 64 : 32, f;
++            i32 r = NewReg (j, d->type);
++            if (d->kind == J_DIV)   E (j, (Is64 (d->type) ? 0xD3400000 : 0x53000000) | n << 16 | (bits - 1) << 10 | XR (a) << 5 | XR (r));
++            else if (m == 0)        E (j, 0xD2800000 | XR (r));
++            else { LogicImm (m, Is64 (d->type), & f); E (j, 0x12000000 | sf | f | XR (a) << 5 | XR (r)); }
++            SetReg (j, r);
++            return;
++        }
++        b = ReadSlot (j, * (i32 *) p, d->type);
++        if (v == 0 or minus) isConst = false;               // the checks below
++    }
++    if (not isConst)
++    {
++        BailIf (j, 0x34000000 | sf | XR (b));               // cbz
++        if (d->sub) { EmitCmpImm (j, Is64 (d->type), XR (b), -1); BailIf (j, 0x54000000 | C_EQ); }
++    }
++    i32 r = NewReg (j, d->type);
++    u32 div = (d->sub ? 0x1AC00C00 : 0x1AC00800) | sf | XR (b) << 16 | XR (a) << 5;
++    if (d->kind == J_DIV) E (j, div | XR (r));
++    else { E (j, div | 4); E (j, 0x1B008000 | sf | XR (b) << 16 | XR (a) << 10 | 4 << 5 | XR (r)); }
++    SetReg (j, r);
++}
++
++static void  SetFlags  (Jit * j, u8 i_cond)     { j->r0 = JIT_FLAGS; j->cond = i_cond; }
++
++static void  Compare  (Jit * j, const JitOp * d, pc_t p)
++{
++    i32 a, b; bool isConst; u64 v = 0; i64 s; u8 cond = d->sub;
++    JitOp swapped = * d;
++    if (d->form == F_RS and IsConst (j, * (i32 *) p, d->type, & v))         // constant first: turn round
++    {
++        static const u8 turn [16] = { C_EQ, C_NE, C_LS, C_HI, 0, 0, 0, 0, C_LO, C_HS, C_LE, C_GT, C_LT, C_GE, 0, 0 };
++        swapped.form = F_SR; cond = turn [cond];
++    }
++    Operands (j, & swapped, p, & a, & b, & isConst, & v);
++    if (isConst and Small (v, d->type, & s)) EmitCmpImm (j, Is64 (d->type), XR (a), s);
++    else
++    {
++        u32 B = 4;
++        if (isConst) EmitImm (j, 4, Is64 (d->type) ? v : v & 0xffffffff); else B = XR (b);
++        E (j, 0x6B00001F | (Is64 (d->type) ? 1u << 31 : 0) | B << 16 | XR (a) << 5);
++    }
++    SetFlags (j, cond);
++}
++
++// memory address into a register that can be added to x16
++static u32  Address  (Jit * j, i32 i_slot, u32 i_offset)        // i_slot < 0: r0
++{
++    u64 v;
++    if (i_slot >= 0 and IsConst (j, i_slot, T_I32, & v))
++    {
++        EmitImm (j, 4, v + i_offset);
++        E (j, 0xEB11001F | 4 << 5);
++        BailIf (j, 0x54000000 | C_HI);
++        return 4;
++    }
++    i32 a = i_slot >= 0 ? ReadSlot (j, i_slot, T_I32) : ReadReg (j, T_I32);
++    u32 A = XR (a);
++    if (i_offset)
++    {
++        if (i_offset < 4096) E (j, 0x91000000 | i_offset << 10 | A << 5 | 4);
++        else if (i_offset < (1u << 24))
++        {
++            E (j, 0x91400000 | (i_offset >> 12) << 10 | A << 5 | 4);
++            if (i_offset & 0xfff) E (j, 0x91000000 | (i_offset & 0xfff) << 10 | 4 << 5 | 4);
++        }
++        else { EmitImm (j, 0, i_offset); E (j, 0x8B000000 | 0 << 16 | A << 5 | 4); }
++        A = 4;
++    }
++    E (j, 0xEB11001F | A << 5);                             // cmp A, x17
++    BailIf (j, 0x54000000 | C_HI);
++    return A;
++}
++
++static u32  Log2  (u8 i_size)       { return i_size == 1 ? 0 : i_size == 2 ? 1 : i_size == 4 ? 2 : 3; }
++
++static void  Load  (Jit * j, const JitOp * d, pc_t p)
++{
++    i32 slot = d->form == F_S ? * (i32 *) p++ : -1;
++    u32 A = Address (j, slot, * (u32 *) p);
++    i32 r = NewReg (j, d->type);
++    u32 w = Log2 (d->t2) << 30 | 0x38606800 | 16 << 5 | A << 16;            // ldr, register + register
++    if (IsF (d->type))  E (j, w | 1 << 26 | VR (r));
++    else if (d->sub)    E (j, (w & ~(3u << 22)) | (Is64 (d->type) ? 2u : 3u) << 22 | XR (r));
++    else                E (j, w | XR (r));
++    SetReg (j, r);
++}
++
++static void  Store  (Jit * j, const JitOp * d, pc_t p)
++{
++    i32 v, slot = -1;
++    if (d->form == F_RS)        { v = ReadReg (j, d->type); slot = * (i32 *) p++; }
++    else if (d->form == F_RR)   v = ReadReg (j, d->type);
++    else                        { v = ReadSlot (j, * (i32 *) p++, d->type); if (d->form == F_SS) slot = * (i32 *) p++; }
++    u32 A = Address (j, slot, * (u32 *) p), size = d->t2 ? d->t2 : Is64 (d->type) ? 8 : 4;
++    u32 w = Log2 ((u8) size) << 30 | 0x38206800 | 16 << 5 | A << 16;
++    if (IsF (d->type))  E (j, w | 1 << 26 | VR (v));
++    else                E (j, w | XR (v));
++}
++
++static void  Convert  (Jit * j, const JitOp * d, pc_t p)
++{
++    bool fromSlot = d->form == F_RS or d->form == F_SS, toSlot = d->form == F_SR or d->form == F_SS;
++    i32 a = fromSlot ? ReadSlot (j, * (i32 *) p++, d->t2) : ReadReg (j, d->t2);
++    i32 r = NewReg (j, d->type);
++    u32 sf = (Is64 (IsF (d->type) ? d->t2 : d->type) ? 1u << 31 : 0) | (Is64 (IsF (d->type) ? d->type : d->t2) ? 1u << 22 : 0);
++    if (d->kind == J_CVT)           E (j, (d->sub ? 0x1E230000 : 0x1E220000) | sf | XR (a) << 5 | VR (r));
++    else if (d->kind == J_SAT)      E (j, (d->sub ? 0x1E390000 : 0x1E380000) | sf | VR (a) << 5 | XR (r));
++    else if (d->kind == J_REINT)
++    {
++        if (IsF (d->type))          E (j, 0x1E270000 | sf | XR (a) << 5 | VR (r));
++        else                        E (j, 0x1E260000 | sf | VR (a) << 5 | XR (r));
++    }
++    else                            // stops where a number is too large or none
++    {
++        u32 dbl = d->t2 == T_F64 ? 1u << 22 : 0;
++        E (j, 0x1E202000 | dbl | VR (a) << 16 | VR (a) << 5);               // fcmp a, a
++        BailIf (j, 0x54000000 | C_VS);
++        E (j, 0x9E380000 | dbl | VR (a) << 5 | 4);                          // fcvtzs x4, a
++        if (d->sub) { E (j, 0xD360FC80); BailIf (j, 0xB5000000); }          // lsr x0, x4, #32; cbnz x0
++        else { E (j, 0xEB24C09F); BailIf (j, 0x54000000 | C_NE); }          // cmp x4, w4, sxtw
++        E (j, 0x2A0403E0 | XR (r));
++    }
++    if (toSlot) WriteSlot (j, * (i32 *) p, d->type, r); else SetReg (j, r);
++}
++
++static void  Unary  (Jit * j, const JitOp * d, pc_t p)
++{
++    u8 from = d->kind == J_EXT or d->kind == J_FCVT ? d->t2 : d->type;
++    if (d->kind == J_EQZ and d->form == F_R and j->r0 == JIT_FLAGS and not Is64 (d->type)) { j->cond ^= 1; return; }
++    i32 a = d->form == F_S ? ReadSlot (j, * (i32 *) p, from) : ReadReg (j, from);
++    u32 sf = Is64 (d->type) ? 1u << 31 : 0, dbl = Is64 (d->type) ? 1u << 22 : 0;
++    if (d->kind == J_EQZ) { EmitCmpImm (j, Is64 (d->type), XR (a), 0); SetFlags (j, C_EQ); return; }
++    i32 r = NewReg (j, d->type);
++    if (d->kind == J_CLZ)       E (j, 0x5AC01000 | sf | XR (a) << 5 | XR (r));
++    else if (d->kind == J_CTZ)  { E (j, 0x5AC00000 | sf | XR (a) << 5 | 4); E (j, 0x5AC01000 | sf | 4 << 5 | XR (r)); }
++    else if (d->kind == J_EXT)
++    {
++        if (d->sub == 0)        E (j, 0x2A0003E0 | XR (a) << 16 | XR (r));
++        else                    E (j, (Is64 (d->type) ? 0x93400000 : 0x13000000) | (d->sub == 1 ? 7u : d->sub == 2 ? 15u : 31u) << 10 | XR (a) << 5 | XR (r));
++    }
++    else if (d->kind == J_FCVT) E (j, (d->type == T_F32 ? 0x1E624000 : 0x1E22C000) | VR (a) << 5 | VR (r));
++    else
++    {
++        static const u32 ops [] = { 0, 0x1E20C000, 0x1E214000, 0x1E21C000, 0, 0, 0, 0, 0x1E274000, 0x1E24C000, 0x1E254000, 0x1E25C000 };
++        E (j, ops [d->sub] | dbl | VR (a) << 5 | VR (r));
++    }
++    SetReg (j, r);
++}
++
++static void  Select  (Jit * j, const JitOp * d, pc_t p)
++{
++    u8 cond = C_NE; i32 c = -1;
++    if (d->sub == F_S) c = ReadSlot (j, * (i32 *) p++, T_I32);
++    else if (j->r0 == JIT_FLAGS) cond = j->cond;
++    else c = ReadReg (j, T_I32);
++    // operand 2, then operand 1; F_SR: operand 2 is the register, F_RS: operand 1
++    i32 two = d->form == F_SR ? ReadReg (j, d->type) : ReadSlot (j, * (i32 *) p++, d->type);
++    i32 one = d->form == F_RS ? ReadReg (j, d->type) : ReadSlot (j, * (i32 *) p, d->type);
++    i32 r = NewReg (j, d->type);
++    if (c >= 0) EmitCmpImm (j, false, XR (c), 0);
++    if (IsF (d->type))  E (j, 0x1E200C00 | (Is64 (d->type) ? 1u << 22 : 0) | VR (two) << 16 | (u32) cond << 12 | VR (one) << 5 | VR (r));
++    else                E (j, 0x1A800000 | (Is64 (d->type) ? 1u << 31 : 0) | XR (two) << 16 | (u32) cond << 12 | XR (one) << 5 | XR (r));
++    SetReg (j, r);
++}
++
++static void  EmitExit  (Jit * j, pc_t i_pc)                 // wasm3 goes on at i_pc
++{
++    EmitImm (j, 0, (u64) (uintptr_t) i_pc);
++    E (j, 0xF8408404);                                      // ldr x4, [x0], #8
++    E (j, 0xD61F0080);                                      // br x4
++}
++
++// goes to an operation if r0 (or a slot) is not zero (or is zero, i_not)
++static void  BranchIf  (Jit * j, const JitOp * d, pc_t p, pc_t i_target, bool i_not)
++{
++    i32 rec = FindRec (j, i_target);
++    if (rec < 0) { j->failed = true; return; }
++    u32 yes, no;                                            // the branch, and the opposite one
++    if (d->form == F_R and j->r0 == JIT_FLAGS)
++    {
++        u8 c = j->cond ^ (i_not ? 1 : 0);
++        yes = 0x54000000 | c; no = 0x54000000 | (c ^ 1);
++        j->r0 = JIT_NONE;                                   // used up
++    }
++    else
++    {
++        i32 a = d->form == F_S ? ReadSlot (j, * (i32 *) p, T_I32) : ReadReg (j, T_I32);
++        yes = (i_not ? 0x34000000 : 0x35000000) | XR (a);
++        no = yes ^ 0x01000000;
++    }
++    u8 live = j->recs [rec].live;
++    if (NeedsHome (j, live))
++    {
++        u32 at = j->num;
++        E (j, no);
++        Home (j, live);
++        EmitBranch (j, 0x14000000, rec);
++        if (not j->failed) PatchBranch (& j->code [at], j->num - at);
++    }
++    else EmitBranch (j, yes, rec);
++}
++
++static int  ComparePc  (const void * a, const void * b)
++{
++    pc_t x = * (const pc_t *) a, y = * (const pc_t *) b;
++    return x < y ? -1 : x > y;
++}
++
++static i32  FindRec  (Jit * j, pc_t i_pc)
++{
++    pc_t * r = (pc_t *) bsearch (& i_pc, s_jitPcs, j->numRecs, sizeof (pc_t), ComparePc);
++    return r ? (i32) (r - s_jitPcs) : -1;
++}
++
++// what an operation needs of r0 and fp0 (1, 2) and what it sets
++static void  UsesOf  (const JitOp * d, u8 * o_uses, u8 * o_sets)
++{
++    u8 t = IsF (d->type) ? 2 : 1, u = 0, s = 0;
++    switch (d->kind)
++    {
++        case J_BIN: case J_FBIN: case J_DIV: case J_REM:    u = d->form == F_SS ? 0 : t; s = t; break;
++        case J_CMP: case J_FCMP:                            u = d->form == F_SS ? 0 : t; s = 1; break;
++        case J_EQZ: case J_CLZ: case J_CTZ: case J_EXT: case J_FUN: case J_FCVT: u = d->form == F_S ? 0 : t; s = t; break;
++        case J_TRUNC: case J_SAT: case J_CVT: case J_REINT:
++            u = d->form == F_RR or d->form == F_SR ? (IsF (d->t2) ? 2 : 1) : 0; s = d->form == F_RR or d->form == F_RS ? t : 0; break;
++        case J_LOAD:        u = d->form == F_R ? 1 : 0; s = t; break;
++        case J_STORE:       u = d->form == F_RS ? t : d->form == F_SR ? 1 : d->form == F_RR ? 3 : 0; break;
++        case J_SETG: case J_SETSLOT: case J_PSETSLOT:       u = t; break;
++        case J_SETREG:      s = t; break;
++        case J_SELECT:      u = (d->sub == F_R ? 1 : 0) | (d->form == F_SS ? 0 : t); s = t; break;
++        case J_IF: case J_BRIF: case J_CONTIF:              u = d->form == F_R ? 1 : 0; break;
++        case J_LOOP:        s = 3; break;
++        case J_RET: case J_CONT: case J_BRANCH: case J_GETG: case J_SETGS: case J_COPY: case J_PCOPY: case J_CONST: break;
++        default:            u = 3;
++    }
++    * o_uses = u; * o_sets = s;
++}
++
++static bool  Falls  (u8 k)      { return k != J_BRANCH and k != J_CONT and k != J_RET and k != J_TABLE; }
++
++static pc_t  TargetOf  (const JitOp * d, pc_t p)
++{
++    switch (d->kind)
++    {
++        case J_BRANCH: case J_CONT: case J_CONTIF:  return * (pc_t *) p;
++        case J_IF: case J_BRIF:                     return * (pc_t *) (p + (d->form == F_S ? 1 : 0));
++        default:                                    return NULL;
++    }
++}
++
++static void  Operation  (Jit * j, const JitOp * d, pc_t p)
++{
++    i32 a, b, r; bool isConst; u64 v = 0; u32 dbl = d->type == T_F64 ? 1u << 22 : 0;
++    // a comparison stays in the flags for a branch, a select or a "not"
++    if (j->r0 == JIT_FLAGS and not (d->form == F_R and (d->kind == J_IF or d->kind == J_BRIF or d->kind == J_CONTIF or (d->kind == J_EQZ and d->type == T_I32)))
++        and not (d->kind == J_SELECT and d->sub == F_R and (d->form == F_SS or IsF (d->type))))
++        FlagsToReg (j);
++    if (j->r0 == JIT_FLAGS and (d->kind == J_IF or d->kind == J_BRIF or d->kind == J_CONTIF))
++    {
++        // needed after the branch as well?
++        i32 t = FindRec (j, TargetOf (d, p));
++        if (t < 0 or (j->recs [t].live & 1) or j->rec + 1 >= (i32) j->numRecs or (j->recs [j->rec + 1].live & 1)) FlagsToReg (j);
++    }
++    switch (d->kind)
++    {
++        case J_BIN:     Binary (j, d, p); break;
++        case J_DIV:
++        case J_REM:     Divide (j, d, p); break;
++        case J_CMP:     Compare (j, d, p); break;
++        case J_FBIN:
++        {
++            static const u32 ops [] = { 0x1E202800, 0x1E203800, 0x1E200800, 0x1E201800 };
++            Operands (j, d, p, & a, & b, & isConst, & v);
++            r = NewReg (j, d->type);
++            E (j, ops [d->sub] | dbl | VR (b) << 16 | VR (a) << 5 | VR (r));
++            SetReg (j, r);
++            break;
++        }
++        case J_FCMP:
++            Operands (j, d, p, & a, & b, & isConst, & v);
++            E (j, 0x1E202000 | dbl | VR (b) << 16 | VR (a) << 5);
++            SetFlags (j, d->sub);
++            break;
++        case J_EQZ: case J_CLZ: case J_CTZ: case J_EXT: case J_FUN: case J_FCVT:    Unary (j, d, p); break;
++        case J_TRUNC: case J_SAT: case J_CVT: case J_REINT:                         Convert (j, d, p); break;
++        case J_LOAD:    Load (j, d, p); break;
++        case J_STORE:   Store (j, d, p); break;
++        case J_GETG:
++            r = NewReg (j, d->type);
++            EmitImm (j, 4, * (u64 *) p);
++            E (j, (Is64 (d->type) ? 0xF9400000 : 0xB9400000) | 4 << 5 | XR (r));
++            WriteSlot (j, * (i32 *) (p + 1), d->type, r);
++            break;
++        case J_SETG:
++        case J_SETGS:
++        {
++            static const u32 ops [] = { 0xB9000000, 0xF9000000, 0xBD000000, 0xFD000000 };
++            a = d->kind == J_SETG ? ReadReg (j, d->type) : ReadSlot (j, * (i32 *) (p + 1), d->type);
++            EmitImm (j, 4, * (u64 *) p);
++            E (j, ops [d->type] | 4 << 5 | (IsF (d->type) ? VR (a) : XR (a)));
++            break;
++        }
++        case J_SETREG:  SetReg (j, ReadSlot (j, * (i32 *) p, d->type)); break;
++        case J_SETSLOT: WriteSlot (j, * (i32 *) p, d->type, ReadReg (j, d->type)); break;
++        case J_PSETSLOT:
++            a = ReadReg (j, d->type);
++            b = ReadSlot (j, * (i32 *) p, d->type);
++            WriteSlot (j, * (i32 *) (p + 1), d->type, b);
++            WriteSlot (j, * (i32 *) p, d->type, a);
++            break;
++        case J_COPY:    WriteSlot (j, * (i32 *) p, d->type, ReadSlot (j, * (i32 *) (p + 1), d->type)); break;
++        case J_PCOPY:
++            // in wasm3's order: first the old value is kept, then the source is read
++            a = ReadSlot (j, * (i32 *) p, d->type);
++            WriteSlot (j, * (i32 *) (p + 2), d->type, a);
++            b = ReadSlot (j, * (i32 *) (p + 1), d->type);
++            WriteSlot (j, * (i32 *) p, d->type, b);
++            break;
++        case J_SELECT:  Select (j, d, p); break;
++        case J_CONST:
++            r = NewReg (j, d->type);
++            EmitImm (j, XR (r), Is64 (d->type) ? * (u64 *) p : * (u32 *) p);
++            WriteSlot (j, * (i32 *) (p + 1), d->type, r);
++            break;
++        case J_BRANCH:
++        case J_CONT:
++        {
++            i32 rec = FindRec (j, * (pc_t *) p);
++            if (rec < 0) { j->failed = true; break; }
++            Home (j, j->recs [rec].live);
++            EmitBranch (j, 0x14000000, rec);
++            break;
++        }
++        case J_IF:      BranchIf (j, d, p, TargetOf (d, p), true); break;
++        case J_BRIF:
++        case J_CONTIF:  BranchIf (j, d, p, TargetOf (d, p), false); break;
++        case J_LOOP:    j->r0 = j->fp0 = JIT_NONE; break;
++        case J_RET:     E (j, 0xD2800000); E (j, 0xD65F03C0); break;
++    }
++}
++
++//---------------------------------------------------------------------------------------------------------------------------------
++
++typedef struct JitArena { struct JitArena * next; u8 * memory; size_t size, used; } JitArena;
++
++static void  Jit_Free  (IM3Runtime i_runtime)
++{
++    JitArena * a = (JitArena *) i_runtime->jit;
++    while (a)
++    {
++        JitArena * next = a->next;
++        munmap (a->memory, a->size);
++        free (a);
++        a = next;
++    }
++    i_runtime->jit = NULL;
++}
++
++// memory for code, writable; NULL if the system gives none
++static u32 *  Jit_Alloc  (IM3Runtime i_runtime, size_t i_bytes, JitArena ** o_arena)
++{
++    JitArena * a = (JitArena *) i_runtime->jit;
++    if (not a or a->size - a->used < i_bytes)
++    {
++        size_t size = i_bytes > 262144 ? (i_bytes + 65535) & ~(size_t) 65535 : 262144;
++        a = (JitArena *) calloc (1, sizeof (JitArena));
++        if (not a) return NULL;
++        a->memory = (u8 *) mmap (NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++        // a system that never lets this memory run code has to say so now
++        if (a->memory == MAP_FAILED or mprotect (a->memory, size, PROT_READ | PROT_EXEC))
++        {
++            if (a->memory != MAP_FAILED) munmap (a->memory, size);
++            free (a);
++            return NULL;
++        }
++        a->size = size;
++        a->next = (JitArena *) i_runtime->jit;
++        i_runtime->jit = a;
++    }
++    if (mprotect (a->memory, a->size, PROT_READ | PROT_WRITE)) return NULL;
++    u32 * at = (u32 *) (a->memory + a->used);
++    a->used += (i_bytes + 15) & ~(size_t) 15;
++    * o_arena = a;
++    return at;
++}
++
++static void  EmitEntry  (Jit * j)                           // what native code expects
++{
++    u32 length = (u32) offsetof (M3MemoryHeader, length) / 8;
++    E (j, 0xF9400051 | length << 10);                       // ldr x17, [x2, #length]
++    E (j, 0x91000050 | (u32) sizeof (M3MemoryHeader) << 10);// add x16, x2, #header
++    E (j, 0xD1002231);                                      // sub x17, x17, #8
++}
++
++static void  Jit_Function  (IM3Function i_function)
++{
++    Jit state, * j = & state;
++    u32 n = s_jitNumPcs;
++    // the length checks need a memory of at least 8 bytes; it never gets smaller
++    M3MemoryHeader * memory = i_function->module->runtime->memory.mallocated;
++    if (s_jitLost or n < 2 or sizeof (M3MemoryHeader) != 24 or not memory or memory->length < 65536) return;
++
++    memset (j, 0, sizeof (Jit));
++    j->function = i_function;
++    j->numRecs = n;
++    j->constFirst = i_function->numRetAndArgSlots + i_function->numLocalBytes / (i32) sizeof (m3slot_t);
++    j->constEnd = j->constFirst + i_function->numConstantBytes / (i32) sizeof (m3slot_t);
++    j->recs = (JitRec *) calloc (n, sizeof (JitRec));
++    if (not j->recs) return;
++
++    // wasm3 emits the "else" parts to other pages, in between. By address, an operation is
++    // followed by the one it runs into (each page ends with a branch)
++    qsort (s_jitPcs, n, sizeof (pc_t), ComparePc);
++
++    for (u32 i = 0; i < n; ++i)
++    {
++        JitRec * r = & j->recs [i];
++        r->j = Jit_Find (* s_jitPcs [i]);
++        r->at = -1;
++    }
++
++    // labels: where branches go, and where wasm3 can come from
++    for (u32 i = 0; i < n and not j->failed; ++i)
++    {
++        const JitOp * d = j->recs [i].j; pc_t p = s_jitPcs [i] + 1;
++        bool known = d->kind != J_UNKNOWN and d->kind != J_TABLE;
++        if (not known and i + 1 < n) j->recs [i + 1].label = j->recs [i + 1].entry = 1;
++        if (d->kind == J_LOOP) j->recs [i].entry = 1, j->recs [i].label = 1;
++        if (d->kind == J_TABLE)
++        {
++            u32 num = * (u32 *) (p + 1);
++            for (u32 k = 0; k <= num; ++k)
++            {
++                i32 t = FindRec (j, * (pc_t *) (p + 2 + k));
++                if (t < 0) j->failed = true; else j->recs [t].label = j->recs [t].entry = 1;
++            }
++        }
++        pc_t target = TargetOf (d, p);
++        if (target)
++        {
++            i32 t = FindRec (j, target);
++            if (t < 0) j->failed = true; else j->recs [t].label = j->recs [t].entry = 1;
++        }
++    }
++
++    // which of r0 and fp0 are needed later
++    for (bool again = true; again and not j->failed; )
++    {
++        again = false;
++        for (i32 i = (i32) n - 1; i >= 0; --i)
++        {
++            JitRec * r = & j->recs [i]; u8 uses, sets, live = 0;
++            pc_t target = TargetOf (r->j, s_jitPcs [i] + 1);
++            if (target) live |= j->recs [FindRec (j, target)].live;
++            if (Falls (r->j->kind) and i + 1 < (i32) n) live |= j->recs [i + 1].live;
++            UsesOf (r->j, & uses, & sets);
++            live = (u8) ((live & ~sets) | uses);
++            if (live != r->live) { r->live = live; again = true; }
++        }
++    }
++
++    Forget (j);
++    bool reached = false;                                   // does the code before run into this operation?
++    for (u32 i = 0; i < n and not j->failed; ++i)
++    {
++        JitRec * r = & j->recs [i]; const JitOp * d = r->j;
++        bool known = d->kind != J_UNKNOWN and d->kind != J_TABLE;
++        j->rec = (i32) i; j->bail = -1;
++        if (r->label or not known)
++        {
++            if (reached) Home (j, r->live);
++            Forget (j);
++        }
++        r->at = (i32) j->num;
++        if (not known)
++        {
++            if (reached or r->label) EmitExit (j, s_jitPcs [i]);
++            reached = false;
++            continue;
++        }
++        if (not reached and not r->label) continue;         // nothing gets here
++        Operation (j, d, s_jitPcs [i] + 1);
++        Tidy (j);
++        reached = Falls (d->kind);
++    }
++    if (reached) j->failed = true;
++
++    for (u32 i = 0; i < j->numBails and not j->failed; ++i)
++    {
++        JitBail * b = & j->bails [i];
++        for (u32 k = 0; k < b->num; ++k)
++            if (not PatchBranch (& j->code [b->at [k]], (i64) j->num - b->at [k])) j->failed = true;
++        EmitHome (j, b->live, b->r0, 0, b->fp0, b->fp0type);
++        if (b->r0 == JIT_FLAGS and (b->live & 1)) j->failed = true;
++        EmitImm (j, 0, (u64) (uintptr_t) (s_jitPcs [b->rec] + 1));
++        EmitImm (j, 4, (u64) (uintptr_t) * s_jitPcs [b->rec]);
++        E (j, 0xD61F0080);
++    }
++
++    // where wasm3 comes in; r->at is not needed after this
++    u32 entries = j->num;
++    for (u32 pass = 0; pass < 2 and not j->failed; ++pass)
++    {
++        u32 * final = NULL; JitArena * arena = NULL;
++        if (pass)
++        {
++            for (u32 i = 0; i < j->numFixes; ++i)
++            {
++                i32 to = j->recs [j->fixes [i].rec].at;
++                if (to < 0 or not PatchBranch (& j->code [j->fixes [i].at], (i64) to - j->fixes [i].at)) j->failed = true;
++            }
++            if (j->failed) break;
++            final = Jit_Alloc (i_function->module->runtime, j->num * 4, & arena);
++            if (not final) break;
++            memcpy (final, j->code, j->num * 4);
++            __builtin___clear_cache ((char *) final, (char *) (final + j->num));
++            if (mprotect (arena->memory, arena->size, PROT_READ | PROT_EXEC)) break;
++        }
++        u32 at = entries;
++        for (u32 i = 0; i < n and not j->failed; ++i)
++        {
++            JitRec * r = & j->recs [i]; u8 k = r->j->kind;
++            bool known = k != J_UNKNOWN and k != J_TABLE;
++            bool cont = k == J_CONT or k == J_CONTIF;       // wasm3 must never run these itself
++            if (not known or not (r->entry or cont)) continue;
++            if (pass) { * (void **) s_jitPcs [i] = (void *) (final + at); at += r->entry ? 4 : k == J_CONT ? 4 : 8; continue; }
++            u32 start = j->num;
++            if (r->entry)
++            {
++                EmitEntry (j);
++                EmitBranch (j, 0x14000000, (i32) i);
++            }
++            else
++            {
++                i32 t = FindRec (j, * (pc_t *) (s_jitPcs [i] + 1));
++                if (k == J_CONTIF)
++                {
++                    E (j, 0x35000083);                      // cbnz w3, over the next three
++                    E (j, 0x91002000);                      // add x0, x0, #8
++                    E (j, 0xF8408404);
++                    E (j, 0xD61F0080);
++                }
++                EmitEntry (j);
++                EmitBranch (j, 0x14000000, t);
++            }
++            if (j->num - start != (r->entry or k == J_CONT ? 4u : 8u)) j->failed = true;
++        }
++    }
++
++    free (j->recs); free (j->code); free (j->fixes); free (j->bails);
++}
++
++#endif // m3_jit_a64_h

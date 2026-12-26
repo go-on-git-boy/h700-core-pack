@@ -41,8 +41,11 @@ Points are only given for what was calculated, measured or tested.
 | [Dreamcast](cores/dreamcast-flycast/README.md)<br>Flycast | 34ᴴ | **58** | **58** |
 | [Quake II](cores/quake2-vitaquake2/README.md)<br>vitaQuakeII | 11 | **61** | **53** |
 | [Sega Saturn](cores/saturn-yabasanshiro/README.md)<br>YabaSanshiro | not measured | **not measured** | **40** |
+| [WASM-4](cores/wasm4-wasm4/README.md)<br>WASM-4 | 72 | **87** | **at least 73** |
 | [Game Boy Advance](cores/gba-gpsp/README.md)<br>gpSP | 77 | **85** | not run yet |
-| [TIC-80](cores/tic80-tic80/README.md)<br>TIC-80 | 57 | **77** | not run yet |
+| [TIC-80](cores/tic80-tic80/README.md)<br>TIC-80 | 57 | **77** | **at least 69** |
+| [V.Smile](cores/v-smile-veesem/README.md)<br>veesem | 25 | **77** | not run yet |
+| [LaserActive](cores/laseractive-geargrafx/README.md)<br>Geargrafx | 35 | **70** | not run yet |
 
 ## Usual cores, not changed by us
 
@@ -93,6 +96,7 @@ Only measured on the RG35XX SP.
 | [Game & Watch](cores/game-and-watch-gw/README.md)<br>gw-libretro | **80** |
 | [Arcade](cores/arcade-fbneo/README.md)<br>FBNeo | **79** |
 | [Mega Duck](cores/mega-duck-sameduck/README.md)<br>SameDuck | **79** |
+| [Super A'can](cores/super-acan-funacan/README.md)<br>Funacan | **79** |
 | [Genesis · Sega CD · 32X · Master System · Game Gear · SG-1000 and Sega Pico](cores/sega-picodrive/README.md)<br>PicoDrive | **78** |
 | [Casio Loopy](cores/casio-loopy-gloopy/README.md)<br>Gloopy | **78** |
 | [Game.com](cores/game-com-cubspielecom/README.md)<br>Cub Spiele.Com | **77** |
@@ -105,6 +109,11 @@ Only measured on the RG35XX SP.
 | [Vectrex](cores/vectrex-vecx/README.md)<br>VecX | **at least 48** |
 | [Super Cassette Vision](cores/super-cassette-vision-emuscv/README.md)<br>EmuSCV | **at least 46** |
 | [Tamagotchi](cores/tamagotchi-tamalibretro/README.md)<br>TamaLIBretro | **at least 50** |
+| [ScummVM adventure games](cores/scummvm-scummvm/README.md)<br>ScummVM | **at least 72** |
+| [Wolfenstein 3D](cores/wolf3d-ecwolf/README.md)<br>ECWolf | **at least 69** |
+| [Flashback](cores/flashback-reminiscence/README.md)<br>REminiscence | **at least 74** |
+| [LowRes NX](cores/lowresnx-lowresnx/README.md)<br>LowRes NX | **at least 71** |
+| [CHIP-8 · S-CHIP and XO-CHIP](cores/chip8-jaxe/README.md)<br>JAXE | **at least 75** |
 
 "At least": a part wasn't measured and got no points.
 
@@ -167,7 +176,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | Quake, TyrQuake | 0 / 10 / 10 | 10 / 10 / 10 | 16 / 25 / 24 | 0 / 7 / 3 | 4 / 5 / 5 | 10 / 10 / 10 | Saved states. No room in FLIGHT. |
 | Quake II, vitaQuakeII | 0 / 10 / 10 | 3 / 5 / 5 | 0 / 25 / 22 | 0 / 8 / 3 | 0 / 5 / 5 | 8 / 8 / 8 | Saved states, Restart, speed (95 %). |
 | PICO-8, FAKE-08 | 10 / 10 / 10 | 3 / 13 / 13 | 20 / 25 / 25 | 0 / 9 / 12 | 10 / 12 / 11 | 13 / 13 / 13 | Processor use. Other PICO-8 games not tried. |
-| TIC-80, TIC-80 | 10 / 10 / – | 10 / 10 / – | 19 / 25 / – | 0 / 9 / – | 5 / 10 / – | 13 / 13 / – | Saved states. Not run on the handheld yet. |
+| TIC-80, TIC-80 | 10 / 10 / 10 | 10 / 10 / 10 | 19 / 25 / 25 | 0 / 9 / – | 5 / 10 / 11 | 13 / 13 / 13 | Saved states. |
 | PlayStation, PCSX ReARMed | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 13 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Nintendo (NES), FCEUmm | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 14 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Game Boy and Game Boy Color, Gambatte | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 14 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
@@ -224,6 +233,15 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | Game.com, Cub Spiele.Com | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 9 | – / – / 9 | – / – / 10 | Processor use. Other games not tested by us. |
 | Watara Supervision, Potator | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
 | Mega Duck, SameDuck | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 10 | – / – / 9 | – / – / 10 | Processor use. Other games not tested by us. |
+| WASM-4, WASM-4 | 10 / 10 / 10 | 15 / 15 / 15 | 25 / 25 / 25 | 6 / 15 / – | 6 / 13 / 14 | 10 / 9 / 9 | One free game shows other pictures. No random tests. |
+| LaserActive, Geargrafx | 10 / 10 / – | 15 / 15 / – | 0 / 25 / – | 0 / 4 / – | 0 / 6 / – | 10 / 10 / – | Not run on the handheld yet. Little room. |
+| V.Smile, veesem | 0 / 10 / – | 15 / 15 / – | 0 / 25 / – | 0 / 8 / – | 0 / 9 / – | 10 / 10 / – | Not run on the handheld yet. |
+| ScummVM adventure games, ScummVM | – / – / 10 | – / – / 15 | – / – / 25 | – / – / – | – / – / 12 | – / – / 10 | Processor use. Other games not tested by us. |
+| Wolfenstein 3D, ECWolf | – / – / 10 | – / – / 15 | – / – / 25 | – / – / – | – / – / 9 | – / – / 10 | Processor use. Other games not tested by us. |
+| Flashback, REminiscence | – / – / 10 | – / – / 15 | – / – / 25 | – / – / – | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| LowRes NX, LowRes NX | – / – / 10 | – / – / 13 | – / – / 25 | – / – / – | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
+| CHIP-8 · S-CHIP and XO-CHIP, JAXE | – / – / 10 | – / – / 15 | – / – / 25 | – / – / – | – / – / 15 | – / – / 10 | Processor use. Other games not tested by us. |
+| Super A'can, Funacan | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 11 | – / – / 10 | – / – / 10 | Processor use. Other games not tested by us. |
 
 </details>
 
@@ -390,7 +408,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 
 - Before (PC): calculated, version 2. Faults: saved states don't bring the game back (5).
 - After (PC): calculated, version 2. Faults: saved states don't bring the game back (5).
-- RG35XX SP: not run yet.
+- RG35XX SP: version 2: 42.5 s instead of 42. Faults: saved states don't bring the game back (5).
 
 **PlayStation, PCSX ReARMed**
 
@@ -617,6 +635,48 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 **Mega Duck, SameDuck**
 
 - RG35XX SP: Mega Duck 42.5 s instead of 42.2. Faults: none known.
+
+**WASM-4, WASM-4**
+
+- Before (PC): calculated, FLIGHT only. Faults: none known.
+- After (PC): calculated. Faults: none known.
+- RG35XX SP: version 1: 42.3 s instead of 42. Faults: none known.
+
+**LaserActive, Geargrafx**
+
+- Before (PC): calculated, FLIGHT only. Faults: none known.
+- After (PC): calculated, FLIGHT only. Faults: none known.
+- RG35XX SP: not run yet.
+
+**V.Smile, veesem**
+
+- Before (PC): calculated, FLIGHT only; no RetroArch part. Faults: none known.
+- After (PC): calculated. Faults: none known.
+- RG35XX SP: not run yet.
+
+**ScummVM adventure games, ScummVM**
+
+- RG35XX SP: ScummVM 42.3 s instead of 42.0. Faults: none known.
+
+**Wolfenstein 3D, ECWolf**
+
+- RG35XX SP: Wolfenstein 3D engine 42.2 s instead of 42.0. Faults: none known.
+
+**Flashback, REminiscence**
+
+- RG35XX SP: Flashback engine 42.0 s instead of 42.0. Faults: none known.
+
+**LowRes NX, LowRes NX**
+
+- RG35XX SP: LowRes NX 42.6 s instead of 42.0. Faults: no saved states (2).
+
+**CHIP-8 · S-CHIP and XO-CHIP, JAXE**
+
+- RG35XX SP: CHIP-8 (XO-CHIP) 42.2 s instead of 42.0. Faults: none known.
+
+**Super A'can, Funacan**
+
+- RG35XX SP: Super A'can 42.2 s instead of 42.0. Faults: our benchmark is silent in it (2).
 
 </details>
 

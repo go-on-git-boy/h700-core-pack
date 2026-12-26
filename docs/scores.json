@@ -1852,8 +1852,32 @@
      0
     ]
    },
-   "rg35xxsp": null,
-   "next": "Saved states. Not run on the handheld yet."
+   "rg35xxsp": {
+    "from": "version 2: 42.5 s instead of 42",
+    "runs": 10,
+    "loads": [
+     43
+    ],
+    "faults": [
+     [
+      5,
+      "saved states don't bring the game back"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     3,
+     0,
+     0
+    ],
+    "measured": true,
+    "speed": 98.8,
+    "missing": [
+     "Stutter"
+    ]
+   },
+   "next": "Saved states."
   },
   {
    "core": "ps1-pcsx-rearmed",
@@ -3478,6 +3502,327 @@
     ],
     "slow": 60,
     "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "wasm4-wasm4",
+   "name": "WASM-4, WASM-4",
+   "before": {
+    "from": "calculated, FLIGHT only",
+    "runs": 10,
+    "loads": [
+     87
+    ],
+    "slow": 87,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated",
+    "runs": 10,
+    "loads": [
+     14,
+     19,
+     15,
+     21
+    ],
+    "slow": 22,
+    "faults": [],
+    "proof": [
+     5,
+     4,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": {
+    "from": "version 1: 42.3 s instead of 42",
+    "runs": 10,
+    "loads": [
+     14
+    ],
+    "faults": [],
+    "proof": [
+     5,
+     4,
+     0,
+     0,
+     0
+    ],
+    "measured": true,
+    "speed": 99.3,
+    "missing": [
+     "Stutter"
+    ]
+   },
+   "next": "One free game shows other pictures. No random tests."
+  },
+  {
+   "core": "laseractive-geargrafx",
+   "name": "LaserActive, Geargrafx",
+   "before": {
+    "from": "calculated, FLIGHT only",
+    "runs": 10,
+    "loads": [
+     233
+    ],
+    "slow": 233,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated, FLIGHT only",
+    "runs": 10,
+    "loads": [
+     86
+    ],
+    "slow": 98,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": null,
+   "next": "Not run on the handheld yet. Little room."
+  },
+  {
+   "core": "v-smile-veesem",
+   "name": "V.Smile, veesem",
+   "before": {
+    "from": "calculated, FLIGHT only; no RetroArch part",
+    "runs": 0,
+    "loads": [
+     218
+    ],
+    "slow": 218,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "from": "calculated",
+    "runs": 10,
+    "loads": [
+     53,
+     49,
+     62,
+     70
+    ],
+    "slow": 75,
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "rg35xxsp": null,
+   "next": "Not run on the handheld yet."
+  },
+  {
+   "core": "scummvm-scummvm",
+   "name": "ScummVM adventure games, ScummVM",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "ScummVM 42.3 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.3,
+    "loads": [
+     30
+    ],
+    "missing": [
+     "Stutter"
+    ],
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "wolf3d-ecwolf",
+   "name": "Wolfenstein 3D, ECWolf",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Wolfenstein 3D engine 42.2 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     63
+    ],
+    "missing": [
+     "Stutter"
+    ],
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "flashback-reminiscence",
+   "name": "Flashback, REminiscence",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Flashback engine 42.0 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 100,
+    "loads": [
+     6.5
+    ],
+    "missing": [
+     "Stutter"
+    ],
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "lowresnx-lowresnx",
+   "name": "LowRes NX, LowRes NX",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "LowRes NX 42.6 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 98.6,
+    "loads": [
+     21
+    ],
+    "missing": [
+     "Stutter"
+    ],
+    "faults": [
+     [
+      2,
+      "no saved states"
+     ]
+    ],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "chip8-jaxe",
+   "name": "CHIP-8 · S-CHIP and XO-CHIP, JAXE",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "CHIP-8 (XO-CHIP) 42.2 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     2
+    ],
+    "missing": [
+     "Stutter"
+    ],
+    "faults": [],
+    "proof": [
+     5,
+     5,
+     0,
+     0,
+     0
+    ]
+   },
+   "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "super-acan-funacan",
+   "name": "Super A'can, Funacan",
+   "usual": true,
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": {
+    "from": "Super A'can 42.2 s instead of 42.0",
+    "runs": 10,
+    "measured": true,
+    "speed": 99.5,
+    "loads": [
+     47
+    ],
+    "slow": 54,
+    "faults": [
+     [
+      2,
+      "our benchmark is silent in it"
+     ]
+    ],
     "proof": [
      5,
      5,

@@ -1,0 +1,33 @@
+diff --git a/src/machine.cpp b/src/machine.cpp
+index 7af73ba..b6200e8 100644
+--- a/src/machine.cpp
++++ b/src/machine.cpp
+@@ -185,14 +185,15 @@ bool Machine::load_bios(const std::string& directory, std::string* error) {
+         const char* name;
+         size_t size;
+         uint32_t crc;
++        uint32_t start; // the free start files of the emulator benchmark games
+         std::vector<uint8_t> data;
+     };
+ 
+     BiosFile files[4] = {
+-        {"internal_68k.bin", 0x1000, 0x8D575662u, {}},
+-        {"internal_6502_1.bin", 0x2000, 0xFC9FB05Fu, {}},
+-        {"internal_6502_2.bin", 0x2000, 0xBF950AB7u, {}},
+-        {"umc6650.bin", 0x10, 0x0BA78597u, {}},
++        {"internal_68k.bin", 0x1000, 0x8D575662u, 0xC4B2836Au, {}},
++        {"internal_6502_1.bin", 0x2000, 0xFC9FB05Fu, 0xD8F49994u, {}},
++        {"internal_6502_2.bin", 0x2000, 0xBF950AB7u, 0xD8F49994u, {}},
++        {"umc6650.bin", 0x10, 0x0BA78597u, 0xECBB4B55u, {}},
+     };
+ 
+     for (auto& f : files) {
+@@ -208,7 +209,7 @@ bool Machine::load_bios(const std::string& directory, std::string* error) {
+             return false;
+         }
+         const uint32_t actual = crc32(f.data.data(), f.data.size());
+-        if (actual != f.crc) {
++        if (actual != f.crc && actual != f.start) {
+             if (error)
+                 *error = "unrecognised BIOS file " + path;
+             return false;

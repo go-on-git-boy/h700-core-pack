@@ -1,0 +1,16 @@
+display_name = "CHIP-8, S-CHIP and XO-CHIP (JAXE for H700)"
+authors = "Kurtis Dinelle"
+supported_extensions = "ch8|sc8|xo8"
+corename = "JAXE"
+manufacturer = "RCA"
+categories = "Emulator"
+
+systemname = "CHIP-8"
+database = "CHIP-8"
+systemid = "chip_8"
+license = "MIT"
+permissions = ""
+display_version = "h700-1"
+supports_no_game = "false"
+firmware_count = 0
+description = "JAXE is a fully-featured, cross platform XO-CHIP/S-CHIP/CHIP-8 emulator written in C"

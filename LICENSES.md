@@ -41,7 +41,7 @@ A finished core would contain programs or data of others, which we may not pass 
 
 - **System programs of the makers:** Apple II, BBC Micro, Commodore 64, 128, VIC-20, Plus/4 and PET, Amstrad CPC, Philips P2000T, ZX Spectrum, ZX81,
   Thomson MO and TO, Galaksija, Jaguar, Vectrex.
-- **Galaksija** also has no license in its source.
+- **Galaksija** also has no license in its source. **Flashback** (REminiscence) has none in its source either.
 - **NEC PC-98 and Sharp X68000:** their parts have licenses that don't all fit together.
 - **Arcadia 2001:** start programs of several old computers and consoles, which the emulator also plays.
 - **Neo Geo Pocket:** a copy of the console's memory, taken right after its start program ran.

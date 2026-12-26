@@ -1,8 +1,8 @@
 # H700 core pack
 
-**Total: 83 cores** (81 tested on an RG35XX SP, 2 on a PC only). 29 are sped up or repaired by us, 54 are the usual cores.
+**Total: 92 cores** (89 tested on an RG35XX SP, 3 on a PC only). 32 are sped up or repaired by us, 60 are the usual cores.
 
-**Benchmarks run on the RG35XX SP: 169 of 295 (57 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
+**Benchmarks run on the RG35XX SP: 189 of 295 (64 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
 
 **[ZIP builder](https://go-on-git-boy.github.io/h700-core-pack/)**: pick the cores and [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks) you want and get them in one ZIP.
 
@@ -16,7 +16,7 @@ Each core is the original emulator plus our changes, with a script that builds i
 <!-- scores -->
 **[Score](SCORES.md)** out of 100: the original core on a PC / with our changes on a PC / **with our changes on the RG35XX SP**.
 
-On a PC the average of 24 cores went from 52 to 79. The best one of these on the handheld is the Arduboy core with 91. A usual core only has the score from the handheld. "–": no number yet, "+": at least, "ᴴ": the original was only measured on the handheld.
+On a PC the average of 27 cores went from 51 to 79. The best one of these on the handheld is the Arduboy core with 91. A usual core only has the score from the handheld. "–": no number yet, "+": at least, "ᴴ": the original was only measured on the handheld.
 <!-- /scores -->
 
 Tap a core's name for its page, with what is better, how to install it and what isn't tested. **No games and no BIOS files are included.**
@@ -53,11 +53,13 @@ Measured from start to end on the handheld.
 | **Quake**<br>[TyrQuake](cores/quake-tyrquake/README.md) | 40 / 67 / **62** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake-tyrquake-2.zip) |
 | **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | 11 / 61 / **53** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-3.zip) |
 | **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | 31 / 58 / **65** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-2.zip) |
+| **TIC-80**<br>[TIC-80](cores/tic80-tic80/README.md) | 57 / 77 / **69+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-tic80-tic80-1.zip) |
+| **WASM-4**<br>[WASM-4](cores/wasm4-wasm4/README.md) | 72 / 87 / **73+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-wasm4-wasm4-1.zip) |
 
 <!-- usual -->
 ### Usual cores that ran on an RG35XX SP
 
-**These are the usual cores, not changed by us** (only JollyCV has two small repairs). They ran our benchmarks on the handheld, most of them at full speed. The [results](RESULTS.md) name the slow ones. If we make a faster one, it takes their place.
+**These are the usual cores, not changed by us** (only JollyCV has two small repairs, and Funacan one small change). They ran our benchmarks on the handheld, most of them at full speed. The [results](RESULTS.md) name the slow ones. If we make a faster one, it takes their place.
 
 | System and core | Score | Get it |
 |---|---|---|
@@ -116,6 +118,12 @@ Measured from start to end on the handheld.
 | **Game.com**<br>[Cub Spiele.Com](cores/game-com-cubspielecom/README.md) | **77** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-game-com-cubspielecom-1.zip) |
 | **Watara Supervision**<br>[Potator](cores/supervision-potator/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-supervision-potator-1.zip) |
 | **Mega Duck**<br>[SameDuck](cores/mega-duck-sameduck/README.md) | **79** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-mega-duck-sameduck-1.zip) |
+| **ScummVM adventure games**<br>[ScummVM](cores/scummvm-scummvm/README.md) | **72+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-scummvm-scummvm-1.zip) |
+| **Wolfenstein 3D**<br>[ECWolf](cores/wolf3d-ecwolf/README.md) | **69+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-wolf3d-ecwolf-1.zip) |
+| **Flashback**<br>[REminiscence](cores/flashback-reminiscence/README.md) | **74+** | [build it yourself](cores/flashback-reminiscence/README.md) |
+| **LowRes NX**<br>[LowRes NX](cores/lowresnx-lowresnx/README.md) | **71+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-lowresnx-lowresnx-1.zip) |
+| **CHIP-8, S-CHIP and XO-CHIP**<br>[JAXE](cores/chip8-jaxe/README.md) | **75+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-chip8-jaxe-1.zip) |
+| **Super A'can**<br>[Funacan](cores/super-acan-funacan/README.md) | **79** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-super-acan-funacan-1.zip) |
 <!-- /usual -->
 
 **Not in this pack, though they ran on the handheld:** MAME, which ran our benchmarks of about 70 other systems. 17 of them were too slow. Our [list of tested benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md) has every one of them.
@@ -128,7 +136,8 @@ A whole run on a computer. These haven't run on the handheld yet.
 | System and core | Score | Get it |
 |---|---|---|
 | **Game Boy Advance**<br>[gpSP](cores/gba-gpsp/README.md) | 77 / 85 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-gpsp-1.zip) |
-| **TIC-80**<br>[TIC-80](cores/tic80-tic80/README.md) | 57 / 77 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-tic80-tic80-1.zip) |
+| **Pioneer LaserActive**<br>[Geargrafx](cores/laseractive-geargrafx/README.md) | 35 / 70 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-laseractive-geargrafx-1.zip) |
+| **V.Smile**<br>[veesem](cores/v-smile-veesem/README.md) | 25 / 77 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-v-smile-veesem-1.zip) |
 
 ## Benchmark numbers
 

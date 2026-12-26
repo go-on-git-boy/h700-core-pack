@@ -1,0 +1,1976 @@
+diff --git a/libretro/Makefile b/libretro/Makefile
+new file mode 100644
+index 0000000..6b23502
+--- /dev/null
++++ b/libretro/Makefile
+@@ -0,0 +1,9 @@
++CXX ?= g++
++CXXFLAGS ?= -O3
++TARGET ?= veesem_libretro.so
++FLAGS = -std=c++20 -fPIC -fvisibility=hidden -fno-strict-aliasing -fwrapv -DVEESEM_LIBRETRO -I../src -I.
++
++$(TARGET): libretro.cc $(wildcard ../src/core/*.h ../src/core/*/*)
++	$(CXX) $(FLAGS) $(CXXFLAGS) -shared -static-libstdc++ -static-libgcc -Wl,--version-script=link.T -Wl,--no-undefined -o $@ libretro.cc
++clean:
++	rm -f $(TARGET)
+diff --git a/libretro/libretro.cc b/libretro/libretro.cc
+new file mode 100644
+index 0000000..6b1c0aa
+--- /dev/null
++++ b/libretro/libretro.cc
+@@ -0,0 +1,320 @@
++// libretro front for veesem. Same license as veesem (see LICENSE).
++// The whole core is one unit, so the compiler can join the small calls
++// between processor, memory and picture chip.
++#include <algorithm>
++#include <cctype>
++#include <cstdarg>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <memory>
++#include <new>
++#include <string>
++#include <vector>
++
++#include "libretro.h"
++
++#include "core/spg200/adc.cc"
++#include "core/spg200/adpcm.cc"
++#include "core/spg200/cpu.cc"
++#undef SR
++#include "core/spg200/dma.cc"
++#include "core/spg200/extmem.cc"
++#include "core/spg200/gpio.cc"
++#include "core/spg200/irq.cc"
++#include "core/spg200/ppu.cc"
++#include "core/spg200/random.cc"
++#include "core/spg200/spu.cc"
++#include "core/spg200/timer.cc"
++#include "core/spg200/uart.cc"
++#include "core/spg200/watchdog.cc"
++#include "core/spg200/spg200.cc"
++#include "core/vsmile/vsmile_joy.cc"
++#include "core/vsmile/vsmile.cc"
++
++namespace {
++retro_environment_t env_cb;
++retro_video_refresh_t video_cb;
++retro_audio_sample_batch_t audio_cb;
++retro_input_poll_t poll_cb;
++retro_input_state_t input_cb;
++
++void QuietLog(retro_log_level, const char*, ...) {}
++retro_log_printf_t log_cb = QuietLog;
++
++struct Machine {
++  VSmile* vsmile = nullptr;  // placed in zeroed memory, so padding is always the same
++  VSmile::ArtNvramType* nvram = nullptr;
++
++  void Free() {
++    if (vsmile) {
++      vsmile->~VSmile();
++      std::free(vsmile);
++    }
++    vsmile = nullptr;
++    nvram = nullptr;
++  }
++};
++
++Machine machine;
++bool failed;
++VideoTiming timing = VideoTiming::NTSC;
++std::vector<bool> address_mask;  // 8-byte steps of VSmile that hold addresses, not state
++
++constexpr uint32_t kStateId = 0x314d5356;  // "VSM1"
++constexpr size_t kHead = 32;  // what must fit, then the sound that waits to be sent
++constexpr double kClock = 27000000.0;
++constexpr int kDecimate = 6;  // 281250 / 6 = 46875 samples a second
++int32_t sum_l, sum_r;
++int sum_n;
++
++Machine Build(std::unique_ptr<VSmile::SysRomType> sys, std::unique_ptr<VSmile::CartRomType> cart,
++              bool art) {
++  Machine m;
++  std::unique_ptr<VSmile::ArtNvramType> nvram;
++  if (art) {
++    nvram = std::make_unique<VSmile::ArtNvramType>();
++    m.nvram = nvram.get();
++  }
++  void* place = std::calloc(1, sizeof(VSmile));
++  m.vsmile = new (place)
++      VSmile(std::move(sys), std::move(cart),
++             art ? VSmile::CartType::ART_STUDIO : VSmile::CartType::STANDARD, std::move(nvram),
++             timing == VideoTiming::NTSC ? 0xf : 0xe, true, timing);
++  m.vsmile->Reset();
++  return m;
++}
++
++// A fresh machine holds small numbers only. Whatever is large and aligned is an
++// address (a reference, an owned block or a table of virtual functions).
++void FindAddresses() {
++  static_assert(alignof(VSmile) >= 8 && sizeof(void*) == 8);
++  const auto* p = reinterpret_cast<const uint8_t*>(machine.vsmile);
++  const auto self = reinterpret_cast<uintptr_t>(p);
++  const auto code = reinterpret_cast<uintptr_t>(&FindAddresses);
++  address_mask.assign(sizeof(VSmile) / 8, false);
++
++  // Everything of the same kind in a second machine lies somewhere else.
++  // Same start address, or the program counter would look like an address too.
++  auto cart = std::make_unique<VSmile::CartRomType>();
++  (*cart)[0xfff7] = machine.vsmile->ReadFromMemory(0xfff7);
++  Machine other = Build(std::make_unique<VSmile::SysRomType>(), std::move(cart),
++                        machine.nvram != nullptr);
++  const auto* q = reinterpret_cast<const uint8_t*>(other.vsmile);
++  for (size_t i = 0; i < address_mask.size(); i++) {
++    uint64_t a, b;
++    std::memcpy(&a, p + i * 8, 8);
++    std::memcpy(&b, q + i * 8, 8);
++    const bool in_self = a >= self && a < self + sizeof(VSmile);
++    const bool in_library = a > code - 0x4000000 && a < code + 0x4000000;
++    address_mask[i] = (a != b || in_self || in_library) && (a >> 32) != 0 && (a >> 56) == 0;
++  }
++  other.Free();
++}
++
++size_t StateSize() {
++  return kHead + sizeof(VSmile) + (machine.nvram ? sizeof(VSmile::ArtNvramType) : 0);
++}
++
++const char* Option(const char* key) {
++  retro_variable v{key, nullptr};
++  return env_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &v) && v.value ? v.value : "";
++}
++
++void ReadInput() {
++  poll_cb();
++  const auto key = [](unsigned id) { return input_cb(0, RETRO_DEVICE_JOYPAD, 0, id) != 0; };
++  VSmile::JoyInput in;
++  in.enter = key(RETRO_DEVICE_ID_JOYPAD_A);
++  in.back = key(RETRO_DEVICE_ID_JOYPAD_B);
++  in.red = key(RETRO_DEVICE_ID_JOYPAD_Y);
++  in.yellow = key(RETRO_DEVICE_ID_JOYPAD_X);
++  in.green = key(RETRO_DEVICE_ID_JOYPAD_L);
++  in.blue = key(RETRO_DEVICE_ID_JOYPAD_R);
++  in.help = key(RETRO_DEVICE_ID_JOYPAD_SELECT);
++  in.abc = key(RETRO_DEVICE_ID_JOYPAD_START);
++  const auto axis = [](unsigned id) {
++    return input_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, id) / 6144;
++  };
++  in.x = std::clamp(axis(RETRO_DEVICE_ID_ANALOG_X), -5, 5);
++  in.y = std::clamp(-axis(RETRO_DEVICE_ID_ANALOG_Y), -5, 5);
++  if (key(RETRO_DEVICE_ID_JOYPAD_LEFT)) in.x = -5;
++  if (key(RETRO_DEVICE_ID_JOYPAD_RIGHT)) in.x = 5;
++  if (key(RETRO_DEVICE_ID_JOYPAD_DOWN)) in.y = -5;
++  if (key(RETRO_DEVICE_ID_JOYPAD_UP)) in.y = 5;
++  machine.vsmile->UpdateJoystick(in);
++}
++
++void SendPicture() {
++  static uint16_t out[240][320];
++  const auto* in = reinterpret_cast<const uint16_t*>(machine.vsmile->GetPicture().data());
++  uint16_t* o = &out[0][0];
++  for (int i = 0; i < 320 * 240; i++)  // RGB555 to RGB565
++    o[i] = ((in[i] & 0x7fe0) << 1) | ((in[i] >> 4) & 0x20) | (in[i] & 0x1f);
++  video_cb(out, 320, 240, 640);
++}
++
++void SendSound() {
++  static int16_t out[2 * 2048];
++  const auto in = machine.vsmile->GetAudio();
++  int n = 0;
++  for (size_t i = 0; i + 1 < in.size(); i += 2) {
++    sum_l += in[i] - 0x8000;
++    sum_r += in[i + 1] - 0x8000;
++    if (++sum_n == kDecimate) {
++      out[n++] = static_cast<int16_t>(sum_l / kDecimate);
++      out[n++] = static_cast<int16_t>(sum_r / kDecimate);
++      sum_l = sum_r = sum_n = 0;
++    }
++  }
++  audio_cb(out, n / 2);
++}
++}  // namespace
++
++extern "C" {
++void retro_set_environment(retro_environment_t cb) {
++  env_cb = cb;
++  static const retro_variable vars[] = {
++      {"veesem_video", "Console type; NTSC|PAL"},
++      {"veesem_cartridge", "Cartridge; auto|standard|Art Studio"},
++      {nullptr, nullptr}};
++  cb(RETRO_ENVIRONMENT_SET_VARIABLES, const_cast<retro_variable*>(vars));
++}
++void retro_set_video_refresh(retro_video_refresh_t cb) { video_cb = cb; }
++void retro_set_audio_sample(retro_audio_sample_t) {}
++void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_cb = cb; }
++void retro_set_input_poll(retro_input_poll_t cb) { poll_cb = cb; }
++void retro_set_input_state(retro_input_state_t cb) { input_cb = cb; }
++unsigned retro_api_version() { return RETRO_API_VERSION; }
++void retro_set_controller_port_device(unsigned, unsigned) {}
++
++void retro_init() {
++  retro_log_callback log;
++  if (env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &log)) log_cb = log.log;
++}
++void retro_deinit() { log_cb = QuietLog; }
++
++void retro_get_system_info(retro_system_info* info) {
++  std::memset(info, 0, sizeof *info);
++  info->library_name = "veesem";
++  info->library_version = "0.2";
++  info->valid_extensions = "bin|vsmile";
++}
++
++void retro_get_system_av_info(retro_system_av_info* info) {
++  const bool ntsc = timing == VideoTiming::NTSC;
++  info->geometry = {320, 240, 320, 240, 4.0f / 3.0f};
++  info->timing.fps = kClock / ((ntsc ? 429 * 262 : 432 * 312) * 4.0);
++  info->timing.sample_rate = kClock / 96 / kDecimate;
++}
++
++bool retro_load_game(const retro_game_info* game) {
++  if (!game || !game->data) return false;
++  retro_pixel_format format = RETRO_PIXEL_FORMAT_RGB565;
++  if (!env_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format)) return false;
++
++  timing = std::strcmp(Option("veesem_video"), "PAL") ? VideoTiming::NTSC : VideoTiming::PAL;
++
++  std::string name = game->path ? game->path : "";
++  std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return std::tolower(c); });
++  const std::string cartridge = Option("veesem_cartridge");
++  const bool art = cartridge == "Art Studio" ||
++                   (cartridge != "standard" && name.find("art studio") != std::string::npos);
++
++  auto cart = std::make_unique<VSmile::CartRomType>();
++  std::memcpy(cart->data(), game->data, std::min(game->size, sizeof *cart));
++
++  // The console's own start program if it is there, else veesem's stand-in,
++  // which is enough for games.
++  auto sys = std::make_unique<VSmile::SysRomType>();
++  const char* dir = nullptr;
++  bool found = false;
++  if (env_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir) && dir) {
++    if (FILE* f = std::fopen((std::string(dir) + "/vsmile_sysrom.bin").c_str(), "rb")) {
++      found = std::fread(sys->data(), 1, sizeof *sys, f) == sizeof *sys;
++      std::fclose(f);
++    }
++  }
++  if (!found) {
++    sys->fill(0);
++    for (int i = 0xfffc0; i < 0xfffdc; i += 2) (*sys)[i + 1] = 0x31;
++  }
++
++  machine.Free();
++  failed = false;
++  sum_l = sum_r = sum_n = 0;
++  machine = Build(std::move(sys), std::move(cart), art);
++  FindAddresses();
++  return true;
++}
++bool retro_load_game_special(unsigned, const retro_game_info*, size_t) { return false; }
++void retro_unload_game() { machine.Free(); }
++void retro_reset() {
++  failed = false;
++  machine.vsmile->Reset();
++}
++
++void retro_run() {
++  ReadInput();
++  if (!failed) {
++    try {
++      machine.vsmile->RunFrame();
++    } catch (const std::exception& e) {
++      failed = true;
++      log_cb(RETRO_LOG_ERROR, "[veesem] stopped: %s\n", e.what());
++    }
++  }
++  SendPicture();
++  SendSound();
++}
++
++size_t retro_serialize_size() { return StateSize(); }
++
++bool retro_serialize(void* data, size_t size) {
++  if (!machine.vsmile || size < StateSize()) return false;
++  auto* o = static_cast<uint8_t*>(data);
++  const uint32_t head[4] = {kStateId, sizeof(VSmile), machine.nvram != nullptr,
++                            timing == VideoTiming::PAL};
++  std::memcpy(o, head, 16);
++  const int32_t waiting[4] = {sum_l, sum_r, sum_n, 0};
++  std::memcpy(o + 16, waiting, 16);
++  o += kHead;
++  std::memcpy(o, machine.vsmile, sizeof(VSmile));
++  for (size_t i = 0; i < address_mask.size(); i++)
++    if (address_mask[i]) std::memset(o + i * 8, 0, 8);
++  if (machine.nvram) std::memcpy(o + sizeof(VSmile), machine.nvram, sizeof *machine.nvram);
++  return true;
++}
++
++bool retro_unserialize(const void* data, size_t size) {
++  if (!machine.vsmile || size < StateSize()) return false;
++  const auto* in = static_cast<const uint8_t*>(data);
++  const uint32_t head[4] = {kStateId, sizeof(VSmile), machine.nvram != nullptr,
++                            timing == VideoTiming::PAL};
++  if (std::memcmp(in, head, 16)) return false;
++  int32_t waiting[4];
++  std::memcpy(waiting, in + 16, 16);
++  if (waiting[2] < 0 || waiting[2] >= kDecimate) return false;
++  sum_l = waiting[0];
++  sum_r = waiting[1];
++  sum_n = waiting[2];
++  in += kHead;
++  auto* p = reinterpret_cast<uint8_t*>(machine.vsmile);
++  for (size_t i = 0; i < address_mask.size(); i++)
++    if (!address_mask[i]) std::memcpy(p + i * 8, in + i * 8, 8);
++  machine.vsmile->StateLoaded();
++  if (machine.nvram) std::memcpy(machine.nvram, in + sizeof(VSmile), sizeof *machine.nvram);
++  failed = false;
++  return true;
++}
++
++void* retro_get_memory_data(unsigned id) {
++  return id == RETRO_MEMORY_SAVE_RAM ? machine.nvram : nullptr;
++}
++size_t retro_get_memory_size(unsigned id) {
++  return id == RETRO_MEMORY_SAVE_RAM && machine.nvram ? sizeof *machine.nvram : 0;
++}
++void retro_cheat_reset() {}
++void retro_cheat_set(unsigned, bool, const char*) {}
++unsigned retro_get_region() { return timing == VideoTiming::PAL ? RETRO_REGION_PAL : RETRO_REGION_NTSC; }
++}
+diff --git a/libretro/link.T b/libretro/link.T
+new file mode 100644
+index 0000000..94e5994
+--- /dev/null
++++ b/libretro/link.T
+@@ -0,0 +1 @@
++{ global: retro_*; local: *; };
+diff --git a/src/core/common.h b/src/core/common.h
+index 4b90d54..f99f741 100644
+--- a/src/core/common.h
++++ b/src/core/common.h
+@@ -4,12 +4,17 @@
+ #include <iostream>
+ #include <source_location>
+ #include <span>
++#include <stdexcept>
+ #include <type_traits>
+ 
+ [[noreturn]] inline void die(
+     const char* msg, const std::source_location location = std::source_location::current()) {
+   std::clog << location.file_name() << "(" << location.line() << "): " << msg << std::endl;
++#ifdef VEESEM_LIBRETRO
++  throw std::runtime_error(msg);  // stops the machine, not the frontend
++#else
+   abort();
++#endif
+ }
+ 
+ using Word = uint16_t;
+@@ -33,6 +38,8 @@ inline unsigned rotr(unsigned val, unsigned step) {
+   return ((val >> step) | (val << (Bits - step))) & mask;
+ }
+ 
++inline constexpr int kNever = 1 << 28;
++
+ class SimpleConfigurableClock {
+ public:
+   SimpleConfigurableClock(int a, int b) : counter_(a), a_(a), b_(b) {}
+@@ -46,6 +53,8 @@ public:
+   }
+ 
+   inline void Reset() { counter_ = a_; }
++  // cycles until Tick() says true
++  inline int Left() const { return (counter_ + b_ - 1) / b_; }
+ 
+ protected:
+   int counter_;
+@@ -68,6 +77,8 @@ public:
+   }
+ 
+   inline void Reset() { counter_ = A; }
++  // cycles until Tick() says true
++  inline int Left() const { return B == 1 ? counter_ : (counter_ + B - 1) / B; }
+ 
+ protected:
+   int counter_ = A;
+diff --git a/src/core/spg200/adc.cc b/src/core/spg200/adc.cc
+index 9a61b08..4a4e708 100644
+--- a/src/core/spg200/adc.cc
++++ b/src/core/spg200/adc.cc
+@@ -73,4 +73,8 @@ Word Adc::GetControl() {
+ }
+ Word Adc::GetData() {
+   return data_.raw;
+-}
+\ No newline at end of file
++}
++
++int Adc::NextEvent() const {
++  return active_channel_ >= 0 ? adc_clock_.Left() : kNever;
++}
+diff --git a/src/core/spg200/adc.h b/src/core/spg200/adc.h
+index ce092f8..5738d5e 100644
+--- a/src/core/spg200/adc.h
++++ b/src/core/spg200/adc.h
+@@ -11,6 +11,7 @@ public:
+ 
+   void Reset();
+   void RunCycles(int cycles);
++  int NextEvent() const;  // RunCycles() does nothing but count before that many cycles
+ 
+   void SetControl(Word value);
+   Word GetControl();
+diff --git a/src/core/spg200/bus_interface.h b/src/core/spg200/bus_interface.h
+index 1a28395..557f987 100644
+--- a/src/core/spg200/bus_interface.h
++++ b/src/core/spg200/bus_interface.h
+@@ -1,11 +1,47 @@
+ #pragma once
+ 
++#include <array>
++
+ #include "core/common.h"
+ 
+ class BusInterface {
+ public:
++  // Short way to working memory and cartridge, all else goes through ReadWord().
++  inline Word Read(Addr addr) {
++    addr &= 0x3fffff;
++    if (addr < 0x2800)
++      return ram_ptr_[addr];
++    if (addr >= 0x4000) {
++      const Word* page = page_[addr >> 20];
++      if (page)
++        return page[addr & 0xfffff];
++    }
++    return ReadWord(addr);
++  }
++
++  // Where count words from addr lie, or nothing if they aren't in one piece.
++  inline const Word* Direct(Addr addr, unsigned count) const {
++    addr &= 0x3fffff;
++    const Addr last = addr + count - 1;
++    if (last < 0x2800)
++      return ram_ptr_ + addr;
++    if (addr >= 0x4000 && (addr >> 20) == (last >> 20) && page_[addr >> 20])
++      return page_[addr >> 20] + (addr & 0xfffff);
++    return nullptr;
++  }
++
+   virtual ~BusInterface() = default;
+ 
+   virtual Word ReadWord(Addr addr) = 0;
+   virtual void WriteWord(Addr addr, Word value) = 0;
++
++  // The processor's own accesses to the chip's registers: they first bring all
++  // parts of the chip to the present moment.
++  virtual Word ReadRegister(Addr addr) = 0;
++  virtual void WriteRegister(Addr addr, Word value) = 0;
++
++protected:
++  Word* ram_ptr_ = nullptr;
++  std::array<const Word*, 4> page_ = {};
++  friend class Cpu;
+ };
+\ No newline at end of file
+diff --git a/src/core/spg200/cpu.cc b/src/core/spg200/cpu.cc
+index 51d144d..69fb13d 100644
+--- a/src/core/spg200/cpu.cc
++++ b/src/core/spg200/cpu.cc
+@@ -2,6 +2,7 @@
+ 
+ #include <bit>
+ #include <iostream>
++#include <utility>
+ 
+ #include "bus_interface.h"
+ 
+@@ -18,18 +19,6 @@ union StatusReg {
+   Bitfield<0, 6> cs;
+ };
+ 
+-union Instruction {
+-  Word raw;
+-
+-  Bitfield<12, 4> op0;
+-  Bitfield<9, 3> rd;
+-  Bitfield<6, 3> op1;
+-  Bitfield<3, 6> op1n;
+-  Bitfield<3, 4> muls_n;
+-  Bitfield<3, 3> opn;
+-  Bitfield<0, 3> rs;
+-  Bitfield<0, 6> imm6;
+-};
+ 
+ enum cpu_reg {
+   REG_SP = 0,
+@@ -77,6 +66,23 @@ enum cpu_branchop {
+ 
+ Cpu::Cpu(BusInterface& bus) : bus_(bus) {}
+ 
++inline Word Cpu::ReadMem(Addr addr) {
++  addr &= 0x3fffff;
++  if (addr < 0x2800)
++    return bus_.ram_ptr_[addr];
++  if (addr >= 0x4000) [[likely]]
++    return bus_.Read(addr);
++  return bus_.ReadRegister(addr);
++}
++
++inline void Cpu::WriteMem(Addr addr, Word value) {
++  addr &= 0x3fffff;
++  if (addr < 0x2800) [[likely]]
++    bus_.ram_ptr_[addr] = value;
++  else
++    bus_.WriteRegister(addr, value);
++}
++
+ void Cpu::Reset() {
+   regs_.fill(0);
+   sb_.fill(0);
+@@ -87,8 +93,9 @@ void Cpu::Reset() {
+   irq_signal_.reset();
+   fiq_signal_ = false;
+   fir_mov_ = true;
++  attention_ = false;
+ 
+-  regs_[REG_PC] = bus_.ReadWord(0xfff7);
++  regs_[REG_PC] = ReadMem(0xfff7);
+ }
+ 
+ void Cpu::PrintRegisterState() {
+@@ -107,36 +114,184 @@ void Cpu::PrintRegisterState() {
+              : "Normal");
+ }
+ 
++// To be called whenever one of these values changes, so that Step() has one flag to look at
++inline void Cpu::UpdateAttention() {
++  attention_ = (fiq_signal_ && !fiq_ && fiq_enable_) || (irq_signal_.any() && !irq_ && irq_enable_);
++}
++
+ bool Cpu::CheckInterrupts() {
+   if (fiq_signal_ && !fiq_ && fiq_enable_) {
+     fiq_ = true;
++    UpdateAttention();
+ 
+     PushWord(regs_[REG_SP], regs_[REG_PC]);
+     PushWord(regs_[REG_SP], regs_[REG_SR]);
+-    regs_[REG_PC] = bus_.ReadWord(0xfff6);
++    regs_[REG_PC] = ReadMem(0xfff6);
+     regs_[REG_SR] = 0;
+     return true;
+   } else if (irq_signal_.any() && !irq_ && irq_enable_) {
+     const int irq_to_run = std::countr_zero(irq_signal_.to_ullong());
+     irq_ = true;
++    UpdateAttention();
+ 
+     PushWord(regs_[REG_SP], regs_[REG_PC]);
+     PushWord(regs_[REG_SP], regs_[REG_SR]);
+-    regs_[REG_PC] = bus_.ReadWord(0xfff8 + irq_to_run);
++    regs_[REG_PC] = ReadMem(0xfff8 + irq_to_run);
+     regs_[REG_SR] = 0;
+     return true;
+   }
+   return false;
+ }
+ 
+-int Cpu::Step() {
+-  if (CheckInterrupts()) {
+-    return 10;
++inline void Cpu::UpdateNz(unsigned result) {
++  regs_[REG_SR] = (regs_[REG_SR] & ~0x0300) | ((result & 0x8000) >> 6) |
++                  (static_cast<Word>(result) == 0 ? 0x0100 : 0);
++}
++
++inline void Cpu::UpdateNzsc(unsigned result, int result_signed) {
++  regs_[REG_SR] = (regs_[REG_SR] & ~0x03c0) | ((result & 0x8000) >> 6) |
++                  (static_cast<Word>(result) == 0 ? 0x0100 : 0) |
++                  ((static_cast<unsigned>(result_signed) >> 31) << 7) | ((result >> 10) & 0x40);
++}
++
++inline __attribute__((always_inline)) void Cpu::AluOp(Word& save, Word val1, Word val2, int alu_op, bool update_flags) {
++  switch (alu_op) {
++    case ALUOP_ADD:
++    case ALUOP_ADC: {
++      const bool carry = alu_op == ALUOP_ADC ? SR.c : 0;
++      const unsigned result = val1 + val2 + carry;
++      const signed result_signed = static_cast<int16_t>(val1) + static_cast<int16_t>(val2) + carry;
++      if (update_flags)
++        UpdateNzsc(result, result_signed);
++      save = result & 0xffff;
++      return;
++    }
++    case ALUOP_SUB:
++    case ALUOP_SBC:
++    case ALUOP_CMP: {
++      const bool carry = alu_op == ALUOP_SBC ? SR.c : 1;
++      const unsigned result = val1 + static_cast<uint16_t>(~val2) + carry;
++      const signed result_signed = static_cast<int16_t>(val1) + static_cast<int16_t>(~val2) + carry;
++      if (update_flags)
++        UpdateNzsc(result, result_signed);
++      if (alu_op != ALUOP_CMP)
++        save = result & 0xffff;
++      return;
++    }
++    case ALUOP_NEG: {
++      const unsigned result = ~val2 + 1;
++      if (update_flags)
++        UpdateNz(result);
++      save = result & 0xffff;
++      return;
++    }
++    case ALUOP_XOR: {
++      const Word result = val1 ^ val2;
++      if (update_flags)
++        UpdateNz(result);
++      save = result;
++      return;
++    }
++    case ALUOP_LOAD: {
++      const Word result = val2;
++      if (update_flags)
++        UpdateNz(result);
++      save = result;
++      return;
++    }
++    case ALUOP_OR: {
++      const Word result = val1 | val2;
++      if (update_flags)
++        UpdateNz(result);
++      save = result;
++      return;
++    }
++    case ALUOP_AND:
++    case ALUOP_TEST: {
++      const Word result = val1 & val2;
++      if (update_flags)
++        UpdateNz(result);
++      if (alu_op != ALUOP_TEST)
++        save = result;
++      return;
++    }
++    default:
++      die("Unknown ALU mode");
+   }
++}
+ 
+-  const Instruction iw{ReadWordFromPc()};
++inline bool Cpu::CheckBranch(int branchop) {
++  switch (branchop) {
++    case BRANCHOP_JB:
++      return !SR.c;  // jump below (unsigned)
++    case BRANCHOP_JAE:
++      return SR.c;  // jump above or equal (unsigned)
++    case BRANCHOP_JGE:
++      return !SR.s;  // jump greater or equal (signed)
++    case BRANCHOP_JL:
++      return SR.s;  // jump less (signed)
++    case BRANCHOP_JNE:
++      return !SR.z;  // jump not equal
++    case BRANCHOP_JE:
++      return SR.z;  // jump equal
++    case BRANCHOP_JPL:
++      return !SR.n;  // jump plus
++    case BRANCHOP_JMI:
++      return SR.n;  // jump minus
++    case BRANCHOP_JBE:
++      return !(!SR.z && SR.c);  // jump below or equal (unsigned)
++    case BRANCHOP_JA:
++      return !SR.z && SR.c;  // jump above (unsigned)
++    case BRANCHOP_JLE:
++      return !(!SR.z && !SR.s);  // jump less or equal (signed)
++    case BRANCHOP_JG:
++      return !SR.z && !SR.s;  // jump greater (signed)
++    case BRANCHOP_JVC:
++      return SR.n == SR.s;  // jump overflow clear
++    case BRANCHOP_JVS:
++      return SR.n != SR.s;  // jump overflow set
++    case BRANCHOP_JMP:
++      return true;  // jump
++    default:
++      die("Unknown jump/branch mode");
++  }
++}
++
++inline Word Cpu::ReadWordFromPc() {
++  const Addr cs_pc = GetCsPc();
++  const Word val = ReadMem(cs_pc);
++  SetCsPc(cs_pc + 1);
++
++  return val;
++}
++
++inline void Cpu::PushWord(Word& sp, Word val) {
++  WriteMem(sp--, val);
++}
++
++inline Word Cpu::PopWord(Word& sp) {
++  return ReadMem(++sp);
++}
++
++Word Cpu::GetDs() {
++  return SR.ds;
++}
++
++void Cpu::SetDs(Word val) {
++  SR.ds = val;
++}
++
++inline Addr Cpu::GetCsPc() {
++  return (SR.cs << 16) | regs_[REG_PC];
++}
++
++inline void Cpu::SetCsPc(Addr val) {
++  regs_[REG_PC] = val & 0xffff;
++  SR.cs = val >> 16;
++}
+ 
+-  if (iw.op0 == 0xf) {
++// Multiplication, far jumps and settings
++int Cpu::Special(Instruction iw) {
+     switch (iw.op1) {
+       case 0:  // mul us
+         if (iw.rd != REG_PC && iw.rs != REG_PC && iw.opn == 1) {
+@@ -169,13 +324,13 @@ int Cpu::Step() {
+ 
+           Word old_val1 = 0;
+           for (int i = 0; i < n; i++) {
+-            Word val1 = bus_.ReadWord(regs_[iw.rd]);
+-            Word val2 = bus_.ReadWord(regs_[iw.rs]);
++            Word val1 = ReadMem(regs_[iw.rd]);
++            Word val2 = ReadMem(regs_[iw.rs]);
+             sum += val1 * static_cast<int16_t>(val2);
+ 
+             if (fir_mov_) {
+               if (i > 0)
+-                bus_.WriteWord(regs_[iw.rd], old_val1);
++                WriteMem(regs_[iw.rd], old_val1);
+               old_val1 = val1;
+             }
+ 
+@@ -208,16 +363,19 @@ int Cpu::Step() {
+           case 0 ... 3:
+             irq_enable_ = (iw.imm6 & 1);
+             fiq_enable_ = (iw.imm6 & 2);
++            UpdateAttention();
+             return 2;
+           case 4 ... 5:
+             fir_mov_ = !(iw.imm6 & 1);
+             return 2;
+           case 8 ... 9:
+             irq_enable_ = (iw.imm6 & 1);
++            UpdateAttention();
+             return 2;
+           case 12:
+           case 14:
+             fiq_enable_ = (iw.imm6 & 2);
++            UpdateAttention();
+             return 2;
+           case 32:
+           case 40:
+@@ -225,7 +383,7 @@ int Cpu::Step() {
+           case 56:  // break
+             PushWord(regs_[REG_SP], regs_[REG_PC]);
+             PushWord(regs_[REG_SP], regs_[REG_SR]);
+-            regs_[REG_PC] = bus_.ReadWord(0xfff5);
++            regs_[REG_PC] = ReadMem(0xfff5);
+             regs_[REG_SR] = 0;
+             return 10;
+           case 37:  // nop
+@@ -243,13 +401,13 @@ int Cpu::Step() {
+ 
+           Word old_val1 = 0;
+           for (int i = 0; i < n; i++) {
+-            Word val1 = bus_.ReadWord(regs_[iw.rd]);
+-            Word val2 = bus_.ReadWord(regs_[iw.rs]);
++            Word val1 = ReadMem(regs_[iw.rd]);
++            Word val2 = ReadMem(regs_[iw.rs]);
+             sum += static_cast<int16_t>(val1) * static_cast<int16_t>(val2);
+ 
+             if (fir_mov_) {
+               if (i > 0)
+-                bus_.WriteWord(regs_[iw.rd], old_val1);
++                WriteMem(regs_[iw.rd], old_val1);
+               old_val1 = val1;
+             }
+ 
+@@ -266,11 +424,22 @@ int Cpu::Step() {
+       default:
+         die("Unknown instruction");
+     }
+-  } else {  // ALU and branch operations
+-    switch (iw.op1n) {
++  return 1;
++}
++
++// One function for each operation and way of addressing: the compiler drops
++// everything the instruction doesn't need. Jumps are done in Step().
++template <int kOp, int kMode>
++int Cpu::Execute(Cpu& cpu, Instruction iw) {
++  return cpu.ExecuteAlu<kOp, kMode>(iw);
++}
++
++template <int kOp, int kMode>
++inline __attribute__((always_inline)) int Cpu::ExecuteAlu(Instruction iw) {
++    switch (kMode) {
+       case 0 ... 7:  // [bp+imm6] or branch forward if rd = PC
+         if (iw.rd == REG_PC) {
+-          const bool do_branch = CheckBranch(iw.op0);
++          const bool do_branch = CheckBranch(kOp);
+           if (do_branch) {
+             const Addr cs_pc = GetCsPc();
+             SetCsPc(cs_pc + iw.imm6);
+@@ -278,25 +447,25 @@ int Cpu::Step() {
+           return do_branch ? 4 : 2;
+         } else {
+           const Addr addr = regs_[REG_BP] + iw.imm6;
+-          if (iw.op0 != ALUOP_STORE) {
+-            const Word value = bus_.ReadWord(addr);
+-            AluOp(regs_[iw.rd], regs_[iw.rd], value, iw.op0, iw.rd != REG_PC);
++          if (kOp != ALUOP_STORE) {
++            const Word value = ReadMem(addr);
++            AluOp(regs_[iw.rd], regs_[iw.rd], value, kOp, iw.rd != REG_PC);
+           } else {
+-            bus_.WriteWord(addr, regs_[iw.rd]);
++            WriteMem(addr, regs_[iw.rd]);
+           }
+           return 6;
+         }
+       case 8 ... 15:  // imm6 or branch backward if rd = PC
+         if (iw.rd == REG_PC) {
+-          const bool do_branch = CheckBranch(iw.op0);
++          const bool do_branch = CheckBranch(kOp);
+           if (do_branch) {
+             const Addr cs_pc = GetCsPc();
+             SetCsPc(cs_pc - iw.imm6);
+           }
+           return do_branch ? 4 : 2;
+         } else {
+-          if (iw.op0 != ALUOP_STORE) {
+-            AluOp(regs_[iw.rd], regs_[iw.rd], iw.imm6, iw.op0, iw.rd != REG_PC);
++          if (kOp != ALUOP_STORE) {
++            AluOp(regs_[iw.rd], regs_[iw.rd], iw.imm6, kOp, iw.rd != REG_PC);
+           } else {
+             die("Attempting to store using immediate addressing mode");
+           }
+@@ -306,7 +475,7 @@ int Cpu::Step() {
+         int n = iw.opn;
+         int reg = iw.rd;
+ 
+-        if (iw.op0 == ALUOP_LOAD)  // pop / reti (pseudo-op)
++        if (kOp == ALUOP_LOAD)  // pop / reti (pseudo-op)
+         {
+           // special encoding for reti
+           if (iw.rd == REG_BP && iw.opn == 3 && iw.rs == REG_SP) {
+@@ -314,6 +483,7 @@ int Cpu::Step() {
+               fiq_ = false;
+             else if (irq_)
+               irq_ = false;
++            UpdateAttention();
+             n = 2;  // otherwise handle like usual
+           }
+ 
+@@ -321,7 +491,7 @@ int Cpu::Step() {
+           while (left-- && (reg + 1) <= 7) {
+             regs_[++reg] = PopWord(regs_[iw.rs]);
+           }
+-        } else if (iw.op0 == ALUOP_STORE) {
++        } else if (kOp == ALUOP_STORE) {
+           int left = n;
+           while (left-- && reg >= 0) {
+             PushWord(regs_[iw.rs], regs_[reg--]);
+@@ -333,7 +503,7 @@ int Cpu::Step() {
+       }
+       case 24 ... 31: {
+         Addr addr = 0;
+-        switch (iw.op1n) {
++        switch (kMode) {
+           case 24:
+             addr = regs_[iw.rs];
+             break;
+@@ -366,19 +536,19 @@ int Cpu::Step() {
+             break;
+         }
+ 
+-        if (iw.op0 != ALUOP_STORE) {
+-          Word value = bus_.ReadWord(addr);
+-          AluOp(regs_[iw.rd], regs_[iw.rd], value, iw.op0, iw.rd != REG_PC);
++        if (kOp != ALUOP_STORE) {
++          Word value = ReadMem(addr);
++          AluOp(regs_[iw.rd], regs_[iw.rd], value, kOp, iw.rd != REG_PC);
+         } else {
+-          bus_.WriteWord(addr, regs_[iw.rd]);
++          WriteMem(addr, regs_[iw.rd]);
+         }
+ 
+         return iw.rd == REG_PC ? 7 : 6;
+       }
+       case 32:  // register
+       {
+-        if (iw.op0 != ALUOP_STORE) {
+-          AluOp(regs_[iw.rd], regs_[iw.rd], regs_[iw.rs], iw.op0, iw.rd != REG_PC);
++        if (kOp != ALUOP_STORE) {
++          AluOp(regs_[iw.rd], regs_[iw.rd], regs_[iw.rs], kOp, iw.rd != REG_PC);
+         } else {
+           die("Attempting to store using register mode");
+         }
+@@ -389,8 +559,8 @@ int Cpu::Step() {
+         const Word rs_val = regs_[iw.rs];
+         const Word imm = ReadWordFromPc();
+ 
+-        if (iw.op0 != ALUOP_STORE) {
+-          AluOp(regs_[iw.rd], rs_val, imm, iw.op0, iw.rd != REG_PC);
++        if (kOp != ALUOP_STORE) {
++          AluOp(regs_[iw.rd], rs_val, imm, kOp, iw.rd != REG_PC);
+         } else {
+           die("Attempting to store using immediate mode");
+         }
+@@ -401,9 +571,9 @@ int Cpu::Step() {
+         const Word rs_val = regs_[iw.rs];
+         const Word addr = ReadWordFromPc();
+ 
+-        if (iw.op0 != ALUOP_STORE) {
+-          const Word value = bus_.ReadWord(addr);
+-          AluOp(regs_[iw.rd], rs_val, value, iw.op0, iw.rd != REG_PC);
++        if (kOp != ALUOP_STORE) {
++          const Word value = ReadMem(addr);
++          AluOp(regs_[iw.rd], rs_val, value, kOp, iw.rd != REG_PC);
+         } else {
+           die("Attempts to store using [imm16] read mode");
+         }
+@@ -415,12 +585,12 @@ int Cpu::Step() {
+         const Word rd_val = regs_[iw.rd];
+         const Word addr = ReadWordFromPc();
+ 
+-        if (iw.op0 != ALUOP_STORE) {
++        if (kOp != ALUOP_STORE) {
+           Word result = 0;
+-          AluOp(result, rs_val, rd_val, iw.op0, iw.rd != REG_PC);
+-          bus_.WriteWord(addr, result);
++          AluOp(result, rs_val, rd_val, kOp, iw.rd != REG_PC);
++          WriteMem(addr, result);
+         } else {
+-          bus_.WriteWord(addr, rs_val);
++          WriteMem(addr, rs_val);
+         }
+ 
+         return iw.rd == REG_PC ? 8 : 7;
+@@ -434,8 +604,8 @@ int Cpu::Step() {
+         const Word value = (shift >> 4) & 0xffff;
+         cur_sb = shift & 0xf;
+ 
+-        if (iw.op0 != ALUOP_STORE) {
+-          AluOp(regs_[iw.rd], regs_[iw.rd], value, iw.op0, iw.rd != REG_PC);
++        if (kOp != ALUOP_STORE) {
++          AluOp(regs_[iw.rd], regs_[iw.rd], value, kOp, iw.rd != REG_PC);
+         } else {
+           die("Attempts to store using shift mode");
+         }
+@@ -450,8 +620,8 @@ int Cpu::Step() {
+         const Word value = shift & 0xffff;
+         cur_sb = (shift >> 16) & 0xf;
+ 
+-        if (iw.op0 != ALUOP_STORE) {
+-          AluOp(regs_[iw.rd], regs_[iw.rd], value, iw.op0, iw.rd != REG_PC);
++        if (kOp != ALUOP_STORE) {
++          AluOp(regs_[iw.rd], regs_[iw.rd], value, kOp, iw.rd != REG_PC);
+         } else {
+           die("Attempts to store using shift mode");
+         }
+@@ -466,8 +636,8 @@ int Cpu::Step() {
+         const Word value = (shift >> 4) & 0xffff;
+         cur_sb = shift & 0xf;
+ 
+-        if (iw.op0 != ALUOP_STORE) {
+-          AluOp(regs_[iw.rd], regs_[iw.rd], value, iw.op0, iw.rd != REG_PC);
++        if (kOp != ALUOP_STORE) {
++          AluOp(regs_[iw.rd], regs_[iw.rd], value, kOp, iw.rd != REG_PC);
+         } else {
+           die("Attempts to store using shift mode");
+         }
+@@ -482,8 +652,8 @@ int Cpu::Step() {
+         const Word value = shift & 0xffff;
+         cur_sb = (shift >> 16) & 0xf;
+ 
+-        if (iw.op0 != ALUOP_STORE) {
+-          AluOp(regs_[iw.rd], regs_[iw.rd], value, iw.op0, iw.rd != REG_PC);
++        if (kOp != ALUOP_STORE) {
++          AluOp(regs_[iw.rd], regs_[iw.rd], value, kOp, iw.rd != REG_PC);
+         } else {
+           die("Attempts to store using shift mode");
+         }
+@@ -498,8 +668,8 @@ int Cpu::Step() {
+         const Word value = (shift >> 4) & 0xffff;
+         cur_sb = shift & 0xf;
+ 
+-        if (iw.op0 != ALUOP_STORE) {
+-          AluOp(regs_[iw.rd], regs_[iw.rd], value, iw.op0, iw.rd != REG_PC);
++        if (kOp != ALUOP_STORE) {
++          AluOp(regs_[iw.rd], regs_[iw.rd], value, kOp, iw.rd != REG_PC);
+         } else {
+           die("Attempts to store using shift mode");
+         }
+@@ -507,172 +677,51 @@ int Cpu::Step() {
+       }
+       case 56 ... 63:  // [A6]
+       {
+-        if (iw.op0 != ALUOP_STORE) {
+-          const Word value = bus_.ReadWord(iw.imm6);
+-          AluOp(regs_[iw.rd], regs_[iw.rd], value, iw.op0, iw.rd != REG_PC);
++        if (kOp != ALUOP_STORE) {
++          const Word value = ReadMem(iw.imm6);
++          AluOp(regs_[iw.rd], regs_[iw.rd], value, kOp, iw.rd != REG_PC);
+         } else {
+-          bus_.WriteWord(iw.imm6, regs_[iw.rd]);
++          WriteMem(iw.imm6, regs_[iw.rd]);
+         }
+         return iw.rd == REG_PC ? 6 : 5;
+       }
+     }
+-  }
+-
+   return 1;
+ }
+ 
+-void Cpu::SetIrq(int irq, bool val) {
+-  irq_signal_[irq] = val;
+-}
+-
+-void Cpu::SetFiq(bool val) {
+-  fiq_signal_ = val;
++template <std::size_t... I>
++constexpr std::array<Cpu::Handler, sizeof...(I)> Cpu::MakeHandlers(std::index_sequence<I...>) {
++  return {&Cpu::Execute<(I >> 6), (I & 63)>...};
+ }
+ 
+-void Cpu::UpdateNz(unsigned result) {
+-  SR.n = result & 0x8000;
+-  SR.z = (result & 0xffff) == 0;
+-}
++const std::array<Cpu::Handler, 1024> Cpu::handlers_ =
++    Cpu::MakeHandlers(std::make_index_sequence<1024>());
+ 
+-void Cpu::UpdateNzsc(unsigned result, int result_signed) {
+-  SR.n = result & 0x8000;
+-  SR.z = (result & 0xffff) == 0;
+-  SR.s = result_signed < 0;
+-  SR.c = result & 0x10000;
+-}
++inline int Cpu::Step() {
++  if (attention_ && CheckInterrupts()) [[unlikely]]
++    return 10;
+ 
+-void Cpu::AluOp(Word& save, Word val1, Word val2, int alu_op, bool update_flags) {
+-  switch (alu_op) {
+-    case ALUOP_ADD:
+-    case ALUOP_ADC: {
+-      const bool carry = alu_op == ALUOP_ADC ? SR.c : 0;
+-      const unsigned result = val1 + val2 + carry;
+-      const signed result_signed = static_cast<int16_t>(val1) + static_cast<int16_t>(val2) + carry;
+-      if (update_flags)
+-        UpdateNzsc(result, result_signed);
+-      save = result & 0xffff;
+-      return;
+-    }
+-    case ALUOP_SUB:
+-    case ALUOP_SBC:
+-    case ALUOP_CMP: {
+-      const bool carry = alu_op == ALUOP_SBC ? SR.c : 1;
+-      const unsigned result = val1 + static_cast<uint16_t>(~val2) + carry;
+-      const signed result_signed = static_cast<int16_t>(val1) + static_cast<int16_t>(~val2) + carry;
+-      if (update_flags)
+-        UpdateNzsc(result, result_signed);
+-      if (alu_op != ALUOP_CMP)
+-        save = result & 0xffff;
+-      return;
+-    }
+-    case ALUOP_NEG: {
+-      const unsigned result = ~val2 + 1;
+-      if (update_flags)
+-        UpdateNz(result);
+-      save = result & 0xffff;
+-      return;
+-    }
+-    case ALUOP_XOR: {
+-      const Word result = val1 ^ val2;
+-      if (update_flags)
+-        UpdateNz(result);
+-      save = result;
+-      return;
+-    }
+-    case ALUOP_LOAD: {
+-      const Word result = val2;
+-      if (update_flags)
+-        UpdateNz(result);
+-      save = result;
+-      return;
+-    }
+-    case ALUOP_OR: {
+-      const Word result = val1 | val2;
+-      if (update_flags)
+-        UpdateNz(result);
+-      save = result;
+-      return;
+-    }
+-    case ALUOP_AND:
+-    case ALUOP_TEST: {
+-      const Word result = val1 & val2;
+-      if (update_flags)
+-        UpdateNz(result);
+-      if (alu_op != ALUOP_TEST)
+-        save = result;
+-      return;
+-    }
+-    default:
+-      die("Unknown ALU mode");
+-  }
+-}
++  const Instruction iw{ReadWordFromPc()};
+ 
+-bool Cpu::CheckBranch(int branchop) {
+-  switch (branchop) {
+-    case BRANCHOP_JB:
+-      return !SR.c;  // jump below (unsigned)
+-    case BRANCHOP_JAE:
+-      return SR.c;  // jump above or equal (unsigned)
+-    case BRANCHOP_JGE:
+-      return !SR.s;  // jump greater or equal (signed)
+-    case BRANCHOP_JL:
+-      return SR.s;  // jump less (signed)
+-    case BRANCHOP_JNE:
+-      return !SR.z;  // jump not equal
+-    case BRANCHOP_JE:
+-      return SR.z;  // jump equal
+-    case BRANCHOP_JPL:
+-      return !SR.n;  // jump plus
+-    case BRANCHOP_JMI:
+-      return SR.n;  // jump minus
+-    case BRANCHOP_JBE:
+-      return !(!SR.z && SR.c);  // jump below or equal (unsigned)
+-    case BRANCHOP_JA:
+-      return !SR.z && SR.c;  // jump above (unsigned)
+-    case BRANCHOP_JLE:
+-      return !(!SR.z && !SR.s);  // jump less or equal (signed)
+-    case BRANCHOP_JG:
+-      return !SR.z && !SR.s;  // jump greater (signed)
+-    case BRANCHOP_JVC:
+-      return SR.n == SR.s;  // jump overflow clear
+-    case BRANCHOP_JVS:
+-      return SR.n != SR.s;  // jump overflow set
+-    case BRANCHOP_JMP:
+-      return true;  // jump
+-    default:
+-      die("Unknown jump/branch mode");
++  if ((iw.raw & 0x0f80) == 0x0e00 && iw.op0 != 0xf) {  // near jump
++    if (!CheckBranch(iw.op0))
++      return 2;
++    const Addr cs_pc = GetCsPc();
++    SetCsPc((iw.raw & 0x40) ? cs_pc - iw.imm6 : cs_pc + iw.imm6);
++    return 4;
+   }
++  if (iw.op0 == 0xf)
++    return Special(iw);
++  return handlers_[((iw.raw >> 6) & 0x3c0) | iw.op1n](*this, iw);
+ }
+ 
+-inline Word Cpu::ReadWordFromPc() {
+-  const Addr cs_pc = GetCsPc();
+-  const Word val = bus_.ReadWord(cs_pc);
+-  SetCsPc(cs_pc + 1);
+-
+-  return val;
+-}
+-
+-inline void Cpu::PushWord(Word& sp, Word val) {
+-  bus_.WriteWord(sp--, val);
+-}
+-
+-inline Word Cpu::PopWord(Word& sp) {
+-  return bus_.ReadWord(++sp);
+-}
+-
+-Word Cpu::GetDs() {
+-  return SR.ds;
+-}
+-
+-void Cpu::SetDs(Word val) {
+-  SR.ds = val;
++void Cpu::SetIrq(int irq, bool val) {
++  irq_signal_[irq] = val;
++  UpdateAttention();
+ }
+ 
+-Addr Cpu::GetCsPc() {
+-  return (SR.cs << 16) | regs_[REG_PC];
++void Cpu::SetFiq(bool val) {
++  fiq_signal_ = val;
++  UpdateAttention();
+ }
+ 
+-inline void Cpu::SetCsPc(Addr val) {
+-  regs_[REG_PC] = val & 0xffff;
+-  SR.cs = val >> 16;
+-}
+diff --git a/src/core/spg200/cpu.h b/src/core/spg200/cpu.h
+index 51574db..77c729b 100644
+--- a/src/core/spg200/cpu.h
++++ b/src/core/spg200/cpu.h
+@@ -3,6 +3,7 @@
+ #include <array>
+ #include <bitset>
+ #include <cstdint>
++#include <utility>
+ 
+ #include "core/common.h"
+ 
+@@ -25,6 +26,32 @@ public:
+   void PrintRegisterState();
+ 
+ private:
++  union Instruction {
++    Word raw;
++
++    Bitfield<12, 4> op0;
++    Bitfield<9, 3> rd;
++    Bitfield<6, 3> op1;
++    Bitfield<3, 6> op1n;
++    Bitfield<3, 4> muls_n;
++    Bitfield<3, 3> opn;
++    Bitfield<0, 3> rs;
++    Bitfield<0, 6> imm6;
++  };
++
++  using Handler = int (*)(Cpu&, Instruction);
++  static const std::array<Handler, 1024> handlers_;
++  template <std::size_t... I>
++  static constexpr std::array<Handler, sizeof...(I)> MakeHandlers(std::index_sequence<I...>);
++  template <int kOp, int kMode>
++  static int Execute(Cpu& cpu, Instruction iw);
++  template <int kOp, int kMode>
++  int ExecuteAlu(Instruction iw);
++  int Special(Instruction iw);
++  void UpdateAttention();
++  Word ReadMem(Addr addr);
++  void WriteMem(Addr addr, Word value);
++
+   void AluOp(Word& save, Word val1, Word val2, int alu_op, bool update_flags);
+   void UpdateNz(uint32_t result);
+   void UpdateNzsc(uint32_t result, int32_t result_signed);
+@@ -48,4 +75,5 @@ private:
+   bool irq_, fiq_;
+   bool irq_enable_, fiq_enable_;
+   bool fir_mov_;
++  bool attention_ = false;
+ };
+\ No newline at end of file
+diff --git a/src/core/spg200/dma.cc b/src/core/spg200/dma.cc
+index 7689651..a87f85b 100644
+--- a/src/core/spg200/dma.cc
++++ b/src/core/spg200/dma.cc
+@@ -33,7 +33,7 @@ Word Dma::GetLength() {
+ void Dma::StartDma(Word value) {
+   length_ = value;
+   while (length_) {
+-    Word word = bus_.ReadWord(source_++);
++    Word word = bus_.Read(source_++);
+     bus_.WriteWord(target_++, word);
+     target_ &= 0x3fff;
+     length_--;
+diff --git a/src/core/spg200/extmem.cc b/src/core/spg200/extmem.cc
+index 8a26576..2b49438 100644
+--- a/src/core/spg200/extmem.cc
++++ b/src/core/spg200/extmem.cc
+@@ -82,4 +82,19 @@ void Extmem::WriteWord(Addr addr, Word value) {
+       }
+       break;
+   }
+-}
+\ No newline at end of file
++}
++
++const Word* Extmem::GetPage(int number) {
++  switch (ctrl_.address_decode) {
++    case 0: {  // one chip for everything
++      const Word* first = io_.GetPage(0);
++      return first ? first + number * 0x100000 : nullptr;
++    }
++    case 1: {  // two chips of 2 M words
++      const Word* first = io_.GetPage(number >> 1);
++      return first ? first + (number & 1) * 0x100000 : nullptr;
++    }
++    default:
++      return io_.GetPage(number);
++  }
++}
+diff --git a/src/core/spg200/extmem.h b/src/core/spg200/extmem.h
+index 9a8527a..556c1c5 100644
+--- a/src/core/spg200/extmem.h
++++ b/src/core/spg200/extmem.h
+@@ -14,6 +14,8 @@ public:
+   void Reset();
+ 
+   Word GetControl();
++  // Where 1 M words of the address space lie
++  const Word* GetPage(int number);
+   void SetControl(Word value);
+ 
+   Word ReadWord(Addr addr);
+diff --git a/src/core/spg200/ppu.cc b/src/core/spg200/ppu.cc
+index 6d3b610..8f35269 100644
+--- a/src/core/spg200/ppu.cc
++++ b/src/core/spg200/ppu.cc
+@@ -1,5 +1,10 @@
+ #include "ppu.h"
+ 
++#include <algorithm>
++#include <bit>
++
++static_assert(std::endian::native == std::endian::little);
++
+ #include "bus_interface.h"
+ #include "irq.h"
+ 
+@@ -213,7 +218,7 @@ void Ppu::StartSpriteDma(Word length) {
+   sprite_dma_length_ = length;
+ 
+   while (sprite_dma_length_) {
+-    const Word word = bus_.ReadWord(sprite_dma_source_++);
++    const Word word = bus_.Read(sprite_dma_source_++);
+     WriteSpriteMemory(sprite_dma_target_++, word);
+     sprite_dma_target_ &= 0x3ff;
+     sprite_dma_length_--;
+@@ -351,6 +356,23 @@ void Ppu::DrawLine(int scanline) {
+   transparent.transparent = 1;
+   framebuffer_[scanline].fill(transparent);
+ 
++  // The sprites on this line, sorted by layer, the blended ones from list 4 on
++  uint8_t lists[8][256];
++  int count[8] = {};
++  if (sprite_enable_ && view_settings_.show_sprites) {
++    for (int i = 0; i < 256; i++) {
++      const auto& sprite = sprite_data_[i];
++      if (!sprite.ch)
++        continue;
++      const unsigned height = 8u << sprite.attr.vsize;
++      const int top = 128 - sext<9>(sprite.ypos) - static_cast<int>(height / 2);
++      if (static_cast<unsigned>(scanline - top) >= height)
++        continue;
++      const unsigned list = sprite.attr.depth + (sprite.attr.blend ? 4 : 0);
++      lists[list][count[list]++] = i;
++    }
++  }
++
+   for (unsigned layer = 0; layer < 4; layer++) {
+     for (unsigned bg = 0; bg < 2; bg++) {
+       if (!view_settings_.show_bg[bg])
+@@ -360,22 +382,11 @@ void Ppu::DrawLine(int scanline) {
+       }
+     }
+ 
+-    if (sprite_enable_ && view_settings_.show_sprites &&
+-        view_settings_.show_sprites_in_layer[layer]) {
+-      for (int sprite_index = 0; sprite_index < 256; sprite_index++) {
+-        const auto& sprite = sprite_data_[sprite_index];
+-        if (sprite.ch && !sprite.attr.blend && sprite.attr.depth == layer) {
+-          DrawSpriteScanline(sprite_index, scanline);
+-        }
+-      }
+-
+-      // Draw blended sprites last
+-      for (int sprite_index = 0; sprite_index < 256; sprite_index++) {
+-        const auto& sprite = sprite_data_[sprite_index];
+-        if (sprite.ch && sprite.attr.blend && sprite.attr.depth == layer) {
+-          DrawSpriteScanline(sprite_index, scanline);
+-        }
+-      }
++    if (view_settings_.show_sprites_in_layer[layer]) {
++      // Blended sprites come last
++      for (unsigned list = layer; list < 8; list += 4)
++        for (int i = 0; i < count[list]; i++)
++          DrawSpriteScanline(lists[list][i], scanline);
+     }
+   }
+ 
+@@ -405,9 +416,9 @@ void Ppu::DrawBgScanline(int bg_index, int screen_y) {
+   const int scroll_x = (bg.xscroll + (bg.ctrl.hmovement ? line_scroll_[tilemap_y] : 0)) & 0x1ff;
+ 
+   if (bg.ctrl.bitmap_mode) {
+-    const Word addr_lo = bus_.ReadWord(bg.tile_map_ptr + tilemap_y);
++    const Word addr_lo = bus_.Read(bg.tile_map_ptr + tilemap_y);
+     const Word addr_hi =
+-        bus_.ReadWord(bg.attribute_map_ptr + tilemap_y / 2) >> Word((tilemap_y & 1) ? 8 : 0);
++        bus_.Read(bg.attribute_map_ptr + tilemap_y / 2) >> Word((tilemap_y & 1) ? 8 : 0);
+     const Addr addr = addr_lo | (addr_hi << 16);
+     const int bits_per_pixel = bg.ctrl.hicolor_mode ? 16 : (bg.attr.color_mode + 1) * 2;
+     for (int screen_x = -scroll_x; screen_x < 320; screen_x += 512) {
+@@ -433,7 +444,7 @@ void Ppu::DrawBgScanline(int bg_index, int screen_y) {
+         bg.ctrl.wallpaper_mode ? 0 : tiles_per_row * tilemap_ytile + tilemap_xtile;
+ 
+     Addr num_addr = bg.tile_map_ptr + tilemap_tilepos;
+-    Word ch = bus_.ReadWord(num_addr);
++    Word ch = bus_.Read(num_addr);
+ 
+     if (!ch)
+       continue;
+@@ -445,7 +456,7 @@ void Ppu::DrawBgScanline(int bg_index, int screen_y) {
+ 
+     if (!bg.ctrl.register_mode) {
+       Addr attr_addr = bg.attribute_map_ptr + (tilemap_tilepos >> 1);
+-      Word attr_word = bus_.ReadWord(attr_addr);
++      Word attr_word = bus_.Read(attr_addr);
+       TileAttribute attr{static_cast<Word>(attr_word >> Word((tilemap_tilepos & 1) ? 8 : 0))};
+       palette = attr.palette;
+       vflip = attr.vflip;
+@@ -483,8 +494,73 @@ void Ppu::DrawSpriteScanline(int sprite, int screen_y) {
+                bits_per_pixel, sprite_data.attr.blend);
+ }
+ 
++template <int kBits>
++void Ppu::DrawPiece(uint16_t* __restrict line, const Word* __restrict source,
++                    const uint16_t* __restrict colors, int first, int last, int width, bool hflip,
++                    bool blend) {
++  // Two pixels of 8 bits lie in memory with the left one in the low byte
++  const auto pixel = [source, colors](int i) -> uint16_t {
++    if constexpr (kBits == 16) {
++      return source[i];
++    } else {
++      const uint8_t two = reinterpret_cast<const uint8_t*>(source)[i * kBits / 8];
++      return colors[(two >> (8 - kBits - (i * kBits) % 8)) & ((1 << kBits) - 1)];
++    }
++  };
++
++  if (blend) {
++    for (int x = first; x < last; x++) {
++      Color color;
++      color.raw = pixel(hflip ? width - 1 - x : x);
++      if (color.transparent)
++        continue;
++      Color old;
++      old.raw = line[x];
++      if (!old.transparent) {
++        color.r = BlendInterpolate(old.r, color.r, blend_level_);
++        color.g = BlendInterpolate(old.g, color.g, blend_level_);
++        color.b = BlendInterpolate(old.b, color.b, blend_level_);
++      }
++      line[x] = color.raw;
++    }
++  } else if (hflip) {
++    for (int x = first; x < last; x++) {
++      const uint16_t color = pixel(width - 1 - x);
++      line[x] = (color & 0x8000) ? line[x] : color;
++    }
++  } else {
++    for (int x = first; x < last; x++) {
++      const uint16_t color = pixel(x);
++      line[x] = (color & 0x8000) ? line[x] : color;
++    }
++  }
++}
++
+ void Ppu::DrawTileLine(int screen_y, int screen_x_start, Addr line_addr, int tile_width,
+                        unsigned palette, bool hflip, unsigned bits_per_pixel, bool blend) {
++  // Everything but 6 bits a pixel, and all that lies in one piece in memory
++  if (bits_per_pixel != 6) {
++    const Word* source = bus_.Direct(line_addr, tile_width * bits_per_pixel / 16);
++    if (source) {
++      const int first = std::max(0, -screen_x_start);
++      const int last = std::min(tile_width, 320 - screen_x_start);
++      if (first >= last)
++        return;
++      const uint16_t* colors = palette_memory_.data() + (bits_per_pixel == 8 ? 0 : palette * 16);
++      uint16_t* line = &framebuffer_[screen_y][0].raw + screen_x_start;
++      switch (bits_per_pixel) {
++        case 2:
++          return DrawPiece<2>(line, source, colors, first, last, tile_width, hflip, blend);
++        case 4:
++          return DrawPiece<4>(line, source, colors, first, last, tile_width, hflip, blend);
++        case 8:
++          return DrawPiece<8>(line, source, colors, first, last, tile_width, hflip, blend);
++        default:
++          return DrawPiece<16>(line, source, colors, first, last, tile_width, hflip, blend);
++      }
++    }
++  }
++
+   int pixbuf_shift = -bits_per_pixel;
+   uint32_t pixbuf = 0;
+   Addr addr = line_addr + (hflip ? ((tile_width * bits_per_pixel) / 16 - 1) : 0);
+@@ -504,7 +580,7 @@ void Ppu::DrawTileLine(int screen_y, int screen_x_start, Addr line_addr, int til
+   for (int screen_x = screen_x_start + skipped_pixels;
+        screen_x < screen_x_start + tile_width && screen_x < 320; screen_x++) {
+     if (pixbuf_shift < 0) {
+-      Word val = bus_.ReadWord(addr);
++      Word val = bus_.Read(addr);
+       addr += hflip ? -1 : 1;
+       if (bits_per_pixel != 16)
+         val = (val >> 8) | (val << 8);
+diff --git a/src/core/spg200/ppu.h b/src/core/spg200/ppu.h
+index abdc835..489d27a 100644
+--- a/src/core/spg200/ppu.h
++++ b/src/core/spg200/ppu.h
+@@ -14,6 +14,7 @@ public:
+   Ppu(VideoTiming video_timing, BusInterface& bus, Irq& irq);
+ 
+   bool RunCycles(int cycles);
++  int NextEvent() const { return scanline_clock_.Left(); }
+   void Reset();
+   void SetViewSettings(PpuViewSettings& view_settings);
+ 
+@@ -78,6 +79,9 @@ private:
+   void DrawSpriteScanline(int sprite_index, int y);
+   void DrawTileLine(int screen_y, int screen_x_start, Addr addr, int tile_width, unsigned palette,
+                     bool hflip, unsigned bits_per_pixel, bool blend);
++  template <int kBits>
++  void DrawPiece(uint16_t* line, const Word* source, const uint16_t* colors, int first, int last,
++                 int width, bool hflip, bool blend);
+   union Color {
+     uint16_t raw = 0;
+     Bitfield<15, 1> transparent;
+diff --git a/src/core/spg200/random.cc b/src/core/spg200/random.cc
+index f2d2b43..9b5905b 100644
+--- a/src/core/spg200/random.cc
++++ b/src/core/spg200/random.cc
+@@ -6,7 +6,9 @@ void Random::Set(Word value) {
+   seed_ = value;
+ }
+ Word Random::Get() {
+-  return rand() & 0x7fff;
++  // own generator instead of rand(), so that a saved state goes on the same way
++  state_ = state_ * 1103515245u + 12345u;
++  return (state_ >> 16) & 0x7fff;
+   // word_t value = seed;
+   // update_seed();
+   // return value;
+diff --git a/src/core/spg200/random.h b/src/core/spg200/random.h
+index d833bc0..8aa6f08 100644
+--- a/src/core/spg200/random.h
++++ b/src/core/spg200/random.h
+@@ -10,4 +10,5 @@ public:
+ private:
+   void UpdateSeed();
+   Word seed_ = 0;
++  uint32_t state_ = 1;
+ };
+\ No newline at end of file
+diff --git a/src/core/spg200/spg200.cc b/src/core/spg200/spg200.cc
+index 4a1093a..73dc029 100644
+--- a/src/core/spg200/spg200.cc
++++ b/src/core/spg200/spg200.cc
+@@ -1,5 +1,7 @@
+ #include "spg200.h"
+ 
++#include <algorithm>
++
+ #include "spg200_io.h"
+ 
+ Spg200::Spg200(VideoTiming video_timing, Spg200Io& io)
+@@ -19,6 +21,8 @@ Spg200::Spg200(VideoTiming video_timing, Spg200Io& io)
+ 
+ void Spg200::Reset() {
+   ram_.fill(0);
++  extmem_.Reset();
++  UpdatePages();
+   cpu_.Reset();
+   ppu_.Reset();
+   spu_.Reset();
+@@ -33,29 +37,91 @@ void Spg200::Reset() {
+   random2_.Set(0x1658);
+   watchdog_.Reset();
+   SetSystemControl(0);
++  UpdatePages();
++  passed_ = others_passed_ = 0;
+ }
+ 
+ void Spg200::Step() {}
+ 
++void Spg200::UpdatePages() {
++  ram_ptr_ = ram_.data();
++  for (int i = 0; i < 4; i++)
++    page_[i] = extmem_.GetPage(i);
++}
++
++// The parts of the chip only count cycles between two events, so they get their
++// cycles in one go: when the next event of one of them is due, and before the
++// processor looks at or changes a register. All of it happens after the same
++// instruction as if every part were called after every instruction.
++void Spg200::Plan() {
++  others_deadline_ = std::min({io_.NextEvent(), adc_.NextEvent(), uart_.NextEvent(),
++                               timer_.NextEvent(), ppu_.NextEvent()});
++  deadline_ = std::min(spu_.NextEvent(), others_deadline_ - others_passed_);
++}
++
++void Spg200::RunOthers() {
++  const int cycles = others_passed_;
++  others_passed_ = 0;
++  io_.RunCycles(cycles);
++  adc_.RunCycles(cycles);
++  uart_.RunCycles(cycles);
++  timer_.RunCycles(cycles);
++}
++
++void Spg200::Sync() {
++  if (passed_ + others_passed_ == 0)
++    return;
++  others_passed_ += passed_;
++  const int cycles = others_passed_;
++  RunOthers();
++  spu_.RunCycles(passed_);
++  ppu_.RunCycles(cycles);
++  passed_ = 0;
++}
++
++bool Spg200::Event() {
++  others_passed_ += passed_;
++  if (others_passed_ >= others_deadline_) {
++    const int cycles = others_passed_;
++    RunOthers();
++    spu_.RunCycles(passed_);
++    passed_ = 0;
++    const bool done = ppu_.RunCycles(cycles);
++    Plan();
++    return done;
++  }
++  spu_.RunCycles(passed_);
++  passed_ = 0;
++  deadline_ = std::min(spu_.NextEvent(), others_deadline_ - others_passed_);
++  return false;
++}
++
+ void Spg200::RunFrame() {
+   int cycles_in_frame = 0;
++  Plan();
+   for (;;) {
+-    int cycles = cpu_.Step();
++    const int cycles = cpu_.Step();
+     cycles_in_frame += cycles;
+-    // cpu_.PrintRegisterState();
+-
+-    io_.RunCycles(cycles);
+-    adc_.RunCycles(cycles);
+-    uart_.RunCycles(cycles);
+-    timer_.RunCycles(cycles);
+-    spu_.RunCycles(cycles);
+-    if (ppu_.RunCycles(cycles))
++    passed_ += cycles;
++    if (passed_ >= deadline_ && Event())
+       break;
+   }
+   // The watchdog timer can be checked less often
+   watchdog_.RunCycles(cycles_in_frame);
+ }
+ 
++Word Spg200::ReadRegister(Addr addr) {
++  Sync();
++  Plan();
++  return ReadWord(addr);
++}
++
++void Spg200::WriteRegister(Addr addr, Word value) {
++  Sync();
++  WriteWord(addr, value);
++  Plan();
++}
++
+ std::span<uint8_t> Spg200::GetPicture() const {
+   return ppu_.GetFramebuffer();
+ }
+@@ -664,6 +730,7 @@ void Spg200::WriteWord(Addr addr, Word value) {
+       return;
+     case 0x3d23:
+       extmem_.SetControl(value);
++      UpdatePages();
+       return;
+     case 0x3d24:
+       watchdog_.ClearTimer(value);
+diff --git a/src/core/spg200/spg200.h b/src/core/spg200/spg200.h
+index fbcfe15..4fea1de 100644
+--- a/src/core/spg200/spg200.h
++++ b/src/core/spg200/spg200.h
+@@ -40,6 +40,10 @@ public:
+   // BusInterface
+   Word ReadWord(Addr addr) override;
+   void WriteWord(Addr addr, Word val) override;
++  Word ReadRegister(Addr addr) override;
++  void WriteRegister(Addr addr, Word val) override;
++
++  void StateLoaded() { UpdatePages(); }
+ 
+   // Read variant without side effects, used for memory editor
+   Word PeekWord(Addr addr);
+@@ -79,4 +83,15 @@ private:
+   Random random1_;
+   Random random2_;
+   Watchdog watchdog_;
++
++  void UpdatePages();
++  void Plan();
++  void RunOthers();
++  void Sync();
++  bool Event();
++
++  int passed_ = 0;         // cycles of the processor the other parts haven't had yet
++  int deadline_ = 0;       // passed_ at which one of them has something to do
++  int others_passed_ = 0;  // the same for all parts except sound, which is due far more often
++  int others_deadline_ = 0;
+ };
+\ No newline at end of file
+diff --git a/src/core/spg200/spg200_io.h b/src/core/spg200/spg200_io.h
+index ad41de0..6f1f011 100644
+--- a/src/core/spg200/spg200_io.h
++++ b/src/core/spg200/spg200_io.h
+@@ -7,6 +7,10 @@ public:
+   virtual ~Spg200Io() = default;
+ 
+   virtual void RunCycles(int cycles) = 0;
++  virtual int NextEvent() = 0;
++
++  // Where a part (0 to 3) of 1 M words of the memory outside lies, if it can be read directly
++  virtual const Word* GetPage(int chip) = 0;
+ 
+   virtual unsigned GetAdc0() = 0;
+   virtual unsigned GetAdc1() = 0;
+diff --git a/src/core/spg200/spu.cc b/src/core/spg200/spu.cc
+index 4be6050..e7e0c34 100644
+--- a/src/core/spg200/spu.cc
++++ b/src/core/spg200/spu.cc
+@@ -5,6 +5,7 @@
+ #include "irq.h"
+ 
+ #include <algorithm>
++#include <bit>
+ 
+ static const int kEnvelopeFrameDivides[] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13, 13, 13, 13};
+ 
+@@ -77,10 +78,9 @@ void Spu::RunCycles(int cycles) {
+ void Spu::GenerateSample() {
+   int32_t left_out = 0;
+   int32_t right_out = 0;
+-  for (int channel_index = 0; channel_index < 16; channel_index++) {
++  for (unsigned left = (channel_enable_ & ~channel_stop_).to_ulong(); left; left &= left - 1) {
++    const int channel_index = std::countr_zero(left);
+     const auto& channel = channel_data_[channel_index];
+-    if (!channel_enable_[channel_index] || channel_stop_[channel_index])
+-      continue;
+     TickChannel(channel_index);
+ 
+     uint16_t prev_sample_part =
+@@ -145,7 +145,7 @@ void Spu::TickChannel(int channel_index) {
+     if (channel.mode.tone_mode == 0)
+       return;  // TODO
+ 
+-    Word word = bus_.ReadWord(channel.wave_address);
++    Word word = bus_.Read(channel.wave_address);
+ 
+     if (channel.mode.adpcm) {
+       if (word == 0xffff) {
+@@ -230,11 +230,11 @@ void Spu::TickChannelEnvelope(int channel_index) {
+           }
+ 
+           if (channel.envelope1.repeat_count == 0) {
+-            channel.envelope0.raw = bus_.ReadWord(addr);
+-            channel.envelope1.raw = bus_.ReadWord(addr + 1);
++            channel.envelope0.raw = bus_.Read(addr);
++            channel.envelope1.raw = bus_.Read(addr + 1);
+             auto old_rampdown_offset =
+                 static_cast<int>(channel.envelope_loop_control.rampdown_offset);
+-            channel.envelope_loop_control.raw = bus_.ReadWord(addr + 2);
++            channel.envelope_loop_control.raw = bus_.Read(addr + 2);
+             channel.envelope_loop_control.rampdown_offset = old_rampdown_offset;
+ 
+             if (channel.envelope_irq.irq_enable &&
+@@ -244,8 +244,8 @@ void Spu::TickChannelEnvelope(int channel_index) {
+             }
+           }
+         } else {
+-          channel.envelope0.raw = bus_.ReadWord(addr);
+-          channel.envelope1.raw = bus_.ReadWord(addr + 1);
++          channel.envelope0.raw = bus_.Read(addr);
++          channel.envelope1.raw = bus_.Read(addr + 1);
+           channel.envelope_loop_control.ea_offset += 2;
+ 
+           if (channel.envelope_irq.irq_enable &&
+diff --git a/src/core/spg200/spu.h b/src/core/spg200/spu.h
+index 26fe071..5479d13 100644
+--- a/src/core/spg200/spu.h
++++ b/src/core/spg200/spu.h
+@@ -3,6 +3,7 @@
+ #include "adpcm.h"
+ #include "core/common.h"
+ 
++#include <algorithm>
+ #include <array>
+ #include <bitset>
+ #include <fstream>
+@@ -16,6 +17,7 @@ public:
+ 
+   void Reset();
+   void RunCycles(int cycles);
++  int NextEvent() const { return std::min(sample_clock_.Left(), envelope_clock_.Left()); }
+ 
+   std::span<uint16_t> GetAudio();
+ 
+diff --git a/src/core/spg200/timer.cc b/src/core/spg200/timer.cc
+index 3d39a7f..a16c155 100644
+--- a/src/core/spg200/timer.cc
++++ b/src/core/spg200/timer.cc
+@@ -27,7 +27,8 @@ void Timer::Reset() {
+ }
+ 
+ void Timer::RunCycles(int cycles) {
+-  while (timer_clock_.Tick(cycles)) {  // 32768 Hz tick
++  // the cycles count once, also when a tick was due
++  for (; timer_clock_.Tick(cycles); cycles = 0) {  // 32768 Hz tick
+     if (timer_a_enabled_ && timer_a_divisor_ >= 0 && timer_clock_.GetDividedTick(timer_a_divisor_))
+       TickTimerA();
+ 
+@@ -214,4 +215,8 @@ void Timer::UpdateTimerBDivisors() {
+       timer_b_divisor_ = 3;
+       break;
+   }
+-}
+\ No newline at end of file
++}
++
++int Timer::NextEvent() const {
++  return timer_clock_.Left();
++}
+diff --git a/src/core/spg200/timer.h b/src/core/spg200/timer.h
+index f638702..499f482 100644
+--- a/src/core/spg200/timer.h
++++ b/src/core/spg200/timer.h
+@@ -9,6 +9,7 @@ public:
+   Timer(Irq& irq);
+   void Reset();
+   void RunCycles(int cycles);
++  int NextEvent() const;  // RunCycles() does nothing but count before that many cycles
+ 
+   Word GetTimebaseSetup();
+   void SetTimebaseSetup(Word value);
+diff --git a/src/core/spg200/uart.cc b/src/core/spg200/uart.cc
+index e8bb5b0..9982444 100644
+--- a/src/core/spg200/uart.cc
++++ b/src/core/spg200/uart.cc
+@@ -153,4 +153,13 @@ void Uart::RxStart(uint8_t value) {
+   const unsigned baud = (baud_hi_ << 8) | baud_lo_;
+   rx_counter_ = 16 * (65536 - baud) * (control_.mode ? 11 : 10);
+   rx_running_ = value;
+-}
+\ No newline at end of file
++}
++
++int Uart::NextEvent() const {
++  int next = kNever;
++  if (tx_counter_)
++    next = tx_counter_;
++  if (rx_counter_ && rx_counter_ < next)
++    next = rx_counter_;
++  return next;
++}
+diff --git a/src/core/spg200/uart.h b/src/core/spg200/uart.h
+index 82d33e1..94881d1 100644
+--- a/src/core/spg200/uart.h
++++ b/src/core/spg200/uart.h
+@@ -13,6 +13,7 @@ public:
+ 
+   void Reset();
+   void RunCycles(int cycles);
++  int NextEvent() const;  // RunCycles() does nothing but count before that many cycles
+ 
+   Word GetControl();
+   void SetControl(Word value);
+diff --git a/src/core/vsmile/vsmile.cc b/src/core/vsmile/vsmile.cc
+index a4ce735..2d6a6ac 100644
+--- a/src/core/vsmile/vsmile.cc
++++ b/src/core/vsmile/vsmile.cc
+@@ -226,4 +226,21 @@ void VSmile::JoySend::SetRts(bool value) {
+ 
+ void VSmile::JoySend::Tx(uint8_t value) {
+   vsmile_.spg200_.UartTx(value);
+-}
+\ No newline at end of file
++}
++
++int VSmile::Io::NextEvent() {
++  return joy_.NextEvent();
++}
++
++const Word* VSmile::Io::GetPage(int chip) {
++  switch (chip) {
++    case 0:
++    case 1:
++      return cart_rom_->data() + chip * 0x100000;
++    case 2:
++      // the drawing memory is smaller than the page and shows up several times
++      return cart_type_ == CartType::ART_STUDIO ? nullptr : cart_rom_->data() + 0x200000;
++    default:
++      return sys_rom_->data();
++  }
++}
+diff --git a/src/core/vsmile/vsmile.h b/src/core/vsmile/vsmile.h
+index 051284a..993be60 100644
+--- a/src/core/vsmile/vsmile.h
++++ b/src/core/vsmile/vsmile.h
+@@ -32,6 +32,7 @@ public:
+   void RunFrame();
+   void Step();
+   void Reset();
++  void StateLoaded() { spg200_.StateLoaded(); }
+ 
+   std::span<uint8_t> GetPicture() const;
+   std::span<uint16_t> GetAudio();
+@@ -57,6 +58,8 @@ private:
+        bool vtech_logo, VSmile& vsmile);
+ 
+     void RunCycles(int cycles) override;
++    int NextEvent() override;
++    const Word* GetPage(int chip) override;
+ 
+     unsigned GetAdc0() override;
+     unsigned GetAdc1() override;
+diff --git a/src/core/vsmile/vsmile_joy.cc b/src/core/vsmile/vsmile_joy.cc
+index e7763e7..a84bb9e 100644
+--- a/src/core/vsmile/vsmile_joy.cc
++++ b/src/core/vsmile/vsmile_joy.cc
+@@ -145,8 +145,10 @@ void VSmileJoy::QueueJoyUpdates() {
+                        current_.yellow != last_sent_.yellow || current_.red != last_sent_.red;
+   bool update_joy = current_.x != last_sent_.x || current_.y != last_sent_.y;
+ 
+-  if (!update_buttons && !update_colors && !update_joy)
++  if (!update_buttons && !update_colors && !update_joy) {
++    current_updated_ = false;  // nothing to send until the next change
+     return;
++  }
+ 
+   if (update_buttons) {
+     uint8_t button_value = 0xa0;
+@@ -219,3 +221,16 @@ void VSmileJoy::TxDone() {
+     StartTx();
+   }
+ }
++
++int VSmileJoy::NextEvent() const {
++  if (joy_active_ && current_updated_)
++    return 1;
++  int next = kNever;
++  if (!tx_busy_)
++    next = std::min(next, idle_timer_.Left());
++  if (tx_starting_)
++    next = std::min(next, tx_start_timer_.Left());
++  if (!rts_ && !cts_ && !tx_starting_ && !tx_busy_)
++    next = std::min(next, rts_timeout_timer_.Left());
++  return next;
++}
+diff --git a/src/core/vsmile/vsmile_joy.h b/src/core/vsmile/vsmile_joy.h
+index 8ed31de..b3459ca 100644
+--- a/src/core/vsmile/vsmile_joy.h
++++ b/src/core/vsmile/vsmile_joy.h
+@@ -34,6 +34,7 @@ public:
+ 
+   void Reset();
+   void RunCycles(int cycles);
++  int NextEvent() const;
+   void Rx(uint8_t value);
+   void SetCts(bool value);
+   void TxDone();

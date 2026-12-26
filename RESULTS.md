@@ -33,7 +33,10 @@ every run. Compare only numbers of the same game and version. Each core's page h
 - **BBC Micro**, [b2](cores/bbc-b2/README.md): 100 % speed.
 - **Commander X16**, [x16emu](cores/x16-x16emu/README.md): 98 % speed.
 - **PICO-8**, [FAKE-08](cores/pico8-fake08/README.md): 99 % speed in version 2 of our benchmark, the usual core 76 %. Saved states bring the game back, which they never do in the usual core.
-- **TIC-80**, [TIC-80](cores/tic80-tic80/README.md): Needs 46 to 56 % of a processor core in our benchmark instead of 73 to 116 %, by calculation. So the usual core should be too slow for two of the four scenes, and this one fast enough for all. The gain is for games in Lua, Moonscript and Fennel.
+- **TIC-80**, [TIC-80](cores/tic80-tic80/README.md): Full speed on the handheld, 43 % of a processor core on average. By calculation the usual core needs 73 to 116 %. The gain is for games in Lua, Moonscript and Fennel.
+- **WASM-4**, [WASM-4](cores/wasm4-wasm4/README.md): Full speed on the handheld, 14 % of a processor core on average. By calculation the original needs 87 % in the first scene, this one 14 %. One of 151 free games shows other pictures.
+- **Pioneer LaserActive**, [Geargrafx](cores/laseractive-geargrafx/README.md): By calculation 86 % of a processor core instead of 233 % in one scene. **Not run on the handheld yet.**
+- **V.Smile**, [veesem](cores/v-smile-veesem/README.md): By calculation 49 to 75 % of a processor core instead of 218 %. **Not run on the handheld yet.**
 - **Philips P2000T**, [M2000](cores/p2000t-m2000/README.md): Full speed with at most 12 % of one processor core. Not faster than the original, but it calculates right: the original shows a wrong check number in our benchmark.
 - **MicroW8**, [uw8](cores/microw8-uw8/README.md): Full speed with at most 74 % of one processor core in version 2 of our benchmark. By calculation the original is too heavy already in version 1.
 - **Quake**, [TyrQuake](cores/quake-tyrquake/README.md): About 98 % speed. In the heaviest scene one processor core is still full. Uses two processor cores. No saved states. Starts in NextUI's own player, where the original stops at its start text.
@@ -98,6 +101,12 @@ every run. Compare only numbers of the same game and version. Each core's page h
 - **Game.com**, [Cub Spiele.Com](cores/game-com-cubspielecom/README.md): Full speed with at most 59 % of one processor core. The usual core, not changed by us.
 - **Watara Supervision**, [Potator](cores/supervision-potator/README.md): Full speed with at most 11 % of one processor core. The usual core, not changed by us.
 - **Mega Duck**, [SameDuck](cores/mega-duck-sameduck/README.md): Full speed with at most 60 % of one processor core. The usual core, not changed by us.
+- **ScummVM adventure games**, [ScummVM](cores/scummvm-scummvm/README.md): Full speed with 30 % of one processor core on average. The usual core, not changed by us.
+- **Wolfenstein 3D**, [ECWolf](cores/wolf3d-ecwolf/README.md): Full speed with 63 % of one processor core on average. The usual core, not changed by us.
+- **Flashback**, [REminiscence](cores/flashback-reminiscence/README.md): Full speed with 6 % of one processor core on average. The usual core, not changed by us.
+- **LowRes NX**, [LowRes NX](cores/lowresnx-lowresnx/README.md): Full speed with 21 % of one processor core on average. The usual core, not changed by us.
+- **CHIP-8, S-CHIP and XO-CHIP**, [JAXE](cores/chip8-jaxe/README.md): Full speed with 2 % of one processor core on average. The usual core, not changed by us.
+- **Super A'can**, [Funacan](cores/super-acan-funacan/README.md): Full speed with at most 54 % of one processor core. One small change of ours, not faster.
 <!-- /usual -->
 
 ## Measured on the RG35XX SP
@@ -132,6 +141,8 @@ Processor at 1512 MHz, our own system. "Load" is the load of one processor core.
 | **Quake, TyrQuake**<br>version 1 | not measured | **about 98 %** speed<br>Load: up to 99 % |
 | **Quake II, vitaQuakeII**<br>version 1 | not measured | **about 95 %** speed<br>Load: up to 83 % |
 | **Doom, PrBoom**<br>version 2 | 65 % speed (the usual core, an older version) | **94 %** speed<br>Load: up to 89 % |
+| **TIC-80**<br>version 2 | not measured | **full** speed<br>Load: 43 % on average |
+| **WASM-4**<br>version 1 | not measured | **full** speed<br>Load: 14 % on average |
 
 <details>
 <summary><b>Older versions of cores and benchmarks</b></summary>
@@ -176,6 +187,9 @@ Above 100 % the handheld can't keep up. Only a run on the handheld shows if a ga
 | **Commander X16, x16emu**<br>version 1 | 56 to 88 %, slowest pictures 58 to 111 % (version before) | 52 to 65 %, slowest pictures 54 to 83 % |
 | **PICO-8, FAKE-08**<br>version 2 | 41 to 73 % (the original core, at three places) | 20 to 33 % |
 | **TIC-80**<br>version 2 | 73 to 116 %, slowest pictures 84 to 140 % (the usual core) | 46 to 56 %, slowest pictures 50 to 67 % |
+| **WASM-4**<br>version 1 | 87 % (the original core, FLIGHT) | 14 to 21 %, slowest picture 22 % |
+| **Pioneer LaserActive, Geargrafx**<br>version 1 | 233 % (FLIGHT) | 86 % (FLIGHT), other scenes below 98 % |
+| **V.Smile, veesem**<br>version 1 | 218 % (FLIGHT) | 49 to 70 %, slowest picture 75 % |
 | **MicroW8, uw8**<br>version 1 | 86 to 108 % (the original core, in two scenes) | 18 to 35 % |
 | **MicroW8, uw8**<br>version 2 | not calculated, too heavy | 43 to 74 %, slowest picture 94 % |
 | **Quake, TyrQuake**<br>version 1 | 89 to 122 % (the original core), 78 to 106 % (version before), only FLIGHT and RACE | 50 to 78 % (only FLIGHT and RACE), and 33 to 46 % of another core |
