@@ -52,7 +52,7 @@
 | **Atari 2600, Stella 2014**<br>source [7d1361e](https://github.com/libretro/stella2014-libretro) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.6 MB |
 | **Commodore Amiga, CD32 and CDTV, PUAE 2021**<br>source [7cb57ad](https://github.com/libretro/libretro-uae) | License: GPL-2.0<br>BIOS: not needed, many games want one<br>build it yourself |
 | **Commodore 64, VICE x64**<br>source [cd72607](https://github.com/libretro/vice-libretro) | License: GPL-2.0-or-later<br>BIOS: inside<br>build it yourself |
-| **Atari 7800, ProSystem**<br>source [8a88014](https://github.com/libretro/prosystem-libretro) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.1 MB |
+| **Atari 7800, ProSystem**<br>source [8a88014](https://github.com/libretro/prosystem-libretro) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.07 MB |
 | **TurboGrafx-16 and TurboGrafx-CD, Beetle PCE Fast**<br>source [2e08e70](https://github.com/libretro/beetle-pce-fast-libretro) | License: GPL-2.0-or-later<br>BIOS: `syscard3.pce`, only for CD games<br>Download: 0.6 MB |
 | **ColecoVision, Gearcoleco**<br>source [7713b07](https://github.com/drhelius/Gearcoleco) | License: GPL-3.0<br>BIOS: `colecovision.rom`<br>Download: 0.4 MB |
 | **Intellivision, FreeIntv**<br>source [73d7dc8](https://github.com/libretro/FreeIntv) | License: GPL-2.0-or-later<br>BIOS: `exec.bin` and `grom.bin`<br>Download: 0.5 MB |
@@ -60,11 +60,11 @@
 | **Atari 5200, a5200**<br>source [40c6f2f](https://github.com/libretro/a5200) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.1 MB |
 | **Vectrex, VecX**<br>source [51a5611](https://github.com/libretro/libretro-vecx) | License: GPL-3.0<br>BIOS: inside<br>build it yourself |
 | **Odyssey 2 and Videopac+, O2EM**<br>source [14629e9](https://github.com/libretro/libretro-o2em) | License: Artistic License<br>BIOS: `o2rom.bin`, for Videopac+ `g7400.bin`<br>Download: 0.2 MB |
-| **Channel F, FreeChaF**<br>source [76c7a84](https://github.com/libretro/FreeChaF) | License: GPL-3.0<br>BIOS: not needed for our benchmark<br>Download: 0.0 MB |
+| **Channel F, FreeChaF**<br>source [76c7a84](https://github.com/libretro/FreeChaF) | License: GPL-3.0<br>BIOS: not needed for our benchmark<br>Download: 0.05 MB |
 | **Atari Lynx, Handy**<br>source [bc55d46](https://github.com/libretro/libretro-handy) | License: zlib license<br>BIOS: not needed<br>Download: 0.1 MB |
 | **Neo Geo Pocket and Neo Geo Pocket Color, RACE**<br>source [c660d9a](https://github.com/libretro/RACE) | License: GPL-2.0-or-later<br>BIOS: not needed<br>build it yourself |
 | **WonderSwan and WonderSwan Color, Beetle WonderSwan**<br>source [4b01295](https://github.com/libretro/beetle-wswan-libretro) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.1 MB |
-| **Virtual Boy, Beetle VB**<br>source [3d8052c](https://github.com/libretro/beetle-vb-libretro) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.1 MB |
+| **Virtual Boy, Beetle VB**<br>source [3d8052c](https://github.com/libretro/beetle-vb-libretro) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.08 MB |
 | **Pokemon mini, PokeMini**<br>source [78656d4](https://github.com/libretro/PokeMini) | License: GPL-3.0-or-later<br>BIOS: not needed<br>Download: 0.1 MB |
 | **Amstrad CPC, Caprice32**<br>source [53ad3c3](https://github.com/libretro/libretro-cap32) | License: GPL-2.0-or-later, a part for noncommercial use only<br>BIOS: inside<br>build it yourself |
 | **Commodore VIC-20, VICE xvic**<br>source [cd72607](https://github.com/libretro/vice-libretro) | License: GPL-2.0-or-later<br>BIOS: inside<br>build it yourself |
@@ -75,8 +75,8 @@
 | **Super Cassette Vision, EmuSCV**<br>source [33900ce](https://gitlab.com/MaaaX-EmuSCV/libretro-emuscv) | License: GPL-3.0-or-later<br>BIOS: `upd7801g.s01`<br>Download: 0.6 MB |
 | **Playdia, PlaydiaEmu**<br>source [17d3b09](https://github.com/AloysHF/PlaydiaEmu) | License: BSD-3-Clause<br>BIOS: not needed<br>Download: 0.3 MB |
 | **Arcadia 2001, AmiArcadia**<br>source [8ca27c9](https://github.com/warmenhoven/amiarcadia) | License: no commercial use<br>BIOS: inside<br>build it yourself |
-| **GameTank, GameTank**<br>source [b9d0436](https://github.com/SundownerSport/gametank-libretro) | License: MIT<br>BIOS: not needed<br>Download: 0.0 MB |
-| **CreatiVision and My Vision, JollyCV**<br>source [2790d59](https://github.com/libretro/jollycv) | License: BSD-3-Clause<br>BIOS: `bioscv.rom`<br>Download: 0.1 MB |
+| **GameTank, GameTank**<br>source [b9d0436](https://github.com/SundownerSport/gametank-libretro) | License: MIT<br>BIOS: not needed<br>Download: 0.03 MB |
+| **CreatiVision and My Vision, JollyCV**<br>source [2790d59](https://github.com/libretro/jollycv) | License: BSD-3-Clause<br>BIOS: `bioscv.rom`<br>Download: 0.06 MB |
 | **DOS, DOSBox Pure**<br>source [e39497e](https://github.com/libretro/dosbox-pure) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 1.6 MB |
 | **ZX Spectrum, Fuse**<br>source [17dc553](https://github.com/libretro/fuse-libretro) | License: GPL-3.0<br>BIOS: inside<br>build it yourself |
 | **Atari 8-bit computers, Atari800**<br>source [6e9be66](https://github.com/libretro/libretro-atari800) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 0.4 MB |
@@ -88,21 +88,21 @@
 | **Sharp X68000, PX68k**<br>source [d61c37b](https://github.com/libretro/px68k-libretro) | License: GPL-2.0, with parts for noncommercial use only<br>BIOS: `iplrom.dat` and `cgrom.dat`<br>build it yourself |
 | **Sharp X1, X Millennium**<br>source [b040016](https://github.com/libretro/xmil-libretro) | License: BSD-3-Clause<br>BIOS: `IPLROM.X1`, not needed for our benchmark<br>Download: 0.2 MB |
 | **Thomson MO and TO, Theodore**<br>source [83d1fab](https://github.com/Zlika/theodore) | License: GPL-3.0<br>BIOS: inside<br>build it yourself |
-| **Elektronika BK-0010 and BK-0011M, bk**<br>source [92042a7](https://github.com/libretro/bk-emulator) | License: free to use, copy and change<br>BIOS: `MONIT10.ROM` and others<br>Download: 0.1 MB |
+| **Elektronika BK-0010 and BK-0011M, bk**<br>source [92042a7](https://github.com/libretro/bk-emulator) | License: free to use, copy and change<br>BIOS: `MONIT10.ROM` and others<br>Download: 0.05 MB |
 | **Galaksija, Galaksija**<br>source [1857582](https://github.com/libretro/galaxy-libretro) | License: none given in its source<br>BIOS: inside<br>build it yourself |
 | **Game & Watch, gw-libretro**<br>source [864cffd](https://github.com/libretro/gw-libretro) | License: zlib license<br>BIOS: not needed<br>Download: 0.2 MB |
 | **Palm, Mu**<br>source [afaeb15](https://github.com/libretro/Mu) | License: CC BY-NC 3.0 US, no commercial use<br>BIOS: `palmos41-en-m515.rom`<br>Download: 0.2 MB |
-| **PocketStation, Pokket**<br>source [9c33a3f](https://github.com/mentalfoundry/pokket) | License: GPL-3.0<br>BIOS: `pocketstation.bin`<br>Download: 0.1 MB |
+| **PocketStation, Pokket**<br>source [9c33a3f](https://github.com/mentalfoundry/pokket) | License: GPL-3.0<br>BIOS: `pocketstation.bin`<br>Download: 0.06 MB |
 | **Dreamcast VMU, VeMUlator**<br>source [27a062f](https://github.com/libretro/vemulator-libretro) | License: GPL-3.0<br>BIOS: not needed<br>Download: 0.2 MB |
-| **Tamagotchi, TamaLIBretro**<br>source [ea8dd61](https://github.com/celerizer/TamaLIBretro) | License: GPL-2.0<br>BIOS: not needed<br>Download: 0.1 MB |
-| **Game.com, Cub Spiele.Com**<br>source [ea2af5b](https://github.com/ONLYUSEmeFEET/cubspielecom-libretro) | License: BSD-3-Clause<br>BIOS: `gamecom.zip`<br>Download: 0.0 MB |
-| **Watara Supervision, Potator**<br>source [227c5f6](https://github.com/libretro/potator) | License: public domain (Unlicense)<br>BIOS: not needed<br>Download: 0.0 MB |
-| **Mega Duck, SameDuck**<br>source [040e19c](https://github.com/libretro/sameduck) | License: MIT<br>BIOS: not needed<br>Download: 0.0 MB |
+| **Tamagotchi, TamaLIBretro**<br>source [ea8dd61](https://github.com/celerizer/TamaLIBretro) | License: GPL-2.0<br>BIOS: not needed<br>Download: 0.05 MB |
+| **Game.com, Cub Spiele.Com**<br>source [ea2af5b](https://github.com/ONLYUSEmeFEET/cubspielecom-libretro) | License: BSD-3-Clause<br>BIOS: `gamecom.zip`<br>Download: 0.05 MB |
+| **Watara Supervision, Potator**<br>source [227c5f6](https://github.com/libretro/potator) | License: public domain (Unlicense)<br>BIOS: not needed<br>Download: 0.02 MB |
+| **Mega Duck, SameDuck**<br>source [040e19c](https://github.com/libretro/sameduck) | License: MIT<br>BIOS: not needed<br>Download: 0.05 MB |
 | **ScummVM adventure games, ScummVM**<br>source [9ca9983](https://github.com/libretro/scummvm) | License: GPL-3.0-or-later<br>BIOS: not needed, some games want data files<br>Download: 48.5 MB |
 | **Wolfenstein 3D, ECWolf**<br>source [0cccd9a](https://github.com/libretro/ecwolf) | License: GPL-2.0-or-later<br>BIOS: not needed<br>Download: 1.3 MB |
 | **Flashback, REminiscence**<br>source [e6c0b00](https://github.com/libretro/REminiscence) | License: none given in its source<br>BIOS: not needed<br>build it yourself |
-| **LowRes NX, LowRes NX**<br>source [63d5988](https://github.com/timoinutilis/lowres-nx) | License: zlib license<br>BIOS: not needed<br>Download: 0.1 MB |
-| **CHIP-8, S-CHIP and XO-CHIP, JAXE**<br>source [c767afd](https://github.com/kurtjd/jaxe) | License: MIT<br>BIOS: not needed<br>Download: 0.0 MB |
+| **LowRes NX, LowRes NX**<br>source [63d5988](https://github.com/timoinutilis/lowres-nx) | License: zlib license<br>BIOS: not needed<br>Download: 0.06 MB |
+| **CHIP-8, S-CHIP and XO-CHIP, JAXE**<br>source [c767afd](https://github.com/kurtjd/jaxe) | License: MIT<br>BIOS: not needed<br>Download: 0.02 MB |
 | **Super A'can, Funacan**<br>source [7517ca0](https://github.com/grgoruzicanin/funacan-libretro) | License: GPL-3.0-or-later<br>BIOS: four start files<br>Download: 0.5 MB |
 <!-- /usual -->
 
