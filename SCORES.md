@@ -65,6 +65,7 @@ Only measured on the RG35XX SP.
 | [Pokemon mini](cores/pokemon-mini-pokemini/README.md)<br>PokeMini | **88** |
 | [SuperGrafx](cores/supergrafx-beetle/README.md)<br>Beetle SuperGrafx | **88** |
 | [Palm](cores/palm-mu/README.md)<br>Mu | **88** |
+| [Dreamcast VMU](cores/dreamcast-vmu-vemulator/README.md)<br>VeMUlator | **88** |
 | [Game Boy and Game Boy Color](cores/gb-gambatte/README.md)<br>Gambatte | **87** |
 | [Atari Lynx](cores/atari-lynx-handy/README.md)<br>Handy | **87** |
 | [Neo Geo Pocket and Neo Geo Pocket Color](cores/neo-geo-pocket-race/README.md)<br>RACE | **87** |
@@ -103,7 +104,6 @@ Only measured on the RG35XX SP.
 | [Atari ST](cores/atari-st-hatarib/README.md)<br>hatariB | **76** |
 | [Neo Geo AES](cores/neo-geo-geolith/README.md)<br>Geolith | **75** |
 | [Sharp X1](cores/x1-xmil/README.md)<br>X Millennium | **75** |
-| [Dreamcast VMU](cores/dreamcast-vmu-vemulator/README.md)<br>VeMUlator | **74** |
 | [Commodore Amiga · CD32 and CDTV](cores/amiga-puae2021/README.md)<br>PUAE 2021 | **71** |
 | [DOS](cores/dos-dosbox-pure/README.md)<br>DOSBox Pure | **56** |
 | [Vectrex](cores/vectrex-vecx/README.md)<br>VecX | **at least 48** |
@@ -230,7 +230,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | Game & Watch, gw-libretro | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 11 | – / – / 11 | – / – / 10 | Processor use. Other games not tested by us. |
 | Palm, Mu | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
 | PocketStation, Pokket | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Other games not tested by us. |
-| Dreamcast VMU, VeMUlator | – / – / 10 | – / – / 13 | – / – / 18 | – / – / 8 | – / – / 15 | – / – / 10 | Processor use. Other games not tested by us. |
+| Dreamcast VMU, VeMUlator | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 15 | – / – / 15 | – / – / 10 | Processor use. Other games not tested by us. |
 | Tamagotchi, TamaLIBretro | – / – / 10 | – / – / 15 | – / – / – | – / – / 0 | – / – / 15 | – / – / 10 | Processor use. Other games not tested by us. |
 | Game.com, Cub Spiele.Com | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 9 | – / – / 9 | – / – / 10 | Processor use. Other games not tested by us. |
 | Watara Supervision, Potator | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
@@ -620,7 +620,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 
 **Dreamcast VMU, VeMUlator**
 
-- RG35XX SP: Dreamcast VMU 45.9 s instead of 42.0. Faults: loading a saved state and "Restart" don't work (2).
+- RG35XX SP: Dreamcast VMU 45.9 s instead of 45.4. Faults: loading a saved state and "Restart" don't work (2).
 
 **Tamagotchi, TamaLIBretro**
 

@@ -10,17 +10,17 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** **Too slow:** 91 % speed with at most 7 % of one processor core. The usual core, not changed by us.
+**In short:** Full speed with at most 7 % of one processor core. The usual core, not changed by us.
 
 ## Score
 
 | Points | RG35XX SP |
 |---|---|
-| **Out of 100** | **74** |
+| **Out of 100** | **88** |
 | Runs, up to 10 | 10 |
 | Faults, up to 15 | 13 |
-| Speed, up to 25 | 18 |
-| Stutter, up to 15 | 8 |
+| Speed, up to 25 | 25 |
+| Stutter, up to 15 | 15 |
 | Battery, up to 15 | 15 |
 | Accuracy, up to 20 | 10 |
 
@@ -31,11 +31,11 @@ Still to gain: Processor use. Other games not tested by us. [How the points are 
 
 ## Results
 
-**We didn't change this core.** It is the usual one, and it is here because it ran our benchmark on the handheld, **though too slowly**. If we make a faster one, that takes its place.
+**We didn't change this core.** It is the usual one, and it is here because it is fast enough for our benchmark on the handheld. If we make a faster one, that takes its place.
 
 | Benchmark | Time | Load |
 |---|---|---|
-| [Dreamcast VMU](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/dreamcast-vmu) | **45.9** seconds, full speed is 42.0 | up to 7 %<br>5 % on average |
+| [Dreamcast VMU](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/dreamcast-vmu) | **45.9** seconds, full speed is 45.4 | up to 7 %<br>5 % on average |
 
 "Load" is the load of one processor core at 1512 MHz. The time is taken from pictures, to about half a second. The screen shows 59.5 pictures a second instead of 60, so half a second more is still full speed.
 
@@ -43,7 +43,7 @@ Still to gain: Processor use. Other games not tested by us. [How the points are 
 - **The file in the download is built by us from the source below, so that it also starts on older systems. libretro's build of the same version is the one that ran on the handheld.**
 - On a computer, as ARM code in a simulated processor (qemu), libretro's file and ours both ran the whole benchmark with the right check number. All pictures and the sound were exactly the same, so this is the right source.
 - Loading a saved state and "Restart" didn't work. Nobody listened to the sound there.
-- **It ran too slowly, but the processor isn't the reason,** it was nearly idle. We don't know the cause yet.
+- Full speed for this benchmark is 45.4 seconds from the first scene to the result page, counted in the emulator on a computer. This page said 42 before, and called the core too slow. That was wrong.
 - Known fault: loading a saved state and "Restart" don't work.
 - **No bought game was tried by us.**
 

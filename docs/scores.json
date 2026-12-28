@@ -3379,10 +3379,10 @@
    "before_why": "not measured.",
    "after": null,
    "rg35xxsp": {
-    "from": "Dreamcast VMU 45.9 s instead of 42.0",
+    "from": "Dreamcast VMU 45.9 s instead of 45.4",
     "runs": 10,
     "measured": true,
-    "speed": 91.5,
+    "speed": 98.9,
     "loads": [
      5
     ],

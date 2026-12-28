@@ -96,7 +96,7 @@ every run. Compare only numbers of the same game and version. Each core's page h
 - **Game & Watch**, [gw-libretro](cores/game-and-watch-gw/README.md): Full speed with at most 52 % of one processor core. The usual core, not changed by us.
 - **Palm**, [Mu](cores/palm-mu/README.md): Full speed with at most 20 % of one processor core. The usual core, not changed by us. **No commercial use.**
 - **PocketStation**, [Pokket](cores/pocketstation-pokket/README.md): Full speed with at most 34 % of one processor core. The usual core, not changed by us.
-- **Dreamcast VMU**, [VeMUlator](cores/dreamcast-vmu-vemulator/README.md): **Too slow:** 91 % speed with at most 7 % of one processor core. The usual core, not changed by us.
+- **Dreamcast VMU**, [VeMUlator](cores/dreamcast-vmu-vemulator/README.md): Full speed with at most 7 % of one processor core. The usual core, not changed by us.
 - **Tamagotchi**, [TamaLIBretro](cores/tamagotchi-tamalibretro/README.md): Right result page, the time wasn't noted with at most 4 % of one processor core. The usual core, not changed by us.
 - **Game.com**, [Cub Spiele.Com](cores/game-com-cubspielecom/README.md): Full speed with at most 59 % of one processor core. The usual core, not changed by us.
 - **Watara Supervision**, [Potator](cores/supervision-potator/README.md): Full speed with at most 11 % of one processor core. The usual core, not changed by us.

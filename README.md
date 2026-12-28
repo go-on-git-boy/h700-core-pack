@@ -115,7 +115,7 @@ Measured from start to end on the handheld.
 | **Game & Watch**<br>[gw-libretro](cores/game-and-watch-gw/README.md) | **80** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-game-and-watch-gw-1.zip) |
 | **Palm**<br>[Mu](cores/palm-mu/README.md) | **88** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-palm-mu-1.zip)<br>no commercial use |
 | **PocketStation**<br>[Pokket](cores/pocketstation-pokket/README.md) | **86** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pocketstation-pokket-1.zip) |
-| **Dreamcast VMU**, too slow (91 % speed)<br>[VeMUlator](cores/dreamcast-vmu-vemulator/README.md) | **74** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-vmu-vemulator-1.zip) |
+| **Dreamcast VMU**<br>[VeMUlator](cores/dreamcast-vmu-vemulator/README.md) | **88** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-vmu-vemulator-1.zip) |
 | **Tamagotchi**<br>[TamaLIBretro](cores/tamagotchi-tamalibretro/README.md) | **50+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-tamagotchi-tamalibretro-1.zip) |
 | **Game.com**<br>[Cub Spiele.Com](cores/game-com-cubspielecom/README.md) | **77** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-game-com-cubspielecom-1.zip) |
 | **Watara Supervision**<br>[Potator](cores/supervision-potator/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-supervision-potator-1.zip) |
