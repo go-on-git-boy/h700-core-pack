@@ -95,5 +95,5 @@ PC, PurMark version 2: check number `DF72F8B4`. In the first 40 seconds an older
 ## Reordering the translated code (test, off)
 `dolphin_reorder_code` (ARM only) puts each translated block's finished ARM code in an order the two-wide, in-order Cortex-A53 waits less on. Memory accesses keep their order; jumps, system instructions, block-link sites and fast memory accesses that may be patched later don't move.
 
-In our processor model (not on the handheld) PurMark's game thread needs 11 % less work a picture. All 545 test pictures are identical with it on and off, and one libogc example (acube) too. The longest single picture in the model's run got longer (cause not known). Not run on the handheld, and not tried with other games.
+In our processor model (not on the handheld) PurMark's game thread needs 11 % less work a picture. All 545 test pictures are identical with it on and off; 18 other free libogc examples that draw the same each run, a self-rewriting code test and save then load are identical too. A random instruction test (80,000 reordered runs) found one mistake, now fixed. LLVM's Cortex-A53 timings give the same saving as our model on the translated code. The longest single picture in the model's run got longer (cause not known). Not run on the handheld, and not tried with bought games.
 

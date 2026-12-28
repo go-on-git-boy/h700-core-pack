@@ -1053,10 +1053,10 @@ index 8500081..a54140c 100644
  }
 diff --git a/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp
 new file mode 100644
-index 0000000..641a944
+index 0000000..52ea60f
 --- /dev/null
 +++ b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp
-@@ -0,0 +1,433 @@
+@@ -0,0 +1,434 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +#include "Core/PowerPC/JitArm64/H700Reorder.h"
 +
@@ -1264,6 +1264,7 @@ index 0000000..641a944
 +    i.latency = 4;
 +    // reading more than is needed only costs a chance to move
 +    i.reads = V(rn) | V(rm) | V(rd);
++    i.reads |= V(rm & 15);  // by-element forms with halfwords name the register in four bits
 +    i.writes = V(rd);
 +    if ((w & 0x5f000000) == 0x1f000000)  // fused multiply and add
 +    {
