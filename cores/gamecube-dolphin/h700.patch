@@ -74,7 +74,7 @@ index 26a123c..38d290d 100644
      ERROR_LOG_FMT(MEMMAP, "Failed to allocate low memory space");
  }
 diff --git a/Source/Core/Core/CMakeLists.txt b/Source/Core/Core/CMakeLists.txt
-index 9c78a7b..08e321f 100644
+index 9c78a7b..6aae847 100644
 --- a/Source/Core/Core/CMakeLists.txt
 +++ b/Source/Core/Core/CMakeLists.txt
 @@ -136,6 +136,8 @@ add_library(core
@@ -86,12 +86,13 @@ index 9c78a7b..08e321f 100644
    Host.h
    HotkeyManager.cpp
    HotkeyManager.h
-@@ -656,6 +658,8 @@ if(_M_X86_64)
+@@ -656,6 +658,9 @@ if(_M_X86_64)
    )
  elseif(_M_ARM_64)
    target_sources(core PRIVATE
 +    PowerPC/JitArm64/H700Reorder.cpp
 +    PowerPC/JitArm64/H700Reorder.h
++    PowerPC/JitArm64/H700Loop.cpp
      PowerPC/JitArm64/Jit.cpp
      PowerPC/JitArm64/Jit.h
      PowerPC/JitArm64/JitAsm.cpp
@@ -126,10 +127,10 @@ index ecb6cb5..945a332 100644
  extern const Info<bool> GFX_HACK_NO_MIPMAPPING;
  #endif
 diff --git a/Source/Core/Core/Config/MainSettings.cpp b/Source/Core/Core/Config/MainSettings.cpp
-index b25f614..6fa2380 100644
+index b25f614..b1e040f 100644
 --- a/Source/Core/Core/Config/MainSettings.cpp
 +++ b/Source/Core/Core/Config/MainSettings.cpp
-@@ -238,6 +238,14 @@ const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS{{System::Main, "Core", "DivByZer
+@@ -238,6 +238,15 @@ const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS{{System::Main, "Core", "DivByZer
  const Info<bool> MAIN_FPRF{{System::Main, "Core", "FPRF"}, false};
  const Info<bool> MAIN_ACCURATE_NANS{{System::Main, "Core", "AccurateNaNs"}, false};
  const Info<bool> MAIN_ACCURATE_FMADDS{{System::Main, "Core", "AccurateFmadds"}, true};
@@ -141,14 +142,15 @@ index b25f614..6fa2380 100644
 +const Info<bool> MAIN_FAST_ROUTINES{{System::Main, "Core", "FastRoutines"}, false};
 +const Info<bool> MAIN_SKIP_DRAW_WAIT{{System::Main, "Core", "SkipDrawWait"}, false};
 +const Info<bool> MAIN_REORDER_CODE{{System::Main, "Core", "ReorderCode"}, false};
++const Info<bool> MAIN_TRANSLATE_LOOPS{{System::Main, "Core", "TranslateLoops"}, false};
  const Info<bool> MAIN_DISABLE_ICACHE{{System::Main, "Core", "DisableICache"}, false};
  const Info<float> MAIN_EMULATION_SPEED{{System::Main, "Core", "EmulationSpeed"}, 1.0f};
  #if defined(ANDROID)
 diff --git a/Source/Core/Core/Config/MainSettings.h b/Source/Core/Core/Config/MainSettings.h
-index 327af68..f799a4b 100644
+index 327af68..1ddf321 100644
 --- a/Source/Core/Core/Config/MainSettings.h
 +++ b/Source/Core/Core/Config/MainSettings.h
-@@ -134,6 +134,14 @@ extern const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS;
+@@ -134,6 +134,15 @@ extern const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS;
  extern const Info<bool> MAIN_FPRF;
  extern const Info<bool> MAIN_ACCURATE_NANS;
  extern const Info<bool> MAIN_ACCURATE_FMADDS;
@@ -160,6 +162,7 @@ index 327af68..f799a4b 100644
 +extern const Info<bool> MAIN_FAST_ROUTINES;
 +extern const Info<bool> MAIN_SKIP_DRAW_WAIT;
 +extern const Info<bool> MAIN_REORDER_CODE;
++extern const Info<bool> MAIN_TRANSLATE_LOOPS;
  extern const Info<bool> MAIN_DISABLE_ICACHE;
  extern const Info<float> MAIN_EMULATION_SPEED;
  extern const Info<bool> MAIN_PRECISION_FRAME_TIMING;
@@ -1051,6 +1054,838 @@ index 8500081..a54140c 100644
 +  if (jo.optimizeGatherPipe && (js.fifoBytesSinceCheck > 0 || m_fifo_batches))
      js.mustCheckFifo = true;
  }
+diff --git a/Source/Core/Core/PowerPC/JitArm64/H700Loop.cpp b/Source/Core/Core/PowerPC/JitArm64/H700Loop.cpp
+new file mode 100644
+index 0000000..7f33223
+--- /dev/null
++++ b/Source/Core/Core/PowerPC/JitArm64/H700Loop.cpp
+@@ -0,0 +1,826 @@
++// H700: a second, small translator for whole loops.
++//
++// Dolphin translates a loop as several blocks, so the console's registers go back to memory at every
++// jump. Here a loop made only of the instructions below is translated as one piece: its registers
++// stay in the host's registers from the way in to the way out, jumps inside it are plain jumps, and
++// the gather pipe is written directly. Whatever this code is not sure of, it leaves to Dolphin: it
++// writes the console's state back and goes on at that instruction in the normal translated code.
++// Cycles are counted and the time is checked where Dolphin's blocks would end (every taken branch).
++//
++// Behind Core/TranslateLoops, off by default.
++
++#include <algorithm>
++#include <cstdio>
++#include <cstdlib>
++#include <map>
++#include <set>
++#include <vector>
++
++#include "Common/BitSet.h"
++#include "Core/Config/MainSettings.h"
++#include "Core/HLE/HLE.h"
++#include "Core/HW/GPFifo.h"
++#include "Core/PowerPC/ConditionRegister.h"
++#include "Core/PowerPC/JitArm64/Jit.h"
++#include "Core/PowerPC/MMU.h"
++#include "Core/PowerPC/PPCTables.h"
++#include "Core/PowerPC/PowerPC.h"
++#include "Core/System.h"
++
++using namespace Arm64Gen;
++
++namespace
++{
++enum class Op
++{
++  LFS, STFS, LWZ, LHZ, LBZ, STW, ADDI, ADDIS, CMPI, CMPLI, CMP, CMPL, FCMPU, FMR, FNEG, FABS,
++  FADDS, FSUBS, FMULS, FDIVS, B, BC, BAD
++};
++
++struct Ins
++{
++  Op op = Op::BAD;
++  u32 word = 0;
++  u32 physical = 0;
++  u32 cycles = 0;
++  u32 target = 0;  // of B and BC
++};
++
++constexpr u32 WINDOW = 0x400;  // how far around the loop's first instruction it may reach
++constexpr size_t MAX_INSTRUCTIONS = 96;  // 96 stores of 4 bytes stay inside the gather pipe's spare room
++constexpr u32 PIPE_ADDRESS = 0xCC008000;
++
++Op DecodeWord(u32 word, u32 address, u32* target)
++{
++  const UGeckoInstruction inst = word;
++  switch (inst.OPCD)
++  {
++  case 48: return Op::LFS;
++  case 52: return Op::STFS;
++  case 32: return Op::LWZ;
++  case 40: return Op::LHZ;
++  case 34: return Op::LBZ;
++  case 36: return Op::STW;
++  case 14: return Op::ADDI;
++  case 15: return Op::ADDIS;
++  case 11: return (word & 0x00200000) ? Op::BAD : Op::CMPI;
++  case 10: return (word & 0x00200000) ? Op::BAD : Op::CMPLI;
++  case 31:
++    if ((word & 1) || (word & 0x00200000))
++      return Op::BAD;
++    if (inst.SUBOP10 == 0)
++      return Op::CMP;
++    if (inst.SUBOP10 == 32)
++      return Op::CMPL;
++    return Op::BAD;
++  case 63:
++    if (inst.SUBOP10 == 0)
++      return Op::FCMPU;
++    if (word & 1)
++      return Op::BAD;
++    if (inst.SUBOP10 == 72)
++      return Op::FMR;
++    if (inst.SUBOP10 == 40)
++      return Op::FNEG;
++    if (inst.SUBOP10 == 264)
++      return Op::FABS;
++    return Op::BAD;
++  case 59:
++    if (word & 1)
++      return Op::BAD;
++    if (inst.SUBOP5 == 18)
++      return Op::FDIVS;
++    if (inst.SUBOP5 == 20)
++      return Op::FSUBS;
++    if (inst.SUBOP5 == 21)
++      return Op::FADDS;
++    if (inst.SUBOP5 == 25)
++      return Op::FMULS;
++    return Op::BAD;
++  case 18:
++    if (word & 3)
++      return Op::BAD;
++    *target = address + u32(s32(word << 6) >> 6 & ~3);
++    return Op::B;
++  case 16:
++    // No link, not absolute, no count register, and a condition to test.
++    if ((word & 3) || !(inst.BO & BO_DONT_DECREMENT_FLAG) || (inst.BO & BO_DONT_CHECK_CONDITION))
++      return Op::BAD;
++    *target = address + u32(s32(s16(word & 0xfffc)));
++    return Op::BC;
++  default:
++    return Op::BAD;
++  }
++}
++
++// The loop through `head`: every instruction that can be reached from it and leads back to it.
++std::map<u32, Ins> FindLoop(PowerPC::MMU& mmu, u32 head)
++{
++  std::map<u32, Ins> seen;
++  std::vector<u32> todo{head};
++  while (!todo.empty() && seen.size() < 4 * MAX_INSTRUCTIONS)
++  {
++    const u32 address = todo.back();
++    todo.pop_back();
++    if (address + WINDOW < head || address > head + WINDOW || seen.count(address))
++      continue;
++    const auto read = mmu.TryReadInstruction(address);
++    if (!read.valid || HLE::GetHookByAddress(address) != 0)
++      continue;
++    Ins ins;
++    ins.word = read.hex;
++    ins.physical = read.physical_address;
++    ins.op = DecodeWord(read.hex, address, &ins.target);
++    if (ins.op == Op::BAD)
++      continue;
++    ins.cycles = PPCTables::GetOpInfo(read.hex, address)->num_cycles;
++    seen[address] = ins;
++    if (ins.op == Op::B || ins.op == Op::BC)
++      todo.push_back(ins.target);
++    if (ins.op != Op::B)
++      todo.push_back(address + 4);
++  }
++
++  std::set<u32> leads_back;
++  for (bool grew = true; grew;)
++  {
++    grew = false;
++    for (const auto& [address, ins] : seen)
++    {
++      if (leads_back.count(address))
++        continue;
++      const auto back = [&](u32 next) { return next == head || leads_back.count(next) != 0; };
++      if ((ins.op != Op::B && back(address + 4)) ||
++          ((ins.op == Op::B || ins.op == Op::BC) && back(ins.target)))
++      {
++        leads_back.insert(address);
++        grew = true;
++      }
++    }
++  }
++
++  std::map<u32, Ins> loop;
++  if (leads_back.count(head))
++  {
++    for (u32 address : leads_back)
++      loop[address] = seen[address];
++  }
++  return loop;
++}
++
++struct Use
++{
++  u32 gpr_read = 0, gpr_written = 0, fpr_used = 0, fpr_written = 0;
++  u8 cr_used = 0, cr_written = 0;
++};
++
++Use Registers(const Ins& ins)
++{
++  const UGeckoInstruction inst = ins.word;
++  Use u;
++  const auto g = [](u32 r) { return 1u << r; };
++  switch (ins.op)
++  {
++  case Op::LFS:
++    u.fpr_written = u.fpr_used = g(inst.FD);
++    u.gpr_read = inst.RA ? g(inst.RA) : 0;
++    break;
++  case Op::STFS:
++    u.fpr_used = g(inst.FS);
++    u.gpr_read = inst.RA ? g(inst.RA) : 0;
++    break;
++  case Op::LWZ:
++  case Op::LHZ:
++  case Op::LBZ:
++    u.gpr_written = g(inst.RD);
++    u.gpr_read = inst.RA ? g(inst.RA) : 0;
++    break;
++  case Op::STW:
++    u.gpr_read = g(inst.RS) | (inst.RA ? g(inst.RA) : 0);
++    break;
++  case Op::ADDI:
++  case Op::ADDIS:
++    u.gpr_written = g(inst.RD);
++    u.gpr_read = inst.RA ? g(inst.RA) : 0;
++    break;
++  case Op::CMPI:
++  case Op::CMPLI:
++    u.gpr_read = g(inst.RA);
++    u.cr_written = u.cr_used = u8(1 << inst.CRFD);
++    break;
++  case Op::CMP:
++  case Op::CMPL:
++    u.gpr_read = g(inst.RA) | g(inst.RB);
++    u.cr_written = u.cr_used = u8(1 << inst.CRFD);
++    break;
++  case Op::FCMPU:
++    u.fpr_used = g(inst.FA) | g(inst.FB);
++    u.cr_written = u.cr_used = u8(1 << inst.CRFD);
++    break;
++  case Op::FMR:
++  case Op::FNEG:
++  case Op::FABS:
++    u.fpr_written = g(inst.FD);
++    u.fpr_used = g(inst.FD) | g(inst.FB);
++    break;
++  case Op::FADDS:
++  case Op::FSUBS:
++  case Op::FDIVS:
++    u.fpr_written = g(inst.FD);
++    u.fpr_used = g(inst.FD) | g(inst.FA) | g(inst.FB);
++    break;
++  case Op::FMULS:
++    u.fpr_written = g(inst.FD);
++    u.fpr_used = g(inst.FD) | g(inst.FA) | g(inst.FC);
++    break;
++  case Op::BC:
++    u.cr_used = u8(1 << (inst.BI >> 2));
++    break;
++  default:
++    break;
++  }
++  return u;
++}
++
++ARM64Reg W(int n)
++{
++  return ARM64Reg(int(ARM64Reg::W0) + n);
++}
++ARM64Reg X(int n)
++{
++  return EncodeRegTo64(W(n));
++}
++ARM64Reg Q(int n)
++{
++  return ARM64Reg(int(ARM64Reg::Q0) + n);
++}
++ARM64Reg D(int n)
++{
++  return EncodeRegToDouble(Q(n));
++}
++ARM64Reg S(int n)
++{
++  return EncodeRegToSingle(Q(n));
++}
++}  // namespace
++
++void JitArm64::H700CompileLoop(u32 head)
++{
++  if (!Config::Get(Config::MAIN_TRANSLATE_LOOPS) || IsProfilingEnabled() || IsDebuggingEnabled() ||
++      IsBranchWatchEnabled() || jo.memcheck || jo.fp_exceptions || m_fprf || !jo.fastmem ||
++      !jo.optimizeGatherPipe || !m_ppc_state.msr.DR)
++  {
++    return;
++  }
++
++  const std::map<u32, Ins> loop = FindLoop(m_mmu, head);
++  if (loop.size() < 6 || loop.size() > MAX_INSTRUCTIONS)
++    return;
++
++  Use all;
++  for (const auto& [address, ins] : loop)
++  {
++    const Use u = Registers(ins);
++    all.gpr_read |= u.gpr_read;
++    all.gpr_written |= u.gpr_written;
++    all.fpr_used |= u.fpr_used;
++    all.fpr_written |= u.fpr_written;
++    all.cr_used |= u.cr_used;
++    all.cr_written |= u.cr_written;
++  }
++
++  if (all.fpr_used && !m_ppc_state.msr.FP)
++    return;
++
++  // Give every console register the loop uses a host register for its whole length.
++  std::vector<int> gpr_pool{19, 20, 21, 22, 23, 24, 25, 27, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
++  std::vector<int> fpr_pool{8,  9,  10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
++                            23, 24, 25, 26, 27, 28, 29, 30, 31, 2,  3,  4,  5,  6,  7};
++  int gpr_host[32], fpr_host[32], cr_host[8];
++  BitSet32 gprs_in_use, fprs_in_use;
++  size_t next_gpr = 0, next_fpr = 0;
++  const auto take_gpr = [&]() {
++    if (next_gpr >= gpr_pool.size())
++      return -1;
++    const int r = gpr_pool[next_gpr++];
++    if (r < 16)
++      gprs_in_use[r] = true;  // the ones a call would lose
++    return r;
++  };
++  const int down = take_gpr();
++  const int pipe = take_gpr();
++  const int pipe_base = take_gpr();
++  for (int i = 0; i < 32; i++)
++  {
++    if (((all.gpr_read | all.gpr_written) >> i) & 1)
++    {
++      if ((gpr_host[i] = take_gpr()) < 0)
++        return;
++    }
++    if ((all.fpr_used >> i) & 1)
++    {
++      if (next_fpr >= fpr_pool.size())
++        return;
++      fpr_host[i] = fpr_pool[next_fpr++];
++      // The low halves of 8..15 survive a call.
++      if (fpr_host[i] < 8 || fpr_host[i] >= 16)
++        fprs_in_use[fpr_host[i]] = true;
++    }
++  }
++  for (int i = 0; i < 8; i++)
++  {
++    if ((all.cr_used >> i) & 1)
++    {
++      if ((cr_host[i] = take_gpr()) < 0)
++        return;
++    }
++  }
++
++  // If any of the loop changes, this block has to go.
++  for (const auto& [address, ins] : loop)
++    code_block.m_physical_addresses.insert(ins.physical, ins.physical + 4);
++
++  const auto gpr_off = [](int i) { return PPCSTATE_OFF_GPR(i); };
++  const auto ps_off = [](int i) { return PPCSTATE_OFF_PS0(i); };
++  const auto cr_off = [](int i) { return PPCSTATE_OFF(cr) + 8 * i; };
++
++  std::vector<FixupBranch> to_dolphin;  // nothing has been changed: the normal code of this block
++  const u8* b_start = GetCodePtr();
++  // (a) Bits of state the loop relies on.
++  LDR(IndexType::Unsigned, W(0), PPC_REG, PPCSTATE_OFF(msr));
++  to_dolphin.push_back([&] {
++    FixupBranch ok1 = TBNZ(W(0), 4);  // MSR.DR
++    FixupBranch out = B();
++    SetJumpTarget(ok1);
++    return out;
++  }());
++  if (all.fpr_used)
++  {
++    LDR(IndexType::Unsigned, W(0), PPC_REG, PPCSTATE_OFF(msr));
++  to_dolphin.push_back([&] {
++    FixupBranch ok2 = TBNZ(W(0), 13);  // MSR.FP
++    FixupBranch out = B();
++    SetJumpTarget(ok2);
++    return out;
++  }());
++  // With flush to zero off, the arithmetic could make denormals: stand aside then.
++  LDR(IndexType::Unsigned, W(0), PPC_REG, PPCSTATE_OFF(fpscr));
++  to_dolphin.push_back([&] {
++    FixupBranch flushing = TBNZ(W(0), 2);  // FPSCR.NI
++    FixupBranch out = B();
++    SetJumpTarget(flushing);
++    return out;
++  }());
++  }
++
++  for (int i = 0; i < 32; i++)
++  {
++    if (((all.gpr_read | all.gpr_written) >> i) & 1)
++      LDR(IndexType::Unsigned, W(gpr_host[i]), PPC_REG, gpr_off(i));
++  }
++  for (int i = 0; i < 8; i++)
++  {
++    if ((all.cr_used >> i) & 1)
++      LDR(IndexType::Unsigned, X(cr_host[i]), PPC_REG, cr_off(i));
++  }
++  // (b) The floating point registers must hold single values, which the loop then works on.
++  for (int i = 0; i < 32; i++)
++  {
++    if (!((all.fpr_used >> i) & 1))
++      continue;
++    m_float_emit.LDR(128, IndexType::Unsigned, Q(0), PPC_REG, ps_off(i));
++    m_float_emit.FCVTN(32, D(fpr_host[i]), D(0));
++    m_float_emit.FCVTL(64, Q(1), D(fpr_host[i]));
++    m_float_emit.EOR(Q(1), Q(1), Q(0));
++    m_float_emit.UMOV(64, X(0), Q(1), 0);
++    m_float_emit.UMOV(64, X(1), Q(1), 1);
++    ORR(X(0), X(0), X(1));
++    FixupBranch same = CBZ(X(0));
++    to_dolphin.push_back(B());
++    SetJumpTarget(same);
++  }
++
++  // (c) Addresses through registers the loop never changes are checked once, here.
++  const auto in_ram = [&](ARM64Reg address) {
++    // Leaves "higher" set if the word at this address is not in the console's main memory.
++    EOR(W(1), address, LogicalImm(0x80000000, GPRSize::B32));
++    MOVI2R(W(2), 0x017ffffc);
++    CMP(W(1), W(2));
++  };
++  const auto effective = [&](const Ins& ins) {
++    const UGeckoInstruction inst = ins.word;
++    const s32 offset = inst.SIMM_16;
++    if (!inst.RA)
++      MOVI2R(W(0), u32(offset));
++    else if (offset >= 0)
++      ADDI2R(W(0), W(gpr_host[inst.RA]), u32(offset), W(1));
++    else
++      SUBI2R(W(0), W(gpr_host[inst.RA]), u32(-offset), W(1));
++  };
++  const auto fixed_address = [&](const Ins& ins) {
++    const UGeckoInstruction inst = ins.word;
++    return !inst.RA || !((all.gpr_written >> inst.RA) & 1);
++  };
++  for (const auto& [address, ins] : loop)
++  {
++    const bool load = ins.op == Op::LFS || ins.op == Op::LWZ || ins.op == Op::LHZ || ins.op == Op::LBZ;
++    const bool store = ins.op == Op::STFS || ins.op == Op::STW;
++    if (!(load || store) || !fixed_address(ins))
++      continue;
++    effective(ins);
++    if (store)
++    {
++      MOVI2R(W(1), PIPE_ADDRESS);
++      CMP(W(0), W(1));
++      FixupBranch ok = B(CC_EQ);
++      to_dolphin.push_back(B());
++      SetJumpTarget(ok);
++    }
++    else
++    {
++      in_ram(W(0));
++      FixupBranch ok = B(CC_LS);
++      to_dolphin.push_back(B());
++      SetJumpTarget(ok);
++    }
++  }
++
++  LDR(IndexType::Unsigned, W(down), PPC_REG, PPCSTATE_OFF(downcount));
++  LDR(IndexType::Unsigned, X(pipe), PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
++  LDR(IndexType::Unsigned, X(pipe_base), PPC_REG, PPCSTATE_OFF(gather_pipe_base_ptr));
++  const u32 pipe_limit =
++      m_fifo_batches ? GPFifo::GATHER_PIPE_BATCH_SIZE : GPFifo::GATHER_PIPE_SIZE;
++
++  // Ways out and other rare paths are written after the loop.
++  struct Leave
++  {
++    std::vector<FixupBranch> from;
++    u32 pc;
++    u32 cycles;  // not yet taken from the downcount
++  };
++  std::vector<Leave> leaves;
++  struct Flush
++  {
++    FixupBranch from;
++    const u8* back;
++    u32 pc;
++  };
++  std::vector<Flush> flushes;
++  std::map<u32, const u8*> label;
++  std::map<u32, std::vector<FixupBranch>> forward;
++  std::set<u32> targets{head};
++  for (const auto& [address, ins] : loop)
++  {
++    if ((ins.op == Op::B || ins.op == Op::BC) && loop.count(ins.target))
++      targets.insert(ins.target);
++  }
++
++  u32 pending = 0;  // cycles of the instructions since the last subtraction
++  const auto subtract = [&]() {
++    if (pending)
++      SUBI2R(W(down), W(down), pending, W(0));
++    pending = 0;
++  };
++  // Where Dolphin's blocks end: send the gather pipe on if it has a burst's worth.
++  const auto flush_check = [&](u32 pc) {
++    SUB(X(0), X(pipe), X(pipe_base));
++    CMP(X(0), pipe_limit);
++    FixupBranch full = B(CC_GE);
++    flushes.push_back({full, GetCodePtr(), pc});
++  };
++  const auto jump_inside = [&](u32 target) {
++    if (label.count(target))
++      B(label[target]);
++    else
++      forward[target].push_back(B());
++  };
++
++  if (loop.begin()->first != head)
++    forward[head].push_back(B());
++
++  for (auto it = loop.begin(); it != loop.end(); ++it)
++  {
++    const u32 address = it->first;
++    const Ins& ins = it->second;
++    const UGeckoInstruction inst = ins.word;
++
++    if (targets.count(address))
++    {
++      subtract();
++      label[address] = GetCodePtr();
++      for (FixupBranch& f : forward[address])
++        SetJumpTarget(f);
++      forward[address].clear();
++    }
++
++    const auto bail_if = [&](CCFlags cond) {
++      FixupBranch bad = B(cond);
++      leaves.push_back({{bad}, address, pending});
++    };
++    const auto load_address = [&]() {
++      effective(ins);
++      if (!fixed_address(ins))
++      {
++        in_ram(W(0));
++        bail_if(CC_HI);
++      }
++    };
++    const auto store_check = [&]() {
++      if (!fixed_address(ins))
++      {
++        effective(ins);
++        MOVI2R(W(1), PIPE_ADDRESS);
++        CMP(W(0), W(1));
++        bail_if(CC_NEQ);
++      }
++    };
++    const auto scalar_result = [&](int d) { m_float_emit.DUP(32, D(d), D(0), 0); };
++
++    switch (ins.op)
++    {
++    case Op::LFS:
++      load_address();
++      LDR(W(1), MEM_REG, ArithOption(W(0)));
++      REV32(W(1), W(1));
++      {
++        // A denormal: what becomes of it depends on how Dolphin's blocks hand it on, so leave it.
++        LSL(W(2), W(1), 1);
++        SUB(W(2), W(2), 1);
++        LSR(W(2), W(2), 24);
++        FixupBranch denormal = CBZ(W(2));
++        leaves.push_back({{denormal}, address, pending});
++      }
++      m_float_emit.DUP(32, D(fpr_host[inst.FD]), W(1));
++      break;
++    case Op::STFS:
++      store_check();
++      m_float_emit.FMOV(W(1), S(fpr_host[inst.FS]));
++      REV32(W(1), W(1));
++      STR(IndexType::Post, W(1), X(pipe), 4);
++      break;
++    case Op::LWZ:
++      load_address();
++      LDR(W(1), MEM_REG, ArithOption(W(0)));
++      REV32(W(gpr_host[inst.RD]), W(1));
++      break;
++    case Op::LHZ:
++      load_address();
++      LDRH(W(1), MEM_REG, ArithOption(W(0)));
++      REV32(W(1), W(1));
++      LSR(W(gpr_host[inst.RD]), W(1), 16);
++      break;
++    case Op::LBZ:
++      load_address();
++      LDRB(W(gpr_host[inst.RD]), MEM_REG, ArithOption(W(0)));
++      break;
++    case Op::STW:
++      store_check();
++      REV32(W(1), W(gpr_host[inst.RS]));
++      STR(IndexType::Post, W(1), X(pipe), 4);
++      break;
++    case Op::ADDI:
++    case Op::ADDIS:
++    {
++      const u32 imm = ins.op == Op::ADDI ? u32(s32(inst.SIMM_16)) : u32(inst.SIMM_16) << 16;
++      const ARM64Reg rd = W(gpr_host[inst.RD]);
++      if (!inst.RA)
++        MOVI2R(rd, imm);
++      else if (s32(imm) >= 0)
++        ADDI2R(rd, W(gpr_host[inst.RA]), imm, W(1));
++      else
++        SUBI2R(rd, W(gpr_host[inst.RA]), 0u - imm, W(1));
++      break;
++    }
++    case Op::CMPI:
++      SXTW(X(0), W(gpr_host[inst.RA]));
++      MOVI2R(X(1), u64(s64(inst.SIMM_16)));
++      SUB(X(cr_host[inst.CRFD]), X(0), X(1));
++      break;
++    case Op::CMPLI:
++      MOVI2R(X(1), u64(inst.UIMM));
++      SUB(X(cr_host[inst.CRFD]), X(gpr_host[inst.RA]), X(1));
++      break;
++    case Op::CMP:
++      SXTW(X(0), W(gpr_host[inst.RA]));
++      SXTW(X(1), W(gpr_host[inst.RB]));
++      SUB(X(cr_host[inst.CRFD]), X(0), X(1));
++      break;
++    case Op::CMPL:
++      SUB(X(cr_host[inst.CRFD]), X(gpr_host[inst.RA]), X(gpr_host[inst.RB]));
++      break;
++    case Op::FCMPU:
++    {
++      // The same four values Dolphin's translation writes.
++      const ARM64Reg cr = X(cr_host[inst.CRFD]);
++      m_float_emit.FCMP(S(fpr_host[inst.FA]), S(fpr_host[inst.FB]));
++      MOVI2R(X(0), ~(1ULL << PowerPC::CR_EMU_LT_BIT));  // unordered
++      CSEL(cr, X(0), ARM64Reg::ZR, CC_VS);              // equal otherwise
++      MOVI2R(X(1), 1);
++      CSEL(cr, X(1), cr, CC_GT);
++      MOVI2R(X(2), ~(1ULL << PowerPC::CR_EMU_SO_BIT));
++      CSEL(cr, X(2), cr, CC_MI);
++      break;
++    }
++    case Op::FMR:
++      m_float_emit.INS(32, D(fpr_host[inst.FD]), 0, D(fpr_host[inst.FB]), 0);
++      break;
++    case Op::FNEG:
++      m_float_emit.FNEG(S(0), S(fpr_host[inst.FB]));
++      m_float_emit.INS(32, D(fpr_host[inst.FD]), 0, D(0), 0);
++      break;
++    case Op::FABS:
++      m_float_emit.FABS(S(0), S(fpr_host[inst.FB]));
++      m_float_emit.INS(32, D(fpr_host[inst.FD]), 0, D(0), 0);
++      break;
++    case Op::FADDS:
++      m_float_emit.FADD(S(0), S(fpr_host[inst.FA]), S(fpr_host[inst.FB]));
++      scalar_result(fpr_host[inst.FD]);
++      break;
++    case Op::FSUBS:
++      m_float_emit.FSUB(S(0), S(fpr_host[inst.FA]), S(fpr_host[inst.FB]));
++      scalar_result(fpr_host[inst.FD]);
++      break;
++    case Op::FMULS:
++      m_float_emit.FMUL(S(0), S(fpr_host[inst.FA]), S(fpr_host[inst.FC]));
++      scalar_result(fpr_host[inst.FD]);
++      break;
++    case Op::FDIVS:
++      m_float_emit.FDIV(S(0), S(fpr_host[inst.FA]), S(fpr_host[inst.FB]));
++      scalar_result(fpr_host[inst.FD]);
++      break;
++    default:
++      break;
++    }
++
++    pending += ins.cycles;
++    u32 next = address + 4;
++
++    if (ins.op == Op::B)
++    {
++      next = 0;
++      if (loop.count(ins.target))
++      {
++        subtract();
++        jump_inside(ins.target);
++      }
++      else
++      {
++        leaves.push_back({{B()}, ins.target, pending});
++        pending = 0;
++      }
++    }
++    else if (ins.op == Op::BC)
++    {
++      subtract();
++      const ARM64Reg cr = X(cr_host[inst.BI >> 2]);
++      const bool if_set = (inst.BO_2 & BO_BRANCH_IF_TRUE) != 0;
++      FixupBranch not_taken;
++      switch (3 - (inst.BI & 3))
++      {
++      case PowerPC::CR_SO_BIT:
++        not_taken = if_set ? TBZ(cr, PowerPC::CR_EMU_SO_BIT) : TBNZ(cr, PowerPC::CR_EMU_SO_BIT);
++        break;
++      case PowerPC::CR_EQ_BIT:
++        not_taken = if_set ? CBNZ(EncodeRegTo32(cr)) : CBZ(EncodeRegTo32(cr));
++        break;
++      case PowerPC::CR_GT_BIT:
++        CMP(cr, 0);
++        not_taken = B(if_set ? CC_LE : CC_GT);
++        break;
++      default:
++        not_taken = if_set ? TBZ(cr, PowerPC::CR_EMU_LT_BIT) : TBNZ(cr, PowerPC::CR_EMU_LT_BIT);
++        break;
++      }
++      if (loop.count(ins.target))
++      {
++        flush_check(ins.target);
++        CMP(W(down), 0);
++        FixupBranch time_up = B(CC_LE);
++        leaves.push_back({{time_up}, ins.target, 0});
++        jump_inside(ins.target);
++      }
++      else
++      {
++        leaves.push_back({{B()}, ins.target, 0});
++      }
++      SetJumpTarget(not_taken);
++    }
++
++    // Straight on to an instruction that is not the next one written.
++    if (next != 0)
++    {
++      const auto following = std::next(it);
++      if (following == loop.end() || following->first != next)
++      {
++        if (loop.count(next))
++        {
++          subtract();
++          jump_inside(next);
++        }
++        else
++        {
++          leaves.push_back({{B()}, next, pending});
++          pending = 0;
++        }
++      }
++    }
++  }
++
++  const auto write_back = [&]() {
++    for (int i = 0; i < 32; i++)
++    {
++      if ((all.gpr_written >> i) & 1)
++        STR(IndexType::Unsigned, W(gpr_host[i]), PPC_REG, gpr_off(i));
++      if ((all.fpr_written >> i) & 1)
++      {
++        m_float_emit.FCVTL(64, Q(0), D(fpr_host[i]));
++        m_float_emit.STR(128, IndexType::Unsigned, Q(0), PPC_REG, ps_off(i));
++      }
++    }
++    for (int i = 0; i < 8; i++)
++    {
++      if ((all.cr_written >> i) & 1)
++        STR(IndexType::Unsigned, X(cr_host[i]), PPC_REG, cr_off(i));
++    }
++    STR(IndexType::Unsigned, X(pipe), PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
++    STR(IndexType::Unsigned, W(down), PPC_REG, PPCSTATE_OFF(downcount));
++  };
++  // Leaving through Dolphin's usual block exit, which takes the time check with it.
++  const auto exit_to = [&](u32 pc) {
++    js.downcountAmount = 0;
++    js.fifoBytesSinceCheck = 0;
++    WriteExit(pc);
++  };
++  const auto send_pipe = [&]() {
++    STR(IndexType::Unsigned, X(pipe), PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
++    ABI_PushRegisters(gprs_in_use);
++    m_float_emit.ABI_PushRegisters(fprs_in_use, ARM64Reg::X30);
++    ABI_CallFunction(&GPFifo::UpdateGatherPipe, &m_system.GetGPFifo());
++    m_float_emit.ABI_PopRegisters(fprs_in_use, ARM64Reg::X30);
++    ABI_PopRegisters(gprs_in_use);
++    LDR(IndexType::Unsigned, X(pipe), PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
++  };
++
++  for (Leave& leave : leaves)
++  {
++    for (FixupBranch& f : leave.from)
++      SetJumpTarget(f);
++    if (leave.cycles)
++      SUBI2R(W(down), W(down), leave.cycles, W(0));
++    SUB(X(0), X(pipe), X(pipe_base));
++    CMP(X(0), pipe_limit);
++    FixupBranch room = B(CC_LT);
++    send_pipe();
++    SetJumpTarget(room);
++    write_back();
++    if (leave.pc == head)
++    {
++      // At the loop's own start the dispatcher could come straight back here: use the normal code.
++      LDR(IndexType::Unsigned, W(0), PPC_REG, PPCSTATE_OFF(downcount));
++      CMP(W(0), 0);
++      FixupBranch time_up = B(CC_LE);
++      to_dolphin.push_back(B());
++      SetJumpTarget(time_up);
++      MOVI2R(DISPATCHER_PC, head);
++      B(do_timing);
++    }
++    else
++    {
++      exit_to(leave.pc);
++    }
++  }
++
++  for (const Flush& flush : flushes)
++  {
++    SetJumpTarget(flush.from);
++    send_pipe();
++    // A full FIFO can raise an interrupt: let the dispatcher see it.
++    LDR(IndexType::Unsigned, W(0), PPC_REG, PPCSTATE_OFF(Exceptions));
++    FixupBranch quiet = TBZ(W(0), MathUtil::IntLog2(EXCEPTION_EXTERNAL_INT));
++    LDR(IndexType::Unsigned, W(0), PPC_REG, PPCSTATE_OFF(msr));
++    FixupBranch disabled = TBZ(W(0), 15);
++    write_back();
++    MOVI2R(DISPATCHER_PC, flush.pc);
++    STR(IndexType::Unsigned, DISPATCHER_PC, PPC_REG, PPCSTATE_OFF(pc));
++    B(do_timing);
++    SetJumpTarget(quiet);
++    SetJumpTarget(disabled);
++    B(flush.back);
++  }
++
++  for (FixupBranch& f : to_dolphin)
++    SetJumpTarget(f);
++
++  if (std::getenv("H700_LOOPLOG"))
++  {
++    std::fprintf(stderr, "H700 loop %08x instructions %zu bytes %zu\n", head, loop.size(),
++                 size_t(GetCodePtr() - b_start));
++    char name[64];
++    std::snprintf(name, sizeof(name), "/tmp/h700-loop-%08x.bin", head);
++    if (FILE* f = std::fopen(name, "wb"))
++    {
++      std::fwrite(b_start, 1, size_t(GetCodePtr() - b_start), f);
++      std::fclose(f);
++    }
++  }
++}
 diff --git a/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp
 new file mode 100644
 index 0000000..52ea60f
@@ -1516,7 +2351,7 @@ index 0000000..0e5093a
 +             const std::vector<std::pair<size_t, size_t>>& fixed);
 +}  // namespace H700Reorder
 diff --git a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
-index ed56afb..79df016 100644
+index ed56afb..28d043c 100644
 --- a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
 +++ b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
 @@ -3,6 +3,9 @@
@@ -1590,7 +2425,17 @@ index ed56afb..79df016 100644
        blocks.FinalizeBlock(*b, jo.enableBlocklink, code_block, m_code_buffer);
  
  #ifdef JIT_LOG_GENERATED_CODE
-@@ -1251,7 +1283,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+@@ -1211,6 +1243,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+     }
+   }
+ 
++  // H700: a loop that starts here may be translated as one piece, ahead of the normal code.
++  H700CompileLoop(em_address);
++
+   gpr.Start(js.gpa);
+   fpr.Start(js.fpa);
+ 
+@@ -1251,7 +1286,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
            js.fifoWriteAddresses.TestBit(prev_address / sizeof(UGeckoInstruction));
  
        if (jo.optimizeGatherPipe &&
@@ -1601,6 +2446,19 @@ index ed56afb..79df016 100644
        {
          js.fifoBytesSinceCheck = 0;
          js.mustCheckFifo = false;
+diff --git a/Source/Core/Core/PowerPC/JitArm64/Jit.h b/Source/Core/Core/PowerPC/JitArm64/Jit.h
+index ebbae02..9b9d1f6 100644
+--- a/Source/Core/Core/PowerPC/JitArm64/Jit.h
++++ b/Source/Core/Core/PowerPC/JitArm64/Jit.h
+@@ -190,6 +190,8 @@ public:
+ 
+   void rlwinmx_internal(UGeckoInstruction inst, u32 sh);
+ 
++  void H700CompileLoop(u32 head);
++
+ protected:
+   struct FastmemArea
+   {
 diff --git a/Source/Core/Core/PowerPC/JitArm64/JitArm64_FloatingPoint.cpp b/Source/Core/Core/PowerPC/JitArm64/JitArm64_FloatingPoint.cpp
 index 6e8c7e3..5c548de 100644
 --- a/Source/Core/Core/PowerPC/JitArm64/JitArm64_FloatingPoint.cpp
@@ -1851,10 +2709,10 @@ index 4aa4f14..0f78d3c 100644
  
  }  // namespace Audio
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 1940d4a..0183db2 100644
+index 1940d4a..efcbdd5 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
-@@ -405,6 +405,23 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -405,6 +405,25 @@ bool retro_load_game(const struct retro_game_info* game)
    Config::SetBase(Config::MAIN_CPU_THREAD,
      Libretro::GetOption<bool>(core::MAIN_CPU_THREAD, /*def=*/true));
  
@@ -1869,6 +2727,8 @@ index 1940d4a..0183db2 100644
 +                  Libretro::GetOption<bool>(core::SKIP_DRAW_WAIT, /*def=*/false));
 +  Config::SetBase(Config::MAIN_REORDER_CODE,
 +                  Libretro::GetOption<bool>(core::REORDER_CODE, /*def=*/false));
++  Config::SetBase(Config::MAIN_TRANSLATE_LOOPS,
++                  Libretro::GetOption<bool>(core::TRANSLATE_LOOPS, /*def=*/false));
 +  Config::SetBase(Config::MAIN_FAST_ROUTINES,
 +                  Libretro::GetOption<bool>(core::FAST_ROUTINES, /*def=*/false));
 +  Config::SetBase(Config::MAIN_WAIT_LOG,
@@ -1878,7 +2738,7 @@ index 1940d4a..0183db2 100644
    // Dual core's GPU thread kept in step with the CPU thread (Dolphin's "Synchronize GPU Thread").
    Config::SetBase(Config::MAIN_SYNC_GPU,
      Libretro::GetOption<bool>(core::MAIN_SYNC_GPU, /*def=*/false));
-@@ -619,6 +636,14 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -619,6 +638,14 @@ bool retro_load_game(const struct retro_game_info* game)
                         Config::GetBase(Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM));
      Config::SetCurrent(Config::GFX_HACK_VI_SKIP, Config::GetBase(Config::GFX_HACK_VI_SKIP));
    }
@@ -1893,7 +2753,7 @@ index 1940d4a..0183db2 100644
    Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING,
                   Libretro::GetOption<bool>(gfx_hacks::FAST_TEXTURE_SAMPLING, /*def=*/true));
    #ifdef __APPLE__
-@@ -880,8 +905,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+@@ -880,8 +907,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
    return retro_load_game(gc_slot);
  }
  
@@ -1936,10 +2796,10 @@ index 2ef2c9d..5eead02 100644
  endif()
  
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index c15a862..5454cf3 100644
+index c15a862..6a0e3df 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
-@@ -175,6 +175,119 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -175,6 +175,133 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -2028,6 +2888,20 @@ index c15a862..5454cf3 100644
 +    "disabled"
 +  },
 +  {
++    Libretro::Options::core::TRANSLATE_LOOPS,
++    "Core > Translate Whole Loops (Test)",
++    "Translate Whole Loops (Test)",
++    "Translates simple loops as one piece that keeps their values in the processor. Untested on the handheld.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "disabled"
++  },
++  {
 +    Libretro::Options::core::SKIP_DRAW_WAIT,
 +    "Core > Skip Draw Wait (Test)",
 +    "Skip Draw Wait (Test)",
@@ -2059,7 +2933,7 @@ index c15a862..5454cf3 100644
    {
      Libretro::Options::core::MAIN_SYNC_GPU,
      "Core > Synchronize GPU Thread",
-@@ -604,6 +717,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -604,6 +731,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -2080,7 +2954,7 @@ index c15a862..5454cf3 100644
    {
      Libretro::Options::audio::CALL_BACK_AUDIO,
      "Audio / DSP > Async Audio Callback",
-@@ -1480,6 +1607,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -1480,6 +1621,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "disabled"
    },
@@ -2145,10 +3019,10 @@ index c15a862..5454cf3 100644
      Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING,
      "Graphics > Hacks > Fast Texture Sampling",
 diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
-index a692c6f..fc4d42c 100644
+index a692c6f..68c4573 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.h
 +++ b/Source/Core/DolphinLibretro/Common/Options.h
-@@ -164,6 +164,14 @@ namespace core {
+@@ -164,6 +164,15 @@ namespace core {
    constexpr const char CPU_CLOCK_RATE[] = "dolphin_cpu_clock_rate";
    constexpr const char EMULATION_SPEED[] = "dolphin_emulation_speed";
    constexpr const char MAIN_CPU_THREAD[] = "dolphin_main_cpu_thread";
@@ -2160,10 +3034,11 @@ index a692c6f..fc4d42c 100644
 +  constexpr const char FAST_ROUTINES[] = "dolphin_fast_routines";
 +  constexpr const char SKIP_DRAW_WAIT[] = "dolphin_skip_draw_wait";
 +  constexpr const char REORDER_CODE[] = "dolphin_reorder_code";
++  constexpr const char TRANSLATE_LOOPS[] = "dolphin_translate_loops";
    constexpr const char MAIN_SYNC_GPU[] = "dolphin_sync_gpu";
    constexpr const char MAIN_LOAD_GAME_INTO_MEMORY[] = "dolphin_main_load_game_into_memory";
    constexpr const char MAIN_PRECISION_FRAME_TIMING[] = "dolphin_precision_frame_timing";
-@@ -187,6 +195,7 @@ namespace core {
+@@ -187,6 +196,7 @@ namespace core {
    constexpr const char DSP_HLE[] = "dolphin_dsp_hle";
    constexpr const char DSP_JIT[] = "dolphin_dsp_jit";
    constexpr const char CALL_BACK_AUDIO[] = "dolphin_call_back_audio_method";
@@ -2171,7 +3046,7 @@ index a692c6f..fc4d42c 100644
  }  // namespace audio
  
  // ======================================================
-@@ -305,6 +314,10 @@ namespace gfx_hacks {
+@@ -305,6 +315,10 @@ namespace gfx_hacks {
    constexpr const char VI_SKIP[] = "dolphin_vi_skip";
    constexpr const char OVERRIDE_GAME_HACKS[] = "dolphin_override_game_hacks";
    constexpr const char FAST_TEXTURE_SAMPLING[] = "dolphin_fast_texture_sampling";
