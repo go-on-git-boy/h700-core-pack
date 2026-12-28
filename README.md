@@ -28,7 +28,7 @@ Measured from start to end on the handheld.
 | System and core | Score | Get it |
 |---|---|---|
 | **PlayStation Portable**<br>[PPSSPP](cores/psp-ppsspp/README.md) | – / 70 / **59** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-psp-ppsspp-3.zip) |
-| **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | 25+ᴴ / 74 / **66°** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-7.zip) |
+| **Nintendo 64**<br>[Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | 25+ᴴ / 74 / **66°** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-n64-mupen64plus-next-6.zip) |
 | **Super Nintendo**<br>[Snes9x](cores/snes-snes9x/README.md) | 79 / 83 / **82** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-snes-snes9x-1.zip)<br>no commercial use |
 | **Game Boy Advance**, also Game Boy and Game Boy Color<br>[mGBA](cores/gba-mgba/README.md) | 81 / 84 / **83** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-mgba-1.zip) |
 | **Dreamcast**<br>[Flycast](cores/dreamcast-flycast/README.md) | 34ᴴ / 58 / **58** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-2.zip) |
@@ -140,7 +140,7 @@ The unchanged stock core of a core we changed, run on the same handheld with the
 | Core | Stock core | Ours |
 |---|---|---|
 | [PlayStation Portable: PPSSPP](cores/psp-ppsspp/README.md) | 880 of 1000 ‡ | 978 of 1000 ‡ |
-| [Nintendo 64: Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | about 32 % speed, not run to the end † | 661 of 1000 with Run Ahead on, about two thirds speed ‡ |
+| [Nintendo 64: Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | about 32 % speed, not run to the end † | 556 of 1000, a bit over half speed ‡ |
 | [Super Nintendo: Snes9x](cores/snes-snes9x/README.md) | full speed, 56 % of one core, NextUI's build † | full speed, 46 % of one core † |
 | [Game Boy Advance: mGBA](cores/gba-mgba/README.md) | full speed, 61 % of one core † | full speed, 48 % of one core † |
 | [Game Boy Advance: gpSP](cores/gba-gpsp/README.md) | full speed, 12 % of one core † (the build that comes with NextUI) | full speed, right check number ‡ |
