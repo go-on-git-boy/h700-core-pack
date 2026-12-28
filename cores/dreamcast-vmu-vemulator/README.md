@@ -35,7 +35,7 @@ Still to gain: Processor use. Other games not tested by us. [How the points are 
 
 | Benchmark | Time | Load |
 |---|---|---|
-| [Dreamcast VMU](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/dreamcast-vmu) | **45.9** seconds, full speed is 45.4 | up to 7 %<br>5 % on average |
+| [Dreamcast VMU](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/dreamcast-vmu/version-2) | **45.9** seconds, full speed is 45.4 | up to 7 %<br>5 % on average |
 
 "Load" is the load of one processor core at 1512 MHz. The time is taken from pictures, to about half a second. The screen shows 59.5 pictures a second instead of 60, so half a second more is still full speed.
 
