@@ -148,7 +148,7 @@ The unchanged stock core of a core we changed, run on the same handheld with the
 |---|---|---|
 | [PlayStation Portable: PPSSPP](cores/psp-ppsspp/README.md) | 843 of 1000 † | 976 of 1000 |
 | [Nintendo 64: Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | about 32 % speed, not run to the end † | 493 of 1000, about half speed |
-| [Super Nintendo: Snes9x](cores/snes-snes9x/README.md) | full speed † | full speed |
+| [Super Nintendo: Snes9x](cores/snes-snes9x/README.md) | full speed † | not run yet |
 | [Game Boy Advance: mGBA](cores/gba-mgba/README.md) | full speed, 61 % of one core † | not run yet |
 | [Game Boy Advance: gpSP](cores/gba-gpsp/README.md) | full speed, 12 % of one core † (the build that comes with NextUI) | not run yet |
 | [Dreamcast: Flycast](cores/dreamcast-flycast/README.md) | 794 of 1000 † | 991 of 1000 |
