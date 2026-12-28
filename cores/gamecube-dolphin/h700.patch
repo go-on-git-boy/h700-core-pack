@@ -117,10 +117,10 @@ index ecb6cb5..945a332 100644
  extern const Info<bool> GFX_HACK_NO_MIPMAPPING;
  #endif
 diff --git a/Source/Core/Core/Config/MainSettings.cpp b/Source/Core/Core/Config/MainSettings.cpp
-index b25f614..03fc779 100644
+index b25f614..0e9ed5f 100644
 --- a/Source/Core/Core/Config/MainSettings.cpp
 +++ b/Source/Core/Core/Config/MainSettings.cpp
-@@ -238,6 +238,12 @@ const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS{{System::Main, "Core", "DivByZer
+@@ -238,6 +238,13 @@ const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS{{System::Main, "Core", "DivByZer
  const Info<bool> MAIN_FPRF{{System::Main, "Core", "FPRF"}, false};
  const Info<bool> MAIN_ACCURATE_NANS{{System::Main, "Core", "AccurateNaNs"}, false};
  const Info<bool> MAIN_ACCURATE_FMADDS{{System::Main, "Core", "AccurateFmadds"}, true};
@@ -130,14 +130,15 @@ index b25f614..03fc779 100644
 +const Info<bool> MAIN_RUN_AHEAD{{System::Main, "Core", "RunAhead"}, false};
 +const Info<bool> MAIN_WAIT_LOG{{System::Main, "Core", "WaitLog"}, false};
 +const Info<bool> MAIN_FAST_ROUTINES{{System::Main, "Core", "FastRoutines"}, false};
++const Info<bool> MAIN_SKIP_DRAW_WAIT{{System::Main, "Core", "SkipDrawWait"}, false};
  const Info<bool> MAIN_DISABLE_ICACHE{{System::Main, "Core", "DisableICache"}, false};
  const Info<float> MAIN_EMULATION_SPEED{{System::Main, "Core", "EmulationSpeed"}, 1.0f};
  #if defined(ANDROID)
 diff --git a/Source/Core/Core/Config/MainSettings.h b/Source/Core/Core/Config/MainSettings.h
-index 327af68..c840959 100644
+index 327af68..102775a 100644
 --- a/Source/Core/Core/Config/MainSettings.h
 +++ b/Source/Core/Core/Config/MainSettings.h
-@@ -134,6 +134,12 @@ extern const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS;
+@@ -134,6 +134,13 @@ extern const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS;
  extern const Info<bool> MAIN_FPRF;
  extern const Info<bool> MAIN_ACCURATE_NANS;
  extern const Info<bool> MAIN_ACCURATE_FMADDS;
@@ -147,6 +148,7 @@ index 327af68..c840959 100644
 +extern const Info<bool> MAIN_RUN_AHEAD;
 +extern const Info<bool> MAIN_WAIT_LOG;
 +extern const Info<bool> MAIN_FAST_ROUTINES;
++extern const Info<bool> MAIN_SKIP_DRAW_WAIT;
  extern const Info<bool> MAIN_DISABLE_ICACHE;
  extern const Info<float> MAIN_EMULATION_SPEED;
  extern const Info<bool> MAIN_PRECISION_FRAME_TIMING;
@@ -319,10 +321,10 @@ index 0000000..7a5371b
 +}  // namespace H700
 diff --git a/Source/Core/Core/H700Routines.cpp b/Source/Core/Core/H700Routines.cpp
 new file mode 100644
-index 0000000..00584ca
+index 0000000..9df0061
 --- /dev/null
 +++ b/Source/Core/Core/H700Routines.cpp
-@@ -0,0 +1,356 @@
+@@ -0,0 +1,419 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// H700: our own ARM versions of a few common library routines of GameCube games.
 +//
@@ -342,11 +344,13 @@ index 0000000..00584ca
 +#include <vector>
 +
 +#include "Common/FileUtil.h"
++#include "Common/Swap.h"
 +#include "Core/Config/MainSettings.h"
 +#include "Core/Core.h"
 +#include "Core/HLE/HLE.h"
 +#include "Core/HW/Memmap.h"
 +#include "Core/PowerPC/Interpreter/Interpreter.h"
++#include "Core/PowerPC/JitInterface.h"
 +#include "Core/PowerPC/PPCAnalyst.h"
 +#include "Core/PowerPC/PPCSymbolDB.h"
 +#include "Core/PowerPC/PowerPC.h"
@@ -623,8 +627,69 @@ index 0000000..00584ca
 +
 +}  // namespace
 +
++// The homebrew library's GX_DrawDone, from its draw-done command to the end of its wait loop. Zero mask
++// bits are the offsets that differ between programs (the call targets and the flag's address).
++constexpr struct
++{
++  u32 word, mask;
++} DRAW_DONE[] = {
++    {0x3d404500, 0xffffffff},  // lis r10, 0x4500
++    {0x614a0002, 0xffffffff},  // ori r10, r10, 2
++    {0x91490000, 0xffffffff},  // stw r10, 0(r9)
++    {0x48000001, 0xfc000003},  // bl GX_Flush
++    {0x39200000, 0xffffffff},  // li r9, 0
++    {0x912d0000, 0xffff0000},  // stw r9, flag(r13)
++    {0x7d2000a6, 0xffffffff},  // mfmsr r9
++    {0x5529045e, 0xffffffff}, {0x7d29fb78, 0xffffffff}, {0x7d200124, 0xffffffff},
++    {0x7d2000a6, 0xffffffff}, {0x552904e2, 0xffffffff}, {0x5529045e, 0xffffffff},
++    {0x7d200124, 0xffffffff},
++    {0x812d0000, 0xffff0000},  // lwz r9, flag(r13)
++    {0x2c090000, 0xffffffff},  // cmpwi r9, 0
++    {0x40820018, 0xffffffff},  // bne past the loop  <- becomes b
++    {0x806d0000, 0xffff0000},  // lwz r3, queue(r13)
++    {0x48000001, 0xfc000003},  // bl LWP_ThreadSleep
++    {0x812d0000, 0xffff0000},  // lwz r9, flag(r13)
++    {0x2c090000, 0xffffffff},  // cmpwi r9, 0
++    {0x4182fff0, 0xffdfffff},  // beq back
++};
++constexpr size_t DRAW_DONE_BRANCH = 16;
++
++// Lets the game go on without waiting for the drawing to finish: the wait's test always passes.
++void SkipDrawWait(Core::System& system)
++{
++  auto& memory = system.GetMemory();
++  const u32 size = memory.GetRamSizeReal();
++  u8* const ram = memory.GetRAM();
++  constexpr size_t count = std::size(DRAW_DONE);
++  for (u32 at = 0; at + 4 * count <= size; at += 4)
++  {
++    size_t i = 0;
++    for (; i < count; ++i)
++    {
++      u32 word;
++      std::memcpy(&word, ram + at + 4 * i, 4);
++      if ((Common::swap32(word) & DRAW_DONE[i].mask) != (DRAW_DONE[i].word & DRAW_DONE[i].mask))
++        break;
++    }
++    if (i != count)
++      continue;
++    const u32 branch = at + 4 * DRAW_DONE_BRANCH;
++    const u32 always = Common::swap32(0x48000018);
++    std::memcpy(ram + branch, &always, 4);
++    system.GetPPCState().iCache.Invalidate(system.GetMemory(), system.GetJitInterface(),
++                                           0x80000000 | branch);
++    std::fprintf(stderr, "H700 draw wait: skipped at %08x\n", 0x80000000 | branch);
++  }
++}
++
 +void NewField(Core::System& system)
 +{
++  static u32 fields = 0;
++  if (Config::Get(Config::MAIN_SKIP_DRAW_WAIT) && !Config::Get(Config::MAIN_MMU) && ++fields == 90)
++  {
++    const Core::CPUThreadGuard guard(system);
++    SkipDrawWait(system);
++  }
 +  if (!Config::Get(Config::MAIN_FAST_ROUTINES) || Config::Get(Config::MAIN_MMU))
 +    return;
 +  // once, when the program has long been loaded
@@ -1270,10 +1335,10 @@ index 4aa4f14..0f78d3c 100644
  
  }  // namespace Audio
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 1940d4a..689fded 100644
+index 1940d4a..5be5e4b 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
-@@ -405,6 +405,19 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -405,6 +405,21 @@ bool retro_load_game(const struct retro_game_info* game)
    Config::SetBase(Config::MAIN_CPU_THREAD,
      Libretro::GetOption<bool>(core::MAIN_CPU_THREAD, /*def=*/true));
  
@@ -1284,6 +1349,8 @@ index 1940d4a..689fded 100644
 +                  Libretro::GetOption<bool>(core::FIFO_BATCHES, /*def=*/true));
 +  Config::SetBase(Config::MAIN_RUN_AHEAD,
 +                  Libretro::GetOption<bool>(core::RUN_AHEAD, /*def=*/false));
++  Config::SetBase(Config::MAIN_SKIP_DRAW_WAIT,
++                  Libretro::GetOption<bool>(core::SKIP_DRAW_WAIT, /*def=*/false));
 +  Config::SetBase(Config::MAIN_FAST_ROUTINES,
 +                  Libretro::GetOption<bool>(core::FAST_ROUTINES, /*def=*/false));
 +  Config::SetBase(Config::MAIN_WAIT_LOG,
@@ -1293,7 +1360,7 @@ index 1940d4a..689fded 100644
    // Dual core's GPU thread kept in step with the CPU thread (Dolphin's "Synchronize GPU Thread").
    Config::SetBase(Config::MAIN_SYNC_GPU,
      Libretro::GetOption<bool>(core::MAIN_SYNC_GPU, /*def=*/false));
-@@ -619,6 +632,14 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -619,6 +634,14 @@ bool retro_load_game(const struct retro_game_info* game)
                         Config::GetBase(Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM));
      Config::SetCurrent(Config::GFX_HACK_VI_SKIP, Config::GetBase(Config::GFX_HACK_VI_SKIP));
    }
@@ -1308,7 +1375,7 @@ index 1940d4a..689fded 100644
    Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING,
                   Libretro::GetOption<bool>(gfx_hacks::FAST_TEXTURE_SAMPLING, /*def=*/true));
    #ifdef __APPLE__
-@@ -880,8 +901,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+@@ -880,8 +903,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
    return retro_load_game(gc_slot);
  }
  
@@ -1351,10 +1418,10 @@ index 2ef2c9d..5eead02 100644
  endif()
  
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index c15a862..15f3957 100644
+index c15a862..cb5737b 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
-@@ -175,6 +175,91 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -175,6 +175,105 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -1429,6 +1496,20 @@ index c15a862..15f3957 100644
 +    "disabled"
 +  },
 +  {
++    Libretro::Options::core::SKIP_DRAW_WAIT,
++    "Core > Skip Draw Wait (Test)",
++    "Skip Draw Wait (Test)",
++    "Homebrew games do not wait for drawing to finish. May cause picture faults. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "disabled"
++  },
++  {
 +    Libretro::Options::core::THREAD_PLACES,
 +    "Core > Keep Threads on Their Cores",
 +    "Keep Threads on Their Cores",
@@ -1446,7 +1527,7 @@ index c15a862..15f3957 100644
    {
      Libretro::Options::core::MAIN_SYNC_GPU,
      "Core > Synchronize GPU Thread",
-@@ -604,6 +689,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -604,6 +703,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -1467,7 +1548,7 @@ index c15a862..15f3957 100644
    {
      Libretro::Options::audio::CALL_BACK_AUDIO,
      "Audio / DSP > Async Audio Callback",
-@@ -1480,6 +1579,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -1480,6 +1593,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "disabled"
    },
@@ -1532,10 +1613,10 @@ index c15a862..15f3957 100644
      Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING,
      "Graphics > Hacks > Fast Texture Sampling",
 diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
-index a692c6f..ebc19e8 100644
+index a692c6f..ac5884f 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.h
 +++ b/Source/Core/DolphinLibretro/Common/Options.h
-@@ -164,6 +164,12 @@ namespace core {
+@@ -164,6 +164,13 @@ namespace core {
    constexpr const char CPU_CLOCK_RATE[] = "dolphin_cpu_clock_rate";
    constexpr const char EMULATION_SPEED[] = "dolphin_emulation_speed";
    constexpr const char MAIN_CPU_THREAD[] = "dolphin_main_cpu_thread";
@@ -1545,10 +1626,11 @@ index a692c6f..ebc19e8 100644
 +  constexpr const char RUN_AHEAD[] = "dolphin_run_ahead";
 +  constexpr const char WAIT_LOG[] = "dolphin_wait_log";
 +  constexpr const char FAST_ROUTINES[] = "dolphin_fast_routines";
++  constexpr const char SKIP_DRAW_WAIT[] = "dolphin_skip_draw_wait";
    constexpr const char MAIN_SYNC_GPU[] = "dolphin_sync_gpu";
    constexpr const char MAIN_LOAD_GAME_INTO_MEMORY[] = "dolphin_main_load_game_into_memory";
    constexpr const char MAIN_PRECISION_FRAME_TIMING[] = "dolphin_precision_frame_timing";
-@@ -187,6 +193,7 @@ namespace core {
+@@ -187,6 +194,7 @@ namespace core {
    constexpr const char DSP_HLE[] = "dolphin_dsp_hle";
    constexpr const char DSP_JIT[] = "dolphin_dsp_jit";
    constexpr const char CALL_BACK_AUDIO[] = "dolphin_call_back_audio_method";
@@ -1556,7 +1638,7 @@ index a692c6f..ebc19e8 100644
  }  // namespace audio
  
  // ======================================================
-@@ -305,6 +312,10 @@ namespace gfx_hacks {
+@@ -305,6 +313,10 @@ namespace gfx_hacks {
    constexpr const char VI_SKIP[] = "dolphin_vi_skip";
    constexpr const char OVERRIDE_GAME_HACKS[] = "dolphin_override_game_hacks";
    constexpr const char FAST_TEXTURE_SAMPLING[] = "dolphin_fast_texture_sampling";

@@ -83,3 +83,11 @@ In dual core the libretro core stops the game thread at the end of every field u
 `dolphin_wait_log` writes a line to stderr every 150 pictures (`H700 waits:`) with the share of time the game thread is busy, stopped at a field's end and waiting for drawing.
 
 On a PC (Mesa software driver, PurMark version 2): check number `DF72F8B4` both ways. With run ahead, every picture shown also appears in a one-core run, and about 1 % of that run's pictures are not shown. Without it, the game's own count was 47 to 60 pictures a second in two runs and many pictures differ from the one-core run; with it, 60 in two runs. Save, load and closing work.
+
+## Skipping the wait for drawing (test, off)
+
+**Off by default. Not run on a handheld yet. It shows picture faults on a PC.**
+
+`dolphin_skip_draw_wait` finds libogc's `GX_DrawDone` in memory (homebrew only; Nintendo's library has other code) and makes its wait test always pass, so the game thread doesn't stop until the drawing is finished. Last night's handheld runs had the game thread waiting for drawing 12 to 14 % of the time, which is the most this can give back.
+
+PC, PurMark version 2: check number `DF72F8B4`. In the first 40 seconds an older picture came back after a newer one 22 times with the option and never without it (5 times in the first 3,900 pictures of a second, full run).
