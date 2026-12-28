@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 92 cores** (all tested on an RG35XX SP). 32 are sped up or repaired by us, 60 are the usual cores.
+**Total: 92 cores** (91 tested on an RG35XX SP, 1 on a PC only). 32 are sped up or repaired by us, 60 are the usual cores.
 
 **Benchmarks run on the RG35XX SP: 194 of 295 (66 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
 
@@ -55,7 +55,6 @@ Measured from start to end on the handheld.
 | **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | 31 / 58 / **65** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-2.zip) |
 | **TIC-80**<br>[TIC-80](cores/tic80-tic80/README.md) | 57 / 77 / **69+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-tic80-tic80-1.zip) |
 | **WASM-4**<br>[WASM-4](cores/wasm4-wasm4/README.md) | 72 / 87 / **73+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-wasm4-wasm4-1.zip) |
-| **Game Boy Advance**<br>[gpSP](cores/gba-gpsp/README.md) | 77 / 85 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-gpsp-1.zip) |
 | **Pioneer LaserActive**<br>[Geargrafx](cores/laseractive-geargrafx/README.md) | 35 / 70 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-laseractive-geargrafx-1.zip) |
 | **V.Smile**<br>[veesem](cores/v-smile-veesem/README.md) | 25 / 77 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-v-smile-veesem-1.zip) |
 
@@ -132,6 +131,14 @@ Measured from start to end on the handheld.
 **Not in this pack, though they ran on the handheld:** MAME, which ran our benchmarks of about 70 other systems. 17 of them were too slow. Our [list of tested benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md) has every one of them.
 Its file has 321 MB, too much for this place, so get it [from libretro](https://buildbot.libretro.com/nightly/linux/aarch64/latest/). And DraStic for the Nintendo DS, which isn't free software.
 
+### Tested on a PC only
+
+A whole run on a computer. These haven't run on the handheld yet.
+
+| System and core | Score | Get it |
+|---|---|---|
+| **Game Boy Advance**<br>[gpSP](cores/gba-gpsp/README.md) | 77 / 85 / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-gpsp-1.zip) |
+
 <!-- baseline -->
 ## Baseline: the stock cores on the RG35XX SP
 
@@ -143,7 +150,7 @@ The unchanged stock core of a core we changed, run on the same handheld with the
 | [Nintendo 64: Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | about 32 % speed, not run to the end † | 556 of 1000, a bit over half speed ‡ |
 | [Super Nintendo: Snes9x](cores/snes-snes9x/README.md) | full speed, 56 % of one core, NextUI's build † | full speed, 46 % of one core † |
 | [Game Boy Advance: mGBA](cores/gba-mgba/README.md) | full speed, 61 % of one core † | full speed, 48 % of one core † |
-| [Game Boy Advance: gpSP](cores/gba-gpsp/README.md) | full speed, 12 % of one core † (the build that comes with NextUI) | full speed, right check number ‡ |
+| [Game Boy Advance: gpSP](cores/gba-gpsp/README.md) | full speed, 12 % of one core † (the build that comes with NextUI) | not run yet |
 | [Dreamcast: Flycast](cores/dreamcast-flycast/README.md) | 806 of 1000 ‡ | 993 of 1000 ‡ |
 | [Sega Saturn: YabaSanshiro](cores/saturn-yabasanshiro/README.md) | about 28 % speed † | about 34 % speed † |
 

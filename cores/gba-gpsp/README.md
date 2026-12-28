@@ -7,7 +7,7 @@
 
 **[Download](../../downloads/h700-gba-gpsp-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: RG35XX SP**
+**Tested on: PC**
 
 <!-- score -->
 **In short:** gpSP's own translator to ARM code switched on, the source is unchanged. Needs 5 to 12 % of a processor core in our benchmark, by calculation, libretro's own arm64 build without the translator 29 to 35 %. Both are fast enough, so this one only leaves more room. **A gpSP that comes with a firmware can already have the translator**, as on our RG35XX SP. Then this one brings nothing new.
@@ -45,17 +45,13 @@ By calculation, load in the [GBA Benchmark](https://github.com/go-on-git-boy/Pur
 | BATTLE | 30 % | **5 %** | 85 % | **8 %** |
 
 - **This core won't look faster in the benchmark.** By calculation libretro's build is fast enough too. The gain is room for a lower clock and for the battery.
-- **It ran on an RG35XX SP at full speed** (2026-12-28).
+- **It hasn't run on the handheld yet.**
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `59E58809`.
-- Version 3 of the benchmark, which is heavier and newer than these numbers, showed its right check number `D1B6EF64` in this core too, on a computer. Version 4 in the new look, the newest, ran at full speed on the handheld with this core on 2026-12-28, with the right check number.
+- Version 3 of the benchmark, which is heavier and newer than these numbers, showed its right check number `D1B6EF64` in this core too, on a computer. Version 4 in the new look is out and hasn't run on the handheld with this core.
 - **Not every picture is the same as in the usual core.** The translator counts the console's time a little differently. In the benchmark 3,023 of 3,061 pictures were the same, and the sound came 0.2 milliseconds later.
 - We tried 77 free games in both cores, 1,400 pictures each. 72 ran in both. Battle Picross crashed only the usual core, Factory Bots only this one. Moshpit, Shapes and Snake in the Grass crashed both.
 - Saved states of the benchmark work in a fresh start, also those of the usual core. Saves inside a game weren't tested.
 - **No bought game was tried.** If a game misbehaves, set the core option "Dynamic Recompiler" to "disabled" for it. Then the core works like the usual one.
-
-The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
-
-The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
