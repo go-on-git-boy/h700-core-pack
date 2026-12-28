@@ -18,16 +18,16 @@
      "size": 8238815
     },
     {
-     "id": "downloads/h700-n64-mupen64plus-next-6.zip",
+     "id": "downloads/h700-n64-mupen64plus-next-7.zip",
      "kind": "core",
      "name": "Nintendo 64",
      "detail": "Mupen64Plus-Next",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/n64-mupen64plus-next",
      "paths": [
-      "downloads/h700-n64-mupen64plus-next-6.zip"
+      "downloads/h700-n64-mupen64plus-next-7.zip"
      ],
      "noSale": false,
-     "size": 1590582
+     "size": 1592577
     },
     {
      "id": "downloads/h700-snes-snes9x-1.zip",
@@ -281,6 +281,42 @@
      ],
      "noSale": false,
      "size": 157508
+    },
+    {
+     "id": "downloads/h700-gba-gpsp-1.zip",
+     "kind": "core",
+     "name": "Game Boy Advance",
+     "detail": "gpSP",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gba-gpsp",
+     "paths": [
+      "downloads/h700-gba-gpsp-1.zip"
+     ],
+     "noSale": false,
+     "size": 324708
+    },
+    {
+     "id": "downloads/h700-laseractive-geargrafx-1.zip",
+     "kind": "core",
+     "name": "Pioneer LaserActive",
+     "detail": "Geargrafx",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/laseractive-geargrafx",
+     "paths": [
+      "downloads/h700-laseractive-geargrafx-1.zip"
+     ],
+     "noSale": false,
+     "size": 857575
+    },
+    {
+     "id": "downloads/h700-v-smile-veesem-1.zip",
+     "kind": "core",
+     "name": "V.Smile",
+     "detail": "veesem",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/v-smile-veesem",
+     "paths": [
+      "downloads/h700-v-smile-veesem-1.zip"
+     ],
+     "noSale": false,
+     "size": 252560
     }
    ]
   },
@@ -820,48 +856,6 @@
    ]
   },
   {
-   "kind": "core",
-   "name": "Tested on a PC only",
-   "items": [
-    {
-     "id": "downloads/h700-gba-gpsp-1.zip",
-     "kind": "core",
-     "name": "Game Boy Advance",
-     "detail": "gpSP",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gba-gpsp",
-     "paths": [
-      "downloads/h700-gba-gpsp-1.zip"
-     ],
-     "noSale": false,
-     "size": 324686
-    },
-    {
-     "id": "downloads/h700-laseractive-geargrafx-1.zip",
-     "kind": "core",
-     "name": "Pioneer LaserActive",
-     "detail": "Geargrafx",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/laseractive-geargrafx",
-     "paths": [
-      "downloads/h700-laseractive-geargrafx-1.zip"
-     ],
-     "noSale": false,
-     "size": 857553
-    },
-    {
-     "id": "downloads/h700-v-smile-veesem-1.zip",
-     "kind": "core",
-     "name": "V.Smile",
-     "detail": "veesem",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/v-smile-veesem",
-     "paths": [
-      "downloads/h700-v-smile-veesem-1.zip"
-     ],
-     "noSale": false,
-     "size": 252538
-    }
-   ]
-  },
-  {
    "kind": "game",
    "name": "Home consoles",
    "items": [
@@ -915,7 +909,7 @@
       "consoles/n64/README.md"
      ],
      "noSale": false,
-     "size": 3149035
+     "size": 3149139
     },
     {
      "id": "consoles/gamecube/GameCube Benchmark.zip",
@@ -1142,7 +1136,7 @@
       "consoles/dreamcast/README.md"
      ],
      "noSale": false,
-     "size": 1705021
+     "size": 1705068
     },
     {
      "id": "consoles/xbox/Xbox Benchmark.zip",
@@ -1214,14 +1208,14 @@
      "id": "consoles/pcfx/PC-FX Benchmark.zip",
      "kind": "game",
      "name": "PC-FX",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/pcfx",
      "paths": [
       "consoles/pcfx/PC-FX Benchmark.zip",
       "consoles/pcfx/README.md"
      ],
      "noSale": false,
-     "size": 478386
+     "size": 8929161
     },
     {
      "id": "consoles/neo-geo/Neo Geo Benchmark.zip",
@@ -1240,14 +1234,14 @@
      "id": "consoles/neo-geo-cd/Neo Geo CD Benchmark.zip",
      "kind": "game",
      "name": "Neo Geo CD",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/neo-geo-cd",
      "paths": [
       "consoles/neo-geo-cd/Neo Geo CD Benchmark.zip",
       "consoles/neo-geo-cd/README.md"
      ],
      "noSale": false,
-     "size": 72330
+     "size": 2737876
     },
     {
      "id": "consoles/atari2600/Atari 2600 Benchmark.a26",
@@ -1289,30 +1283,30 @@
      "size": 527191
     },
     {
-     "id": "consoles/jaguar/Jaguar Benchmark.j64",
+     "id": "consoles/jaguar/Jaguar Benchmark.zip",
      "kind": "game",
      "name": "Atari Jaguar",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/jaguar",
      "paths": [
-      "consoles/jaguar/Jaguar Benchmark.j64",
+      "consoles/jaguar/Jaguar Benchmark.zip",
       "consoles/jaguar/README.md"
      ],
      "noSale": false,
-     "size": 1051414
+     "size": 1906621
     },
     {
-     "id": "consoles/3do/3DO Benchmark.iso",
+     "id": "consoles/3do/3DO Benchmark.zip",
      "kind": "game",
      "name": "3DO",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/3do",
      "paths": [
-      "consoles/3do/3DO Benchmark.iso",
+      "consoles/3do/3DO Benchmark.zip",
       "consoles/3do/README.md"
      ],
      "noSale": false,
-     "size": 822403
+     "size": 593924
     },
     {
      "id": "consoles/cdi/CD-i Engine Benchmark.zip",
@@ -1377,7 +1371,7 @@
       "consoles/laseractive/README.md"
      ],
      "noSale": false,
-     "size": 9123699
+     "size": 9123826
     },
     {
      "id": "consoles/playdia/Playdia Benchmark.zip",
@@ -1652,7 +1646,7 @@
       "consoles/hyperscan/README.md"
      ],
      "noSale": false,
-     "size": 3781908
+     "size": 3782035
     },
     {
      "id": "consoles/my-vision/My Vision Benchmark.bin",
@@ -1822,7 +1816,7 @@
       "consoles/v-smile/README.md"
      ],
      "noSale": false,
-     "size": 259492
+     "size": 259635
     },
     {
      "id": "consoles/xavixport/xavtenni.zip",
@@ -2000,7 +1994,7 @@
       "handhelds/psp/README.md"
      ],
      "noSale": false,
-     "size": 7810360
+     "size": 7810409
     },
     {
      "id": "handhelds/vita/PS Vita Benchmark.vpk",
@@ -4749,7 +4743,7 @@
       "engines/vircon32/vircon32-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 22270944
+     "size": 22271059
     },
     {
      "id": "engines/chip8/CHIP-8 Engine Benchmark.xo8",
