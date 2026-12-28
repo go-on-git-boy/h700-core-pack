@@ -13,11 +13,11 @@
    "full speed"
   ],
   "gba-mgba": [
-   "not run yet",
-   "full speed"
+   "full speed, 61 % of one core \u2020",
+   "not run yet"
   ],
   "gba-gpsp": [
-   "not run yet",
+   "full speed, 12 % of one core \u2020 (the build that comes with NextUI)",
    "not run yet"
   ],
   "dreamcast-flycast": [

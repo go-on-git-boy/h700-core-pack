@@ -142,15 +142,15 @@ A whole run on a computer. These haven't run on the handheld yet.
 <!-- baseline -->
 ## Baseline: the stock cores on the RG35XX SP
 
-The unchanged stock core of a core we changed, run on the same handheld with the same benchmark as ours. Only the newest ("PurMark") benchmarks count. 4 of 7 are measured.
+The unchanged stock core of a core we changed, run on the same handheld with the same benchmark as ours. Only the newest ("PurMark") benchmarks count. 6 of 7 are measured.
 
 | Core | Stock core | Ours |
 |---|---|---|
 | [PlayStation Portable: PPSSPP](cores/psp-ppsspp/README.md) | 843 of 1000 † | 976 of 1000 |
 | [Nintendo 64: Mupen64Plus-Next](cores/n64-mupen64plus-next/README.md) | about 32 % speed, not run to the end † | 493 of 1000, about half speed |
 | [Super Nintendo: Snes9x](cores/snes-snes9x/README.md) | full speed † | full speed |
-| [Game Boy Advance: mGBA](cores/gba-mgba/README.md) | not run yet | full speed |
-| [Game Boy Advance: gpSP](cores/gba-gpsp/README.md) | not run yet | not run yet |
+| [Game Boy Advance: mGBA](cores/gba-mgba/README.md) | full speed, 61 % of one core † | not run yet |
+| [Game Boy Advance: gpSP](cores/gba-gpsp/README.md) | full speed, 12 % of one core † (the build that comes with NextUI) | not run yet |
 | [Dreamcast: Flycast](cores/dreamcast-flycast/README.md) | not run yet | 991 of 1000 |
 | [Sega Saturn: YabaSanshiro](cores/saturn-yabasanshiro/README.md) | about 28 % speed † | about 34 % speed † |
 
