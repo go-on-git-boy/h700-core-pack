@@ -33,6 +33,8 @@ Still to gain: Speed: a third is missing. No other game tried. [How the points a
 
 **It is still too slow: 67 % speed.** In the [Saturn Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/saturn), version 1, the handheld took **62.9 seconds instead of 42.0**. So a game that loads the console as much as our benchmark runs in slow motion.
 
+The newest Saturn Benchmark, version 2, is a different and heavier one. Timed from the progress bar on 2026-12-27 (performance mode on, check number not read), this core took **about 126 seconds** and the stock core **about 150**, where full speed is 42.
+
 - The check number was right (`43A7C386`).
 - Our first faster version took 73 seconds. The original core wasn't measured on the handheld.
 - The busiest part took 74 % of one processor core on average and at most 82 %. Much of the time goes into sending small pictures to the graphics chip.
