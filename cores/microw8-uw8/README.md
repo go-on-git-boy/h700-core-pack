@@ -47,7 +47,7 @@ With version 2 of the benchmark, which is about twice as hard, this core needs 4
 - A clean build of what is here (the same file as in the download) ran version 1 of the benchmark whole on a computer, as ARM code in a simulated processor (qemu). All 3,300 pictures and the sound were exactly the same as from the original core.
 - 6,600 small random test programs ended with the same results, memory and errors as in the original. Other MicroW8 games weren't tried.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

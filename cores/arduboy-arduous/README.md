@@ -46,7 +46,7 @@ The original core wasn't measured on the handheld. **By an older calculation, wh
 
 A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `58CD3FE7`.
 
-The file that ran on the handheld was an earlier build from the same patch, which also wrote its speed into a log. The download is a fresh, clean build without that and hasn't run on the handheld itself.
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

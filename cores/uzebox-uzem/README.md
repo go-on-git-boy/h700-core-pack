@@ -44,7 +44,7 @@ By calculation, not measured: load in the [Uzebox Benchmark](https://github.com/
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,300 pictures and the sound were exactly the same as from the original core. Random test programs also ended the same way, but 7 of the processor's 86 kinds of instructions didn't come up in them. Other Uzebox games weren't tried.
 - **Saved states made with the original core weren't tried.** Saves inside a game are not affected.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

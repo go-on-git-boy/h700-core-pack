@@ -60,7 +60,7 @@ By calculation, load at one place in each scene as a share of one processor core
 - 2,322 pictures with random sprites, changed at random moments, were the same in both cores.
 - **No bought game, no save inside a game and no real BIOS was tried.**
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

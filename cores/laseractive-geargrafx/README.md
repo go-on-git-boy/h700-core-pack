@@ -7,7 +7,7 @@
 
 **[Download](../../downloads/h700-laseractive-geargrafx-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: PC**
+**Tested on: RG35XX SP**
 
 <!-- score -->
 **In short:** By calculation 86 % of a processor core instead of 233 % in one scene. **Not run on the handheld yet.**
@@ -24,18 +24,22 @@
 | Battery, up to 15 | 0 | 6 | – |
 | Accuracy, up to 20 | 10 | 10 | – |
 
-"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. It hasn't run there yet.
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. It has no number there yet.
 
 Still to gain: Not run on the handheld yet. Little room. [How the points are given](../../SCORES.md).
 <!-- /score -->
 
 ## Results
 
-**It hasn't run on the handheld yet.** By calculation, load in FLIGHT of the [LaserActive Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/laseractive) on one processor core at 1512 MHz, for the busiest thread: **86 % instead of 233 %**. The other three scenes stayed below 98 % in an earlier build of the change and weren't measured one by one in this one. So there may be little room.
+**It ran on an RG35XX SP at full speed** (2026-12-28). By calculation, load in FLIGHT of the [LaserActive Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/laseractive) on one processor core at 1512 MHz, for the busiest thread: **86 % instead of 233 %**. The other three scenes stayed below 98 % in an earlier build of the change and weren't measured one by one in this one. So there may be little room.
 
 - 2,900 pictures and their sound were the same as from the original source.
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu), and showed the right check number `A817A8F2`.
 - **No bought LaserDisc or CD game was tried.** Nobody has listened to the sound.
+
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
+
+The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 

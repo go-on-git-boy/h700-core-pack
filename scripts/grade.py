@@ -134,7 +134,7 @@ def page(c):
     b += ' | Before (PC) | After (PC) | RG35XX SP |\n|---|---|---|---|\n| **Out of 100** | %s | **%s** | **%s** |\n' % tuple(cell(v) for v in vs)
     b += ''.join('| %s, up to %d | %s |\n' % (n, k, ' | '.join(val(v, n) for v in vs)) for n, k in CATS)
     b += '\n"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.'
-    if not c['rg35xxsp']: b += ' It hasn\'t run there yet.'
+    if not c['rg35xxsp']: b += ' It has no number there yet.'
     elif c['rg35xxsp'].get('older'): b += ' °: measured with the version before.'
     if not c['before']: b += ' The original has no fair number yet.'
     elif c['before'].get('handheld'): b += ' ᴴ: the original was only measured on the handheld.'

@@ -10,7 +10,7 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** Score 983 of 1000 in version 2 of our benchmark, 98 to 99 % speed in every scene.
+**In short:** Score 978 of 1000 in version 4 of our benchmark (the original core 880).
 
 ## Score
 
@@ -35,7 +35,7 @@ Everything here is for the [PSP Benchmark](https://github.com/go-on-git-boy/PurM
 
 ### This version, on an RG35XX SP
 
-**Score 983 of 1000** in version 2 of the benchmark, and 979 in a second run, in which the load was measured too. The check number was right (`CDA7AD13`). Version 4 of the benchmark is online now. It hasn't run on the handheld yet, and its numbers can't be compared with these.
+**Score 983 of 1000** in version 2 of the benchmark, and 979 in a second run, in which the load was measured too. The check number was right (`CDA7AD13`). In version 4 of the benchmark, the newest, it scored **978 of 1000** on 2026-12-28 (the original core 880). Those numbers can't be compared with the ones below.
 
 | Scene | Speed | Version before |
 |---|---|---|
@@ -85,7 +85,7 @@ It scored **851 of 1000** in version 2 of the benchmark, and 838 in another run.
 
 The file in the download ran the whole benchmark (version 2) on a computer, as ARM code in a simulated processor (qemu), and had the right check number `CDA7AD13` in its memory. The drawing was left out in that run.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

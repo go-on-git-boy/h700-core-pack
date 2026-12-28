@@ -37,6 +37,8 @@ Still to gain: No other program tried. Saved states not tried. [How the points a
 - Original and repaired core both ran the whole benchmark on a computer too, as ARM code in a simulated processor (qemu), built with the script here. The pictures a second are the same.
 - No other P2000T program was tried, and nobody has listened to the sound.
 
+A build made from what is here, byte for byte the same, ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
+
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed

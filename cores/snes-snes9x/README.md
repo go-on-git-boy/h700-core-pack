@@ -66,7 +66,7 @@ By calculation, load as a share of one processor core at 1512 MHz. **These numbe
 - 660,000 random programs for the Super FX chip gave the same results in the old and the new loop.
 - No bought game was tried.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

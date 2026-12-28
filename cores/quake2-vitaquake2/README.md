@@ -75,9 +75,9 @@ It ran at **about 92 % speed. That isn't full speed.** It took 45.7 seconds inst
 - The original core wasn't measured there. By calculation it needs 201 % of a processor core in FLIGHT and 93 % in RACE.
 - This run was made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
-</details>
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+</details>
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

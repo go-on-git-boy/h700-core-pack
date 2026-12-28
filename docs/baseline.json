@@ -1,12 +1,12 @@
 {
  "purmark": {
   "psp-ppsspp": [
-   "843 of 1000 \u2020",
-   "976 of 1000"
+   "880 of 1000 \u2021",
+   "978 of 1000 \u2021"
   ],
   "n64-mupen64plus-next": [
    "about 32 % speed, not run to the end \u2020",
-   "536 of 1000, a bit over half speed \u2020"
+   "661 of 1000 with Run Ahead on, about two thirds speed \u2021"
   ],
   "snes-snes9x": [
    "full speed, 56 % of one core, NextUI's build \u2020",
@@ -18,11 +18,11 @@
   ],
   "gba-gpsp": [
    "full speed, 12 % of one core \u2020 (the build that comes with NextUI)",
-   "not run yet"
+   "full speed, right check number \u2021"
   ],
   "dreamcast-flycast": [
-   "794 of 1000 \u2020",
-   "991 of 1000"
+   "806 of 1000 \u2021",
+   "993 of 1000 \u2021"
   ],
   "saturn-yabasanshiro": [
    "about 28 % speed \u2020",

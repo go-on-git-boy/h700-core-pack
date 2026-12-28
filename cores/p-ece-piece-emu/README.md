@@ -46,7 +46,7 @@ By calculation, not measured: load in the [P/ECE Benchmark](https://github.com/g
 - A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,360 pictures and the sound were exactly the same as from the original core, and the check number was right. The console has a calendar clock, so both cores got the same fixed time for this.
 - Random test programs with 1.4 million instructions also ended the same way. The instruction `mac` and a few rare ones didn't come up in them. Other P/ECE programs weren't tried.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

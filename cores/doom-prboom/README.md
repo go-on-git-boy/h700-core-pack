@@ -75,9 +75,9 @@ Up to three more processor cores now help with the walls, floors and ceilings, a
 - Saving and loading a state worked, also after the game had been closed completely.
 - These runs were made with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
-</details>
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+</details>
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

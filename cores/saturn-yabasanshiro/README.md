@@ -43,7 +43,7 @@ The newest Saturn Benchmark, version 2, is a different and heavier one. Timed fr
 - The whole benchmark ran right on a computer too, as ARM code. Pictures at two places were the same as before the last change, and four pictures of a run with our first changes were the same as from the original.
 - **No bought game and no real BIOS was tried.**
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build of them. Its program code is the same, only the addresses in it are moved by 16 bytes.
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28. Our benchmark took about 164 seconds there, the original core about 196, so it is still far too slow.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

@@ -5,12 +5,12 @@
 [Mupen64Plus-Next](https://github.com/libretro/mupen64plus-libretro-nx) by m4xw, gonetz, the Mupen64Plus team and contributors, at commit
 `8623e490a8773fcb6c10f424cebbdb0ac44e88ea`, plus [h700.patch](h700.patch).
 
-**[Download](../../downloads/h700-n64-mupen64plus-next-6.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+**[Download](../../downloads/h700-n64-mupen64plus-next-7.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
 **Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** Score 536 of 1000 in version 5 of our benchmark (release 5: 480), so still only a bit over half speed there. In the easier version 3, release 5 scored 994. Uses two processor cores. Part of the speed needs our own player.
+**In short:** Score 661 of 1000 in version 5 of our benchmark with the Run Ahead option on (release 5: 499), so about two thirds speed there. With it on, the controls act one picture later. In the easier version 3, release 5 scored 994. Uses two processor cores. Part of the speed needs our own player.
 
 ## Score
 
@@ -35,14 +35,14 @@ Everything here is for the [N64 Benchmark](https://github.com/go-on-git-boy/PurM
 
 ### This version, on an RG35XX SP
 
-In version 5 of the benchmark, the newest one, it scored **536 of 1000**: 31.7, 33.1, 33.9 and 30.0 of 60 pictures a second in the four scenes. The check number was right (`A92DDF01`). Release 5 scored **480** there with the same settings.
+In version 5 of the benchmark, the newest one, with the core option **"Split Driver: Run Ahead"** turned on, it scored **661 of 1000** (660, 665 and 659 in three runs). The check number was right (`A92DDF01`). Release 6 scored **556** there in the same night, and release 5 **499**.
 
-- So this benchmark still runs at only a bit over half speed.
-- Both runs had the processor at a steady 1512 MHz.
-- No missing or flickering shapes were seen in 18 pictures taken during an earlier run of this release, one every 6 seconds. A short flicker would not show in them.
-- Saved states, "Restart" and real games were not tried with this release.
+- So this benchmark still runs at only about two thirds speed.
+- **Run Ahead is off from the start.** With it on, the controls act one picture later. Turn it on in the core's options and start the game again.
+- With it off, this release hasn't run on the handheld.
+- Saving and loading a state with Run Ahead were tried on a computer only. Reset, cheats and real games weren't tried.
 
-The main change: the graphics part never got the graphics driver's list of extensions, so it handed every shape over the slow way. It now finds them. Two small cuts were also made on the thread of the emulated console.
+With Run Ahead the emulated console starts the next picture while this one is shown, never more than one ahead.
 
 The sections below are about release 5 and older, in version 3 of the benchmark. Its numbers can't be compared with version 5.
 
@@ -122,12 +122,13 @@ The first version was compared with the original core. Versions 1 and 2 of the b
 
 The file in the download ran the whole benchmark (version 3) on a computer, as ARM code in a simulated processor (qemu), and had the right check number `EA819064` in its memory. The drawing was left out in that run.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+The file in the download itself is the one that ran on the handheld.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
+- **Run Ahead** (new option, off from the start): the console goes on with the next picture while this one is shown. Faster in heavy places, the controls act one picture later.
 - **Handing over shapes:** the core finds the two driver extensions that let it pass shapes to the graphics chip the fast way. **Two smaller cuts** on the console thread for the depth values.
 - **Textures:** the graphics chip finds the place in a texture with whole numbers, for two neighbouring points at once, wherever that gives the same result. Checks that are almost never needed share one branch.
 - **Two processor cores:** the orders to the graphics driver are carried out by the program that runs the core, while the emulated console goes on in a thread of its own. No picture comes later than before. **New option "Split Graphics Driver", on from the start.** If a game makes trouble, turn it off and start the game again.

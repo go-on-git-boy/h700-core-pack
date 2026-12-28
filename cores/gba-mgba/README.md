@@ -69,7 +69,7 @@ Some free games: Good Boy Advance 30 to 21 %, Holy Hell 35 to 28 %, Push It 31 t
 - Saved states work in a fresh start, also those of the original core, and go on exactly as they do there.
 - **Not tried:** bought games, saves inside a game and the link cable. The program for saves is unchanged.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

@@ -51,7 +51,7 @@ By calculation, load as a share of one processor core at 1512 MHz, average of 20
 - **Saved states don't bring the game back,** as in the usual core: a state holds only the 1 KB that a game saves for itself. That works as before.
 - **No games of other people were tried,** apart from the demos.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 

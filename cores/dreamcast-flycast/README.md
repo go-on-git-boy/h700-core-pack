@@ -10,7 +10,7 @@
 **Tested on: RG35XX SP.**
 
 <!-- score -->
-**In short:** Score 989 of 1000 in version 2 of our benchmark. With the version before, no slowdown was seen in Tony Hawk 2 and Marvel vs. Capcom 2, but a heavier game (Mat Hoffman's Pro BMX) slowed down.
+**In short:** Score 993 of 1000 in version 3 of our benchmark (the original core 806). With the version before, no slowdown was seen in Tony Hawk 2 and Marvel vs. Capcom 2, but a heavier game (Mat Hoffman's Pro BMX) slowed down.
 
 ## Score
 
@@ -41,12 +41,12 @@ run. The check number was right (`AD7C3860`).
 | TEAM | 99 % | 29.7 (28) |
 | SUPER | 99 % | 29.5 (28) |
 
-- Version 3 of the benchmark is out. It is heavier and wants 60 pictures a second, and it hasn't run on the handheld yet.
+- In version 3 of the benchmark, the newest, heavier and wanting 60 pictures a second, it scored **993 of 1000** on 2026-12-28 (the original core 806), with the right check number.
 - In a later run on battery it scored 982, and took up to 88 % of one processor core.
 - **The original Flycast scored 738 there,** in our own player and with our settings: 66, 68, 84 and 78 % speed, with 19.8 to 25.2 pictures a second.
 - The sound output was running, but nobody has listened to it yet.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+The file that ran on the handheld was our own earlier build of the same changes. The file in the download itself ran on the handheld in the night of 2026-12-27 to 28.
 
 ### Arcade: Naomi and Atomiswave
 

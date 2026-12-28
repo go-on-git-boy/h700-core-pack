@@ -49,7 +49,7 @@ With version 2 of the benchmark, which is about twice as hard, this core needs 2
 - 1,800 random test programs ended exactly as in the emulator's own slow and exact mode. The test is part of the patch.
 - **No Dingoo game that was sold has been tried,** and no program for the Gemei X760+ or A330.
 
-The file that ran on the handheld was our own earlier build of the same changes. The download is a fresh, clean build and hasn't run on the handheld itself.
+The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
