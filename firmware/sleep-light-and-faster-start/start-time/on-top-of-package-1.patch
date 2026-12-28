@@ -1,0 +1,43 @@
+--- a/frontend-wrap
++++ b/frontend-wrap
+@@ -35,6 +35,14 @@
+ 	[ -f "$B/$1" ] && [ "$(sum "$2")" = "$3" ] || { note "$2 is another version, left alone"; return 1; }
+ 	mount --bind "$B/$1" "$2" && echo "$2" >> "$RUN/boot-speed.bound"
+ }
++# The start scripts that NextUI runs in the background (battery, sleep light) don't hold up the menu
++nowait() {
++	R="$SD/.system/h700/bin/run_hooks.sh"; C="$RUN/boot-speed.run_hooks.sh"
++	[ "$(grep -c '^wait$' "$R" 2>/dev/null)" = 1 ] || { note "$R is another version, left alone"; return; }
++	sed -e 's/^wait$/[ "$DIR_NAME" = boot.d ] || wait/' \
++		-e 's|^\t\[ -f "$script" \] .. continue$|&\n\t[ "$DIR_NAME" != boot.d ] \|\| { read -r up _ < /proc/uptime; echo "$up ${script##*/}" >> /run/boot-times; }|' "$R" > "$C" &&
++		sh -n "$C" 2>/dev/null && chmod 755 "$C" && mount --bind "$C" "$R" && echo "$R" >> "$RUN/boot-speed.bound"
++}
+ go() {
+ 	mode=$(cat "$B/mode" 2>/dev/null)
+ 	case "$mode" in timed|first) ;; *) return ;; esac
+@@ -43,12 +51,13 @@
+ 	tries=$(cat "$B/tries" 2>/dev/null)
+ 	case "$tries" in ''|*[!0-9]*) tries=0 ;; esac
+ 	if [ "$tries" -ge 2 ]; then echo off > "$B/mode"; echo 0 > "$B/tries"; note "two starts without a menu: switched off"; return; fi
+-	echo $((tries + 1)) > "$B/tries"; sync "$B/tries" 2>/dev/null || sync
++	echo $((tries + 1)) > "$B/tries"; sync "$B/tries" </dev/null >/dev/null 2>&1 &
+ 	note "mode $mode"
+ 	over launch.$mode.sh "$LAUNCH" 7884d5c936c72d7681e7219d0e2b6c40cf1822cd38e3ae654083fda81b9a65e2
+ 	over common.timed.sh "$SD/.system/common/launch.sh" 6b8189b142aacb7b9c39c4e8454e2297ffc6e664c276f24ca444f3df0cce76aa
+ 	H="$SD/.userdata/h700/.hooks/boot.d/3-newer-programs.sync.sh"
+ 	if [ "$mode" = first ]; then
++		nowait
+ 		case "$(sum "$H")" in
+ 		c3075e1cb5e27ca9d9c19c74a857c12dded61044e7565e3c615bbdf1e2fca050) over hook.first.za "$H" c3075e1cb5e27ca9d9c19c74a857c12dded61044e7565e3c615bbdf1e2fca050 ;;
+ 		7388e7cb10b1b49148896c658a142e71d53c18dbf2d463f054367d6a8916b6fe) over hook.first.zb "$H" 7388e7cb10b1b49148896c658a142e71d53c18dbf2d463f054367d6a8916b6fe ;;
+--- a/hook.first.zb
++++ b/hook.first.zb
+@@ -58,7 +58,7 @@
+ 		log "two starts without a menu: this one uses the programs of the system"
+ 		exit 0
+ 	fi
+-	echo $((tries + 1)) > "$TRIES"; sync
++	echo $((tries + 1)) > "$TRIES"; sync "$TRIES" </dev/null >/dev/null 2>&1 & # only this file, the menu does not wait
+ 	# The menu or a game that is still the same after ten seconds is a good start
+ 	(
+ 		n=0 before=

@@ -1,0 +1,1 @@
+(sleep $1; echo x; sleep 5) | timeout $(($1+8)) qemu-system-arm -M orangepi-pc -m 1G -nographic -monitor none -serial stdio -kernel ~/w/o32/arch/arm/boot/zImage -dtb b.dtb -initrd rd.gz -append "console=ttyS0,115200 rdinit=/init no_console_suspend" -d unimp,guest_errors -D unimp.log > out.txt 2>&1; true
