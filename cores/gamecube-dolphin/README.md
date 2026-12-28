@@ -5,7 +5,7 @@
 [Dolphin](https://github.com/libretro/dolphin) by the Dolphin Emulator Project and the libretro team, at commit
 `28d9a231d98ebafd5f75bb5c5842bc2ac1796f55`, plus [h700.patch](h700.patch).
 
-**Unfinished. Version 4, tested on a computer only. It has not run on an RG35XX SP yet.** It is not a release.
+**Version 4, tested on a computer only. It has not run on an RG35XX SP yet.** [test/](test/README.txt) holds a package for that first run. It is not a release.
 
 **In short:** too slow for playing so far. Version 3 ran our GameCube benchmark at about 43 % speed on the handheld, held back by the one thread that runs the game. Version 4 takes work off that thread. How much faster it is there isn't measured. [Notes for core builders](NOTES-FOR-CORE-BUILDERS.md) say what was found.
 
@@ -32,6 +32,7 @@ With another picture, **off** by default:
 ## Tests on a computer
 
 - The whole benchmark (PurMark version 2) ran with the right check number (`DF72F8B4`), and 74 of 74 pictures are identical to version 3.
+- The ARM file ran the whole benchmark in an emulator (QEMU), and its check line matches. With and without `dolphin_fast_float_moves`, 71 of 73 pictures are identical, and 14 pixels differ by one step in the other two.
 - With the core held at 41 % speed, version 3's sound had 823 gaps in 35 seconds and version 4's had none.
 - With Mesa's software driver, told to offer what the handheld's driver offers, so that it gets the same pixel programs.
 - **No bought game was tried.**

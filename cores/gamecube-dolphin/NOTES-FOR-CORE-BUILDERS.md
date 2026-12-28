@@ -1,6 +1,6 @@
 # Notes for core builders: what version 4 of the GameCube core taught us
 
-**State: unfinished. Version 4 has not run on an RG35XX SP.** Each number says where it comes from:
+**State: version 4 has not run on an RG35XX SP yet.** Each number says where it comes from:
 
 - **RG**: measured on the handheld
 - **PC**: measured on an x86 computer
@@ -55,7 +55,7 @@ The console sends commands in pieces of 32 bytes. Dolphin did a copy, two atomic
 | A driver thread (`mesa_glthread`) | doesn't start. By its source, Mesa 26.2.4's Panfrost driver doesn't offer what it needs | source and PC |
 | Speed of version 4 | not measured | |
 
-The pictures are the same: 74 of 74 against version 3 with the right check number `DF72F8B4` (PC, where the number change isn't active). The whole run of the ARM file is still going. So far 30 of 30 pictures are the same with and without the number change (EMU).
+The pictures are the same: 74 of 74 against version 3 with the right check number `DF72F8B4` (PC, where the number change isn't active). The ARM file ran to the end too, with the same check line. With and without the number change, 71 of 73 pictures are identical, and 14 pixels differ by one step in the other two (EMU).
 
 ## What could carry over to the Nintendo 64 core
 
