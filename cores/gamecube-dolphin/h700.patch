@@ -74,7 +74,7 @@ index 26a123c..38d290d 100644
      ERROR_LOG_FMT(MEMMAP, "Failed to allocate low memory space");
  }
 diff --git a/Source/Core/Core/CMakeLists.txt b/Source/Core/Core/CMakeLists.txt
-index 9c78a7b..5a49a27 100644
+index 9c78a7b..08e321f 100644
 --- a/Source/Core/Core/CMakeLists.txt
 +++ b/Source/Core/Core/CMakeLists.txt
 @@ -136,6 +136,8 @@ add_library(core
@@ -86,6 +86,15 @@ index 9c78a7b..5a49a27 100644
    Host.h
    HotkeyManager.cpp
    HotkeyManager.h
+@@ -656,6 +658,8 @@ if(_M_X86_64)
+   )
+ elseif(_M_ARM_64)
+   target_sources(core PRIVATE
++    PowerPC/JitArm64/H700Reorder.cpp
++    PowerPC/JitArm64/H700Reorder.h
+     PowerPC/JitArm64/Jit.cpp
+     PowerPC/JitArm64/Jit.h
+     PowerPC/JitArm64/JitAsm.cpp
 diff --git a/Source/Core/Core/Config/GraphicsSettings.cpp b/Source/Core/Core/Config/GraphicsSettings.cpp
 index 497adf0..d55c2df 100644
 --- a/Source/Core/Core/Config/GraphicsSettings.cpp
@@ -117,10 +126,10 @@ index ecb6cb5..945a332 100644
  extern const Info<bool> GFX_HACK_NO_MIPMAPPING;
  #endif
 diff --git a/Source/Core/Core/Config/MainSettings.cpp b/Source/Core/Core/Config/MainSettings.cpp
-index b25f614..0e9ed5f 100644
+index b25f614..6fa2380 100644
 --- a/Source/Core/Core/Config/MainSettings.cpp
 +++ b/Source/Core/Core/Config/MainSettings.cpp
-@@ -238,6 +238,13 @@ const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS{{System::Main, "Core", "DivByZer
+@@ -238,6 +238,14 @@ const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS{{System::Main, "Core", "DivByZer
  const Info<bool> MAIN_FPRF{{System::Main, "Core", "FPRF"}, false};
  const Info<bool> MAIN_ACCURATE_NANS{{System::Main, "Core", "AccurateNaNs"}, false};
  const Info<bool> MAIN_ACCURATE_FMADDS{{System::Main, "Core", "AccurateFmadds"}, true};
@@ -131,14 +140,15 @@ index b25f614..0e9ed5f 100644
 +const Info<bool> MAIN_WAIT_LOG{{System::Main, "Core", "WaitLog"}, false};
 +const Info<bool> MAIN_FAST_ROUTINES{{System::Main, "Core", "FastRoutines"}, false};
 +const Info<bool> MAIN_SKIP_DRAW_WAIT{{System::Main, "Core", "SkipDrawWait"}, false};
++const Info<bool> MAIN_REORDER_CODE{{System::Main, "Core", "ReorderCode"}, false};
  const Info<bool> MAIN_DISABLE_ICACHE{{System::Main, "Core", "DisableICache"}, false};
  const Info<float> MAIN_EMULATION_SPEED{{System::Main, "Core", "EmulationSpeed"}, 1.0f};
  #if defined(ANDROID)
 diff --git a/Source/Core/Core/Config/MainSettings.h b/Source/Core/Core/Config/MainSettings.h
-index 327af68..102775a 100644
+index 327af68..f799a4b 100644
 --- a/Source/Core/Core/Config/MainSettings.h
 +++ b/Source/Core/Core/Config/MainSettings.h
-@@ -134,6 +134,13 @@ extern const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS;
+@@ -134,6 +134,14 @@ extern const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS;
  extern const Info<bool> MAIN_FPRF;
  extern const Info<bool> MAIN_ACCURATE_NANS;
  extern const Info<bool> MAIN_ACCURATE_FMADDS;
@@ -149,6 +159,7 @@ index 327af68..102775a 100644
 +extern const Info<bool> MAIN_WAIT_LOG;
 +extern const Info<bool> MAIN_FAST_ROUTINES;
 +extern const Info<bool> MAIN_SKIP_DRAW_WAIT;
++extern const Info<bool> MAIN_REORDER_CODE;
  extern const Info<bool> MAIN_DISABLE_ICACHE;
  extern const Info<float> MAIN_EMULATION_SPEED;
  extern const Info<bool> MAIN_PRECISION_FRAME_TIMING;
@@ -1040,11 +1051,484 @@ index 8500081..a54140c 100644
 +  if (jo.optimizeGatherPipe && (js.fifoBytesSinceCheck > 0 || m_fifo_batches))
      js.mustCheckFifo = true;
  }
+diff --git a/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp
+new file mode 100644
+index 0000000..641a944
+--- /dev/null
++++ b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp
+@@ -0,0 +1,433 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#include "Core/PowerPC/JitArm64/H700Reorder.h"
++
++#include <algorithm>
++#include <cstddef>
++
++namespace H700Reorder
++{
++namespace
++{
++// registers as bits: 0-30 whole-number, 32-63 fraction/SIMD
++struct Ins
++{
++  u64 reads = 0, writes = 0;
++  bool reads_flags = false, writes_flags = false;
++  bool memory = false, multiply = false, simd = false;
++  bool fixed = false;  // not understood, or must not move
++  int latency = 1;
++};
++
++u64 X(u32 r)
++{
++  return r == 31 ? 0 : 1ull << r;
++}
++u64 V(u32 r)
++{
++  return 1ull << (32 + r);
++}
++
++Ins Fixed()
++{
++  Ins i;
++  i.fixed = true;
++  return i;
++}
++
++Ins Decode(u32 w)
++{
++  Ins i;
++  const u32 rd = w & 31, rn = (w >> 5) & 31, rm = (w >> 16) & 31, ra = (w >> 10) & 31;
++  const u32 group = (w >> 25) & 15;
++
++  if (group == 8 || group == 9)  // with a constant
++  {
++    const u32 op = (w >> 23) & 7;
++    const u32 opc = (w >> 29) & 3;
++    if (op == 2)  // add, sub
++    {
++      const bool sets = (w >> 29) & 1;
++      if (rn == 31 || (rd == 31 && !sets))
++        return Fixed();
++      i.reads = X(rn);
++      i.writes = X(rd);
++      i.writes_flags = sets;
++    }
++    else if (op == 4)  // and, orr, eor, ands
++    {
++      if (rd == 31 && opc != 3)
++        return Fixed();
++      i.reads = X(rn);
++      i.writes = X(rd);
++      i.writes_flags = opc == 3;
++    }
++    else if (op == 5)  // movz, movn, movk
++    {
++      i.writes = X(rd);
++      if (opc == 3)
++        i.reads = X(rd);
++    }
++    else if (op == 6)  // bit fields: may keep part of the destination
++    {
++      i.reads = X(rn) | X(rd);
++      i.writes = X(rd);
++      i.latency = 2;
++    }
++    else if (op == 7)  // extr, ror
++    {
++      i.reads = X(rn) | X(rm);
++      i.writes = X(rd);
++      i.latency = 2;
++    }
++    else
++    {
++      return Fixed();  // adr, adrp, tags
++    }
++    return i;
++  }
++
++  if (group == 5 || group == 13)  // register to register
++  {
++    const u32 op2 = (w >> 21) & 7;
++    i.writes = X(rd);
++    if (!((w >> 28) & 1))
++    {
++      const bool arithmetic = (w >> 24) & 1;
++      const bool sets = arithmetic ? (w >> 29) & 1 : ((w >> 29) & 3) == 3;
++      if (arithmetic && ((w >> 21) & 1) && (rn == 31 || (rd == 31 && !sets)))
++        return Fixed();  // stack pointer
++      i.reads = X(rn) | X(rm);
++      i.writes_flags = sets;
++      if ((w >> 10) & 63)
++        i.latency = 2;
++      return i;
++    }
++    if ((w >> 24) & 1)  // multiply and add
++    {
++      i.reads = X(rn) | X(rm) | X(ra);
++      i.multiply = true;
++      i.latency = (w >> 31) ? 4 : 3;
++      return i;
++    }
++    switch (op2)
++    {
++    case 0:  // adc, sbc
++      if ((w >> 10) & 63)
++        return Fixed();
++      i.reads = X(rn) | X(rm);
++      i.reads_flags = true;
++      i.writes_flags = (w >> 29) & 1;
++      return i;
++    case 2:  // conditional compare
++      i.writes = 0;
++      i.reads = X(rn) | (((w >> 11) & 1) ? 0 : X(rm));
++      i.reads_flags = i.writes_flags = true;
++      return i;
++    case 4:  // conditional select
++      i.reads = X(rn) | X(rm);
++      i.reads_flags = true;
++      return i;
++    case 6:
++      if ((w >> 30) & 1)  // rev, clz, rbit
++      {
++        if (rm != 0)
++          return Fixed();
++        i.reads = X(rn);
++        return i;
++      }
++      i.reads = X(rn) | X(rm);  // shifts, divides
++      i.latency = (((w >> 10) & 63) | 1) == 3 ? 10 : 2;
++      return i;
++    default:
++      return Fixed();
++    }
++  }
++
++  if ((group & 5) == 4)  // loads and stores
++  {
++    const bool vec = (w >> 26) & 1;
++    const u32 type = (w >> 27) & 7;
++    if ((w & 0x3b000000) == 0x18000000 || rn == 31)
++      return Fixed();  // constant in the code, or the stack
++    auto reg = [vec](u32 r) { return vec ? V(r) : X(r); };
++    i.memory = true;
++    i.reads = X(rn);
++    if (type == 5)  // pair
++    {
++      const bool load = (w >> 22) & 1;
++      if (load)
++      {
++        i.writes = reg(rd) | reg(ra);
++        i.latency = 3;
++      }
++      else
++      {
++        i.reads |= reg(rd) | reg(ra);
++      }
++      if ((w >> 23) & 1)
++        i.writes |= X(rn);
++      return i;
++    }
++    if (type == 7)
++    {
++      const bool unsigned_offset = (w >> 24) & 1;
++      const bool bit21 = (w >> 21) & 1;
++      const u32 low = (w >> 10) & 3;
++      if (!unsigned_offset && bit21 && low != 2)
++        return Fixed();  // atomic
++      if (!unsigned_offset && !bit21 && low == 2)
++        return Fixed();  // unprivileged
++      const u32 opc = (w >> 22) & 3;
++      if (!vec && (w >> 30) == 3 && opc == 2)
++        return Fixed();  // prefetch
++      const bool load = vec ? (opc & 1) : opc != 0;
++      if (load)
++      {
++        i.writes = reg(rd);
++        i.latency = 3;
++      }
++      else
++      {
++        i.reads |= reg(rd);
++      }
++      if (!unsigned_offset && bit21)
++        i.reads |= X(rm);
++      if (!unsigned_offset && !bit21 && (low & 1))
++        i.writes |= X(rn);
++      return i;
++    }
++    return Fixed();  // exclusive access, SIMD structures
++  }
++
++  if (group == 7 || group == 15)  // fractions and SIMD
++  {
++    i.simd = true;
++    i.latency = 4;
++    // reading more than is needed only costs a chance to move
++    i.reads = V(rn) | V(rm) | V(rd);
++    i.writes = V(rd);
++    if ((w & 0x5f000000) == 0x1f000000)  // fused multiply and add
++    {
++      i.reads |= V(ra);
++      i.latency = 8;
++      return i;
++    }
++    if ((w & 0x5f000000) == 0x1e000000)
++    {
++      if (!((w >> 21) & 1))
++        return Fixed();  // fixed-point conversions
++      const u32 f = (w >> 10) & 63;
++      if (f == 0)  // to or from a whole-number register
++      {
++        const u32 opcode = (w >> 16) & 7;
++        if (opcode == 2 || opcode == 3 || opcode == 7)
++        {
++          i.reads = X(rn) | V(rd);
++          i.writes = V(rd);
++        }
++        else
++        {
++          i.reads = V(rn);
++          i.writes = X(rd);
++        }
++        return i;
++      }
++      if ((f & 15) == 8)  // compare
++      {
++        i.writes = 0;
++        i.writes_flags = true;
++        i.latency = 1;
++      }
++      else if ((f & 3) == 1)  // conditional compare
++      {
++        i.writes = 0;
++        i.reads_flags = i.writes_flags = true;
++      }
++      else if ((f & 3) == 3)  // conditional select
++      {
++        i.reads_flags = true;
++        i.latency = 2;
++      }
++      else if ((f & 3) == 2)
++      {
++        if (((w >> 12) & 15) == 1)
++          i.latency = ((w >> 22) & 1) ? 22 : 13;
++      }
++      return i;
++    }
++    if ((w & 0xbfe08c00) == 0x0e000000)
++      return Fixed();  // table lookup over several registers
++    if ((w & 0xbfe0fc00) == 0x0e000c00 || (w & 0xffe0fc00) == 0x4e001c00)  // from a whole-number register
++    {
++      i.reads = X(rn) | V(rd);
++      return i;
++    }
++    if ((w & 0xbfe0fc00) == 0x0e003c00 || (w & 0xbfe0fc00) == 0x0e002c00)  // to one
++    {
++      i.reads = V(rn);
++      i.writes = X(rd);
++      return i;
++    }
++    return i;
++  }
++
++  return Fixed();  // jumps, system instructions, anything else
++}
++
++struct Machine
++{
++  int ready[65] = {};
++  int cycle = 0, issued = 0, memory = 0, multiply = 0, simd = 0;
++
++  int Earliest(const Ins& i) const
++  {
++    int at = cycle;
++    for (u64 r = i.reads; r; r &= r - 1)
++      at = std::max(at, ready[__builtin_ctzll(r)]);
++    if (i.reads_flags)
++      at = std::max(at, ready[64]);
++    if (at == cycle && (issued >= 2 || (i.memory && memory) || (i.multiply && multiply) ||
++                        (i.simd && simd >= 2)))
++    {
++      at = cycle + 1;
++    }
++    return at;
++  }
++
++  void Issue(const Ins& i)
++  {
++    const int at = Earliest(i);
++    if (at > cycle)
++    {
++      cycle = at;
++      issued = memory = multiply = simd = 0;
++    }
++    ++issued;
++    memory += i.memory;
++    multiply += i.multiply;
++    simd += i.simd;
++    for (u64 r = i.writes; r; r &= r - 1)
++      ready[__builtin_ctzll(r)] = cycle + i.latency;
++    if (i.writes_flags)
++      ready[64] = cycle + 1;
++  }
++};
++
++bool Depends(const Ins& later, const Ins& earlier)
++{
++  return (earlier.writes & (later.reads | later.writes)) || (earlier.reads & later.writes) ||
++         (earlier.writes_flags && (later.reads_flags || later.writes_flags)) ||
++         (earlier.reads_flags && later.writes_flags) || (earlier.memory && later.memory);
++}
++
++// one stretch with no jump into or out of its middle
++bool Schedule(u32* code, const Ins* ins, int n)
++{
++  std::vector<int> waiting(n, 0), height(n, 0), order;
++  std::vector<std::vector<int>> after(n);
++  for (int i = n - 1; i >= 0; --i)
++  {
++    height[i] = ins[i].latency;
++    for (int j = i + 1; j < n; ++j)
++    {
++      if (Depends(ins[j], ins[i]))
++      {
++        after[i].push_back(j);
++        ++waiting[j];
++        height[i] = std::max(height[i], ins[i].latency + height[j]);
++      }
++    }
++  }
++  Machine machine;
++  std::vector<bool> done(n, false);
++  order.reserve(n);
++  for (int count = 0; count < n; ++count)
++  {
++    int best = -1, best_at = 0;
++    for (int i = 0; i < n; ++i)
++    {
++      if (done[i] || waiting[i])
++        continue;
++      const int at = machine.Earliest(ins[i]);
++      if (best < 0 || at < best_at || (at == best_at && height[i] > height[best]))
++      {
++        best = i;
++        best_at = at;
++      }
++    }
++    done[best] = true;
++    order.push_back(best);
++    machine.Issue(ins[best]);
++    for (const int j : after[best])
++      --waiting[j];
++  }
++  Machine old;
++  for (int i = 0; i < n; ++i)
++    old.Issue(ins[i]);
++  if (machine.cycle >= old.cycle)
++    return false;
++  const std::vector<u32> copy(code, code + n);
++  for (int i = 0; i < n; ++i)
++    code[i] = copy[order[i]];
++  return true;
++}
++
++// where a jump or a code-address instruction at word `at` points, in words from the block's start
++void MarkTarget(u32 w, ptrdiff_t at, std::vector<bool>& boundary)
++{
++  ptrdiff_t offset;
++  auto sign = [](u32 value, int bits) {
++    return static_cast<ptrdiff_t>(static_cast<s32>(value << (32 - bits)) >> (32 - bits));
++  };
++  if ((w & 0x7c000000) == 0x14000000)  // b, bl
++    offset = sign(w & 0x3ffffff, 26);
++  else if ((w & 0xff000010) == 0x54000000 || (w & 0x7e000000) == 0x34000000)  // b.cond, cbz, cbnz
++    offset = sign((w >> 5) & 0x7ffff, 19);
++  else if ((w & 0x7e000000) == 0x36000000)  // tbz, tbnz
++    offset = sign((w >> 5) & 0x3fff, 14);
++  else if ((w & 0x9f000000) == 0x10000000)  // adr
++    offset = sign((((w >> 5) & 0x7ffff) << 2) | ((w >> 29) & 3), 21) / 4;
++  else
++    return;
++  const ptrdiff_t target = at + offset;
++  if (target >= 0 && target < static_cast<ptrdiff_t>(boundary.size()))
++    boundary[target] = true;
++}
++}  // namespace
++
++bool Reorder(u32* code, size_t size, const u32* far, size_t far_size,
++             const std::vector<std::pair<size_t, size_t>>& fixed)
++{
++  if (size < 2 || size > 0x10000)
++    return false;
++  std::vector<Ins> ins(size);
++  std::vector<bool> boundary(size + 1, false);  // a stretch may not run across the start of this word
++  for (size_t i = 0; i < size; ++i)
++  {
++    ins[i] = Decode(code[i]);
++    MarkTarget(code[i], i, boundary);
++  }
++  const ptrdiff_t far_at = far - code;
++  for (size_t i = 0; i < far_size; ++i)
++    MarkTarget(far[i], far_at + i, boundary);
++  for (const auto& [first, last] : fixed)
++  {
++    for (size_t i = first; i < std::min(last, size); ++i)
++      ins[i].fixed = true;
++  }
++
++  bool moved = false;
++  size_t start = 0;
++  for (size_t i = 0; i <= size; ++i)
++  {
++    const bool stop = i == size || ins[i].fixed;
++    if (stop || boundary[i] || i - start >= 200)
++    {
++      if (i - start > 1)
++        moved |= Schedule(code + start, ins.data() + start, static_cast<int>(i - start));
++      start = stop ? i + 1 : i;
++    }
++  }
++  return moved;
++}
++}  // namespace H700Reorder
+diff --git a/Source/Core/Core/PowerPC/JitArm64/H700Reorder.h b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.h
+new file mode 100644
+index 0000000..0e5093a
+--- /dev/null
++++ b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.h
+@@ -0,0 +1,18 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Puts the translated ARM code of a block into an order the Cortex-A53 (two wide, in order) waits less
++// on. Only instructions whose effects are fully known here move; everything else stays where it is.
++#pragma once
++
++#include <utility>
++#include <vector>
++
++#include "Common/CommonTypes.h"
++
++namespace H700Reorder
++{
++// code/size: the block's near code. far/far_size: its far code (only read, for jumps back).
++// fixed: word ranges [first, last) of code that must keep place and order.
++// Returns false when nothing moved.
++bool Reorder(u32* code, size_t size, const u32* far, size_t far_size,
++             const std::vector<std::pair<size_t, size_t>>& fixed);
++}  // namespace H700Reorder
 diff --git a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
-index ed56afb..8e98744 100644
+index ed56afb..79df016 100644
 --- a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
 +++ b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
-@@ -24,6 +24,7 @@
+@@ -3,6 +3,9 @@
+ 
+ #include "Core/PowerPC/JitArm64/Jit.h"
+ 
++#include "Core/Config/MainSettings.h"
++#include "Core/PowerPC/JitArm64/H700Reorder.h"
++
+ #include <cstdio>
+ #include <optional>
+ #include <span>
+@@ -24,6 +27,7 @@
  #include "Core/ConfigManager.h"
  #include "Core/Core.h"
  #include "Core/CoreTiming.h"
@@ -1052,7 +1536,7 @@ index ed56afb..8e98744 100644
  #include "Core/HLE/HLE.h"
  #include "Core/HW/CPU.h"
  #include "Core/HW/GPFifo.h"
-@@ -352,7 +353,7 @@ void JitArm64::Cleanup()
+@@ -352,7 +356,7 @@ void JitArm64::Cleanup()
      static_assert(PPCSTATE_OFF(gather_pipe_ptr) + 8 == PPCSTATE_OFF(gather_pipe_base_ptr));
      LDP(IndexType::Signed, ARM64Reg::X0, ARM64Reg::X1, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
      SUB(ARM64Reg::X0, ARM64Reg::X0, ARM64Reg::X1);
@@ -1061,7 +1545,7 @@ index ed56afb..8e98744 100644
      FixupBranch exit = B(CC_LT);
      ABI_CallFunction(&GPFifo::UpdateGatherPipe, &m_system.GetGPFifo());
      SetJumpTarget(exit);
-@@ -916,7 +917,11 @@ bool JitArm64::HandleFunctionHooking(u32 address)
+@@ -916,7 +920,11 @@ bool JitArm64::HandleFunctionHooking(u32 address)
  
    LDR(IndexType::Unsigned, DISPATCHER_PC, PPC_REG, PPCSTATE_OFF(npc));
    js.downcountAmount += js.st.numCycles;
@@ -1074,7 +1558,38 @@ index ed56afb..8e98744 100644
    return true;
  }
  
-@@ -1251,7 +1256,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+@@ -1069,6 +1077,30 @@ void JitArm64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
+         m_fault_to_handler.emplace(near_start, m_fault_to_handler_temp);
+       }
+ 
++      // H700: the finished code in an order the processor waits less on. Block links are written into
++      // fixed places later and fast memory accesses may be replaced later, so both stay as they are.
++      if (Config::Get(Config::MAIN_REORDER_CODE) && near_start != near_end)
++      {
++        const auto word = [near_start](const u8* p) {
++          return static_cast<size_t>((p - near_start) / 4);
++        };
++        std::vector<std::pair<size_t, size_t>> fixed;
++        for (const auto& link : b->linkData)
++        {
++          fixed.emplace_back(word(link.exitPtrs),
++                             word(link.exitPtrs) + JitArm64BlockCache::BLOCK_LINK_SIZE / 4);
++        }
++        for (const auto& area : m_fault_to_handler_temp)
++          fixed.emplace_back(word(area.fast_access_start), word(area.fast_access_end));
++        fixed.emplace_back(0, 1);  // overwritten when the block is thrown away
++        if (H700Reorder::Reorder(reinterpret_cast<u32*>(near_start), word(near_end),
++                                 reinterpret_cast<const u32*>(far_start),
++                                 (far_end - far_start) / 4, fixed))
++        {
++          FlushIcacheSection(near_start, near_end);
++        }
++      }
++
+       blocks.FinalizeBlock(*b, jo.enableBlocklink, code_block, m_code_buffer);
+ 
+ #ifdef JIT_LOG_GENERATED_CODE
+@@ -1251,7 +1283,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
            js.fifoWriteAddresses.TestBit(prev_address / sizeof(UGeckoInstruction));
  
        if (jo.optimizeGatherPipe &&
@@ -1335,10 +1850,10 @@ index 4aa4f14..0f78d3c 100644
  
  }  // namespace Audio
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 1940d4a..5be5e4b 100644
+index 1940d4a..0183db2 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
-@@ -405,6 +405,21 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -405,6 +405,23 @@ bool retro_load_game(const struct retro_game_info* game)
    Config::SetBase(Config::MAIN_CPU_THREAD,
      Libretro::GetOption<bool>(core::MAIN_CPU_THREAD, /*def=*/true));
  
@@ -1351,6 +1866,8 @@ index 1940d4a..5be5e4b 100644
 +                  Libretro::GetOption<bool>(core::RUN_AHEAD, /*def=*/false));
 +  Config::SetBase(Config::MAIN_SKIP_DRAW_WAIT,
 +                  Libretro::GetOption<bool>(core::SKIP_DRAW_WAIT, /*def=*/false));
++  Config::SetBase(Config::MAIN_REORDER_CODE,
++                  Libretro::GetOption<bool>(core::REORDER_CODE, /*def=*/false));
 +  Config::SetBase(Config::MAIN_FAST_ROUTINES,
 +                  Libretro::GetOption<bool>(core::FAST_ROUTINES, /*def=*/false));
 +  Config::SetBase(Config::MAIN_WAIT_LOG,
@@ -1360,7 +1877,7 @@ index 1940d4a..5be5e4b 100644
    // Dual core's GPU thread kept in step with the CPU thread (Dolphin's "Synchronize GPU Thread").
    Config::SetBase(Config::MAIN_SYNC_GPU,
      Libretro::GetOption<bool>(core::MAIN_SYNC_GPU, /*def=*/false));
-@@ -619,6 +634,14 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -619,6 +636,14 @@ bool retro_load_game(const struct retro_game_info* game)
                         Config::GetBase(Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM));
      Config::SetCurrent(Config::GFX_HACK_VI_SKIP, Config::GetBase(Config::GFX_HACK_VI_SKIP));
    }
@@ -1375,7 +1892,7 @@ index 1940d4a..5be5e4b 100644
    Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING,
                   Libretro::GetOption<bool>(gfx_hacks::FAST_TEXTURE_SAMPLING, /*def=*/true));
    #ifdef __APPLE__
-@@ -880,8 +903,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+@@ -880,8 +905,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
    return retro_load_game(gc_slot);
  }
  
@@ -1418,10 +1935,10 @@ index 2ef2c9d..5eead02 100644
  endif()
  
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index c15a862..cb5737b 100644
+index c15a862..5454cf3 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
-@@ -175,6 +175,105 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -175,6 +175,119 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -1496,6 +2013,20 @@ index c15a862..cb5737b 100644
 +    "disabled"
 +  },
 +  {
++    Libretro::Options::core::REORDER_CODE,
++    "Core > Reorder Translated Code (Test)",
++    "Reorder Translated Code (Test)",
++    "Puts the translated code in an order the processor waits less on. Untested on the handheld.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "disabled"
++  },
++  {
 +    Libretro::Options::core::SKIP_DRAW_WAIT,
 +    "Core > Skip Draw Wait (Test)",
 +    "Skip Draw Wait (Test)",
@@ -1527,7 +2058,7 @@ index c15a862..cb5737b 100644
    {
      Libretro::Options::core::MAIN_SYNC_GPU,
      "Core > Synchronize GPU Thread",
-@@ -604,6 +703,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -604,6 +717,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -1548,7 +2079,7 @@ index c15a862..cb5737b 100644
    {
      Libretro::Options::audio::CALL_BACK_AUDIO,
      "Audio / DSP > Async Audio Callback",
-@@ -1480,6 +1593,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -1480,6 +1607,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "disabled"
    },
@@ -1613,10 +2144,10 @@ index c15a862..cb5737b 100644
      Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING,
      "Graphics > Hacks > Fast Texture Sampling",
 diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
-index a692c6f..ac5884f 100644
+index a692c6f..fc4d42c 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.h
 +++ b/Source/Core/DolphinLibretro/Common/Options.h
-@@ -164,6 +164,13 @@ namespace core {
+@@ -164,6 +164,14 @@ namespace core {
    constexpr const char CPU_CLOCK_RATE[] = "dolphin_cpu_clock_rate";
    constexpr const char EMULATION_SPEED[] = "dolphin_emulation_speed";
    constexpr const char MAIN_CPU_THREAD[] = "dolphin_main_cpu_thread";
@@ -1627,10 +2158,11 @@ index a692c6f..ac5884f 100644
 +  constexpr const char WAIT_LOG[] = "dolphin_wait_log";
 +  constexpr const char FAST_ROUTINES[] = "dolphin_fast_routines";
 +  constexpr const char SKIP_DRAW_WAIT[] = "dolphin_skip_draw_wait";
++  constexpr const char REORDER_CODE[] = "dolphin_reorder_code";
    constexpr const char MAIN_SYNC_GPU[] = "dolphin_sync_gpu";
    constexpr const char MAIN_LOAD_GAME_INTO_MEMORY[] = "dolphin_main_load_game_into_memory";
    constexpr const char MAIN_PRECISION_FRAME_TIMING[] = "dolphin_precision_frame_timing";
-@@ -187,6 +194,7 @@ namespace core {
+@@ -187,6 +195,7 @@ namespace core {
    constexpr const char DSP_HLE[] = "dolphin_dsp_hle";
    constexpr const char DSP_JIT[] = "dolphin_dsp_jit";
    constexpr const char CALL_BACK_AUDIO[] = "dolphin_call_back_audio_method";
@@ -1638,7 +2170,7 @@ index a692c6f..ac5884f 100644
  }  // namespace audio
  
  // ======================================================
-@@ -305,6 +313,10 @@ namespace gfx_hacks {
+@@ -305,6 +314,10 @@ namespace gfx_hacks {
    constexpr const char VI_SKIP[] = "dolphin_vi_skip";
    constexpr const char OVERRIDE_GAME_HACKS[] = "dolphin_override_game_hacks";
    constexpr const char FAST_TEXTURE_SAMPLING[] = "dolphin_fast_texture_sampling";
