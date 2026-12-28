@@ -664,7 +664,7 @@
     {
      "id": "downloads/h700-x1-xmil-1.zip",
      "kind": "core",
-     "name": "Sharp X1, too slow (93 % speed)",
+     "name": "Sharp X1",
      "detail": "X Millennium",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/x1-xmil",
      "paths": [
@@ -1861,14 +1861,14 @@
      "id": "handhelds/game-and-watch/Game and Watch Benchmark.mgw",
      "kind": "game",
      "name": "Game & Watch (gw-libretro)",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/game-and-watch",
      "paths": [
       "handhelds/game-and-watch/Game and Watch Benchmark.mgw",
       "handhelds/game-and-watch/README.md"
      ],
      "noSale": false,
-     "size": 506222
+     "size": 90300119
     },
     {
      "id": "handhelds/gb/Game Boy Benchmark.gb",
@@ -2047,14 +2047,14 @@
      "id": "handhelds/dreamcast-vmu/VMU Benchmark.vms",
      "kind": "game",
      "name": "Dreamcast VMU",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/handhelds/dreamcast-vmu",
      "paths": [
       "handhelds/dreamcast-vmu/VMU Benchmark.vms",
       "handhelds/dreamcast-vmu/README.md"
      ],
      "noSale": false,
-     "size": 20429
+     "size": 49711
     },
     {
      "id": "handhelds/neo-geo-pocket/Neo Geo Pocket Benchmark.ngp",
