@@ -18,16 +18,16 @@
      "size": 8238815
     },
     {
-     "id": "downloads/h700-n64-mupen64plus-next-7.zip",
+     "id": "downloads/h700-n64-mupen64plus-next-6.zip",
      "kind": "core",
      "name": "Nintendo 64",
      "detail": "Mupen64Plus-Next",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/n64-mupen64plus-next",
      "paths": [
-      "downloads/h700-n64-mupen64plus-next-7.zip"
+      "downloads/h700-n64-mupen64plus-next-6.zip"
      ],
      "noSale": false,
-     "size": 1592577
+     "size": 1590582
     },
     {
      "id": "downloads/h700-snes-snes9x-1.zip",
@@ -1364,7 +1364,7 @@
      "id": "consoles/laseractive/LaserActive Benchmark.zip",
      "kind": "game",
      "name": "Pioneer LaserActive",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/laseractive",
      "paths": [
       "consoles/laseractive/LaserActive Benchmark.zip",
@@ -1639,7 +1639,7 @@
      "id": "consoles/hyperscan/HyperScan Benchmark.bin",
      "kind": "game",
      "name": "Mattel HyperScan",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/hyperscan",
      "paths": [
       "consoles/hyperscan/HyperScan Benchmark.bin",
@@ -1809,7 +1809,7 @@
      "id": "consoles/v-smile/V.Smile Benchmark.zip",
      "kind": "game",
      "name": "VTech V.Smile",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/v-smile",
      "paths": [
       "consoles/v-smile/V.Smile Benchmark.zip",
@@ -4735,7 +4735,7 @@
      "id": "engines/vircon32/Vircon32 Benchmark.v32",
      "kind": "game",
      "name": "Vircon32",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/vircon32",
      "paths": [
       "engines/vircon32/Vircon32 Benchmark.v32",
