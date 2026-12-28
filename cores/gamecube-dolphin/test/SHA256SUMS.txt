@@ -1,2 +1,0 @@
-a9848596e5cd10d14aadc4c2768c78a5cd667cdab25738e40955475ebdc8b3a5  h700-gamecube-test-3.zip
-65969079782d50e253e9da1b43277a15ca39da74deeee9de1ab637b740c62acf  dolphin_libretro.so

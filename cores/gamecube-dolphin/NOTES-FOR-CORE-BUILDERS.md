@@ -1,0 +1,75 @@
+# Notes for core builders: what version 4 of the GameCube core taught us
+
+**State: unfinished. Version 4 has not run on an RG35XX SP.** Each number says where it comes from:
+
+- **RG**: measured on the handheld
+- **PC**: measured on an x86 computer
+- **EMU**: the ARM file in QEMU on a computer. Shares of work only. A Cortex-A53 weighs instructions differently, so don't read these as speed.
+
+## Where it started
+
+Version 3 runs our GameCube benchmark at about 43 % speed (RG). Its game thread takes 85 to 89 % of one core (RG), and half the resolution brings no speed (RG). So more work on pixels is useless there, and the game thread is what counts.
+
+## Which thread does what
+
+| Thread | Work | Core |
+|---|---|---|
+| CPU thread | the game's translated code, timers, hardware registers, the sound chip's program | free, or core 3 with `dolphin_thread_places` = `game` or `all` |
+| main thread (the player's) | reads drawing commands, loads vertices, calls the graphics driver | free, cores 0 to 2 with `game`, core 2 with `all` |
+| Sound thread, new | mixes, stretches, hands sound to the player | free, cores 0 and 1 with `game` or `all` |
+
+The game's own code can't be split: it is one line of steps that build on each other. Only the work around it can move. In version 3 the game thread's time went like this (EMU, scene FLIGHT, waiting left out): about 70 % translated game code, 20 % handing over drawing commands, 8 % mixing sound.
+
+## Number conversion: how it was found and cut
+
+- **Found** by sampling the program counter of the game thread every millisecond. The JIT's code shows up as one unnamed block, so it needs the JIT's own list of blocks (Dolphin writes one if `PERF_BUILDID_DIR` is set) and a copy of the code memory. Then each sample can be put on an ARM instruction.
+- **What it was:** 25 to 35 % of the samples in translated code were in one helper (`cdts`). PowerPC keeps every float as a double. Storing a single then needs a conversion that keeps every bit, even of special numbers, and the JIT only knows within one block that a value already is a single. So each value that crossed a block border took the slow way. Loading had a test and a branch per value, and multiplications had an extra rounding step.
+- **Cut** by using one `FCVT` instruction and leaving out the test and the rounding. The result only differs for NaNs, for denormals when the game has them switched off, and for doubles that were never rounded to singles. That can matter to a game, so there is a switch (`dolphin_fast_float_moves`).
+
+## Drawing commands in batches
+
+The console sends commands in pieces of 32 bytes. Dolphin did a copy, two atomic additions, a status check and a wake-up for each. Now up to 256 bytes wait on the game thread's side, and the drawing thread takes up to 2048 at once (`dolphin_fifo_batches`). What waits is sent early at every timer step and before the game looks at a register that would show it. If the game has set a breakpoint in the buffer, the drawing thread goes back to 32 bytes.
+
+## Sound thread
+
+`Source/Core/DolphinLibretro/SoundThread.cpp` in the patch.
+
+- **Why the sound broke up:** the core gave the player the sound of one game picture per game picture. At 41 % speed that is 41 % of what the speaker needs. The rest was silence.
+- The game thread now only says how many samples it has made. The sound thread mixes them and calls the player in real time, paced by the clock and by what the player says about its buffer.
+- If too few samples come in, it stretches them (WSOLA): pieces of 2048 samples that overlap by half, each moved by up to 512 samples to where it fits best to the one before. So the pitch stays, and the music slows down with the game.
+- At full speed the samples pass through unchanged. Then the game thread waits once 45 ms are queued, which keeps the game at the right speed, as the player's full buffer did before.
+- If the game stops for about 0.3 s, the sound fades out.
+
+## What helped and what didn't
+
+| Change | Result | Where |
+|---|---|---|
+| Fast number conversion, and skipping sound sources that are silent | game thread 22 % less work | EMU |
+| That plus batches and the sound thread | game thread 43 % less work | EMU |
+| Batches, mixing skipped, without the number change (ARM only), with a game thread slowed down on purpose | 900 pictures in 26.0 s instead of 35.2 | PC |
+| Batches alone, same test | 26.0 s instead of 34.2 | PC |
+| Sound at 41 % speed | no gaps in 35 s, before 823 gaps, 57 % silent. Pitch unchanged | PC |
+| Threads kept on their cores | 22.5 to 22.8 s instead of 24.9, one run each | PC |
+| Half the resolution (version 3) | no gain | RG |
+| Letting the game start the next picture while the last one is still drawn | never faster, taken out | PC |
+| A driver thread (`mesa_glthread`) | doesn't start. By its source, Mesa 26.2.4's Panfrost driver doesn't offer what it needs | source and PC |
+| Speed of version 4 | not measured | |
+
+The pictures are the same: 74 of 74 against version 3 with the right check number `DF72F8B4` (PC, where the number change isn't active). The whole run of the ARM file is still going. So far 30 of 30 pictures are the same with and without the number change (EMU).
+
+## What could carry over to the Nintendo 64 core
+
+This is a judgement, not a test. We haven't profiled the Nintendo 64 core.
+
+**Likely:**
+
+- The way of looking. Sample the thread that is the limit, and look inside the JIT's code. Helpers for exact special cases, called for every value, are easy to miss.
+- The sound thread, for any core that hands over sound once per picture. It only needs "this many samples were made" and a function that gives them. It repairs the sound at low speed, and adds speed only if mixing takes real time on the game thread.
+- Keeping the game thread on one core. Cheap to try, but unmeasured on the handheld.
+- Batches, wherever two threads exchange many small pieces with an atomic operation or a wake-up for each. If the Nintendo 64 core draws on a second thread, look at how many commands go over per wake-up.
+- What didn't work: the driver thread can't help any OpenGL core here, since it is the same driver.
+
+**Only GameCube (and Wii):**
+
+- The number conversion itself. It comes from PowerPC keeping singles as doubles. The Nintendo 64's processor keeps singles as singles, so this cost shouldn't exist there. Its exact rounding modes and comparisons might be a similar case, and worth a look in the profile.
+- The 32-byte pieces of the command buffer and the registers around it.

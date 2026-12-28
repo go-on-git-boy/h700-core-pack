@@ -1,3 +1,38 @@
+diff --git a/Source/Core/AudioCommon/Mixer.cpp b/Source/Core/AudioCommon/Mixer.cpp
+index 59d8189..d25253f 100644
+--- a/Source/Core/AudioCommon/Mixer.cpp
++++ b/Source/Core/AudioCommon/Mixer.cpp
+@@ -63,6 +63,10 @@ void Mixer::DoState(PointerWrap& p)
+ // Executed from sound stream thread
+ void Mixer::MixerFifo::Mix(s16* samples, std::size_t num_samples)
+ {
++  // Nothing has ever been played here, so there is nothing to add.
++  if (!m_used.load(std::memory_order_acquire))
++    return;
++
+   constexpr u32 INDEX_HALF = 0x80000000;
+   constexpr DT_s FADE_IN_RC = DT_s(0.008);
+   constexpr DT_s FADE_OUT_RC = DT_s(0.064);
+@@ -584,6 +588,7 @@ void Mixer::MixerFifo::Enqueue()
+     m_queue[head][i] = m_next_buffer[(i + start_index) & GRANULE_MASK] * GRANULE_WINDOW[i];
+ 
+   m_queue_head.store(next_head, std::memory_order_release);
++  m_used.store(true, std::memory_order_release);
+   m_queue_fading.store(false, std::memory_order_relaxed);
+   m_queue_looping.store(false, std::memory_order_relaxed);
+ }
+diff --git a/Source/Core/AudioCommon/Mixer.h b/Source/Core/AudioCommon/Mixer.h
+index 268ce01..e8d2286 100644
+--- a/Source/Core/AudioCommon/Mixer.h
++++ b/Source/Core/AudioCommon/Mixer.h
+@@ -151,6 +151,7 @@ private:
+ 
+     std::atomic<std::size_t> m_granule_queue_size{20};
+     std::array<Granule, MAX_GRANULE_QUEUE_SIZE> m_queue;
++    std::atomic<bool> m_used{false};
+     std::atomic<std::size_t> m_queue_head{0};
+     std::atomic<std::size_t> m_queue_tail{0};
+     std::atomic<bool> m_queue_fading{false};
 diff --git a/Source/Core/Common/GL/GLExtensions/GLExtensions.cpp b/Source/Core/Common/GL/GLExtensions/GLExtensions.cpp
 index f1453bc..c7db11e 100644
 --- a/Source/Core/Common/GL/GLExtensions/GLExtensions.cpp
@@ -68,11 +103,535 @@ index ecb6cb5..945a332 100644
  #ifdef __APPLE__
  extern const Info<bool> GFX_HACK_NO_MIPMAPPING;
  #endif
+diff --git a/Source/Core/Core/Config/MainSettings.cpp b/Source/Core/Core/Config/MainSettings.cpp
+index b25f614..f3e41e0 100644
+--- a/Source/Core/Core/Config/MainSettings.cpp
++++ b/Source/Core/Core/Config/MainSettings.cpp
+@@ -238,6 +238,9 @@ const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS{{System::Main, "Core", "DivByZer
+ const Info<bool> MAIN_FPRF{{System::Main, "Core", "FPRF"}, false};
+ const Info<bool> MAIN_ACCURATE_NANS{{System::Main, "Core", "AccurateNaNs"}, false};
+ const Info<bool> MAIN_ACCURATE_FMADDS{{System::Main, "Core", "AccurateFmadds"}, true};
++const Info<bool> MAIN_FAST_FLOAT_MOVES{{System::Main, "Core", "FastFloatMoves"}, false};
++const Info<bool> MAIN_FIFO_BATCHES{{System::Main, "Core", "FifoBatches"}, false};
++const Info<int> MAIN_THREAD_PLACES{{System::Main, "Core", "ThreadPlaces"}, 0};
+ const Info<bool> MAIN_DISABLE_ICACHE{{System::Main, "Core", "DisableICache"}, false};
+ const Info<float> MAIN_EMULATION_SPEED{{System::Main, "Core", "EmulationSpeed"}, 1.0f};
+ #if defined(ANDROID)
+diff --git a/Source/Core/Core/Config/MainSettings.h b/Source/Core/Core/Config/MainSettings.h
+index 327af68..2c6ae70 100644
+--- a/Source/Core/Core/Config/MainSettings.h
++++ b/Source/Core/Core/Config/MainSettings.h
+@@ -134,6 +134,9 @@ extern const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS;
+ extern const Info<bool> MAIN_FPRF;
+ extern const Info<bool> MAIN_ACCURATE_NANS;
+ extern const Info<bool> MAIN_ACCURATE_FMADDS;
++extern const Info<bool> MAIN_FAST_FLOAT_MOVES;
++extern const Info<bool> MAIN_FIFO_BATCHES;
++extern const Info<int> MAIN_THREAD_PLACES;
+ extern const Info<bool> MAIN_DISABLE_ICACHE;
+ extern const Info<float> MAIN_EMULATION_SPEED;
+ extern const Info<bool> MAIN_PRECISION_FRAME_TIMING;
+diff --git a/Source/Core/Core/Core.cpp b/Source/Core/Core/Core.cpp
+index 4f70022..83961fa 100644
+--- a/Source/Core/Core/Core.cpp
++++ b/Source/Core/Core/Core.cpp
+@@ -351,6 +351,9 @@ static void CpuThread(Core::System& system, const std::optional<std::string> sav
+   else
+     Common::SetCurrentThreadName("CPU-GPU thread");
+ 
++  if (system.IsDualCoreMode() && Config::Get(Config::MAIN_THREAD_PLACES) != 0)
++    Common::SetCurrentThreadAffinity(0b1000);
++
+ #ifdef USE_ANALYTICS
+   // This needs to be delayed until after the video backend is ready.
+   DolphinAnalytics::Instance().ReportGameStart();
+diff --git a/Source/Core/Core/CoreTiming.cpp b/Source/Core/Core/CoreTiming.cpp
+index 1fa39d7..7aa803e 100644
+--- a/Source/Core/Core/CoreTiming.cpp
++++ b/Source/Core/Core/CoreTiming.cpp
+@@ -21,6 +21,7 @@
+ #include "Core/CPUThreadConfigCallback.h"
+ #include "Core/Config/MainSettings.h"
+ #include "Core/Core.h"
++#include "Core/HW/GPFifo.h"
+ #include "Core/HW/SystemTimers.h"
+ #include "Core/PowerPC/PowerPC.h"
+ #include "Core/System.h"
+@@ -348,6 +349,8 @@ void CoreTimingManager::Advance()
+ {
+   CPUThreadConfigCallback::CheckForConfigChanges();
+ 
++  m_system.GetGPFifo().SendWaiting();
++
+   MoveEvents();
+ 
+   auto& power_pc = m_system.GetPowerPC();
+diff --git a/Source/Core/Core/HW/GPFifo.cpp b/Source/Core/Core/HW/GPFifo.cpp
+index 0de434b..cc15e30 100644
+--- a/Source/Core/Core/HW/GPFifo.cpp
++++ b/Source/Core/Core/HW/GPFifo.cpp
+@@ -4,11 +4,13 @@
+ #include "Core/HW/GPFifo.h"
+ 
+ #include <cstddef>
++#include <algorithm>
+ #include <cstring>
+ 
+ #include "Common/ChunkFile.h"
+ #include "Common/CommonTypes.h"
+ #include "Common/Swap.h"
++#include "Core/Config/MainSettings.h"
+ #include "Core/HW/Memmap.h"
+ #include "Core/HW/ProcessorInterface.h"
+ #include "Core/PowerPC/JitInterface.h"
+@@ -53,6 +55,7 @@ void GPFifoManager::DoState(PointerWrap& p)
+ 
+ void GPFifoManager::Init()
+ {
++  m_batches = Config::Get(Config::MAIN_FIFO_BATCHES);
+   ResetGatherPipe();
+   m_system.GetPPCState().gather_pipe_base_ptr = m_gather_pipe;
+   memset(m_gather_pipe, 0, sizeof(m_gather_pipe));
+@@ -89,8 +92,28 @@ void GPFifoManager::UpdateGatherPipe()
+   auto& processor_interface = system.GetProcessorInterface();
+ 
+   size_t pipe_count = GetGatherPipeCount();
+-  size_t processed;
+-  for (processed = 0; pipe_count >= GATHER_PIPE_SIZE; processed += GATHER_PIPE_SIZE)
++  size_t processed = 0;
++
++  // The same steps as below, for all bytes up to the end of the FIFO at once.
++  while (m_batches && pipe_count >= GATHER_PIPE_SIZE * 2)
++  {
++    const u32 write_pointer = processor_interface.m_fifo_cpu_write_pointer;
++    const u32 end = processor_interface.m_fifo_cpu_end;
++    if (write_pointer > end || !system.GetCommandProcessor().CanBurst(write_pointer, end))
++      break;
++
++    const u32 room = end - write_pointer + GATHER_PIPE_SIZE;
++    const u32 bytes = std::min(room, static_cast<u32>(pipe_count & ~size_t{GATHER_PIPE_SIZE - 1}));
++    memory.CopyToEmu(write_pointer, m_gather_pipe + processed, bytes);
++    pipe_count -= bytes;
++    processed += bytes;
++    processor_interface.m_fifo_cpu_write_pointer =
++        bytes == room ? processor_interface.m_fifo_cpu_base : write_pointer + bytes;
++
++    system.GetCommandProcessor().GatherPipeBursted(bytes);
++  }
++
++  for (; pipe_count >= GATHER_PIPE_SIZE; processed += GATHER_PIPE_SIZE)
+   {
+     // copy the GatherPipe
+     memory.CopyToEmu(processor_interface.m_fifo_cpu_write_pointer, m_gather_pipe + processed,
+diff --git a/Source/Core/Core/HW/GPFifo.h b/Source/Core/Core/HW/GPFifo.h
+index 006c8ed..2d3eeba 100644
+--- a/Source/Core/Core/HW/GPFifo.h
++++ b/Source/Core/Core/HW/GPFifo.h
+@@ -20,6 +20,9 @@ constexpr u32 GATHER_PIPE_PHYSICAL_ADDRESS = 0x0C008000;
+ 
+ constexpr u32 GATHER_PIPE_SIZE = 32;
+ constexpr u32 GATHER_PIPE_EXTRA_SIZE = GATHER_PIPE_SIZE * 16;
++// With FIFO batches, bytes may wait until there are this many. CoreTiming and the registers that show
++// the FIFO's state send them earlier.
++constexpr u32 GATHER_PIPE_BATCH_SIZE = GATHER_PIPE_SIZE * 8;
+ 
+ class GPFifoManager final
+ {
+@@ -35,6 +38,12 @@ public:
+   void UpdateGatherPipe();
+   void CheckGatherPipe();
+   void FastCheckGatherPipe();
++  // Sends what waits for a full batch.
++  void SendWaiting()
++  {
++    if (m_batches)
++      FastCheckGatherPipe();
++  }
+ 
+   bool IsBNE() const;
+ 
+@@ -59,6 +68,8 @@ private:
+   // More room for the fastmodes
+   alignas(GATHER_PIPE_SIZE) u8 m_gather_pipe[GATHER_PIPE_EXTRA_SIZE]{};
+ 
++  bool m_batches = false;
++
+   Core::System& m_system;
+ };
+ 
+diff --git a/Source/Core/Core/HW/ProcessorInterface.cpp b/Source/Core/Core/HW/ProcessorInterface.cpp
+index 10cca6c..b575edf 100644
+--- a/Source/Core/Core/HW/ProcessorInterface.cpp
++++ b/Source/Core/Core/HW/ProcessorInterface.cpp
+@@ -88,24 +88,36 @@ void ProcessorInterfaceManager::RegisterMMIO(MMIO::Mapping* mmio, u32 base)
+                    processor_interface.UpdateException();
+                  }));
+ 
+-  mmio->Register(base | PI_FIFO_BASE, MMIO::DirectRead<u32>(&m_fifo_cpu_base),
++  mmio->Register(base | PI_FIFO_BASE, MMIO::ComplexRead<u32>([](Core::System& system, u32) {
++                   system.GetGPFifo().SendWaiting();
++                   return system.GetProcessorInterface().m_fifo_cpu_base;
++                 }),
+                  MMIO::ComplexWrite<u32>([](Core::System& system, u32, u32 val) {
+                    u32 mask = CommandProcessor::GetPhysicalAddressMask(system.IsWii()) & 0xFFFFFFE0;
+                    auto& processor_interface = system.GetProcessorInterface();
++                   system.GetGPFifo().SendWaiting();
+                    processor_interface.m_fifo_cpu_base = val & mask;
+                  }));
+ 
+-  mmio->Register(base | PI_FIFO_END, MMIO::DirectRead<u32>(&m_fifo_cpu_end),
++  mmio->Register(base | PI_FIFO_END, MMIO::ComplexRead<u32>([](Core::System& system, u32) {
++                   system.GetGPFifo().SendWaiting();
++                   return system.GetProcessorInterface().m_fifo_cpu_end;
++                 }),
+                  MMIO::ComplexWrite<u32>([](Core::System& system, u32, u32 val) {
+                    u32 mask = CommandProcessor::GetPhysicalAddressMask(system.IsWii()) & 0xFFFFFFE0;
+                    auto& processor_interface = system.GetProcessorInterface();
++                   system.GetGPFifo().SendWaiting();
+                    processor_interface.m_fifo_cpu_end = val & mask;
+                  }));
+ 
+-  mmio->Register(base | PI_FIFO_WPTR, MMIO::DirectRead<u32>(&m_fifo_cpu_write_pointer),
++  mmio->Register(base | PI_FIFO_WPTR, MMIO::ComplexRead<u32>([](Core::System& system, u32) {
++                   system.GetGPFifo().SendWaiting();
++                   return system.GetProcessorInterface().m_fifo_cpu_write_pointer;
++                 }),
+                  MMIO::ComplexWrite<u32>([](Core::System& system, u32, u32 val) {
+                    u32 mask = CommandProcessor::GetPhysicalAddressMask(system.IsWii()) & 0xFFFFFFE0;
+                    auto& processor_interface = system.GetProcessorInterface();
++                   system.GetGPFifo().SendWaiting();
+                    processor_interface.m_fifo_cpu_write_pointer = val & mask;
+                  }));
+ 
+diff --git a/Source/Core/Core/PowerPC/Jit64/Jit.cpp b/Source/Core/Core/PowerPC/Jit64/Jit.cpp
+index 2e880a0..5f3237f 100644
+--- a/Source/Core/Core/PowerPC/Jit64/Jit.cpp
++++ b/Source/Core/Core/PowerPC/Jit64/Jit.cpp
+@@ -476,7 +476,7 @@ bool Jit64::Cleanup()
+   {
+     MOV(64, R(RSCRATCH), PPCSTATE(gather_pipe_ptr));
+     SUB(64, R(RSCRATCH), PPCSTATE(gather_pipe_base_ptr));
+-    CMP(64, R(RSCRATCH), Imm32(GPFifo::GATHER_PIPE_SIZE));
++    CMP(64, R(RSCRATCH), Imm32(m_fifo_batches ? GPFifo::GATHER_PIPE_BATCH_SIZE : GPFifo::GATHER_PIPE_SIZE));
+     FixupBranch exit = J_CC(CC_L);
+     ABI_PushRegistersAndAdjustStack({}, 0);
+     ABI_CallFunctionP(GPFifo::UpdateGatherPipe, &m_system.GetGPFifo());
+@@ -1043,7 +1043,9 @@ bool Jit64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+ 
+       // Gather pipe writes using an immediate address are explicitly tracked.
+       if (jo.optimizeGatherPipe &&
+-          (js.fifoBytesSinceCheck >= GPFifo::GATHER_PIPE_SIZE || js.mustCheckFifo))
++          (js.fifoBytesSinceCheck >=
++               (m_fifo_batches ? GPFifo::GATHER_PIPE_BATCH_SIZE / 2 : GPFifo::GATHER_PIPE_SIZE) ||
++           js.mustCheckFifo))
+       {
+         js.fifoBytesSinceCheck = 0;
+         js.mustCheckFifo = false;
+diff --git a/Source/Core/Core/PowerPC/Jit64/Jit_LoadStore.cpp b/Source/Core/Core/PowerPC/Jit64/Jit_LoadStore.cpp
+index 8500081..a54140c 100644
+--- a/Source/Core/Core/PowerPC/Jit64/Jit_LoadStore.cpp
++++ b/Source/Core/Core/PowerPC/Jit64/Jit_LoadStore.cpp
+@@ -687,6 +687,7 @@ void Jit64::eieio(UGeckoInstruction inst)
+   // optimizeGatherPipe generally postpones FIFO checks to the end of the JIT block,
+   // which is generally safe. However postponing FIFO writes across eieio instructions
+   // is incorrect (would crash NBA2K11 strap screen if we improve our FIFO detection).
+-  if (jo.optimizeGatherPipe && js.fifoBytesSinceCheck > 0)
++  // With batches, earlier blocks can have left bytes behind too.
++  if (jo.optimizeGatherPipe && (js.fifoBytesSinceCheck > 0 || m_fifo_batches))
+     js.mustCheckFifo = true;
+ }
+diff --git a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
+index ed56afb..fa90562 100644
+--- a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
++++ b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
+@@ -352,7 +352,7 @@ void JitArm64::Cleanup()
+     static_assert(PPCSTATE_OFF(gather_pipe_ptr) + 8 == PPCSTATE_OFF(gather_pipe_base_ptr));
+     LDP(IndexType::Signed, ARM64Reg::X0, ARM64Reg::X1, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
+     SUB(ARM64Reg::X0, ARM64Reg::X0, ARM64Reg::X1);
+-    CMP(ARM64Reg::X0, GPFifo::GATHER_PIPE_SIZE);
++    CMP(ARM64Reg::X0, m_fifo_batches ? GPFifo::GATHER_PIPE_BATCH_SIZE : GPFifo::GATHER_PIPE_SIZE);
+     FixupBranch exit = B(CC_LT);
+     ABI_CallFunction(&GPFifo::UpdateGatherPipe, &m_system.GetGPFifo());
+     SetJumpTarget(exit);
+@@ -1251,7 +1251,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+           js.fifoWriteAddresses.TestBit(prev_address / sizeof(UGeckoInstruction));
+ 
+       if (jo.optimizeGatherPipe &&
+-          (js.fifoBytesSinceCheck >= GPFifo::GATHER_PIPE_SIZE || js.mustCheckFifo))
++          (js.fifoBytesSinceCheck >=
++               (m_fifo_batches ? GPFifo::GATHER_PIPE_BATCH_SIZE / 2 : GPFifo::GATHER_PIPE_SIZE) ||
++           js.mustCheckFifo))
+       {
+         js.fifoBytesSinceCheck = 0;
+         js.mustCheckFifo = false;
+diff --git a/Source/Core/Core/PowerPC/JitArm64/JitArm64_FloatingPoint.cpp b/Source/Core/Core/PowerPC/JitArm64/JitArm64_FloatingPoint.cpp
+index 6e8c7e3..5c548de 100644
+--- a/Source/Core/Core/PowerPC/JitArm64/JitArm64_FloatingPoint.cpp
++++ b/Source/Core/Core/PowerPC/JitArm64/JitArm64_FloatingPoint.cpp
+@@ -84,7 +84,10 @@ void JitArm64::fp_arith(UGeckoInstruction inst)
+   const bool output_is_single = inst.OPCD == 59;
+   const bool nonfused_requested = fma && !Config::Get(Config::SESSION_USE_FMA);
+   const bool error_free_transformation_requested = fma && m_accurate_fmadds;
+-  const bool round_c = use_c && output_is_single && !js.op->fprIsSingle[c];
++  // Values of single precision operations almost always are singles, but this is only known within
++  // a block. Fast float moves take it for granted.
++  const bool round_c =
++      use_c && output_is_single && !js.op->fprIsSingle[c] && !m_fast_float_moves;
+ 
+   const auto inputs_are_singles_func = [&] {
+     return fpr.IsSingle(a, true) && (!use_b || fpr.IsSingle(b, true)) &&
+@@ -750,7 +753,7 @@ void JitArm64::frsqrtex(UGeckoInstruction inst)
+ 
+ void JitArm64::ConvertDoubleToSingleLower(size_t guest_reg, ARM64Reg dest_reg, ARM64Reg src_reg)
+ {
+-  if (js.fpr_is_store_safe[guest_reg] && js.op->fprIsSingle[guest_reg])
++  if (m_fast_float_moves || (js.fpr_is_store_safe[guest_reg] && js.op->fprIsSingle[guest_reg]))
+   {
+     m_float_emit.FCVT(32, 64, EncodeRegToDouble(dest_reg), EncodeRegToDouble(src_reg));
+     return;
+@@ -770,7 +773,7 @@ void JitArm64::ConvertDoubleToSingleLower(size_t guest_reg, ARM64Reg dest_reg, A
+ 
+ void JitArm64::ConvertDoubleToSinglePair(size_t guest_reg, ARM64Reg dest_reg, ARM64Reg src_reg)
+ {
+-  if (js.fpr_is_store_safe[guest_reg] && js.op->fprIsSingle[guest_reg])
++  if (m_fast_float_moves || (js.fpr_is_store_safe[guest_reg] && js.op->fprIsSingle[guest_reg]))
+   {
+     m_float_emit.FCVTN(32, EncodeRegToDouble(dest_reg), EncodeRegToDouble(src_reg));
+     return;
+@@ -796,7 +799,7 @@ void JitArm64::ConvertSingleToDoubleLower(size_t guest_reg, ARM64Reg dest_reg, A
+ {
+   ASSERT(scratch_reg != src_reg);
+ 
+-  if (js.fpr_is_store_safe[guest_reg])
++  if (m_fast_float_moves || js.fpr_is_store_safe[guest_reg])
+   {
+     m_float_emit.FCVT(64, 32, EncodeRegToDouble(dest_reg), EncodeRegToDouble(src_reg));
+     return;
+@@ -858,7 +861,7 @@ void JitArm64::ConvertSingleToDoublePair(size_t guest_reg, ARM64Reg dest_reg, AR
+ {
+   ASSERT(scratch_reg != src_reg);
+ 
+-  if (js.fpr_is_store_safe[guest_reg])
++  if (m_fast_float_moves || js.fpr_is_store_safe[guest_reg])
+   {
+     m_float_emit.FCVTL(64, EncodeRegToDouble(dest_reg), EncodeRegToDouble(src_reg));
+     return;
+diff --git a/Source/Core/Core/PowerPC/JitArm64/JitArm64_LoadStore.cpp b/Source/Core/Core/PowerPC/JitArm64/JitArm64_LoadStore.cpp
+index e2f6afa..f187228 100644
+--- a/Source/Core/Core/PowerPC/JitArm64/JitArm64_LoadStore.cpp
++++ b/Source/Core/Core/PowerPC/JitArm64/JitArm64_LoadStore.cpp
+@@ -980,6 +980,7 @@ void JitArm64::eieio(UGeckoInstruction inst)
+   // optimizeGatherPipe generally postpones FIFO checks to the end of the JIT block,
+   // which is generally safe. However postponing FIFO writes across eieio instructions
+   // is incorrect (would crash NBA2K11 strap screen if we improve our FIFO detection).
+-  if (jo.optimizeGatherPipe && js.fifoBytesSinceCheck > 0)
++  // With batches, earlier blocks can have left bytes behind too.
++  if (jo.optimizeGatherPipe && (js.fifoBytesSinceCheck > 0 || m_fifo_batches))
+     js.mustCheckFifo = true;
+ }
+diff --git a/Source/Core/Core/PowerPC/JitArm64/JitArm64_Paired.cpp b/Source/Core/Core/PowerPC/JitArm64/JitArm64_Paired.cpp
+index 88ba86c..22958d9 100644
+--- a/Source/Core/Core/PowerPC/JitArm64/JitArm64_Paired.cpp
++++ b/Source/Core/Core/PowerPC/JitArm64/JitArm64_Paired.cpp
+@@ -96,7 +96,7 @@ void JitArm64::ps_arith(UGeckoInstruction inst)
+ 
+   const bool nonfused_requested = fma && !Config::Get(Config::SESSION_USE_FMA);
+   const bool error_free_transformation_requested = fma && m_accurate_fmadds;
+-  const bool round_c = use_c && !js.op->fprIsSingle[c];
++  const bool round_c = use_c && !js.op->fprIsSingle[c] && !m_fast_float_moves;
+ 
+   const auto inputs_are_singles_func = [&] {
+     return fpr.IsSingle(a) && (!use_b || fpr.IsSingle(b)) && (!use_c || fpr.IsSingle(c));
+diff --git a/Source/Core/Core/PowerPC/JitCommon/JitBase.cpp b/Source/Core/Core/PowerPC/JitCommon/JitBase.cpp
+index e631e2d..946a35d 100644
+--- a/Source/Core/Core/PowerPC/JitCommon/JitBase.cpp
++++ b/Source/Core/Core/PowerPC/JitCommon/JitBase.cpp
+@@ -58,7 +58,7 @@
+ // After resetting the stack to the top, we call _resetstkoflw() to restore
+ // the guard page at the 256kb mark.
+ 
+-const std::array<std::pair<bool JitBase::*, const Config::Info<bool>*>, 25> JitBase::JIT_SETTINGS{{
++const std::array<std::pair<bool JitBase::*, const Config::Info<bool>*>, 27> JitBase::JIT_SETTINGS{{
+     {&JitBase::bJITOff, &Config::MAIN_DEBUG_JIT_OFF},
+     {&JitBase::bJITLoadStoreOff, &Config::MAIN_DEBUG_JIT_LOAD_STORE_OFF},
+     {&JitBase::bJITLoadStorelXzOff, &Config::MAIN_DEBUG_JIT_LOAD_STORE_LXZ_OFF},
+@@ -81,6 +81,8 @@ const std::array<std::pair<bool JitBase::*, const Config::Info<bool>*>, 25> JitB
+     {&JitBase::m_fprf, &Config::MAIN_FPRF},
+     {&JitBase::m_accurate_nans, &Config::MAIN_ACCURATE_NANS},
+     {&JitBase::m_accurate_fmadds, &Config::MAIN_ACCURATE_FMADDS},
++    {&JitBase::m_fast_float_moves, &Config::MAIN_FAST_FLOAT_MOVES},
++    {&JitBase::m_fifo_batches, &Config::MAIN_FIFO_BATCHES},
+     {&JitBase::m_fastmem_enabled, &Config::MAIN_FASTMEM},
+     {&JitBase::m_page_table_fastmem_enabled, &Config::MAIN_PAGE_TABLE_FASTMEM},
+     {&JitBase::m_accurate_cpu_cache_enabled, &Config::MAIN_ACCURATE_CPU_CACHE},
+diff --git a/Source/Core/Core/PowerPC/JitCommon/JitBase.h b/Source/Core/Core/PowerPC/JitCommon/JitBase.h
+index 7cee1a2..3ad2dba 100644
+--- a/Source/Core/Core/PowerPC/JitCommon/JitBase.h
++++ b/Source/Core/Core/PowerPC/JitCommon/JitBase.h
+@@ -162,6 +162,8 @@ protected:
+   bool m_fprf = false;
+   bool m_accurate_nans = false;
+   bool m_accurate_fmadds = false;
++  bool m_fast_float_moves = false;
++  bool m_fifo_batches = false;
+   bool m_fastmem_enabled = false;
+   bool m_page_table_fastmem_enabled = false;
+   bool m_accurate_cpu_cache_enabled = false;
+@@ -170,7 +172,7 @@ protected:
+   bool m_cleanup_after_stackfault = false;
+   u8* m_stack_guard = nullptr;
+ 
+-  static const std::array<std::pair<bool JitBase::*, const Config::Info<bool>*>, 25> JIT_SETTINGS;
++  static const std::array<std::pair<bool JitBase::*, const Config::Info<bool>*>, 27> JIT_SETTINGS;
+ 
+   [[nodiscard]] bool CheckValidity() const;
+ 
+diff --git a/Source/Core/DolphinLibretro/Audio.cpp b/Source/Core/DolphinLibretro/Audio.cpp
+index 04deefa..8caabbc 100644
+--- a/Source/Core/DolphinLibretro/Audio.cpp
++++ b/Source/Core/DolphinLibretro/Audio.cpp
+@@ -15,6 +15,8 @@ retro_audio_sample_batch_t batch_cb = nullptr;
+ 
+ static std::atomic<bool> g_buf_support{false};
+ static std::atomic<unsigned> g_buf_occupancy{0};
++// Some frontends accept the callback but never call it.
++static constexpr unsigned NOT_SAID = ~0u;
+ static std::atomic<bool> g_buf_underrun{false};
+ static int g_use_call_back_audio{0};
+ static bool g_audio_state_cb{false};
+@@ -29,6 +31,8 @@ enum CallBackMode
+   SYNC_PER_FRAME = 1,
+   // RetroArch requests audio samples based on its callbacks (target refresh rate/buffer status)
+   ASYNC_CALLBACK = 2,
++  // The sound thread pushes samples in real time
++  SOUND_THREAD = 3,
+ };
+ 
+ unsigned int GetCoreSampleRate()
+@@ -79,6 +83,12 @@ void Reset()
+ {
+   g_use_call_back_audio = Libretro::Options::GetCached<int>(Libretro::Options::audio::CALL_BACK_AUDIO,
+     CallBackMode::SYNC_PER_FRAME);
++  if (g_use_call_back_audio == CallBackMode::SYNC_PER_FRAME &&
++      Libretro::GetOption<bool>(Libretro::Options::audio::SOUND_THREAD, /*def=*/true))
++  {
++    g_use_call_back_audio = CallBackMode::SOUND_THREAD;
++  }
++  g_buf_support.store(false, std::memory_order_relaxed);
+   g_audio_state_cb = false;
+ }
+ 
+@@ -95,6 +105,17 @@ void Init()
+   if (g_use_call_back_audio == CallBackMode::SYNC_PER_FRAME)
+     return;
+ 
++  if (g_use_call_back_audio == CallBackMode::SOUND_THREAD)
++  {
++    retro_audio_buffer_status_callback status{};
++    status.callback = &retroarch_audio_buffer_status_cb;
++    g_buf_occupancy.store(NOT_SAID, std::memory_order_relaxed);
++    g_buf_support.store(Libretro::environ_cb(RETRO_ENVIRONMENT_SET_AUDIO_BUFFER_STATUS_CALLBACK,
++                                             &status),
++                        std::memory_order_relaxed);
++    return;
++  }
++
+   retro_audio_callback racb = {};
+   racb.callback = &retroarch_audio_cb;
+   racb.set_state = &retroarch_audio_state_cb;
+@@ -130,6 +151,14 @@ void Init()
+   }
+ }
+ 
++int GetBufferOccupancy()
++{
++  if (!g_buf_support.load(std::memory_order_relaxed))
++    return -1;
++  const unsigned percent = g_buf_occupancy.load(std::memory_order_relaxed);
++  return percent == NOT_SAID ? -1 : static_cast<int>(percent);
++}
++
+ inline unsigned GetSamplesForFrame(unsigned sample_rate)
+ {
+   double frame_time_sec =
+@@ -231,8 +260,12 @@ void Stream::NewField()
+ 
+ void Stream::PushAudioForFrame()
+ {
+-  if (g_use_call_back_audio != CallBackMode::SYNC_PER_FRAME || !m_mixer || !batch_cb)
++  const bool sound_thread = g_use_call_back_audio == CallBackMode::SOUND_THREAD;
++  if ((!sound_thread && g_use_call_back_audio != CallBackMode::SYNC_PER_FRAME) || !m_mixer ||
++      !batch_cb)
++  {
+     return;
++  }
+ 
+   // The DSP fills the mixer at the game's refresh rate, not the
+   // display's, so that rate is used and the fraction carried over: the mixer then neither fills up
+@@ -248,6 +281,14 @@ void Stream::PushAudioForFrame()
+ 
+   samples_for_frame = std::clamp(samples_for_frame, MIN_SAMPLES, MAX_SAMPLES);
+ 
++  if (sound_thread)
++  {
++    if (!m_sound_thread)
++      m_sound_thread = std::make_unique<SoundThread>(m_mixer.get(), m_sample_rate);
++    m_sound_thread->AddTime(samples_for_frame, !g_is_fast_forwarding);
++    return;
++  }
++
+   MixAndPush(samples_for_frame);
+ }
+ 
+diff --git a/Source/Core/DolphinLibretro/Audio.h b/Source/Core/DolphinLibretro/Audio.h
+index 4aa4f14..0f78d3c 100644
+--- a/Source/Core/DolphinLibretro/Audio.h
++++ b/Source/Core/DolphinLibretro/Audio.h
+@@ -5,6 +5,7 @@
+ #include "Core/System.h"
+ #include "AudioCommon/SoundStream.h"
+ #include "Common/Options.h"
++#include "DolphinLibretro/SoundThread.h"
+ 
+ namespace Libretro
+ {
+@@ -22,6 +23,8 @@ void Init();
+ unsigned int GetCoreSampleRate();
+ unsigned int GetRetroSampleRate();
+ unsigned int GetActiveSampleRate();
++// How full the frontend's buffer is in percent, or -1 if it does not say.
++int GetBufferOccupancy();
+ 
+ class Stream final : public SoundStream
+ {
+@@ -45,6 +48,8 @@ private:
+   s16 m_buffer[MAX_SAMPLES * 2];
+   std::atomic<bool> m_callback_received{false};
+   unsigned m_sample_rate{DEFAULT_SAMPLE_RATE};
++  // Last, so that the thread ends before the rest goes away
++  std::unique_ptr<SoundThread> m_sound_thread;
+ };
+ 
+ }  // namespace Audio
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 1940d4a..0f8b839 100644
+index 1940d4a..6c136fa 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
-@@ -619,6 +619,14 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -405,6 +405,13 @@ bool retro_load_game(const struct retro_game_info* game)
+   Config::SetBase(Config::MAIN_CPU_THREAD,
+     Libretro::GetOption<bool>(core::MAIN_CPU_THREAD, /*def=*/true));
+ 
++  const bool fast_float_moves = Libretro::GetOption<bool>(core::FAST_FLOAT_MOVES, /*def=*/true);
++  Config::SetBase(Config::MAIN_FAST_FLOAT_MOVES, fast_float_moves);
++  Config::SetBase(Config::MAIN_ACCURATE_FMADDS, !fast_float_moves);
++  Config::SetBase(Config::MAIN_FIFO_BATCHES,
++                  Libretro::GetOption<bool>(core::FIFO_BATCHES, /*def=*/true));
++  const std::string places = Libretro::GetOption<std::string>(core::THREAD_PLACES, "disabled");
++  Config::SetBase(Config::MAIN_THREAD_PLACES, places == "game" ? 1 : places == "all" ? 2 : 0);
+   // Dual core's GPU thread kept in step with the CPU thread (Dolphin's "Synchronize GPU Thread").
+   Config::SetBase(Config::MAIN_SYNC_GPU,
+     Libretro::GetOption<bool>(core::MAIN_SYNC_GPU, /*def=*/false));
+@@ -619,6 +626,14 @@ bool retro_load_game(const struct retro_game_info* game)
                         Config::GetBase(Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM));
      Config::SetCurrent(Config::GFX_HACK_VI_SKIP, Config::GetBase(Config::GFX_HACK_VI_SKIP));
    }
@@ -87,11 +646,34 @@ index 1940d4a..0f8b839 100644
    Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING,
                   Libretro::GetOption<bool>(gfx_hacks::FAST_TEXTURE_SAMPLING, /*def=*/true));
    #ifdef __APPLE__
+@@ -880,8 +895,14 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+   return retro_load_game(gc_slot);
+ }
+ 
++namespace Libretro
++{
++void RestoreThreadPlace();
++}
++
+ void retro_unload_game(void)
+ {
++  Libretro::RestoreThreadPlace();
+   auto& system = Core::System::GetInstance();
+   Libretro::g_serialize_size = 0;
+ 
 diff --git a/Source/Core/DolphinLibretro/CMakeLists.txt b/Source/Core/DolphinLibretro/CMakeLists.txt
-index 2ef2c9d..582dff1 100644
+index 2ef2c9d..5eead02 100644
 --- a/Source/Core/DolphinLibretro/CMakeLists.txt
 +++ b/Source/Core/DolphinLibretro/CMakeLists.txt
-@@ -87,7 +87,7 @@ if(MINGW)
+@@ -1,6 +1,7 @@
+ 
+ add_library(dolphin_libretro SHARED
+   Audio.cpp
++  SoundThread.cpp
+   Boot.cpp
+   Host.cpp
+   Input.cpp
+@@ -87,7 +88,7 @@ if(MINGW)
    )
  endif()
  
@@ -101,10 +683,81 @@ index 2ef2c9d..582dff1 100644
  endif()
  
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index c15a862..3aad8d0 100644
+index c15a862..634ed77 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
-@@ -1480,6 +1480,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -175,6 +175,49 @@ static struct retro_core_option_v2_definition option_defs[] = {
+     },
+     "enabled"
+   },
++  {
++    Libretro::Options::core::FAST_FLOAT_MOVES,
++    "Core > Fast Float Moves",
++    "Fast Float Moves",
++    "Convert numbers between single and double precision with one instruction, and skip the rounding of numbers that already are singles. Much less work for the thread that runs the game. Special numbers can lose bits, so turn it off if a game breaks. ARM only. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "enabled"
++  },
++  {
++    Libretro::Options::core::FIFO_BATCHES,
++    "Core > Draw Command Batches",
++    "Draw Command Batches",
++    "Hand drawing commands to the drawing thread up to 256 bytes at a time instead of 32. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "enabled"
++  },
++  {
++    Libretro::Options::core::THREAD_PLACES,
++    "Core > Keep Threads on Their Cores",
++    "Keep Threads on Their Cores",
++    "Keep the thread that runs the game on one processor core and other threads off it. Needs four cores. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "game", "Game thread on core 3, drawing thread on cores 0 to 2" },
++      { "all", "Game thread on core 3, drawing thread on core 2" },
++      { nullptr, nullptr }
++    },
++    "disabled"
++  },
+   {
+     Libretro::Options::core::MAIN_SYNC_GPU,
+     "Core > Synchronize GPU Thread",
+@@ -604,6 +647,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+     },
+     "enabled"
+   },
++  {
++    Libretro::Options::audio::SOUND_THREAD,
++    "Audio / DSP > Sound Thread",
++    "Sound Thread",
++    "Mix sound on a thread of its own. When the game runs too slowly, the sound is stretched to fill the time instead of breaking up. The pitch stays the same. Replaces the per frame method. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_AUDIO,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "enabled"
++  },
+   {
+     Libretro::Options::audio::CALL_BACK_AUDIO,
+     "Audio / DSP > Async Audio Callback",
+@@ -1480,6 +1537,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "disabled"
    },
@@ -169,10 +822,28 @@ index c15a862..3aad8d0 100644
      Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING,
      "Graphics > Hacks > Fast Texture Sampling",
 diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
-index a692c6f..e41df15 100644
+index a692c6f..ad894f9 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.h
 +++ b/Source/Core/DolphinLibretro/Common/Options.h
-@@ -305,6 +305,10 @@ namespace gfx_hacks {
+@@ -164,6 +164,9 @@ namespace core {
+   constexpr const char CPU_CLOCK_RATE[] = "dolphin_cpu_clock_rate";
+   constexpr const char EMULATION_SPEED[] = "dolphin_emulation_speed";
+   constexpr const char MAIN_CPU_THREAD[] = "dolphin_main_cpu_thread";
++  constexpr const char FAST_FLOAT_MOVES[] = "dolphin_fast_float_moves";
++  constexpr const char FIFO_BATCHES[] = "dolphin_fifo_batches";
++  constexpr const char THREAD_PLACES[] = "dolphin_thread_places";
+   constexpr const char MAIN_SYNC_GPU[] = "dolphin_sync_gpu";
+   constexpr const char MAIN_LOAD_GAME_INTO_MEMORY[] = "dolphin_main_load_game_into_memory";
+   constexpr const char MAIN_PRECISION_FRAME_TIMING[] = "dolphin_precision_frame_timing";
+@@ -187,6 +190,7 @@ namespace core {
+   constexpr const char DSP_HLE[] = "dolphin_dsp_hle";
+   constexpr const char DSP_JIT[] = "dolphin_dsp_jit";
+   constexpr const char CALL_BACK_AUDIO[] = "dolphin_call_back_audio_method";
++  constexpr const char SOUND_THREAD[] = "dolphin_sound_thread";
+ }  // namespace audio
+ 
+ // ======================================================
+@@ -305,6 +309,10 @@ namespace gfx_hacks {
    constexpr const char VI_SKIP[] = "dolphin_vi_skip";
    constexpr const char OVERRIDE_GAME_HACKS[] = "dolphin_override_game_hacks";
    constexpr const char FAST_TEXTURE_SAMPLING[] = "dolphin_fast_texture_sampling";
@@ -184,10 +855,36 @@ index a692c6f..e41df15 100644
    constexpr const char NO_MIPMAPPING[] = "dolphin_no_mipmapping";
  #endif
 diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
-index 437c3c1..a0fb508 100644
+index 437c3c1..626b636 100644
 --- a/Source/Core/DolphinLibretro/Main.cpp
 +++ b/Source/Core/DolphinLibretro/Main.cpp
-@@ -85,6 +85,8 @@ double g_core_refresh_rate{0};
+@@ -53,6 +53,25 @@
+ #include "VideoCommon/Widescreen.h"
+ #include "Core/Boot/Boot.h"
+ 
++#ifdef __linux__
++#include <sched.h>
++static cpu_set_t s_old_affinity;
++static bool s_old_affinity_known = false;
++#endif
++
++namespace Libretro
++{
++// Gives the frontend's thread back the processor cores that it had before.
++void RestoreThreadPlace()
++{
++#ifdef __linux__
++  if (s_old_affinity_known)
++    sched_setaffinity(0, sizeof(s_old_affinity), &s_old_affinity);
++  s_old_affinity_known = false;
++#endif
++}
++}  // namespace Libretro
++
+ #ifdef PERF_TEST
+ static struct retro_perf_callback perf_cb;
+ 
+@@ -85,6 +104,8 @@ double g_core_refresh_rate{0};
  // Reset per game (see retro_run): the first refresh-rate settle after boot must not
  // trigger a mode-family reinit, only a real in-game 50<->60 switch should.
  static bool s_refresh_rate_settled = false;
@@ -196,7 +893,7 @@ index 437c3c1..a0fb508 100644
  extern void reload_cheats_from_ini();
  extern unsigned msg_interface_version;
  
-@@ -235,6 +237,8 @@ void retro_get_system_av_info(retro_system_av_info* info)
+@@ -235,6 +256,8 @@ void retro_get_system_av_info(retro_system_av_info* info)
    if (fps <= 0.0)
      fps = (retro_get_region() == RETRO_REGION_NTSC) ? (60.0 / 1.001) : 50.0;
    info->timing.fps = fps;
@@ -205,7 +902,22 @@ index 437c3c1..a0fb508 100644
    info->timing.sample_rate = Libretro::Audio::GetActiveSampleRate();
  }
  
-@@ -427,7 +431,21 @@ void retro_run(void)
+@@ -294,6 +317,14 @@ void retro_run(void)
+       auto& cpu_manager = system.GetCPU();
+       while (!cpu_manager.HasCPURunStateBeenReached())
+         std::this_thread::sleep_for(std::chrono::milliseconds(1));
++
++#ifdef __linux__
++      if (const int places = Config::Get(Config::MAIN_THREAD_PLACES); places != 0)
++      {
++        s_old_affinity_known = sched_getaffinity(0, sizeof(s_old_affinity), &s_old_affinity) == 0;
++        Common::SetCurrentThreadAffinity(places == 1 ? 0b0111 : 0b0100);
++      }
++#endif
+     }
+     else
+       Core::EmuThread(system, std::move(Core::g_boot_params), wsi);
+@@ -427,7 +458,21 @@ void retro_run(void)
      Libretro::s_refresh_rate_settled = true;
  
      if (crosses_50_60)
@@ -227,7 +939,7 @@ index 437c3c1..a0fb508 100644
      Libretro::environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
    }
  
-@@ -505,6 +523,12 @@ void retro_run(void)
+@@ -505,6 +550,12 @@ void retro_run(void)
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::VI_SKIP))
      Config::SetBase(Config::GFX_HACK_VI_SKIP, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::VI_SKIP, false));
  
@@ -240,7 +952,7 @@ index 437c3c1..a0fb508 100644
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING))
      Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING, true));
  
-@@ -579,7 +603,7 @@ size_t retro_serialize_size(void)
+@@ -579,7 +630,7 @@ size_t retro_serialize_size(void)
    if (system.IsDualCoreMode())
      ar->SetPassthrough(false);
  
@@ -249,6 +961,359 @@ index 437c3c1..a0fb508 100644
    Libretro::g_serialize_size = std::max(Libretro::g_serialize_size, size + SERIALIZE_HEADROOM);
    return Libretro::g_serialize_size;
  }
+diff --git a/Source/Core/DolphinLibretro/SoundThread.cpp b/Source/Core/DolphinLibretro/SoundThread.cpp
+new file mode 100644
+index 0000000..266c329
+--- /dev/null
++++ b/Source/Core/DolphinLibretro/SoundThread.cpp
+@@ -0,0 +1,268 @@
++// Copyright 2026 Dolphin Emulator Project
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#include "DolphinLibretro/SoundThread.h"
++
++#include <algorithm>
++#include <chrono>
++#include <cmath>
++
++#include "AudioCommon/Mixer.h"
++#include "Common/Thread.h"
++#include "Core/Config/MainSettings.h"
++#include "DolphinLibretro/Audio.h"
++
++namespace Libretro::Audio
++{
++static s64 NowNs()
++{
++  return std::chrono::duration_cast<std::chrono::nanoseconds>(
++             std::chrono::steady_clock::now().time_since_epoch())
++      .count();
++}
++
++SoundThread::SoundThread(Mixer* mixer, unsigned sample_rate)
++    : m_mixer(mixer), m_sample_rate(sample_rate), m_ring(RING_SIZE * 2)
++{
++  for (int i = 0; i < HOP; ++i)
++    m_fade[i] = 0.5f - 0.5f * std::cos(float(M_PI) * (i + 0.5f) / HOP);
++  m_thread = std::thread(&SoundThread::Run, this);
++}
++
++SoundThread::~SoundThread()
++{
++  {
++    std::lock_guard lk(m_lock);
++    m_stop = true;
++  }
++  m_more.notify_all();
++  m_less.notify_all();
++  m_thread.join();
++}
++
++void SoundThread::AddTime(unsigned samples, bool may_wait)
++{
++  std::unique_lock lk(m_lock);
++  m_new += samples;
++  m_more.notify_one();
++  if (may_wait)
++  {
++    // The limit in time is for a frontend that has stopped taking sound.
++    m_less.wait_for(lk, std::chrono::milliseconds(100),
++                    [this] { return m_stop || m_new + m_mixed.load() <= m_most.load(); });
++  }
++}
++
++void SoundThread::Fetch(unsigned samples)
++{
++  while (samples != 0)
++  {
++    const s64 at = m_write % RING_SIZE;
++    const unsigned count = std::min<s64>({samples, 1024, RING_SIZE - at});
++    m_mixer->Mix(&m_ring[at * 2], count);
++    m_write += count;
++    samples -= count;
++  }
++}
++
++float SoundThread::Mono(s64 pos) const
++{
++  const s16* const s = &m_ring[(pos & (RING_SIZE - 1)) * 2];
++  return float(s[0]) + float(s[1]);
++}
++
++// Finds the piece near the ideal place that is most like what would come next by itself.
++s64 SoundThread::FindPiece(s64 ideal)
++{
++  constexpr int LENGTH = HOP / STEP;
++  constexpr int PLACES = 2 * SEARCH / STEP + 1;
++  std::array<float, LENGTH> want;
++  std::array<float, LENGTH + PLACES> have;
++  const auto coarse = [this](s64 pos) {
++    return Mono(pos) + Mono(pos + 1) + Mono(pos + 2) + Mono(pos + 3);
++  };
++  for (int i = 0; i < LENGTH; ++i)
++    want[i] = coarse(m_last + i * STEP);
++  const s64 first = ideal - SEARCH;
++  for (int i = 0; i < LENGTH + PLACES; ++i)
++    have[i] = coarse(first + i * STEP);
++
++  float energy = 1.0f;
++  for (int i = 0; i < LENGTH; ++i)
++    energy += have[i] * have[i];
++  int best = SEARCH / STEP;
++  float best_score = -1e30f;
++  for (int p = 0; p < PLACES; ++p)
++  {
++    float sum = 0.0f;
++    const float* const h = &have[p];
++    for (int i = 0; i < LENGTH; ++i)
++      sum += want[i] * h[i];
++    const float score = sum / std::sqrt(std::max(energy, 1.0f));
++    if (score > best_score)
++    {
++      best_score = score;
++      best = p;
++    }
++    energy += have[p + LENGTH] * have[p + LENGTH] - have[p] * have[p];
++  }
++
++  // Then to the sample.
++  const s64 around = first + best * STEP;
++  s64 result = around;
++  best_score = -1e30f;
++  for (s64 start = around - STEP; start <= around + STEP; ++start)
++  {
++    float sum = 0.0f;
++    float power = 1.0f;
++    for (int i = 0; i < HOP; i += 2)
++    {
++      const float h = Mono(start + i);
++      sum += Mono(m_last + i) * h;
++      power += h * h;
++    }
++    const float score = sum / std::sqrt(power);
++    if (score > best_score)
++    {
++      best_score = score;
++      result = start;
++    }
++  }
++  return result;
++}
++
++// Fills m_out. At a speed of 1, this copies the samples.
++void SoundThread::NextPiece(double speed)
++{
++  // Without enough samples, stay where we are. The pieces then repeat a similar sound.
++  if (speed != 1.0)
++  {
++    const s64 latest = m_write - 2 * HOP - SEARCH - STEP;
++    if (m_ideal > latest)
++      m_ideal = std::max<double>(latest, SEARCH + STEP);
++    if (m_last + HOP > m_write)
++      m_last = m_write - HOP;
++  }
++
++  s64 start = m_last;
++  if (speed != 1.0 || std::abs(m_ideal - m_last) > SEARCH)
++    start = FindPiece(std::llround(m_ideal));
++
++  for (int i = 0; i < HOP; ++i)
++  {
++    const s16* const a = &m_ring[((m_last + i) & (RING_SIZE - 1)) * 2];
++    const s16* const b = &m_ring[((start + i) & (RING_SIZE - 1)) * 2];
++    m_out[i * 2] = s16(std::lround(a[0] + (b[0] - a[0]) * m_fade[i]));
++    m_out[i * 2 + 1] = s16(std::lround(a[1] + (b[1] - a[1]) * m_fade[i]));
++  }
++  m_last = start + HOP;
++  m_ideal = speed == 1.0 ? double(m_last) : m_ideal + speed * HOP;
++}
++
++void SoundThread::Push(const s16* samples, int count)
++{
++  const s64 before = NowNs();
++  batch_cb(samples, count);
++  const s64 now = NowNs();
++
++  // A frontend whose buffer is full either waits or drops samples. If it waits, being a little
++  // fast keeps its buffer full. Otherwise go by what it says about the buffer.
++  m_blocked = std::clamp(m_blocked + (now - before > 3'000'000 ? 20 : -1), 0, 2000);
++  double faster = m_blocked != 0 ? 0.004 : 0.001;
++  const int filled = GetBufferOccupancy();
++  if (filled >= 0 && m_blocked == 0)
++    faster = filled < 20 ? 0.25 : std::clamp((50 - filled) * 0.0002, -0.005, 0.005);
++
++  m_next_push_ns += s64(1e9 * count / (m_sample_rate * (1.0 + faster)));
++  if (m_next_push_ns < now - 50'000'000)
++    m_next_push_ns = now;
++  else if (m_next_push_ns > now)
++    std::this_thread::sleep_for(std::chrono::nanoseconds(m_next_push_ns - now));
++}
++
++void SoundThread::Run()
++{
++  Common::SetCurrentThreadName("Sound thread");
++  if (Config::Get(Config::MAIN_THREAD_PLACES) != 0)
++    Common::SetCurrentThreadAffinity(0b0011);
++
++  bool playing = false;
++  bool stretching = false;
++  double speed = 1.0;       // of the game, averaged
++  double waiting_avg = 0.0;
++  int steps_without_new = 0;
++
++  while (true)
++  {
++    s64 added;
++    {
++      std::unique_lock lk(m_lock);
++      if (!playing)
++        m_more.wait(lk, [this] { return m_stop || m_new != 0; });
++      if (m_stop)
++        return;
++      added = m_new;
++      m_new = 0;
++      m_mixed += added;
++    }
++    Fetch(unsigned(std::min<s64>(added, RING_SIZE / 4)));
++
++    s64 waiting = m_write - std::llround(m_ideal);
++    if (!playing)
++    {
++      if (waiting < FULL_SPEED_LEAST)
++      {
++        m_mixed = waiting;
++        continue;
++      }
++      playing = true;
++      stretching = false;
++      speed = 1.0;
++      steps_without_new = 0;
++      // A little more than nothing in a frontend's buffer
++      m_next_push_ns = NowNs() - s64(20'000'000);
++    }
++    // Too far ahead: the frontend runs fast forward.
++    if (waiting > RING_SIZE / 4)
++      m_ideal = double(m_write - STRETCH_WAIT);
++
++    waiting = m_write - std::llround(m_ideal);
++    speed += (double(added) / HOP - speed) / 24.0;
++    waiting_avg += (double(waiting) - waiting_avg) / 6.0;
++
++    if (stretching ? speed > 0.985 && waiting >= FULL_SPEED_WAIT : waiting < FULL_SPEED_LEAST)
++    {
++      stretching = !stretching;
++      waiting_avg = double(waiting);
++    }
++    double play_speed = 1.0;
++    if (stretching)
++    {
++      play_speed = speed * (1.0 + 0.6 * (waiting_avg - STRETCH_WAIT) / STRETCH_WAIT);
++      play_speed = std::clamp(play_speed, 0.05, 1.2);
++      m_most = STRETCH_WAIT * 2;
++    }
++    else
++    {
++      m_most = std::max<s64>(FULL_SPEED_WAIT, m_most - 8);
++    }
++    NextPiece(play_speed);
++
++    // The game has stopped: fade out instead of repeating a sound for ever.
++    steps_without_new = added != 0 ? 0 : steps_without_new + 1;
++    if (steps_without_new > 14)
++    {
++      for (int i = 0; i < HOP * 2; ++i)
++        m_out[i] = s16(m_out[i] * m_fade[HOP - 1 - i / 2]);
++      playing = false;
++      m_ideal = double(m_last = std::max<s64>(m_write, 0));
++    }
++
++    m_mixed = m_write - std::llround(m_ideal);
++    m_less.notify_one();
++
++    for (int i = 0; i < HOP; i += BLOCK)
++      Push(&m_out[i * 2], BLOCK);
++  }
++}
++}  // namespace Libretro::Audio
+diff --git a/Source/Core/DolphinLibretro/SoundThread.h b/Source/Core/DolphinLibretro/SoundThread.h
+new file mode 100644
+index 0000000..b197164
+--- /dev/null
++++ b/Source/Core/DolphinLibretro/SoundThread.h
+@@ -0,0 +1,73 @@
++// Copyright 2026 Dolphin Emulator Project
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#pragma once
++
++#include <array>
++#include <atomic>
++#include <condition_variable>
++#include <mutex>
++#include <thread>
++#include <vector>
++
++#include "Common/CommonTypes.h"
++
++class Mixer;
++
++namespace Libretro::Audio
++{
++// Mixes the sound and gives it to the frontend on a thread of its own, in real time. If the game
++// makes less sound than that, because it runs too slowly, the sound is stretched without a change
++// of its pitch (WSOLA: pieces that overlap, each taken from where it fits best to the one before).
++// At full speed the samples pass through unchanged, and the game waits for the sound.
++class SoundThread final
++{
++public:
++  SoundThread(Mixer* mixer, unsigned sample_rate);
++  ~SoundThread();
++
++  // The game has made this many more samples. Waits if it is too far ahead.
++  void AddTime(unsigned samples, bool may_wait);
++
++private:
++  static constexpr int HOP = 1024;          // new samples per step
++  static constexpr int SEARCH = 512;        // how far a piece may be from its ideal place
++  static constexpr int STEP = 4;            // coarseness of the first search
++  static constexpr int BLOCK = 256;         // samples per call of the frontend
++  static constexpr s64 RING_SIZE = 1 << 16;
++  static constexpr s64 FULL_SPEED_WAIT = 2160;  // most samples waiting at full speed
++  static constexpr s64 FULL_SPEED_LEAST = 1100;
++  static constexpr s64 STRETCH_WAIT = 3000;  // samples waiting while stretching
++
++  void Run();
++  void Fetch(unsigned samples);
++  void NextPiece(double speed);
++  s64 FindPiece(s64 ideal);
++  float Mono(s64 pos) const;
++  void Push(const s16* samples, int count);
++
++  Mixer* m_mixer;
++  const unsigned m_sample_rate;
++
++  std::mutex m_lock;
++  std::condition_variable m_more;
++  std::condition_variable m_less;
++  bool m_stop = false;
++  s64 m_new = 0;                   // samples made but not mixed yet
++  std::atomic<s64> m_mixed{0};     // samples mixed but not played yet
++  std::atomic<s64> m_most{FULL_SPEED_WAIT};
++
++  std::vector<s16> m_ring;
++  s64 m_write = 0;
++  double m_ideal = 0;  // where the next piece should start
++  s64 m_last = 0;      // where the last piece ended, which is where it goes on by itself
++  std::array<s16, HOP * 2> m_out{};
++  std::array<float, HOP> m_fade{};
++
++  // Pace of the calls to the frontend
++  s64 m_next_push_ns = 0;
++  int m_blocked = 0;
++
++  std::thread m_thread;
++};
++}  // namespace Libretro::Audio
 diff --git a/Source/Core/VideoBackends/OGL/OGLConfig.cpp b/Source/Core/VideoBackends/OGL/OGLConfig.cpp
 index 986846c..453e711 100644
 --- a/Source/Core/VideoBackends/OGL/OGLConfig.cpp
@@ -902,6 +1967,224 @@ index a5c59af..77253c0 100644
    struct alignas(16) TransformedVertex
    {
      float x, y, z, w;
+diff --git a/Source/Core/VideoCommon/CommandProcessor.cpp b/Source/Core/VideoCommon/CommandProcessor.cpp
+index 1dbf466..82ea186 100644
+--- a/Source/Core/VideoCommon/CommandProcessor.cpp
++++ b/Source/Core/VideoCommon/CommandProcessor.cpp
+@@ -192,6 +192,7 @@ void CommandProcessorManager::RegisterMMIO(MMIO::Mapping* mmio, u32 base)
+ 
+   mmio->Register(base | STATUS_REGISTER, MMIO::ComplexRead<u16>([](Core::System& system_, u32) {
+                    auto& cp = system_.GetCommandProcessor();
++                   system_.GetGPFifo().SendWaiting();
+                    system_.GetFifo().SyncGPUForRegisterAccess();
+                    cp.SetCpStatusRegister();
+                    return cp.m_cp_status_reg.Hex;
+@@ -201,6 +202,7 @@ void CommandProcessorManager::RegisterMMIO(MMIO::Mapping* mmio, u32 base)
+   mmio->Register(base | CTRL_REGISTER, MMIO::DirectRead<u16>(&m_cp_ctrl_reg.Hex),
+                  MMIO::ComplexWrite<u16>([](Core::System& system_, u32, u16 val) {
+                    auto& cp = system_.GetCommandProcessor();
++                   system_.GetGPFifo().SendWaiting();
+                    UCPCtrlReg tmp(val & 0x3F);
+                    cp.m_cp_ctrl_reg.Hex = tmp.Hex;
+                    cp.SetCpControlRegister();
+@@ -231,6 +233,7 @@ void CommandProcessorManager::RegisterMMIO(MMIO::Mapping* mmio, u32 base)
+   if (is_on_thread)
+   {
+     fifo_rw_distance_lo_r = MMIO::ComplexRead<u16>([](Core::System& system_, u32) {
++      system_.GetGPFifo().SendWaiting();
+       const auto& fifo_ = system_.GetCommandProcessor().GetFifo();
+       if (fifo_.CPWritePointer.load(std::memory_order_relaxed) >=
+           fifo_.SafeCPReadPointer.load(std::memory_order_relaxed))
+@@ -260,6 +263,7 @@ void CommandProcessorManager::RegisterMMIO(MMIO::Mapping* mmio, u32 base)
+   if (is_on_thread)
+   {
+     fifo_rw_distance_hi_r = MMIO::ComplexRead<u16>([](Core::System& system_, u32) {
++      system_.GetGPFifo().SendWaiting();
+       const auto& fifo_ = system_.GetCommandProcessor().GetFifo();
+       system_.GetFifo().SyncGPUForRegisterAccess();
+       if (fifo_.CPWritePointer.load(std::memory_order_relaxed) >=
+@@ -336,7 +340,15 @@ void CommandProcessorManager::RegisterMMIO(MMIO::Mapping* mmio, u32 base)
+   mmio->Register(base | FIFO_READ_POINTER_HI, fifo_read_hi_r, fifo_read_hi_w);
+ }
+ 
+-void CommandProcessorManager::GatherPipeBursted()
++bool CommandProcessorManager::CanBurst(u32 write_pointer, u32 end) const
++{
++  return !m_cp_ctrl_reg.GPLinkEnable ||
++         (m_fifo.CPWritePointer.load(std::memory_order_relaxed) == write_pointer &&
++          m_fifo.CPEnd.load(std::memory_order_relaxed) == end);
++}
++
++// The bytes must not go past the end of the FIFO.
++void CommandProcessorManager::GatherPipeBursted(u32 bytes)
+ {
+   SetCPStatusFromCPU();
+ 
+@@ -361,14 +373,14 @@ void CommandProcessorManager::GatherPipeBursted()
+   }
+ 
+   // update the fifo pointer
+-  if (m_fifo.CPWritePointer.load(std::memory_order_relaxed) ==
++  if (m_fifo.CPWritePointer.load(std::memory_order_relaxed) + bytes - GPFifo::GATHER_PIPE_SIZE ==
+       m_fifo.CPEnd.load(std::memory_order_relaxed))
+   {
+     m_fifo.CPWritePointer.store(m_fifo.CPBase, std::memory_order_relaxed);
+   }
+   else
+   {
+-    m_fifo.CPWritePointer.fetch_add(GPFifo::GATHER_PIPE_SIZE, std::memory_order_relaxed);
++    m_fifo.CPWritePointer.fetch_add(bytes, std::memory_order_relaxed);
+   }
+ 
+   if (m_cp_ctrl_reg.GPReadEnable && m_cp_ctrl_reg.GPLinkEnable)
+@@ -383,7 +395,7 @@ void CommandProcessorManager::GatherPipeBursted()
+   if (m_fifo.bFF_HiWatermark.load(std::memory_order_relaxed) != 0)
+     m_system.GetCoreTiming().ForceExceptionCheck(0);
+ 
+-  m_fifo.CPReadWriteDistance.fetch_add(GPFifo::GATHER_PIPE_SIZE, std::memory_order_seq_cst);
++  m_fifo.CPReadWriteDistance.fetch_add(bytes, std::memory_order_seq_cst);
+ 
+   m_system.GetFifo().RunGpu();
+ 
+diff --git a/Source/Core/VideoCommon/CommandProcessor.h b/Source/Core/VideoCommon/CommandProcessor.h
+index 976592c..a515dff 100644
+--- a/Source/Core/VideoCommon/CommandProcessor.h
++++ b/Source/Core/VideoCommon/CommandProcessor.h
+@@ -6,6 +6,7 @@
+ #include <atomic>
+ 
+ #include "Common/CommonTypes.h"
++#include "Core/HW/GPFifo.h"
+ #include "Common/Flag.h"
+ 
+ class PointerWrap;
+@@ -171,7 +172,9 @@ public:
+ 
+   void SetCPStatusFromGPU();
+   void SetCPStatusFromCPU();
+-  void GatherPipeBursted();
++  void GatherPipeBursted(u32 bytes = GPFifo::GATHER_PIPE_SIZE);
++  // Can bytes from this pointer up to this end be handed over at once?
++  bool CanBurst(u32 write_pointer, u32 end) const;
+   void UpdateInterrupts(u64 userdata);
+   void UpdateInterruptsFromVideoBackend(u64 userdata);
+ 
+diff --git a/Source/Core/VideoCommon/Fifo.cpp b/Source/Core/VideoCommon/Fifo.cpp
+index c4bc594..c322698 100644
+--- a/Source/Core/VideoCommon/Fifo.cpp
++++ b/Source/Core/VideoCommon/Fifo.cpp
+@@ -45,6 +45,7 @@ FifoManager::~FifoManager() = default;
+ void FifoManager::RefreshConfig()
+ {
+   m_config_sync_gpu = Config::Get(Config::MAIN_SYNC_GPU);
++  m_config_batches = Config::Get(Config::MAIN_FIFO_BATCHES);
+   m_config_sync_gpu_max_distance = Config::Get(Config::MAIN_SYNC_GPU_MAX_DISTANCE);
+   m_config_sync_gpu_min_distance = Config::Get(Config::MAIN_SYNC_GPU_MIN_DISTANCE);
+   m_config_sync_gpu_overclock = Config::Get(Config::MAIN_SYNC_GPU_OVERCLOCK);
+@@ -230,16 +231,16 @@ void* FifoManager::PopFifoAuxBuffer(size_t size)
+ }
+ 
+ // Description: RunGpuLoop() sends data through this function.
+-void FifoManager::ReadDataFromFifo(u32 read_ptr)
++void FifoManager::ReadDataFromFifo(u32 read_ptr, u32 size)
+ {
+-  if (GPFifo::GATHER_PIPE_SIZE >
++  if (size >
+       static_cast<size_t>(m_video_buffer + FIFO_SIZE - m_video_buffer_write_ptr))
+   {
+     const size_t existing_len = m_video_buffer_write_ptr - m_video_buffer_read_ptr;
+-    if (GPFifo::GATHER_PIPE_SIZE > static_cast<size_t>(FIFO_SIZE - existing_len))
++    if (size > static_cast<size_t>(FIFO_SIZE - existing_len))
+     {
+       PanicAlertFmt("FIFO out of bounds (existing {} + new {} > {})", existing_len,
+-                    GPFifo::GATHER_PIPE_SIZE, FIFO_SIZE);
++                    size, FIFO_SIZE);
+       return;
+     }
+     memmove(m_video_buffer, m_video_buffer_read_ptr, existing_len);
+@@ -248,8 +249,8 @@ void FifoManager::ReadDataFromFifo(u32 read_ptr)
+   }
+   // Copy new video instructions to m_video_buffer for future use in rendering the new picture
+   auto& memory = m_system.GetMemory();
+-  memory.CopyFromEmu(m_video_buffer_write_ptr, read_ptr, GPFifo::GATHER_PIPE_SIZE);
+-  m_video_buffer_write_ptr += GPFifo::GATHER_PIPE_SIZE;
++  memory.CopyFromEmu(m_video_buffer_write_ptr, read_ptr, size);
++  m_video_buffer_write_ptr += size;
+ }
+ 
+ // The deterministic_gpu_thread version.
+@@ -347,16 +348,30 @@ void FifoManager::RunGpuLoop()
+ 
+             u32 cyclesExecuted = 0;
+             u32 readPtr = fifo.CPReadPointer.load(std::memory_order_relaxed);
+-            ReadDataFromFifo(readPtr);
++
++            // Take all that is there up to the end of the FIFO, but in steps, so that the game sees
++            // the FIFO getting emptier. The distance is read before the breakpoint's bit, because
++            // the game sets a breakpoint before it writes what comes after it.
++            u32 size = GPFifo::GATHER_PIPE_SIZE;
++            if (m_config_batches && !m_config_sync_gpu)
++            {
++              const u32 waiting = fifo.CPReadWriteDistance.load(std::memory_order_seq_cst);
++              const u32 end = fifo.CPEnd.load(std::memory_order_relaxed);
++              if (!fifo.bFF_BPEnable.load(std::memory_order_seq_cst) && readPtr < end)
++              {
++                size = std::clamp<u32>(std::min(waiting, end - readPtr) & ~31u, 32u, 2048u);
++              }
++            }
++            ReadDataFromFifo(readPtr, size);
+ 
+             if (readPtr == fifo.CPEnd.load(std::memory_order_relaxed))
+               readPtr = fifo.CPBase.load(std::memory_order_relaxed);
+             else
+-              readPtr += GPFifo::GATHER_PIPE_SIZE;
++              readPtr += size;
+ 
+             const s32 distance =
+                 static_cast<s32>(fifo.CPReadWriteDistance.load(std::memory_order_relaxed)) -
+-                GPFifo::GATHER_PIPE_SIZE;
++                static_cast<s32>(size);
+             ASSERT_MSG(COMMANDPROCESSOR, distance >= 0,
+                        "Negative fifo.CPReadWriteDistance = {} in FIFO Loop !\nThat can produce "
+                        "instability in the game. Please report it.",
+@@ -367,7 +382,7 @@ void FifoManager::RunGpuLoop()
+                 DataReader(m_video_buffer_read_ptr, write_ptr), &cyclesExecuted);
+ 
+             fifo.CPReadPointer.store(readPtr, std::memory_order_relaxed);
+-            fifo.CPReadWriteDistance.fetch_sub(GPFifo::GATHER_PIPE_SIZE, std::memory_order_seq_cst);
++            fifo.CPReadWriteDistance.fetch_sub(size, std::memory_order_seq_cst);
+             if ((write_ptr - m_video_buffer_read_ptr) == 0)
+             {
+               fifo.SafeCPReadPointer.store(fifo.CPReadPointer.load(std::memory_order_relaxed),
+diff --git a/Source/Core/VideoCommon/Fifo.h b/Source/Core/VideoCommon/Fifo.h
+index cff4e79..f5ea0f0 100644
+--- a/Source/Core/VideoCommon/Fifo.h
++++ b/Source/Core/VideoCommon/Fifo.h
+@@ -12,6 +12,7 @@
+ #include "Common/Config/Config.h"
+ #include "Common/Event.h"
+ #include "Common/Flag.h"
++#include "Core/HW/GPFifo.h"
+ 
+ class PointerWrap;
+ 
+@@ -81,7 +82,7 @@ public:
+ 
+ private:
+   void RefreshConfig();
+-  void ReadDataFromFifo(u32 read_ptr);
++  void ReadDataFromFifo(u32 read_ptr, u32 size = GPFifo::GATHER_PIPE_SIZE);
+   void ReadDataFromFifoOnCPU(u32 read_ptr);
+   int RunGpuOnCpu(int ticks);
+   int WaitForGpuThread(int ticks);
+@@ -132,6 +133,7 @@ private:
+ 
+   std::optional<Config::ConfigChangedCallbackID> m_config_callback_id = std::nullopt;
+   bool m_config_sync_gpu = false;
++  bool m_config_batches = false;
+   int m_config_sync_gpu_max_distance = 0;
+   int m_config_sync_gpu_min_distance = 0;
+   float m_config_sync_gpu_overclock = 0.0f;
 diff --git a/Source/Core/VideoCommon/FramebufferManager.cpp b/Source/Core/VideoCommon/FramebufferManager.cpp
 index 6277598..d87f2ec 100644
 --- a/Source/Core/VideoCommon/FramebufferManager.cpp

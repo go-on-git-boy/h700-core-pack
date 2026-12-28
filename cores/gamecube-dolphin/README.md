@@ -5,9 +5,9 @@
 [Dolphin](https://github.com/libretro/dolphin) by the Dolphin Emulator Project and the libretro team, at commit
 `28d9a231d98ebafd5f75bb5c5842bc2ac1796f55`, plus [h700.patch](h700.patch).
 
-**Tested on: a computer only. This version has not run on an RG35XX SP yet.** [test/](test/README.txt) holds a package for that first run. It is not a release.
+**Unfinished. Version 4, tested on a computer only. It has not run on an RG35XX SP yet.** It is not a release.
 
-**In short:** too slow for playing so far. The version before this one ran our GameCube benchmark at about 28 % speed on the handheld, held back by the graphics chip. This version gives the chip less work. How much faster it is there isn't measured.
+**In short:** too slow for playing so far. Version 3 ran our GameCube benchmark at about 43 % speed on the handheld, held back by the one thread that runs the game. Version 4 takes work off that thread. How much faster it is there isn't measured. [Notes for core builders](NOTES-FOR-CORE-BUILDERS.md) say what was found.
 
 ## What was changed
 
@@ -17,6 +17,13 @@ With the same picture, on by default:
 - **Fewer picture loads** (`dolphin_fewer_picture_loads`): the chip draws in small tiles and has to load the old picture whenever a pass doesn't start with a clear. Clears are now put off and done at the start of the next pass, copies between textures and fences no longer split a pass, and a finished picture is shown when the game is done with the pass it is drawing. At the start of our benchmark's first scene a frame loads 2.6 MB instead of 26 MB and stores 13 MB instead of 28 MB, counted in Mesa's driver without the chip.
 - Smaller things from the versions before: textures are copied by the graphics chip, and less data is sent for each drawing call.
 
+New in version 4, with the same picture:
+
+- `dolphin_fast_float_moves`: numbers go between single and double precision with one instruction. Special numbers can lose bits, so turn it off if a game breaks.
+- `dolphin_fifo_batches`: drawing commands go to the drawing thread in larger pieces.
+- `dolphin_sound_thread`: sound is mixed on a thread of its own, and stretched instead of breaking up when the core is slow. The pitch stays the same.
+- `dolphin_thread_places`, **off** by default: keeps the game thread on core 3 (`game`), and also the drawing thread on core 2 (`all`).
+
 With another picture, **off** by default:
 
 - `dolphin_rough_pixel_math`: no rounding between the steps. 1.7 cycles instead of 4.0. Most colors are off by a little, mostly less than 10 of 255 steps.
@@ -24,9 +31,8 @@ With another picture, **off** by default:
 
 ## Tests on a computer
 
-- The whole benchmark ran with the right check number (`09408C3B`). Of 65 pictures, 64 are identical to the ones of the original core, and 5 pixels differ in the other one.
-- Half the resolution with rough pixel math ran to the end with the right check number too.
-- The ARM build started through an emulator (QEMU). A picture of the first scene is identical to the one of the version that ran on the handheld before.
+- The whole benchmark (PurMark version 2) ran with the right check number (`DF72F8B4`), and 74 of 74 pictures are identical to version 3.
+- With the core held at 41 % speed, version 3's sound had 823 gaps in 35 seconds and version 4's had none.
 - With Mesa's software driver, told to offer what the handheld's driver offers, so that it gets the same pixel programs.
 - **No bought game was tried.**
 
