@@ -73,6 +73,19 @@ index 26a123c..38d290d 100644
    if (ftruncate(m_shm_fd, size) < 0)
      ERROR_LOG_FMT(MEMMAP, "Failed to allocate low memory space");
  }
+diff --git a/Source/Core/Core/CMakeLists.txt b/Source/Core/Core/CMakeLists.txt
+index 9c78a7b..5a49a27 100644
+--- a/Source/Core/Core/CMakeLists.txt
++++ b/Source/Core/Core/CMakeLists.txt
+@@ -136,6 +136,8 @@ add_library(core
+   HLE/HLE_VarArgs.h
+   HLE/HLE.cpp
+   HLE/HLE.h
++  H700Routines.cpp
++  H700Routines.h
+   Host.h
+   HotkeyManager.cpp
+   HotkeyManager.h
 diff --git a/Source/Core/Core/Config/GraphicsSettings.cpp b/Source/Core/Core/Config/GraphicsSettings.cpp
 index 497adf0..d55c2df 100644
 --- a/Source/Core/Core/Config/GraphicsSettings.cpp
@@ -104,10 +117,10 @@ index ecb6cb5..945a332 100644
  extern const Info<bool> GFX_HACK_NO_MIPMAPPING;
  #endif
 diff --git a/Source/Core/Core/Config/MainSettings.cpp b/Source/Core/Core/Config/MainSettings.cpp
-index b25f614..7fd25fe 100644
+index b25f614..03fc779 100644
 --- a/Source/Core/Core/Config/MainSettings.cpp
 +++ b/Source/Core/Core/Config/MainSettings.cpp
-@@ -238,6 +238,11 @@ const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS{{System::Main, "Core", "DivByZer
+@@ -238,6 +238,12 @@ const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS{{System::Main, "Core", "DivByZer
  const Info<bool> MAIN_FPRF{{System::Main, "Core", "FPRF"}, false};
  const Info<bool> MAIN_ACCURATE_NANS{{System::Main, "Core", "AccurateNaNs"}, false};
  const Info<bool> MAIN_ACCURATE_FMADDS{{System::Main, "Core", "AccurateFmadds"}, true};
@@ -116,14 +129,15 @@ index b25f614..7fd25fe 100644
 +const Info<int> MAIN_THREAD_PLACES{{System::Main, "Core", "ThreadPlaces"}, 0};
 +const Info<bool> MAIN_RUN_AHEAD{{System::Main, "Core", "RunAhead"}, false};
 +const Info<bool> MAIN_WAIT_LOG{{System::Main, "Core", "WaitLog"}, false};
++const Info<bool> MAIN_FAST_ROUTINES{{System::Main, "Core", "FastRoutines"}, false};
  const Info<bool> MAIN_DISABLE_ICACHE{{System::Main, "Core", "DisableICache"}, false};
  const Info<float> MAIN_EMULATION_SPEED{{System::Main, "Core", "EmulationSpeed"}, 1.0f};
  #if defined(ANDROID)
 diff --git a/Source/Core/Core/Config/MainSettings.h b/Source/Core/Core/Config/MainSettings.h
-index 327af68..563ef13 100644
+index 327af68..c840959 100644
 --- a/Source/Core/Core/Config/MainSettings.h
 +++ b/Source/Core/Core/Config/MainSettings.h
-@@ -134,6 +134,11 @@ extern const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS;
+@@ -134,6 +134,12 @@ extern const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS;
  extern const Info<bool> MAIN_FPRF;
  extern const Info<bool> MAIN_ACCURATE_NANS;
  extern const Info<bool> MAIN_ACCURATE_FMADDS;
@@ -132,24 +146,26 @@ index 327af68..563ef13 100644
 +extern const Info<int> MAIN_THREAD_PLACES;
 +extern const Info<bool> MAIN_RUN_AHEAD;
 +extern const Info<bool> MAIN_WAIT_LOG;
++extern const Info<bool> MAIN_FAST_ROUTINES;
  extern const Info<bool> MAIN_DISABLE_ICACHE;
  extern const Info<float> MAIN_EMULATION_SPEED;
  extern const Info<bool> MAIN_PRECISION_FRAME_TIMING;
 diff --git a/Source/Core/Core/Core.cpp b/Source/Core/Core/Core.cpp
-index 4f70022..de4fbf2 100644
+index 4f70022..73b3685 100644
 --- a/Source/Core/Core/Core.cpp
 +++ b/Source/Core/Core/Core.cpp
-@@ -2,6 +2,9 @@
+@@ -2,6 +2,10 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
  
  #include "Core/Core.h"
 +#include "Core/H700.h"
++#include "Core/H700Routines.h"
 +
 +#include <condition_variable>
  
  #include <algorithm>
  #include <atomic>
-@@ -351,6 +354,9 @@ static void CpuThread(Core::System& system, const std::optional<std::string> sav
+@@ -351,6 +355,9 @@ static void CpuThread(Core::System& system, const std::optional<std::string> sav
    else
      Common::SetCurrentThreadName("CPU-GPU thread");
  
@@ -159,7 +175,7 @@ index 4f70022..de4fbf2 100644
  #ifdef USE_ANALYTICS
    // This needs to be delayed until after the video backend is ready.
    DolphinAnalytics::Instance().ReportGameStart();
-@@ -978,6 +984,32 @@ void Callback_FramePresented(const PresentInfo& present_info)
+@@ -978,6 +985,32 @@ void Callback_FramePresented(const PresentInfo& present_info)
    s_stop_frame_step.store(true);
  }
  
@@ -192,11 +208,12 @@ index 4f70022..de4fbf2 100644
  // Called from VideoInterface::Update (CPU thread) at emulated field boundaries
  void Callback_NewField(Core::System& system)
  {
-@@ -1002,8 +1034,21 @@ void Callback_NewField(Core::System& system)
+@@ -1002,8 +1035,22 @@ void Callback_NewField(Core::System& system)
  
    AchievementManager::GetInstance().DoFrame();
  #ifdef __LIBRETRO__
 +  H700::g_fields.fetch_add(1, std::memory_order_relaxed);
++  H700Routines::NewField(system);
 +  if (H700::g_log.load(std::memory_order_relaxed))
 +  {
 +    static thread_local u64 last = 0;
@@ -300,6 +317,461 @@ index 0000000..7a5371b
 +  ~Timed() { sum.fetch_add(Now() - start, std::memory_order_relaxed); }
 +};
 +}  // namespace H700
+diff --git a/Source/Core/Core/H700Routines.cpp b/Source/Core/Core/H700Routines.cpp
+new file mode 100644
+index 0000000..00584ca
+--- /dev/null
++++ b/Source/Core/Core/H700Routines.cpp
+@@ -0,0 +1,356 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// H700: our own ARM versions of a few common library routines of GameCube games.
++//
++// Matrix products were tried too: the translated original was faster than leaving the translated code for ours.
++//
++// A name is only a hint (Dolphin's signature database, or the fingerprint of a free library build). A routine
++// is replaced only after the game's own code, run in the interpreter on test data, gave the same bytes as ours.
++// No game code is part of this.
++#include "Core/H700Routines.h"
++
++#include <algorithm>
++#include <array>
++#include <cstdio>
++#include <cstring>
++#include <map>
++#include <random>
++#include <vector>
++
++#include "Common/FileUtil.h"
++#include "Core/Config/MainSettings.h"
++#include "Core/Core.h"
++#include "Core/HLE/HLE.h"
++#include "Core/HW/Memmap.h"
++#include "Core/PowerPC/Interpreter/Interpreter.h"
++#include "Core/PowerPC/PPCAnalyst.h"
++#include "Core/PowerPC/PPCSymbolDB.h"
++#include "Core/PowerPC/PowerPC.h"
++#include "Core/PowerPC/SignatureDB/SignatureDB.h"
++#include "Core/System.h"
++#include "VideoCommon/Fifo.h"
++
++namespace H700Routines
++{
++namespace
++{
++enum class Kind
++{
++  Memcpy,
++  Memset,
++};
++struct Found
++{
++  Kind kind;
++  u32 words;  // length of the code that the hash covers
++  u64 hash;
++  // console cycles = fixed + bytes * per_byte, as the interpreter counted them
++  double fixed[2] = {};
++  double per_byte[2] = {};  // [0] both addresses divisible by 4, [1] not
++};
++std::map<u32, Found> s_found;
++u32 s_fields = 0;
++u32 s_original = 0;  // address whose original code is running right now
++bool s_testing = false;
++
++u64 Hash(Core::System& system, u32 address, u32 words)
++{
++  const u8* code = system.GetMemory().GetPointerForRange(address & 0x3fffffff, words * 4);
++  u64 h = 0xcbf29ce484222325ull;
++  if (!code)
++    return 0;
++  for (u32 i = 0; i < words * 4; ++i)
++    h = (h ^ code[i]) * 0x100000001b3ull;
++  return h;
++}
++
++// The host address of len bytes of main memory, or null if they aren't plain main memory.
++u8* Ram(Core::System& system, u32 address, u32 len)
++{
++  const u32 top = address & 0xc0000000;
++  const u32 offset = address & 0x3fffffff;
++  auto& memory = system.GetMemory();
++  if ((top != 0x80000000 && top != 0xc0000000) || !system.GetPPCState().msr.DR ||
++      u64(offset) + len > memory.GetRamSizeReal())
++  {
++    return nullptr;
++  }
++  return memory.GetRAM() + offset;
++}
++
++// Runs the game's own routine at pc to its return in the interpreter. Returns the console cycles, 0 if it
++// didn't come back.
++u64 RunOriginal(Core::System& system, u32 pc, u32 back)
++{
++  auto& state = system.GetPPCState();
++  auto& interpreter = system.GetInterpreter();
++  const u32 outer = s_original;
++  s_original = pc;
++  state.pc = pc;
++  u64 cycles = 0;
++  for (u32 step = 0; step < 40'000'000 && state.pc != back; ++step)
++    cycles += std::max(1, interpreter.SingleStepInner());
++  s_original = outer;
++  return state.pc == back ? cycles : 0;
++}
++
++// Everything the test changes, put back afterwards.
++class Saved
++{
++public:
++  Saved(Core::System& system, u32 scratch, u32 size)
++      : m_system{system}, m_state{system.GetPPCState()}, m_scratch{scratch}
++  {
++    std::memcpy(m_gpr.data(), m_state.gpr, sizeof(m_state.gpr));
++    std::memcpy(m_ps.data(), m_state.ps, sizeof(m_state.ps));
++    m_cr = m_state.cr;
++    m_fpscr = m_state.fpscr.Hex;
++    m_msr = m_state.msr.Hex;
++    m_lr = m_state.spr[SPR_LR];
++    m_ctr = m_state.spr[SPR_CTR];
++    m_gqr0 = m_state.spr[SPR_GQR0];
++    m_ca = m_state.xer_ca;
++    m_pc = m_state.pc;
++    m_npc = m_state.npc;
++    m_downcount = m_state.downcount;
++    m_exceptions = m_state.Exceptions;
++    const u8* p = Ram(system, scratch, size);
++    m_memory.assign(p, p + size);
++  }
++  ~Saved()
++  {
++    std::memcpy(m_state.gpr, m_gpr.data(), sizeof(m_state.gpr));
++    std::memcpy(m_state.ps, m_ps.data(), sizeof(m_state.ps));
++    m_state.cr = m_cr;
++    m_state.fpscr.Hex = m_fpscr;
++    m_state.msr.Hex = m_msr;
++    m_state.spr[SPR_LR] = m_lr;
++    m_state.spr[SPR_CTR] = m_ctr;
++    m_state.spr[SPR_GQR0] = m_gqr0;
++    m_state.xer_ca = m_ca;
++    m_state.pc = m_pc;
++    m_state.npc = m_npc;
++    m_state.downcount = m_downcount;
++    m_state.Exceptions = m_exceptions;
++    std::memcpy(Ram(m_system, m_scratch, u32(m_memory.size())), m_memory.data(), m_memory.size());
++  }
++
++private:
++  Core::System& m_system;
++  PowerPC::PowerPCState& m_state;
++  u32 m_scratch;
++  std::array<u32, 32> m_gpr;
++  std::array<u8, sizeof(PowerPC::PowerPCState::ps)> m_ps;
++  PowerPC::ConditionRegister m_cr;
++  u32 m_fpscr, m_msr, m_lr, m_ctr, m_gqr0, m_pc, m_npc, m_exceptions;
++  u8 m_ca;
++  int m_downcount;
++  std::vector<u8> m_memory;
++};
++
++constexpr u32 SCRATCH = 0x80700000;
++constexpr u32 SCRATCH_SIZE = 0x20000;
++constexpr u32 STACK = SCRATCH + SCRATCH_SIZE - 0x100;
++constexpr u32 BACK = 0x80000000;  // where the tested routine returns to; never run
++
++bool Test(Core::System& system, u32 address, Found& found)
++{
++  auto& state = system.GetPPCState();
++  if (!state.msr.DR || !Ram(system, SCRATCH, SCRATCH_SIZE))
++    return false;
++  Saved saved{system, SCRATCH, SCRATCH_SIZE};
++  state.msr.EE = 0;
++  state.msr.FP = 1;
++  state.spr[SPR_GQR0] = 0;
++  state.Exceptions = 0;
++  u8* const memory = Ram(system, SCRATCH, SCRATCH_SIZE);
++  std::mt19937 random{1};
++  const auto call = [&](u32 r3, u32 r4, u32 r5) {
++    state.gpr[1] = STACK;
++    state.gpr[3] = r3;
++    state.gpr[4] = r4;
++    state.gpr[5] = r5;
++    state.spr[SPR_LR] = BACK;
++    state.downcount = 1'000'000;
++    return RunOriginal(system, address, BACK);
++  };
++  const u32 compared = SCRATCH_SIZE - 0x1000;  // the rest is the routine's stack
++  std::vector<u8> before, theirs;
++
++  const bool set = found.kind == Kind::Memset;
++  const auto one = [&](u32 dst_off, u32 src_off, u32 n, u64* cycles) {
++    for (u32 i = 0; i < compared; ++i)
++      memory[i] = u8(random());
++    const u32 dst = SCRATCH + 0x100 + dst_off, src = SCRATCH + 0x10000 + src_off;
++    const u32 value = random() | (random() << 16);
++    before.assign(memory, memory + compared);
++    *cycles = call(dst, set ? value : src, n);
++    if (*cycles == 0 || state.gpr[3] != dst)
++      return false;
++    theirs.assign(memory, memory + compared);
++    std::memcpy(memory, before.data(), compared);
++    if (set)
++      std::memset(Ram(system, dst, n), u8(value), n);
++    else
++      std::memcpy(Ram(system, dst, n), Ram(system, src, n), n);
++    return std::memcmp(memory, theirs.data(), compared) == 0;
++  };
++  u64 cycles = 0;
++  for (u32 n = 0; n <= 80; ++n)
++  {
++    if (!one(random() % 40, random() % 40, n, &cycles))
++      return false;
++  }
++  for (int round = 0; round < 200; ++round)
++  {
++    if (!one(random() % 40, random() % 40, random() % 3000, &cycles))
++      return false;
++  }
++  for (int odd = 0; odd < 2; ++odd)
++  {
++    u64 small = 0, large = 0;
++    if (!one(odd, odd * 2, 64, &small) || !one(odd, odd * 2, 8256, &large))
++      return false;
++    found.per_byte[odd] = double(large - small) / 8192;
++    found.fixed[odd] = std::max(0.0, double(small) - 64 * found.per_byte[odd]);
++  }
++  return true;
++}
++
++struct Fingerprint
++{
++  Kind kind;
++  u32 words;
++  u64 hash;
++};
++// Routines of the free library libogc that the signature database doesn't know.
++constexpr std::array<Fingerprint, 2> s_prints{{
++    {Kind::Memcpy, 83, 0x19299af70f31f315},
++    {Kind::Memset, 96, 0x2e2e62121460455d},
++}};
++
++void Look(Core::System& system, const Core::CPUThreadGuard& guard)
++{
++  // the test borrows memory that the drawing thread may be reading
++  system.GetFifo().FlushGpu();
++  PPCSymbolDB db;
++  PPCAnalyst::FindFunctions(guard, 0x80003100, 0x80600000, &db);
++  SignatureDB signatures(SignatureDB::HandlerType::DSY);
++  signatures.Load(File::GetSysDirectory() + "totaldb.dsy");
++  signatures.Apply(guard, &db);
++
++  struct Candidate
++  {
++    u32 address, words;
++    Kind kind;
++  };
++  std::vector<Candidate> candidates;
++  db.ForEachSymbol([&](const Common::Symbol& symbol) {
++    const std::string name = symbol.name.substr(0, symbol.name.find_first_of(" \t("));
++    if (name == "memcpy")
++      candidates.push_back({symbol.address, symbol.size / 4, Kind::Memcpy});
++    else if (name == "memset")
++      candidates.push_back({symbol.address, symbol.size / 4, Kind::Memset});
++    else
++    {
++      for (const Fingerprint& print : s_prints)
++      {
++        if (Hash(system, symbol.address, print.words) == print.hash)
++          candidates.push_back({symbol.address, print.words, print.kind});
++      }
++    }
++  });
++
++  static const char* const hooks[] = {"H700_memcpy", "H700_memset"};
++  for (const Candidate& c : candidates)
++  {
++    if (c.words == 0 || HLE::GetHookByAddress(c.address) != 0)
++      continue;
++    Found found{c.kind, c.words, Hash(system, c.address, c.words)};
++    s_testing = true;
++    const bool same = Test(system, c.address, found);
++    s_testing = false;
++    std::fprintf(stderr, "H700 routines: %s at %08x %s\n", hooks[int(c.kind)] + 5, c.address,
++                 same ? "tested, replaced" : "gives other results than ours, left as it is");
++    if (!same)
++      continue;
++    s_found[c.address] = found;
++    HLE::Patch(system, c.address, hooks[int(c.kind)]);
++  }
++  std::fprintf(stderr, "H700 routines: %zu replaced\n", s_found.size());
++}
++
++// For the cases our code doesn't take: the game's own routine, in the interpreter.
++void Original(Core::System& system)
++{
++  auto& state = system.GetPPCState();
++  const u32 back = state.spr[SPR_LR];
++  state.downcount -= int(RunOriginal(system, state.pc, back));
++  state.npc = back;
++}
++
++// Returns to the caller and takes the console time the original would have taken.
++void Done(Core::System& system, double cycles)
++{
++  auto& state = system.GetPPCState();
++  state.npc = state.spr[SPR_LR];
++  state.downcount -= int(cycles);
++}
++
++}  // namespace
++
++void NewField(Core::System& system)
++{
++  if (!Config::Get(Config::MAIN_FAST_ROUTINES) || Config::Get(Config::MAIN_MMU))
++    return;
++  // once, when the program has long been loaded
++  if (++s_fields != 90)
++    return;
++  const Core::CPUThreadGuard guard(system);
++  Look(system, guard);
++}
++
++void Forget()
++{
++  s_found.clear();
++  s_fields = 0;
++}
++
++bool Usable(u32 address)
++{
++  if (address == s_original || s_testing)
++    return false;
++  const auto it = s_found.find(address);
++  return it != s_found.end() &&
++         Hash(Core::System::GetInstance(), address, it->second.words) == it->second.hash;
++}
++
++void Memcpy(const Core::CPUThreadGuard& guard)
++{
++  auto& system = guard.GetSystem();
++  auto& state = system.GetPPCState();
++  const u32 dst = state.gpr[3], src = state.gpr[4], n = state.gpr[5];
++  const auto it = s_found.find(state.pc);
++  u8* const d = Ram(system, dst, n);
++  u8* const s = Ram(system, src, n);
++  // Libraries differ in what they do when the two areas overlap: the game's own code does that.
++  if (it == s_found.end() || !d || !s || (d < s + n && s < d + n))
++    return Original(system);
++  std::memcpy(d, s, n);
++  const int odd = ((dst | src) & 3) != 0;
++  Done(system, it->second.fixed[odd] + n * it->second.per_byte[odd]);
++}
++
++void Memset(const Core::CPUThreadGuard& guard)
++{
++  auto& system = guard.GetSystem();
++  auto& state = system.GetPPCState();
++  const u32 dst = state.gpr[3], n = state.gpr[5];
++  const auto it = s_found.find(state.pc);
++  u8* const d = Ram(system, dst, n);
++  if (it == s_found.end() || !d)
++    return Original(system);
++  std::memset(d, u8(state.gpr[4]), n);
++  const int odd = (dst & 3) != 0;
++  Done(system, it->second.fixed[odd] + n * it->second.per_byte[odd]);
++}
++}  // namespace H700Routines
+diff --git a/Source/Core/Core/H700Routines.h b/Source/Core/Core/H700Routines.h
+new file mode 100644
+index 0000000..1f3276f
+--- /dev/null
++++ b/Source/Core/Core/H700Routines.h
+@@ -0,0 +1,23 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// H700: our own ARM versions of a few common library routines of GameCube games.
++#pragma once
++
++#include "Common/CommonTypes.h"
++
++namespace Core
++{
++class CPUThreadGuard;
++class System;
++}  // namespace Core
++
++namespace H700Routines
++{
++// Called by the CPU thread at the end of every field. Looks for the routines once.
++void NewField(Core::System& system);
++// The hooks were cleared: a new program.
++void Forget();
++// False if the code at a hooked address isn't the routine that was tested, or while the original runs.
++bool Usable(u32 address);
++void Memcpy(const Core::CPUThreadGuard& guard);
++void Memset(const Core::CPUThreadGuard& guard);
++}  // namespace H700Routines
+diff --git a/Source/Core/Core/HLE/HLE.cpp b/Source/Core/Core/HLE/HLE.cpp
+index 31b6c2d..8b9ca1c 100644
+--- a/Source/Core/Core/HLE/HLE.cpp
++++ b/Source/Core/Core/HLE/HLE.cpp
+@@ -12,6 +12,7 @@
+ #include "Core/Config/MainSettings.h"
+ #include "Core/Core.h"
+ #include "Core/GeckoCode.h"
++#include "Core/H700Routines.h"
+ #include "Core/HLE/HLE_Misc.h"
+ #include "Core/HLE/HLE_OS.h"
+ #include "Core/HW/Memmap.h"
+@@ -26,7 +27,7 @@ namespace HLE
+ static std::map<u32, u32> s_hooked_addresses;
+ 
+ // clang-format off
+-constexpr std::array<Hook, 23> os_patches{{
++constexpr std::array<Hook, 25> os_patches{{
+     // Placeholder, os_patches[0] is the "non-existent function" index
+     {"FAKE_TO_SKIP_0",               HLE_Misc::UnimplementedFunction,       HookType::Replace, HookFlag::Generic},
+ 
+@@ -58,6 +59,9 @@ constexpr std::array<Hook, 23> os_patches{{
+ 
+     {"GeckoCodehandler",             HLE_Misc::GeckoCodeHandlerICacheFlush, HookType::Start,   HookFlag::Fixed},
+     {"GeckoHandlerReturnTrampoline", HLE_Misc::GeckoReturnTrampoline,       HookType::Replace, HookFlag::Fixed},
++    // H700: installed by H700Routines after a test against the game's own code
++    {"H700_memcpy",                  H700Routines::Memcpy,                  HookType::Replace, HookFlag::Fixed},
++    {"H700_memset",                  H700Routines::Memset,                  HookType::Replace, HookFlag::Fixed},
+     {"AppLoaderReport",              HLE_OS::HLE_GeneralDebugPrint,         HookType::Start,   HookFlag::Fixed} // apploader needs OSReport-like function
+ }};
+ // clang-format on
+@@ -150,6 +154,7 @@ void PatchFunctions(Core::System& system)
+ 
+ void Clear()
+ {
++  H700Routines::Forget();
+   s_hooked_addresses.clear();
+ }
+ 
+@@ -176,6 +181,8 @@ void Execute(const Core::CPUThreadGuard& guard, u32 current_pc, u32 hook_index)
+ void ExecuteFromJIT(u32 current_pc, u32 hook_index, Core::System& system)
+ {
+   ASSERT(Core::IsCPUThread());
++  // H700: the replaced routines need to know which of them was called
++  system.GetPPCState().pc = current_pc;
+   Core::CPUThreadGuard guard(system);
+   Execute(guard, current_pc, hook_index);
+ }
+@@ -183,7 +190,14 @@ void ExecuteFromJIT(u32 current_pc, u32 hook_index, Core::System& system)
+ u32 GetHookByAddress(u32 address)
+ {
+   auto iter = s_hooked_addresses.find(address);
+-  return (iter != s_hooked_addresses.end()) ? iter->second : 0;
++  if (iter == s_hooked_addresses.end())
++    return 0;
++  if (std::string_view{os_patches[iter->second].name}.starts_with("H700_") &&
++      !H700Routines::Usable(address))
++  {
++    return 0;
++  }
++  return iter->second;
+ }
+ 
+ u32 GetHookByFunctionAddress(PPCSymbolDB& ppc_symbol_db, u32 address)
 diff --git a/Source/Core/Core/HW/CPU.cpp b/Source/Core/Core/HW/CPU.cpp
 index 12fa2cc..5767188 100644
 --- a/Source/Core/Core/HW/CPU.cpp
@@ -504,10 +976,18 @@ index 8500081..a54140c 100644
      js.mustCheckFifo = true;
  }
 diff --git a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
-index ed56afb..fa90562 100644
+index ed56afb..8e98744 100644
 --- a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
 +++ b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
-@@ -352,7 +352,7 @@ void JitArm64::Cleanup()
+@@ -24,6 +24,7 @@
+ #include "Core/ConfigManager.h"
+ #include "Core/Core.h"
+ #include "Core/CoreTiming.h"
++#include "Core/H700Routines.h"
+ #include "Core/HLE/HLE.h"
+ #include "Core/HW/CPU.h"
+ #include "Core/HW/GPFifo.h"
+@@ -352,7 +353,7 @@ void JitArm64::Cleanup()
      static_assert(PPCSTATE_OFF(gather_pipe_ptr) + 8 == PPCSTATE_OFF(gather_pipe_base_ptr));
      LDP(IndexType::Signed, ARM64Reg::X0, ARM64Reg::X1, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
      SUB(ARM64Reg::X0, ARM64Reg::X0, ARM64Reg::X1);
@@ -516,7 +996,20 @@ index ed56afb..fa90562 100644
      FixupBranch exit = B(CC_LT);
      ABI_CallFunction(&GPFifo::UpdateGatherPipe, &m_system.GetGPFifo());
      SetJumpTarget(exit);
-@@ -1251,7 +1251,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+@@ -916,7 +917,11 @@ bool JitArm64::HandleFunctionHooking(u32 address)
+ 
+   LDR(IndexType::Unsigned, DISPATCHER_PC, PPC_REG, PPCSTATE_OFF(npc));
+   js.downcountAmount += js.st.numCycles;
+-  WriteExit(DISPATCHER_PC);
++  // H700: the replaced routines go back to their caller, so leave the way a return does
++  if (H700Routines::Usable(address))
++    WriteBLRExit(DISPATCHER_PC);
++  else
++    WriteExit(DISPATCHER_PC);
+   return true;
+ }
+ 
+@@ -1251,7 +1256,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
            js.fifoWriteAddresses.TestBit(prev_address / sizeof(UGeckoInstruction));
  
        if (jo.optimizeGatherPipe &&
@@ -777,10 +1270,10 @@ index 4aa4f14..0f78d3c 100644
  
  }  // namespace Audio
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 1940d4a..a0379c8 100644
+index 1940d4a..689fded 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
-@@ -405,6 +405,17 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -405,6 +405,19 @@ bool retro_load_game(const struct retro_game_info* game)
    Config::SetBase(Config::MAIN_CPU_THREAD,
      Libretro::GetOption<bool>(core::MAIN_CPU_THREAD, /*def=*/true));
  
@@ -791,6 +1284,8 @@ index 1940d4a..a0379c8 100644
 +                  Libretro::GetOption<bool>(core::FIFO_BATCHES, /*def=*/true));
 +  Config::SetBase(Config::MAIN_RUN_AHEAD,
 +                  Libretro::GetOption<bool>(core::RUN_AHEAD, /*def=*/false));
++  Config::SetBase(Config::MAIN_FAST_ROUTINES,
++                  Libretro::GetOption<bool>(core::FAST_ROUTINES, /*def=*/false));
 +  Config::SetBase(Config::MAIN_WAIT_LOG,
 +                  Libretro::GetOption<bool>(core::WAIT_LOG, /*def=*/false));
 +  const std::string places = Libretro::GetOption<std::string>(core::THREAD_PLACES, "disabled");
@@ -798,7 +1293,7 @@ index 1940d4a..a0379c8 100644
    // Dual core's GPU thread kept in step with the CPU thread (Dolphin's "Synchronize GPU Thread").
    Config::SetBase(Config::MAIN_SYNC_GPU,
      Libretro::GetOption<bool>(core::MAIN_SYNC_GPU, /*def=*/false));
-@@ -619,6 +630,14 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -619,6 +632,14 @@ bool retro_load_game(const struct retro_game_info* game)
                         Config::GetBase(Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM));
      Config::SetCurrent(Config::GFX_HACK_VI_SKIP, Config::GetBase(Config::GFX_HACK_VI_SKIP));
    }
@@ -813,7 +1308,7 @@ index 1940d4a..a0379c8 100644
    Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING,
                   Libretro::GetOption<bool>(gfx_hacks::FAST_TEXTURE_SAMPLING, /*def=*/true));
    #ifdef __APPLE__
-@@ -880,8 +899,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+@@ -880,8 +901,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
    return retro_load_game(gc_slot);
  }
  
@@ -856,10 +1351,10 @@ index 2ef2c9d..5eead02 100644
  endif()
  
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index c15a862..608f145 100644
+index c15a862..15f3957 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
-@@ -175,6 +175,77 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -175,6 +175,91 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -920,6 +1415,20 @@ index c15a862..608f145 100644
 +    "disabled"
 +  },
 +  {
++    Libretro::Options::core::FAST_ROUTINES,
++    "Core > Fast Library Routines",
++    "Fast Library Routines",
++    "Uses our own code for memory copies and fills in games, after testing each against the game. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "disabled"
++  },
++  {
 +    Libretro::Options::core::THREAD_PLACES,
 +    "Core > Keep Threads on Their Cores",
 +    "Keep Threads on Their Cores",
@@ -937,7 +1446,7 @@ index c15a862..608f145 100644
    {
      Libretro::Options::core::MAIN_SYNC_GPU,
      "Core > Synchronize GPU Thread",
-@@ -604,6 +675,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -604,6 +689,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -958,7 +1467,7 @@ index c15a862..608f145 100644
    {
      Libretro::Options::audio::CALL_BACK_AUDIO,
      "Audio / DSP > Async Audio Callback",
-@@ -1480,6 +1565,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -1480,6 +1579,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "disabled"
    },
@@ -1023,10 +1532,10 @@ index c15a862..608f145 100644
      Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING,
      "Graphics > Hacks > Fast Texture Sampling",
 diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
-index a692c6f..5f8d700 100644
+index a692c6f..ebc19e8 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.h
 +++ b/Source/Core/DolphinLibretro/Common/Options.h
-@@ -164,6 +164,11 @@ namespace core {
+@@ -164,6 +164,12 @@ namespace core {
    constexpr const char CPU_CLOCK_RATE[] = "dolphin_cpu_clock_rate";
    constexpr const char EMULATION_SPEED[] = "dolphin_emulation_speed";
    constexpr const char MAIN_CPU_THREAD[] = "dolphin_main_cpu_thread";
@@ -1035,10 +1544,11 @@ index a692c6f..5f8d700 100644
 +  constexpr const char THREAD_PLACES[] = "dolphin_thread_places";
 +  constexpr const char RUN_AHEAD[] = "dolphin_run_ahead";
 +  constexpr const char WAIT_LOG[] = "dolphin_wait_log";
++  constexpr const char FAST_ROUTINES[] = "dolphin_fast_routines";
    constexpr const char MAIN_SYNC_GPU[] = "dolphin_sync_gpu";
    constexpr const char MAIN_LOAD_GAME_INTO_MEMORY[] = "dolphin_main_load_game_into_memory";
    constexpr const char MAIN_PRECISION_FRAME_TIMING[] = "dolphin_precision_frame_timing";
-@@ -187,6 +192,7 @@ namespace core {
+@@ -187,6 +193,7 @@ namespace core {
    constexpr const char DSP_HLE[] = "dolphin_dsp_hle";
    constexpr const char DSP_JIT[] = "dolphin_dsp_jit";
    constexpr const char CALL_BACK_AUDIO[] = "dolphin_call_back_audio_method";
@@ -1046,7 +1556,7 @@ index a692c6f..5f8d700 100644
  }  // namespace audio
  
  // ======================================================
-@@ -305,6 +311,10 @@ namespace gfx_hacks {
+@@ -305,6 +312,10 @@ namespace gfx_hacks {
    constexpr const char VI_SKIP[] = "dolphin_vi_skip";
    constexpr const char OVERRIDE_GAME_HACKS[] = "dolphin_override_game_hacks";
    constexpr const char FAST_TEXTURE_SAMPLING[] = "dolphin_fast_texture_sampling";
