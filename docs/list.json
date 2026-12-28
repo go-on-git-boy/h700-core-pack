@@ -18,16 +18,16 @@
      "size": 8238815
     },
     {
-     "id": "downloads/h700-n64-mupen64plus-next-5.zip",
+     "id": "downloads/h700-n64-mupen64plus-next-6.zip",
      "kind": "core",
      "name": "Nintendo 64",
      "detail": "Mupen64Plus-Next",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/n64-mupen64plus-next",
      "paths": [
-      "downloads/h700-n64-mupen64plus-next-5.zip"
+      "downloads/h700-n64-mupen64plus-next-6.zip"
      ],
      "noSale": false,
-     "size": 1590435
+     "size": 1590582
     },
     {
      "id": "downloads/h700-snes-snes9x-1.zip",
@@ -876,7 +876,7 @@
       "consoles/nes/README.md"
      ],
      "noSale": false,
-     "size": 792548
+     "size": 789622
     },
     {
      "id": "consoles/snes/SNES Benchmark.sfc",
@@ -889,7 +889,7 @@
       "consoles/snes/README.md"
      ],
      "noSale": false,
-     "size": 2102678
+     "size": 2100431
     },
     {
      "id": "consoles/sgb/Super Game Boy Benchmark.gb",
@@ -902,7 +902,7 @@
       "consoles/sgb/README.md"
      ],
      "noSale": false,
-     "size": 134944
+     "size": 133636
     },
     {
      "id": "consoles/n64/N64 Benchmark.z64",
@@ -915,7 +915,7 @@
       "consoles/n64/README.md"
      ],
      "noSale": false,
-     "size": 3151043
+     "size": 3149035
     },
     {
      "id": "consoles/gamecube/GameCube Benchmark.zip",
@@ -929,7 +929,7 @@
       "consoles/gamecube/README.md"
      ],
      "noSale": false,
-     "size": 1875554
+     "size": 1874764
     },
     {
      "id": "consoles/wii/Wii Benchmark.zip",
@@ -943,7 +943,7 @@
       "consoles/wii/README.md"
      ],
      "noSale": false,
-     "size": 278580
+     "size": 277407
     },
     {
      "id": "consoles/wii-u/Wii U Benchmark.zip",
@@ -957,7 +957,7 @@
       "consoles/wii-u/README.md"
      ],
      "noSale": false,
-     "size": 437083
+     "size": 435729
     },
     {
      "id": "consoles/switch/Switch Benchmark.zip",
@@ -971,7 +971,7 @@
       "consoles/switch/README.md"
      ],
      "noSale": false,
-     "size": 2485651
+     "size": 2484392
     },
     {
      "id": "consoles/ps1/PlayStation Benchmark.zip",
@@ -984,7 +984,7 @@
       "consoles/ps1/README.md"
      ],
      "noSale": false,
-     "size": 7911643
+     "size": 7909391
     },
     {
      "id": "consoles/ps2/PlayStation 2 Benchmark.elf",
@@ -999,7 +999,7 @@
       "consoles/ps2/ps2sdk-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 410502
+     "size": 409277
     },
     {
      "id": "consoles/ps3/PS3 Benchmark.zip",
@@ -1012,7 +1012,7 @@
       "consoles/ps3/README.md"
      ],
      "noSale": false,
-     "size": 75812
+     "size": 74389
     },
     {
      "id": "consoles/ps4/PS4 Benchmark.zip",
@@ -1025,7 +1025,7 @@
       "consoles/ps4/README.md"
      ],
      "noSale": false,
-     "size": 93708
+     "size": 92512
     },
     {
      "id": "consoles/ps5/PS5 Benchmark.zip",
@@ -1038,7 +1038,7 @@
       "consoles/ps5/README.md"
      ],
      "noSale": false,
-     "size": 95819
+     "size": 94668
     },
     {
      "id": "consoles/sg1000/SG-1000 Benchmark.sg",
@@ -1051,7 +1051,7 @@
       "consoles/sg1000/README.md"
      ],
      "noSale": false,
-     "size": 53810
+     "size": 51862
     },
     {
      "id": "consoles/sms/Master System Benchmark.sms",
@@ -1064,7 +1064,7 @@
       "consoles/sms/README.md"
      ],
      "noSale": false,
-     "size": 4199435
+     "size": 4197370
     },
     {
      "id": "consoles/genesis/Genesis Benchmark.gen",
@@ -1077,7 +1077,7 @@
       "consoles/genesis/README.md"
      ],
      "noSale": false,
-     "size": 4199410
+     "size": 4197176
     },
     {
      "id": "consoles/sega-cd/Sega CD Benchmark.zip",
@@ -1090,7 +1090,7 @@
       "consoles/sega-cd/README.md"
      ],
      "noSale": false,
-     "size": 106978
+     "size": 105763
     },
     {
      "id": "consoles/32x/32X Benchmark.32x",
@@ -1103,7 +1103,7 @@
       "consoles/32x/README.md"
      ],
      "noSale": false,
-     "size": 4199049
+     "size": 4197740
     },
     {
      "id": "consoles/sega-pico/Sega Pico Benchmark.bin",
@@ -1116,7 +1116,7 @@
       "consoles/sega-pico/README.md"
      ],
      "noSale": false,
-     "size": 1052281
+     "size": 1051084
     },
     {
      "id": "consoles/saturn/Saturn Benchmark.zip",
@@ -1129,7 +1129,7 @@
       "consoles/saturn/README.md"
      ],
      "noSale": false,
-     "size": 7409521
+     "size": 7408103
     },
     {
      "id": "consoles/dreamcast/Dreamcast Benchmark.zip",
@@ -1142,7 +1142,7 @@
       "consoles/dreamcast/README.md"
      ],
      "noSale": false,
-     "size": 1707114
+     "size": 1705021
     },
     {
      "id": "consoles/xbox/Xbox Benchmark.zip",
@@ -1156,7 +1156,7 @@
       "consoles/xbox/nxdk-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 132569
+     "size": 131376
     },
     {
      "id": "consoles/xbox360/Xbox 360 Benchmark.zip",
@@ -1169,7 +1169,7 @@
       "consoles/xbox360/README.md"
      ],
      "noSale": false,
-     "size": 76663
+     "size": 75611
     },
     {
      "id": "consoles/turbografx-16/TurboGrafx-16 Benchmark.pce",
@@ -1182,7 +1182,7 @@
       "consoles/turbografx-16/README.md"
      ],
      "noSale": false,
-     "size": 2626313
+     "size": 2624267
     },
     {
      "id": "consoles/supergrafx/SuperGrafx Benchmark.sgx",
@@ -1195,7 +1195,7 @@
       "consoles/supergrafx/README.md"
      ],
      "noSale": false,
-     "size": 2625692
+     "size": 2624314
     },
     {
      "id": "consoles/turbografx-cd/TurboGrafx-CD Benchmark.zip",
@@ -1208,7 +1208,7 @@
       "consoles/turbografx-cd/README.md"
      ],
      "noSale": false,
-     "size": 8850895
+     "size": 8849502
     },
     {
      "id": "consoles/pcfx/PC-FX Benchmark.zip",
@@ -1221,7 +1221,7 @@
       "consoles/pcfx/README.md"
      ],
      "noSale": false,
-     "size": 479548
+     "size": 478386
     },
     {
      "id": "consoles/neo-geo/Neo Geo Benchmark.zip",
@@ -1234,7 +1234,7 @@
       "consoles/neo-geo/README.md"
      ],
      "noSale": false,
-     "size": 94452
+     "size": 93178
     },
     {
      "id": "consoles/neo-geo-cd/Neo Geo CD Benchmark.zip",
@@ -1247,7 +1247,7 @@
       "consoles/neo-geo-cd/README.md"
      ],
      "noSale": false,
-     "size": 74494
+     "size": 72330
     },
     {
      "id": "consoles/atari2600/Atari 2600 Benchmark.a26",
@@ -1260,7 +1260,7 @@
       "consoles/atari2600/README.md"
      ],
      "noSale": false,
-     "size": 529143
+     "size": 526987
     },
     {
      "id": "consoles/atari5200/Atari 5200 Benchmark.a52",
@@ -1273,7 +1273,7 @@
       "consoles/atari5200/README.md"
      ],
      "noSale": false,
-     "size": 35922
+     "size": 34551
     },
     {
      "id": "consoles/atari7800/Atari 7800 Benchmark.a78",
@@ -1286,7 +1286,7 @@
       "consoles/atari7800/README.md"
      ],
      "noSale": false,
-     "size": 529633
+     "size": 527191
     },
     {
      "id": "consoles/jaguar/Jaguar Benchmark.j64",
@@ -1299,7 +1299,7 @@
       "consoles/jaguar/README.md"
      ],
      "noSale": false,
-     "size": 1052593
+     "size": 1051414
     },
     {
      "id": "consoles/3do/3DO Benchmark.iso",
@@ -1312,7 +1312,7 @@
       "consoles/3do/README.md"
      ],
      "noSale": false,
-     "size": 824057
+     "size": 822403
     },
     {
      "id": "consoles/cdi/CD-i Engine Benchmark.zip",
@@ -1325,7 +1325,7 @@
       "consoles/cdi/README.md"
      ],
      "noSale": false,
-     "size": 415944
+     "size": 414737
     },
     {
      "id": "consoles/amiga-cd32/Amiga CD32 Benchmark.zip",
@@ -1338,7 +1338,7 @@
       "consoles/amiga-cd32/README.md"
      ],
      "noSale": false,
-     "size": 2146621
+     "size": 2145554
     },
     {
      "id": "consoles/amiga-cdtv/Amiga CDTV Benchmark.zip",
@@ -1351,7 +1351,7 @@
       "consoles/amiga-cdtv/README.md"
      ],
      "noSale": false,
-     "size": 26854
+     "size": 25803
     },
     {
      "id": "consoles/pippin/pippin.zip",
@@ -1364,7 +1364,7 @@
       "consoles/pippin/README.md"
      ],
      "noSale": false,
-     "size": 159403
+     "size": 158347
     },
     {
      "id": "consoles/laseractive/LaserActive Benchmark.zip",
@@ -1377,7 +1377,7 @@
       "consoles/laseractive/README.md"
      ],
      "noSale": false,
-     "size": 9125070
+     "size": 9123699
     },
     {
      "id": "consoles/playdia/Playdia Benchmark.zip",
@@ -1390,7 +1390,7 @@
       "consoles/playdia/README.md"
      ],
      "noSale": false,
-     "size": 7161605
+     "size": 7160789
     },
     {
      "id": "consoles/tandy-vis/Tandy VIS Benchmark.zip",
@@ -1403,7 +1403,7 @@
       "consoles/tandy-vis/README.md"
      ],
      "noSale": false,
-     "size": 138143
+     "size": 136836
     },
     {
      "id": "consoles/nuon/Nuon Benchmark.cof",
@@ -1416,7 +1416,7 @@
       "consoles/nuon/README.md"
      ],
      "noSale": false,
-     "size": 2955271
+     "size": 2954073
     },
     {
      "id": "consoles/apf-mp1000/APF MP1000 Benchmark.zip",
@@ -1429,7 +1429,7 @@
       "consoles/apf-mp1000/README.md"
      ],
      "noSale": false,
-     "size": 11343
+     "size": 10232
     },
     {
      "id": "consoles/arcadia2001/Arcadia 2001 Benchmark.bin",
@@ -1442,7 +1442,7 @@
       "consoles/arcadia2001/README.md"
      ],
      "noSale": false,
-     "size": 11377
+     "size": 10442
     },
     {
      "id": "consoles/astrocade/Bally Astrocade Benchmark.zip",
@@ -1455,7 +1455,7 @@
       "consoles/astrocade/README.md"
      ],
      "noSale": false,
-     "size": 15348
+     "size": 14302
     },
     {
      "id": "consoles/super-vision-8000/Super Vision 8000 Benchmark.bin",
@@ -1468,7 +1468,7 @@
       "consoles/super-vision-8000/README.md"
      ],
      "noSale": false,
-     "size": 7700
+     "size": 6715
     },
     {
      "id": "consoles/casio-loopy/Casio Loopy Benchmark.zip",
@@ -1481,7 +1481,7 @@
       "consoles/casio-loopy/README.md"
      ],
      "noSale": false,
-     "size": 220933
+     "size": 219890
     },
     {
      "id": "consoles/pv-1000/Casio PV-1000 Benchmark.bin",
@@ -1494,7 +1494,7 @@
       "consoles/pv-1000/README.md"
      ],
      "noSale": false,
-     "size": 36606
+     "size": 35460
     },
     {
      "id": "consoles/channelf/Channel F Benchmark.chf",
@@ -1507,7 +1507,7 @@
       "consoles/channelf/README.md"
      ],
      "noSale": false,
-     "size": 18498
+     "size": 17705
     },
     {
      "id": "consoles/colecovision/ColecoVision Benchmark.col",
@@ -1520,7 +1520,7 @@
       "consoles/colecovision/README.md"
      ],
      "noSale": false,
-     "size": 1053193
+     "size": 1051431
     },
     {
      "id": "consoles/creativision/CreatiVision Benchmark.rom",
@@ -1535,7 +1535,7 @@
       "consoles/creativision/jollycv-unknown-creativision-games.patch"
      ],
      "noSale": false,
-     "size": 25046
+     "size": 23987
     },
     {
      "id": "consoles/adventure-vision/Adventure Vision Benchmark.zip",
@@ -1548,7 +1548,7 @@
       "consoles/adventure-vision/README.md"
      ],
      "noSale": false,
-     "size": 9991
+     "size": 8773
     },
     {
      "id": "consoles/cassette-vision/Cassette Vision Benchmark.zip",
@@ -1561,7 +1561,7 @@
       "consoles/cassette-vision/README.md"
      ],
      "noSale": false,
-     "size": 10942
+     "size": 9579
     },
     {
      "id": "consoles/super-cassette-vision/Super Cassette Vision Benchmark.zip",
@@ -1574,7 +1574,7 @@
       "consoles/super-cassette-vision/README.md"
      ],
      "noSale": false,
-     "size": 21455
+     "size": 20316
     },
     {
      "id": "consoles/gametank/GameTank Benchmark.gtr",
@@ -1587,7 +1587,7 @@
       "consoles/gametank/README.md"
      ],
      "noSale": false,
-     "size": 36886
+     "size": 35239
     },
     {
      "id": "consoles/intellivision/Intellivision Benchmark.rom",
@@ -1600,7 +1600,7 @@
       "consoles/intellivision/README.md"
      ],
      "noSale": false,
-     "size": 92705
+     "size": 90434
     },
     {
      "id": "consoles/vc4000/Interton VC 4000 Benchmark.bin",
@@ -1613,7 +1613,7 @@
       "consoles/vc4000/README.md"
      ],
      "noSale": false,
-     "size": 8985
+     "size": 7944
     },
     {
      "id": "consoles/clickstart/ClickStart Benchmark.zip",
@@ -1626,7 +1626,7 @@
       "consoles/clickstart/README.md"
      ],
      "noSale": false,
-     "size": 170597
+     "size": 169219
     },
     {
      "id": "consoles/videoart/VideoArt Benchmark.zip",
@@ -1639,7 +1639,7 @@
       "consoles/videoart/README.md"
      ],
      "noSale": false,
-     "size": 11540
+     "size": 10625
     },
     {
      "id": "consoles/hyperscan/HyperScan Benchmark.bin",
@@ -1652,7 +1652,7 @@
       "consoles/hyperscan/README.md"
      ],
      "noSale": false,
-     "size": 3783387
+     "size": 3781908
     },
     {
      "id": "consoles/my-vision/My Vision Benchmark.bin",
@@ -1665,7 +1665,7 @@
       "consoles/my-vision/README.md"
      ],
      "noSale": false,
-     "size": 28051
+     "size": 27049
     },
     {
      "id": "consoles/odyssey2/Odyssey 2 Benchmark.bin",
@@ -1678,7 +1678,7 @@
       "consoles/odyssey2/README.md"
      ],
      "noSale": false,
-     "size": 15733
+     "size": 14401
     },
     {
      "id": "consoles/videopac-plus/Videopac+ G7400 Benchmark.zip",
@@ -1691,7 +1691,7 @@
       "consoles/videopac-plus/README.md"
      ],
      "noSale": false,
-     "size": 13356
+     "size": 12139
     },
     {
      "id": "consoles/studio2/Studio II Benchmark.zip",
@@ -1704,7 +1704,7 @@
       "consoles/studio2/README.md"
      ],
      "noSale": false,
-     "size": 8234
+     "size": 7209
     },
     {
      "id": "consoles/roku/Roku Benchmark.zip",
@@ -1717,7 +1717,7 @@
       "consoles/roku/README.md"
      ],
      "noSale": false,
-     "size": 820000
+     "size": 818978
     },
     {
      "id": "consoles/super-acan/Super Acan Benchmark.zip",
@@ -1730,7 +1730,7 @@
       "consoles/super-acan/README.md"
      ],
      "noSale": false,
-     "size": 37956
+     "size": 36992
     },
     {
      "id": "consoles/tv-boy/tvboyn.zip",
@@ -1743,7 +1743,7 @@
       "consoles/tv-boy/README.md"
      ],
      "noSale": false,
-     "size": 527753
+     "size": 527064
     },
     {
      "id": "consoles/champion-2711/Champion 2711 Benchmark.zip",
@@ -1756,7 +1756,7 @@
       "consoles/champion-2711/README.md"
      ],
      "noSale": false,
-     "size": 8457
+     "size": 7456
     },
     {
      "id": "consoles/uzebox/Uzebox Benchmark.zip",
@@ -1770,7 +1770,7 @@
       "consoles/uzebox/avr-libc-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 22081
+     "size": 20855
     },
     {
      "id": "consoles/vectrex/Vectrex Benchmark.vec",
@@ -1783,7 +1783,7 @@
       "consoles/vectrex/README.md"
      ],
      "noSale": false,
-     "size": 36895
+     "size": 35317
     },
     {
      "id": "consoles/videobrain/VideoBrain Benchmark.zip",
@@ -1796,7 +1796,7 @@
       "consoles/videobrain/README.md"
      ],
      "noSale": false,
-     "size": 9703
+     "size": 8381
     },
     {
      "id": "consoles/socrates/Socrates Benchmark.zip",
@@ -1809,7 +1809,7 @@
       "consoles/socrates/README.md"
      ],
      "noSale": false,
-     "size": 25677
+     "size": 24754
     },
     {
      "id": "consoles/v-smile/V.Smile Benchmark.zip",
@@ -1822,7 +1822,7 @@
       "consoles/v-smile/README.md"
      ],
      "noSale": false,
-     "size": 260749
+     "size": 259492
     },
     {
      "id": "consoles/xavixport/xavtenni.zip",
@@ -1835,7 +1835,7 @@
       "consoles/xavixport/README.md"
      ],
      "noSale": false,
-     "size": 223327
+     "size": 221855
     },
     {
      "id": "consoles/zeebo/Zeebo Benchmark.zip",
@@ -1849,7 +1849,7 @@
       "consoles/zeebo/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 140146
+     "size": 139181
     }
    ]
   },
@@ -1868,7 +1868,7 @@
       "handhelds/game-and-watch/README.md"
      ],
      "noSale": false,
-     "size": 507832
+     "size": 506222
     },
     {
      "id": "handhelds/gb/Game Boy Benchmark.gb",
@@ -1881,7 +1881,7 @@
       "handhelds/gb/README.md"
      ],
      "noSale": false,
-     "size": 8393686
+     "size": 8391373
     },
     {
      "id": "handhelds/gbc/Game Boy Color Benchmark.gbc",
@@ -1894,7 +1894,7 @@
       "handhelds/gbc/README.md"
      ],
      "noSale": false,
-     "size": 8393764
+     "size": 8391752
     },
     {
      "id": "handhelds/gba/GBA Benchmark.gba",
@@ -1907,7 +1907,7 @@
       "handhelds/gba/README.md"
      ],
      "noSale": false,
-     "size": 13637420
+     "size": 13634817
     },
     {
      "id": "handhelds/nds/DS Benchmark.nds",
@@ -1920,7 +1920,7 @@
       "handhelds/nds/README.md"
      ],
      "noSale": false,
-     "size": 1999881
+     "size": 1998644
     },
     {
      "id": "handhelds/nintendo-dsi/DSi Benchmark.zip",
@@ -1933,7 +1933,7 @@
       "handhelds/nintendo-dsi/README.md"
      ],
      "noSale": false,
-     "size": 442857
+     "size": 441642
     },
     {
      "id": "handhelds/3ds/3DS Benchmark.3dsx",
@@ -1947,7 +1947,7 @@
       "handhelds/3ds/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 224598
+     "size": 223515
     },
     {
      "id": "handhelds/new-3ds/New 3DS Benchmark.3dsx",
@@ -1961,7 +1961,7 @@
       "handhelds/new-3ds/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 225013
+     "size": 223915
     },
     {
      "id": "handhelds/virtual-boy/Virtual Boy Benchmark.vb",
@@ -1974,7 +1974,7 @@
       "handhelds/virtual-boy/README.md"
      ],
      "noSale": false,
-     "size": 266868
+     "size": 264873
     },
     {
      "id": "handhelds/pokemon-mini/Pokemon mini Benchmark.min",
@@ -1987,7 +1987,7 @@
       "handhelds/pokemon-mini/README.md"
      ],
      "noSale": false,
-     "size": 69870
+     "size": 68163
     },
     {
      "id": "handhelds/psp/PSP Benchmark.iso",
@@ -2000,7 +2000,7 @@
       "handhelds/psp/README.md"
      ],
      "noSale": false,
-     "size": 7812476
+     "size": 7810360
     },
     {
      "id": "handhelds/vita/PS Vita Benchmark.vpk",
@@ -2015,7 +2015,7 @@
       "handhelds/vita/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 151138
+     "size": 149825
     },
     {
      "id": "handhelds/pocketstation/PocketStation Benchmark.zip",
@@ -2028,7 +2028,7 @@
       "handhelds/pocketstation/README.md"
      ],
      "noSale": false,
-     "size": 17113
+     "size": 15842
     },
     {
      "id": "handhelds/gg/Game Gear Benchmark.gg",
@@ -2041,7 +2041,7 @@
       "handhelds/gg/README.md"
      ],
      "noSale": false,
-     "size": 4199466
+     "size": 4197615
     },
     {
      "id": "handhelds/dreamcast-vmu/VMU Benchmark.vms",
@@ -2054,7 +2054,7 @@
       "handhelds/dreamcast-vmu/README.md"
      ],
      "noSale": false,
-     "size": 22091
+     "size": 20429
     },
     {
      "id": "handhelds/neo-geo-pocket/Neo Geo Pocket Benchmark.ngp",
@@ -2067,7 +2067,7 @@
       "handhelds/neo-geo-pocket/README.md"
      ],
      "noSale": false,
-     "size": 529254
+     "size": 527151
     },
     {
      "id": "handhelds/neo-geo-pocket-color/Neo Geo Pocket Color Benchmark.ngc",
@@ -2080,7 +2080,7 @@
       "handhelds/neo-geo-pocket-color/README.md"
      ],
      "noSale": false,
-     "size": 529329
+     "size": 527155
     },
     {
      "id": "handhelds/wonderswan/WonderSwan Benchmark.ws",
@@ -2093,7 +2093,7 @@
       "handhelds/wonderswan/README.md"
      ],
      "noSale": false,
-     "size": 266837
+     "size": 264717
     },
     {
      "id": "handhelds/wonderswan-color/WonderSwan Color Benchmark.wsc",
@@ -2106,7 +2106,7 @@
       "handhelds/wonderswan-color/README.md"
      ],
      "noSale": false,
-     "size": 266920
+     "size": 264729
     },
     {
      "id": "handhelds/tamagotchi/Tamagotchi Benchmark.b",
@@ -2119,7 +2119,7 @@
       "handhelds/tamagotchi/README.md"
      ],
      "noSale": false,
-     "size": 15787
+     "size": 14739
     },
     {
      "id": "handhelds/atari-lynx/Atari Lynx Benchmark.lnx",
@@ -2132,7 +2132,7 @@
       "handhelds/atari-lynx/README.md"
      ],
      "noSale": false,
-     "size": 267346
+     "size": 265264
     },
     {
      "id": "handhelds/android/android-benchmark.apk",
@@ -2145,7 +2145,7 @@
       "handhelds/android/README.md"
      ],
      "noSale": false,
-     "size": 180725
+     "size": 179413
     },
     {
      "id": "handhelds/iphone/iPhone Benchmark.ipa",
@@ -2158,7 +2158,7 @@
       "handhelds/iphone/README.md"
      ],
      "noSale": false,
-     "size": 49865
+     "size": 48579
     },
     {
      "id": "handhelds/ipod/ipod-benchmark.bin",
@@ -2172,7 +2172,7 @@
       "handhelds/ipod/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 142999
+     "size": 142141
     },
     {
      "id": "handhelds/java-phone/Java Phone Benchmark.jar",
@@ -2186,7 +2186,7 @@
       "handhelds/java-phone/README.md"
      ],
      "noSale": false,
-     "size": 31925
+     "size": 30818
     },
     {
      "id": "handhelds/doja/DoJa Benchmark.zip",
@@ -2199,7 +2199,7 @@
       "handhelds/doja/README.md"
      ],
      "noSale": false,
-     "size": 32418
+     "size": 31279
     },
     {
      "id": "handhelds/brew/brew-benchmark.zip",
@@ -2213,7 +2213,7 @@
       "handhelds/brew/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 116597
+     "size": 115453
     },
     {
      "id": "handhelds/exen/exen-benchmark.exn",
@@ -2226,7 +2226,7 @@
       "handhelds/exen/README.md"
      ],
      "noSale": false,
-     "size": 51541
+     "size": 50677
     },
     {
      "id": "handhelds/mophun/load.mpn",
@@ -2239,7 +2239,7 @@
       "handhelds/mophun/README.md"
      ],
      "noSale": false,
-     "size": 199643
+     "size": 198872
     },
     {
      "id": "handhelds/gnex/gnex-benchmark.sgs",
@@ -2252,7 +2252,7 @@
       "handhelds/gnex/README.md"
      ],
      "noSale": false,
-     "size": 118403
+     "size": 117459
     },
     {
      "id": "handhelds/gvm/gvm-benchmark.sgs",
@@ -2265,7 +2265,7 @@
       "handhelds/gvm/README.md"
      ],
      "noSale": false,
-     "size": 42437
+     "size": 41487
     },
     {
      "id": "handhelds/skvm/Korean Phone Benchmark.jar",
@@ -2278,7 +2278,7 @@
       "handhelds/skvm/README.md"
      ],
      "noSale": false,
-     "size": 30471
+     "size": 29599
     },
     {
      "id": "handhelds/wipi/wipi-benchmark.zip",
@@ -2292,7 +2292,7 @@
       "handhelds/wipi/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 113254
+     "size": 112259
     },
     {
      "id": "handhelds/mre/mre-phone-benchmark.vxp",
@@ -2305,7 +2305,7 @@
       "handhelds/mre/README.md"
      ],
      "noSale": false,
-     "size": 93962
+     "size": 93018
     },
     {
      "id": "handhelds/newton/Apple Newton Benchmark.zip",
@@ -2318,7 +2318,7 @@
       "handhelds/newton/README.md"
      ],
      "noSale": false,
-     "size": 51176
+     "size": 50362
     },
     {
      "id": "handhelds/palm/Palm Benchmark.prc",
@@ -2331,7 +2331,7 @@
       "handhelds/palm/README.md"
      ],
      "noSale": false,
-     "size": 28998
+     "size": 27180
     },
     {
      "id": "handhelds/pocket-pc/pocket-pc-benchmark.bin",
@@ -2345,7 +2345,7 @@
       "handhelds/pocket-pc/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 135649
+     "size": 134895
     },
     {
      "id": "handhelds/zaurus/zsl5600.zip",
@@ -2359,7 +2359,7 @@
       "handhelds/zaurus/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 117474
+     "size": 116499
     },
     {
      "id": "handhelds/pebble/pebble-benchmark.bin",
@@ -2373,7 +2373,7 @@
       "handhelds/pebble/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 125739
+     "size": 125056
     },
     {
      "id": "handhelds/ti-83-plus/ti83p.zip",
@@ -2386,7 +2386,7 @@
       "handhelds/ti-83-plus/README.md"
      ],
      "noSale": false,
-     "size": 14671
+     "size": 13956
     },
     {
      "id": "handhelds/ti-85/TI-85 Benchmark.zip",
@@ -2399,7 +2399,7 @@
       "handhelds/ti-85/README.md"
      ],
      "noSale": false,
-     "size": 14466
+     "size": 13629
     },
     {
      "id": "handhelds/ti-89/ti89.zip",
@@ -2412,7 +2412,7 @@
       "handhelds/ti-89/README.md"
      ],
      "noSale": false,
-     "size": 18190
+     "size": 17437
     },
     {
      "id": "handhelds/hp48/hp48gx.zip",
@@ -2425,7 +2425,7 @@
       "handhelds/hp48/README.md"
      ],
      "noSale": false,
-     "size": 27376
+     "size": 26654
     },
     {
      "id": "handhelds/casio-cfx9850/cfx9850.zip",
@@ -2438,7 +2438,7 @@
       "handhelds/casio-cfx9850/README.md"
      ],
      "noSale": false,
-     "size": 42134
+     "size": 41265
     },
     {
      "id": "handhelds/sharp-pc1500/pc1500.zip",
@@ -2451,7 +2451,7 @@
       "handhelds/sharp-pc1500/README.md"
      ],
      "noSale": false,
-     "size": 8439
+     "size": 7574
     },
     {
      "id": "handhelds/arduboy/Arduboy Benchmark.zip",
@@ -2465,7 +2465,7 @@
       "handhelds/arduboy/avr-libc-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 33627
+     "size": 32634
     },
     {
      "id": "handhelds/gamate/Gamate Benchmark.zip",
@@ -2478,7 +2478,7 @@
       "handhelds/gamate/README.md"
      ],
      "noSale": false,
-     "size": 61024
+     "size": 60012
     },
     {
      "id": "handhelds/dingoo-a320/Dingoo A320 Benchmark.app",
@@ -2491,7 +2491,7 @@
       "handhelds/dingoo-a320/README.md"
      ],
      "noSale": false,
-     "size": 1797848
+     "size": 1796166
     },
     {
      "id": "handhelds/game-pocket/Game Pocket Benchmark.zip",
@@ -2504,7 +2504,7 @@
       "handhelds/game-pocket/README.md"
      ],
      "noSale": false,
-     "size": 17999
+     "size": 16916
     },
     {
      "id": "handhelds/game-com/Game.com Benchmark.zip",
@@ -2517,7 +2517,7 @@
       "handhelds/game-com/README.md"
      ],
      "noSale": false,
-     "size": 94530
+     "size": 92987
     },
     {
      "id": "handhelds/gamepark-gp32/gp32.zip",
@@ -2531,7 +2531,7 @@
       "handhelds/gamepark-gp32/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 114829
+     "size": 113815
     },
     {
      "id": "handhelds/mega-duck/Mega Duck Benchmark.bin",
@@ -2544,7 +2544,7 @@
       "handhelds/mega-duck/README.md"
      ],
      "noSale": false,
-     "size": 135098
+     "size": 133768
     },
     {
      "id": "handhelds/microvision/Microvision Benchmark.bin",
@@ -2557,7 +2557,7 @@
       "handhelds/microvision/README.md"
      ],
      "noSale": false,
-     "size": 4327
+     "size": 3385
     },
     {
      "id": "handhelds/p-ece/P-ECE Benchmark.pfi",
@@ -2570,7 +2570,7 @@
       "handhelds/p-ece/README.md"
      ],
      "noSale": false,
-     "size": 528479
+     "size": 526951
     },
     {
      "id": "handhelds/playdate/playdate-benchmark.pdx.zip",
@@ -2584,7 +2584,7 @@
       "handhelds/playdate/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 110289
+     "size": 109211
     },
     {
      "id": "handhelds/pokitto/pokitto-benchmark.bin",
@@ -2598,7 +2598,7 @@
       "handhelds/pokitto/newlib-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 109952
+     "size": 109187
     },
     {
      "id": "handhelds/spmp8000/SPMP8000 Benchmark.bin",
@@ -2611,7 +2611,7 @@
       "handhelds/spmp8000/README.md"
      ],
      "noSale": false,
-     "size": 2977763
+     "size": 2976612
     },
     {
      "id": "handhelds/supervision/Supervision Benchmark.sv",
@@ -2624,7 +2624,7 @@
       "handhelds/supervision/README.md"
      ],
      "noSale": false,
-     "size": 136014
+     "size": 133712
     },
     {
      "id": "handhelds/gameking/GameKing Benchmark.zip",
@@ -2637,7 +2637,7 @@
       "handhelds/gameking/README.md"
      ],
      "noSale": false,
-     "size": 23459
+     "size": 22314
     }
    ]
   },
@@ -2657,7 +2657,7 @@
       "computers/pet/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 27404
+     "size": 26062
     },
     {
      "id": "computers/vic20/Commodore VIC-20 Benchmark (35k).prg",
@@ -2671,7 +2671,7 @@
       "computers/vic20/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 33366
+     "size": 32017
     },
     {
      "id": "computers/c64-c128/C128 Benchmark.prg",
@@ -2685,7 +2685,7 @@
       "computers/c64-c128/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 37199
+     "size": 34768
     },
     {
      "id": "computers/c64-c128/C64 Benchmark.prg",
@@ -2699,7 +2699,7 @@
       "computers/c64-c128/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 42240
+     "size": 39809
     },
     {
      "id": "computers/c64-supercpu/SuperCPU Benchmark.prg",
@@ -2713,7 +2713,7 @@
       "computers/c64-supercpu/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 53588
+     "size": 52768
     },
     {
      "id": "computers/plus4/Commodore Plus4 Benchmark.prg",
@@ -2727,7 +2727,7 @@
       "computers/plus4/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 32147
+     "size": 30801
     },
     {
      "id": "computers/c65/C65 Benchmark.prg",
@@ -2741,7 +2741,7 @@
       "computers/c65/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 31918
+     "size": 30939
     },
     {
      "id": "computers/x16/X16 Benchmark.prg",
@@ -2755,7 +2755,7 @@
       "computers/x16/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 43313
+     "size": 42213
     },
     {
      "id": "computers/amiga/Amiga Benchmark.adf",
@@ -2768,7 +2768,7 @@
       "computers/amiga/README.md"
      ],
      "noSale": false,
-     "size": 905539
+     "size": 904089
     },
     {
      "id": "computers/amiga-68060/Amiga 68060 Benchmark.adf",
@@ -2781,7 +2781,7 @@
       "computers/amiga-68060/README.md"
      ],
      "noSale": false,
-     "size": 905002
+     "size": 904048
     },
     {
      "id": "computers/amiga-powerpc/Amiga PowerPC Benchmark.elf",
@@ -2794,7 +2794,7 @@
       "computers/amiga-powerpc/README.md"
      ],
      "noSale": false,
-     "size": 1892654
+     "size": 1891693
     },
     {
      "id": "computers/dos/DOSBENCH.COM",
@@ -2807,7 +2807,7 @@
       "computers/dos/README.md"
      ],
      "noSale": false,
-     "size": 44960
+     "size": 43368
     },
     {
      "id": "computers/windows-pc-3d/PC3D.EXE",
@@ -2820,7 +2820,7 @@
       "computers/windows-pc-3d/README.md"
      ],
      "noSale": false,
-     "size": 106076
+     "size": 105086
     },
     {
      "id": "computers/apple1/Apple I Benchmark.snp",
@@ -2835,7 +2835,7 @@
       "computers/apple1/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 15815
+     "size": 14000
     },
     {
      "id": "computers/apple2/Apple II Benchmark.do",
@@ -2849,7 +2849,7 @@
       "computers/apple2/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 149509
+     "size": 147768
     },
     {
      "id": "computers/iigs/Apple IIGS Benchmark.po",
@@ -2863,7 +2863,7 @@
       "computers/iigs/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 824500
+     "size": 823504
     },
     {
      "id": "computers/apple3/Apple III Benchmark.po",
@@ -2877,7 +2877,7 @@
       "computers/apple3/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 148498
+     "size": 147681
     },
     {
      "id": "computers/lisa/Apple Lisa Benchmark.dc42",
@@ -2890,7 +2890,7 @@
       "computers/lisa/README.md"
      ],
      "noSale": false,
-     "size": 422901
+     "size": 422142
     },
     {
      "id": "computers/macintosh/Macintosh Benchmark.dsk",
@@ -2903,7 +2903,7 @@
       "computers/macintosh/README.md"
      ],
      "noSale": false,
-     "size": 823652
+     "size": 822275
     },
     {
      "id": "computers/power-macintosh/Power Macintosh Benchmark.iso",
@@ -2916,7 +2916,7 @@
       "computers/power-macintosh/README.md"
      ],
      "noSale": false,
-     "size": 2455225
+     "size": 2454299
     },
     {
      "id": "computers/nextcube/NeXT Benchmark.img",
@@ -2929,7 +2929,7 @@
       "computers/nextcube/README.md"
      ],
      "noSale": false,
-     "size": 1478433
+     "size": 1477611
     },
     {
      "id": "computers/atari800/Atari 800 Benchmark.xex",
@@ -2942,7 +2942,7 @@
       "computers/atari800/README.md"
      ],
      "noSale": false,
-     "size": 35587
+     "size": 34164
     },
     {
      "id": "computers/atarist/Atari ST Benchmark.st",
@@ -2955,7 +2955,7 @@
       "computers/atarist/README.md"
      ],
      "noSale": false,
-     "size": 741503
+     "size": 740069
     },
     {
      "id": "computers/mk14/MK14 Benchmark.zip",
@@ -2968,7 +2968,7 @@
       "computers/mk14/README.md"
      ],
      "noSale": false,
-     "size": 9451
+     "size": 8451
     },
     {
      "id": "computers/zx80/ZX80 Benchmark.o",
@@ -2982,7 +2982,7 @@
       "computers/zx80/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 20024
+     "size": 18823
     },
     {
      "id": "computers/zx81/ZX81 Benchmark.p",
@@ -2995,7 +2995,7 @@
       "computers/zx81/README.md"
      ],
      "noSale": false,
-     "size": 14741
+     "size": 13417
     },
     {
      "id": "computers/spectrum/ZX Spectrum Benchmark.tap",
@@ -3008,7 +3008,7 @@
       "computers/spectrum/README.md"
      ],
      "noSale": false,
-     "size": 27361
+     "size": 25865
     },
     {
      "id": "computers/ql/Sinclair QL Benchmark.rom",
@@ -3022,7 +3022,7 @@
       "computers/ql/Sinclair QL Benchmark (MAME).rom"
      ],
      "noSale": false,
-     "size": 53192
+     "size": 52319
     },
     {
      "id": "computers/next/Spectrum Next Benchmark.nex",
@@ -3035,7 +3035,7 @@
       "computers/next/README.md"
      ],
      "noSale": false,
-     "size": 53763
+     "size": 52672
     },
     {
      "id": "computers/ts2068/Timex Sinclair 2068 Benchmark.dck",
@@ -3048,7 +3048,7 @@
       "computers/ts2068/README.md"
      ],
      "noSale": false,
-     "size": 28760
+     "size": 27662
     },
     {
      "id": "computers/sam/SAM Coupe Benchmark.mgt",
@@ -3061,7 +3061,7 @@
       "computers/sam/README.md"
      ],
      "noSale": false,
-     "size": 823263
+     "size": 822139
     },
     {
      "id": "computers/atom/Acorn Atom Benchmark.atm",
@@ -3075,7 +3075,7 @@
       "computers/atom/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 28096
+     "size": 26963
     },
     {
      "id": "computers/electron/Acorn Electron Benchmark.rom",
@@ -3089,7 +3089,7 @@
       "computers/electron/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 37889
+     "size": 36894
     },
     {
      "id": "computers/bbc/BBC Micro Benchmark.ssd",
@@ -3103,7 +3103,7 @@
       "computers/bbc/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 210610
+     "size": 209021
     },
     {
      "id": "computers/archimedes/Archimedes Benchmark.adf",
@@ -3117,7 +3117,7 @@
       "computers/archimedes/README.md"
      ],
      "noSale": false,
-     "size": 873721
+     "size": 872652
     },
     {
      "id": "computers/cpc/Amstrad CPC Benchmark.dsk",
@@ -3130,7 +3130,7 @@
       "computers/cpc/README.md"
      ],
      "noSale": false,
-     "size": 199024
+     "size": 197537
     },
     {
      "id": "computers/pcw/Amstrad PCW Benchmark.dsk",
@@ -3143,7 +3143,7 @@
       "computers/pcw/README.md"
      ],
      "noSale": false,
-     "size": 198749
+     "size": 197666
     },
     {
      "id": "computers/msx/MSX Benchmark.rom",
@@ -3156,7 +3156,7 @@
       "computers/msx/README.md"
      ],
      "noSale": false,
-     "size": 36934
+     "size": 35595
     },
     {
      "id": "computers/turbor/MSX turbo R Benchmark.rom",
@@ -3169,7 +3169,7 @@
       "computers/turbor/README.md"
      ],
      "noSale": false,
-     "size": 69387
+     "size": 68607
     },
     {
      "id": "computers/fm-towns/FM Towns Benchmark.zip",
@@ -3182,7 +3182,7 @@
       "computers/fm-towns/README.md"
      ],
      "noSale": false,
-     "size": 2065276
+     "size": 2064151
     },
     {
      "id": "computers/fm7/Fujitsu FM-7 Benchmark.d77",
@@ -3195,7 +3195,7 @@
       "computers/fm7/README.md"
      ],
      "noSale": false,
-     "size": 352817
+     "size": 351460
     },
     {
      "id": "computers/pc6001/NEC PC-6001 Benchmark.bin",
@@ -3208,7 +3208,7 @@
       "computers/pc6001/README.md"
      ],
      "noSale": false,
-     "size": 20565
+     "size": 19478
     },
     {
      "id": "computers/pc8001/NEC PC-8001 Benchmark.cmt",
@@ -3221,7 +3221,7 @@
       "computers/pc8001/README.md"
      ],
      "noSale": false,
-     "size": 24522
+     "size": 23367
     },
     {
      "id": "computers/pc88/PC-88 Benchmark.d88",
@@ -3234,7 +3234,7 @@
       "computers/pc88/README.md"
      ],
      "noSale": false,
-     "size": 353333
+     "size": 351992
     },
     {
      "id": "computers/pc88va/PC-88 VA Benchmark.zip",
@@ -3247,7 +3247,7 @@
       "computers/pc88va/README.md"
      ],
      "noSale": false,
-     "size": 131463
+     "size": 130081
     },
     {
      "id": "computers/pc98/PC-98 Benchmark.hdm",
@@ -3260,7 +3260,7 @@
       "computers/pc98/README.md"
      ],
      "noSale": false,
-     "size": 1265581
+     "size": 1264208
     },
     {
      "id": "computers/pc9821/PC-9821 Benchmark.hdm",
@@ -3273,7 +3273,7 @@
       "computers/pc9821/README.md"
      ],
      "noSale": false,
-     "size": 1265099
+     "size": 1264156
     },
     {
      "id": "computers/tk80/NEC TK-80 Benchmark.bin",
@@ -3287,7 +3287,7 @@
       "computers/tk80/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 13643
+     "size": 12156
     },
     {
      "id": "computers/mz80k/Sharp MZ-80K Benchmark.mzf",
@@ -3300,7 +3300,7 @@
       "computers/mz80k/README.md"
      ],
      "noSale": false,
-     "size": 21916
+     "size": 20759
     },
     {
      "id": "computers/mz700/Sharp MZ-700 Benchmark.mzf",
@@ -3313,7 +3313,7 @@
       "computers/mz700/README.md"
      ],
      "noSale": false,
-     "size": 21937
+     "size": 20969
     },
     {
      "id": "computers/mz2000/MZ-2000 Benchmark.d88",
@@ -3326,7 +3326,7 @@
       "computers/mz2000/README.md"
      ],
      "noSale": false,
-     "size": 353238
+     "size": 352099
     },
     {
      "id": "computers/mz2500/MZ-2500 Benchmark.d88",
@@ -3339,7 +3339,7 @@
       "computers/mz2500/README.md"
      ],
      "noSale": false,
-     "size": 700566
+     "size": 699876
     },
     {
      "id": "computers/x1/Sharp X1 Benchmark.2d",
@@ -3352,7 +3352,7 @@
       "computers/x1/README.md"
      ],
      "noSale": false,
-     "size": 331745
+     "size": 330402
     },
     {
      "id": "computers/x68000/X68000 Benchmark.xdf",
@@ -3365,7 +3365,7 @@
       "computers/x68000/README.md"
      ],
      "noSale": false,
-     "size": 1265848
+     "size": 1264386
     },
     {
      "id": "computers/smc777/SMCBENCH.COM",
@@ -3378,7 +3378,7 @@
       "computers/smc777/README.md"
      ],
      "noSale": false,
-     "size": 28212
+     "size": 26903
     },
     {
      "id": "computers/m5/Sord M5 Benchmark.bin",
@@ -3391,7 +3391,7 @@
       "computers/m5/README.md"
      ],
      "noSale": false,
-     "size": 24266
+     "size": 23317
     },
     {
      "id": "computers/jr100/JR-100 Benchmark.prg",
@@ -3404,7 +3404,7 @@
       "computers/jr100/README.md"
      ],
      "noSale": false,
-     "size": 14099
+     "size": 12779
     },
     {
      "id": "computers/bmjr/Basic Master Jr Benchmark.mot",
@@ -3418,7 +3418,7 @@
       "computers/bmjr/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 29808
+     "size": 28170
     },
     {
      "id": "computers/bml3/Basic Master Level 3 Benchmark.mot",
@@ -3432,7 +3432,7 @@
       "computers/bml3/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 57532
+     "size": 55870
     },
     {
      "id": "computers/multi8/Multi 8 Benchmark.bin",
@@ -3446,7 +3446,7 @@
       "computers/multi8/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 12965
+     "size": 11501
     },
     {
      "id": "computers/pasopia/Pasopia Benchmark.bin",
@@ -3460,7 +3460,7 @@
       "computers/pasopia/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 29168
+     "size": 27717
     },
     {
      "id": "computers/rx78/Bandai RX-78 Benchmark.bin",
@@ -3473,7 +3473,7 @@
       "computers/rx78/README.md"
      ],
      "noSale": false,
-     "size": 36698
+     "size": 35697
     },
     {
      "id": "computers/tutor/Tomy Tutor Benchmark.bin",
@@ -3486,7 +3486,7 @@
       "computers/tutor/README.md"
      ],
      "noSale": false,
-     "size": 20362
+     "size": 19336
     },
     {
      "id": "computers/trs80/TRS-80 Benchmark.cmd",
@@ -3499,7 +3499,7 @@
       "computers/trs80/README.md"
      ],
      "noSale": false,
-     "size": 22466
+     "size": 21278
     },
     {
      "id": "computers/coco/Tandy CoCo Benchmark.ccc",
@@ -3512,7 +3512,7 @@
       "computers/coco/README.md"
      ],
      "noSale": false,
-     "size": 20288
+     "size": 19294
     },
     {
      "id": "computers/mc10/MC-10 Benchmark.c10",
@@ -3525,7 +3525,7 @@
       "computers/mc10/README.md"
      ],
      "noSale": false,
-     "size": 14162
+     "size": 12835
     },
     {
      "id": "computers/m100/TRS-80 Model 100 Benchmark.co",
@@ -3538,7 +3538,7 @@
       "computers/m100/README.md"
      ],
      "noSale": false,
-     "size": 13200
+     "size": 11840
     },
     {
      "id": "computers/ti99/TI-99 4A Benchmark.rpk",
@@ -3552,7 +3552,7 @@
       "computers/ti99/TI-99 4A Benchmark8.bin"
      ],
      "noSale": false,
-     "size": 70081
+     "size": 69017
     },
     {
      "id": "computers/altair/Altair 8800 Benchmark.bin",
@@ -3565,7 +3565,7 @@
       "computers/altair/README.md"
      ],
      "noSale": false,
-     "size": 13196
+     "size": 11941
     },
     {
      "id": "computers/h8/Heathkit H8 Benchmark.bin",
@@ -3579,7 +3579,7 @@
       "computers/h8/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 14156
+     "size": 12622
     },
     {
      "id": "computers/h11/Heathkit H11 Benchmark.zip",
@@ -3592,7 +3592,7 @@
       "computers/h11/README.md"
      ],
      "noSale": false,
-     "size": 11600
+     "size": 10619
     },
     {
      "id": "computers/h89/Heathkit H89 Benchmark.bin",
@@ -3606,7 +3606,7 @@
       "computers/h89/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 13899
+     "size": 12603
     },
     {
      "id": "computers/kim1/KIM-1 Benchmark.kim",
@@ -3621,7 +3621,7 @@
       "computers/kim1/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 16121
+     "size": 14781
     },
     {
      "id": "computers/vip/VIP Benchmark.bin",
@@ -3634,7 +3634,7 @@
       "computers/vip/README.md"
      ],
      "noSale": false,
-     "size": 7155
+     "size": 6006
     },
     {
      "id": "computers/swtpc/SWTPC 6800 Benchmark.s19",
@@ -3648,7 +3648,7 @@
       "computers/swtpc/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 32558
+     "size": 30792
     },
     {
      "id": "computers/poly88/Poly-88 Benchmark.img",
@@ -3661,7 +3661,7 @@
       "computers/poly88/README.md"
      ],
      "noSale": false,
-     "size": 14246
+     "size": 12917
     },
     {
      "id": "computers/sol20/Sol-20 Benchmark.bin",
@@ -3675,7 +3675,7 @@
       "computers/sol20/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 14002
+     "size": 12445
     },
     {
      "id": "computers/cd2650/Signetics 2650 Benchmark.pgm",
@@ -3688,7 +3688,7 @@
       "computers/cd2650/README.md"
      ],
      "noSale": false,
-     "size": 28693
+     "size": 27432
     },
     {
      "id": "computers/pdp1/PDP-1 Benchmark.zip",
@@ -3701,7 +3701,7 @@
       "computers/pdp1/README.md"
      ],
      "noSale": false,
-     "size": 10797
+     "size": 9812
     },
     {
      "id": "computers/alto/Xerox Alto Benchmark.zip",
@@ -3714,7 +3714,7 @@
       "computers/alto/README.md"
      ],
      "noSale": false,
-     "size": 18581
+     "size": 17420
     },
     {
      "id": "computers/osi/Challenger 1P Benchmark.bin",
@@ -3729,7 +3729,7 @@
       "computers/osi/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 16012
+     "size": 14384
     },
     {
      "id": "computers/microtan/Microtan 65 Benchmark.m65",
@@ -3743,7 +3743,7 @@
       "computers/microtan/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 15902
+     "size": 14766
     },
     {
      "id": "computers/nascom/Nascom 2 Benchmark.nas",
@@ -3756,7 +3756,7 @@
       "computers/nascom/README.md"
      ],
      "noSale": false,
-     "size": 75839
+     "size": 74696
     },
     {
      "id": "computers/osborne/OSBENCH.COM",
@@ -3770,7 +3770,7 @@
       "computers/osborne/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 19658
+     "size": 18036
     },
     {
      "id": "computers/kaypro/KPBENCH.COM",
@@ -3783,7 +3783,7 @@
       "computers/kaypro/README.md"
      ],
      "noSale": false,
-     "size": 18752
+     "size": 17249
     },
     {
      "id": "computers/triton/Triton Benchmark.bin",
@@ -3797,7 +3797,7 @@
       "computers/triton/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 14412
+     "size": 12715
     },
     {
      "id": "computers/camplynx/Camputers Lynx 96K Benchmark.tap",
@@ -3810,7 +3810,7 @@
       "computers/camplynx/README.md"
      ],
      "noSale": false,
-     "size": 26735
+     "size": 25438
     },
     {
      "id": "computers/adam/Coleco Adam Benchmark.col",
@@ -3823,7 +3823,7 @@
       "computers/adam/README.md"
      ],
      "noSale": false,
-     "size": 36518
+     "size": 35481
     },
     {
      "id": "computers/ccii/Compucolor II Benchmark.bin",
@@ -3837,7 +3837,7 @@
       "computers/ccii/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 13822
+     "size": 12458
     },
     {
      "id": "computers/dai/DAI Benchmark.bin",
@@ -3851,7 +3851,7 @@
       "computers/dai/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 13783
+     "size": 12413
     },
     {
      "id": "computers/dragon/Dragon Benchmark.rom",
@@ -3864,7 +3864,7 @@
       "computers/dragon/README.md"
      ],
      "noSale": false,
-     "size": 20048
+     "size": 19147
     },
     {
      "id": "computers/genie/Colour Genie Benchmark.cas",
@@ -3877,7 +3877,7 @@
       "computers/genie/README.md"
      ],
      "noSale": false,
-     "size": 25625
+     "size": 24490
     },
     {
      "id": "computers/bk0010/BK-0010 Benchmark.bin",
@@ -3890,7 +3890,7 @@
       "computers/bk0010/README.md"
      ],
      "noSale": false,
-     "size": 16012
+     "size": 14621
     },
     {
      "id": "computers/enterprise/Enterprise Benchmark.rom",
@@ -3903,7 +3903,7 @@
       "computers/enterprise/README.md"
      ],
      "noSale": false,
-     "size": 36583
+     "size": 35586
     },
     {
      "id": "computers/exl/EXL100 Benchmark.rom",
@@ -3916,7 +3916,7 @@
       "computers/exl/README.md"
      ],
      "noSale": false,
-     "size": 36385
+     "size": 35423
     },
     {
      "id": "computers/sorcerer/Exidy Sorcerer Benchmark.bin",
@@ -3929,7 +3929,7 @@
       "computers/sorcerer/README.md"
      ],
      "noSale": false,
-     "size": 22620
+     "size": 21635
     },
     {
      "id": "computers/galaksija/Galaksija Benchmark.gal",
@@ -3942,7 +3942,7 @@
       "computers/galaksija/README.md"
      ],
      "noSale": false,
-     "size": 12726
+     "size": 11252
     },
     {
      "id": "computers/newbrain/NewBrain Benchmark.bin",
@@ -3956,7 +3956,7 @@
       "computers/newbrain/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 12788
+     "size": 11299
     },
     {
      "id": "computers/hector/Hector Benchmark.bin",
@@ -3970,7 +3970,7 @@
       "computers/hector/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 29693
+     "size": 28233
     },
     {
      "id": "computers/hp9845/HP 9845C Benchmark.zip",
@@ -3983,7 +3983,7 @@
       "computers/hp9845/README.md"
      ],
      "noSale": false,
-     "size": 10053
+     "size": 9070
     },
     {
      "id": "computers/hp85/HP-85 Benchmark.zip",
@@ -3996,7 +3996,7 @@
       "computers/hp85/README.md"
      ],
      "noSale": false,
-     "size": 9380
+     "size": 8199
     },
     {
      "id": "computers/interact/Interact Benchmark.bin",
@@ -4010,7 +4010,7 @@
       "computers/interact/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 14404
+     "size": 12963
     },
     {
      "id": "computers/jupace/Jupiter Ace Benchmark.ace",
@@ -4023,7 +4023,7 @@
       "computers/jupace/README.md"
      ],
      "noSale": false,
-     "size": 12382
+     "size": 11286
     },
     {
      "id": "computers/abc80/ABC 80 Benchmark.bac",
@@ -4036,7 +4036,7 @@
       "computers/abc80/README.md"
      ],
      "noSale": false,
-     "size": 11833
+     "size": 10725
     },
     {
      "id": "computers/alice90/Alice 90 Benchmark.k7",
@@ -4049,7 +4049,7 @@
       "computers/alice90/README.md"
      ],
      "noSale": false,
-     "size": 14089
+     "size": 12682
     },
     {
      "id": "computers/aquarius/Mattel Aquarius Benchmark.bin",
@@ -4062,7 +4062,7 @@
       "computers/aquarius/README.md"
      ],
      "noSale": false,
-     "size": 20664
+     "size": 19402
     },
     {
      "id": "computers/mtx/Memotech MTX Benchmark.run",
@@ -4075,7 +4075,7 @@
       "computers/mtx/README.md"
      ],
      "noSale": false,
-     "size": 21122
+     "size": 20043
     },
     {
      "id": "computers/meritum/Meritum I Benchmark.cmd",
@@ -4088,7 +4088,7 @@
       "computers/meritum/README.md"
      ],
      "noSale": false,
-     "size": 22202
+     "size": 21307
     },
     {
      "id": "computers/mbee/Microbee Benchmark.bee",
@@ -4101,7 +4101,7 @@
       "computers/mbee/README.md"
      ],
      "noSale": false,
-     "size": 23623
+     "size": 22677
     },
     {
      "id": "computers/oric/Oric Benchmark.tap",
@@ -4115,7 +4115,7 @@
       "computers/oric/cc65-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 29512
+     "size": 28669
     },
     {
      "id": "computers/orao/Orao Benchmark.bin",
@@ -4130,7 +4130,7 @@
       "computers/orao/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 16143
+     "size": 14943
     },
     {
      "id": "computers/p2000t/Philips P2000T Benchmark.cas",
@@ -4144,7 +4144,7 @@
       "computers/p2000t/m2000-overflow-flag.patch"
      ],
      "noSale": false,
-     "size": 31875
+     "size": 30503
     },
     {
      "id": "computers/vg5000/VG 5000 Benchmark.bin",
@@ -4158,7 +4158,7 @@
       "computers/vg5000/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 13199
+     "size": 11768
     },
     {
      "id": "computers/pmd85/PMD 85 Benchmark.ptp",
@@ -4171,7 +4171,7 @@
       "computers/pmd85/README.md"
      ],
      "noSale": false,
-     "size": 13506
+     "size": 12635
     },
     {
      "id": "computers/rm380z/RMBENCH.COM",
@@ -4185,7 +4185,7 @@
       "computers/rm380z/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 29079
+     "size": 27633
     },
     {
      "id": "computers/spc1000/SPC-1000 Benchmark.tap",
@@ -4199,7 +4199,7 @@
       "computers/spc1000/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 237988
+     "size": 236572
     },
     {
      "id": "computers/sv328/Spectravideo Benchmark.rom",
@@ -4212,7 +4212,7 @@
       "computers/sv328/README.md"
      ],
      "noSale": false,
-     "size": 36697
+     "size": 35658
     },
     {
      "id": "computers/einstein/Einstein Benchmark.com",
@@ -4225,7 +4225,7 @@
       "computers/einstein/README.md"
      ],
      "noSale": false,
-     "size": 21190
+     "size": 20165
     },
     {
      "id": "computers/thomson/Thomson MO5 Benchmark.m5",
@@ -4238,7 +4238,7 @@
       "computers/thomson/README.md"
      ],
      "noSale": false,
-     "size": 69994
+     "size": 68204
     },
     {
      "id": "computers/tiki100/TIKIBEN.COM",
@@ -4252,7 +4252,7 @@
       "computers/tiki100/start in MAME.lua"
      ],
      "noSale": false,
-     "size": 29308
+     "size": 27903
     },
     {
      "id": "computers/vector06/Vector-06C Benchmark.rom",
@@ -4265,7 +4265,7 @@
       "computers/vector06/README.md"
      ],
      "noSale": false,
-     "size": 13914
+     "size": 13109
     },
     {
      "id": "computers/tvc/Videoton TVC Benchmark.cas",
@@ -4278,7 +4278,7 @@
       "computers/tvc/README.md"
      ],
      "noSale": false,
-     "size": 28530
+     "size": 27683
     },
     {
      "id": "computers/vz/VTech Laser Benchmark.vz",
@@ -4291,7 +4291,7 @@
       "computers/vz/README.md"
      ],
      "noSale": false,
-     "size": 23989
+     "size": 22894
     },
     {
      "id": "computers/wang2200/Wang 2200 Benchmark.wvd",
@@ -4304,7 +4304,7 @@
       "computers/wang2200/README.md"
      ],
      "noSale": false,
-     "size": 331734
+     "size": 330926
     }
    ]
   },
@@ -4323,7 +4323,7 @@
       "arcade/arcade/README.md"
      ],
      "noSale": false,
-     "size": 7509529
+     "size": 7508165
     },
     {
      "id": "arcade/sega-model-1/Sega Model 1 Benchmark.zip",
@@ -4336,7 +4336,7 @@
       "arcade/sega-model-1/README.md"
      ],
      "noSale": false,
-     "size": 668698
+     "size": 667384
     },
     {
      "id": "arcade/sega-model-2/Sega Model 2 Benchmark.zip",
@@ -4349,7 +4349,7 @@
       "arcade/sega-model-2/README.md"
      ],
      "noSale": false,
-     "size": 1292305
+     "size": 1291132
     },
     {
      "id": "arcade/sega-model-3/Sega Model 3 Benchmark.zip",
@@ -4362,7 +4362,7 @@
       "arcade/sega-model-3/README.md"
      ],
      "noSale": false,
-     "size": 66093
+     "size": 65332
     },
     {
      "id": "arcade/st-v/ST-V Benchmark.zip",
@@ -4375,7 +4375,7 @@
       "arcade/st-v/README.md"
      ],
      "noSale": false,
-     "size": 194466
+     "size": 193550
     },
     {
      "id": "arcade/naomi/Naomi Benchmark.zip",
@@ -4388,7 +4388,7 @@
       "arcade/naomi/README.md"
      ],
      "noSale": false,
-     "size": 3385399
+     "size": 3383947
     },
     {
      "id": "arcade/naomi2/Naomi 2 Benchmark.zip",
@@ -4401,7 +4401,7 @@
       "arcade/naomi2/README.md"
      ],
      "noSale": false,
-     "size": 34408
+     "size": 33594
     },
     {
      "id": "arcade/atomiswave/Atomiswave Benchmark.zip",
@@ -4414,7 +4414,7 @@
       "arcade/atomiswave/README.md"
      ],
      "noSale": false,
-     "size": 1692319
+     "size": 1690867
     },
     {
      "id": "arcade/triforce/Triforce Benchmark.zip",
@@ -4428,7 +4428,7 @@
       "arcade/triforce/README.md"
      ],
      "noSale": false,
-     "size": 265239
+     "size": 263969
     },
     {
      "id": "arcade/lindbergh/Lindbergh Benchmark.zip",
@@ -4441,7 +4441,7 @@
       "arcade/lindbergh/README.md"
      ],
      "noSale": false,
-     "size": 60037
+     "size": 59129
     },
     {
      "id": "arcade/namco-system-11/Namco System 11 Benchmark.zip",
@@ -4454,7 +4454,7 @@
       "arcade/namco-system-11/README.md"
      ],
      "noSale": false,
-     "size": 532646
+     "size": 531893
     },
     {
      "id": "arcade/namco-system-12/Namco System 12 Benchmark.zip",
@@ -4467,7 +4467,7 @@
       "arcade/namco-system-12/README.md"
      ],
      "noSale": false,
-     "size": 363203
+     "size": 362563
     },
     {
      "id": "arcade/namco-system-22/Namco System 22 Benchmark.zip",
@@ -4480,7 +4480,7 @@
       "arcade/namco-system-22/README.md"
      ],
      "noSale": false,
-     "size": 1698382
+     "size": 1697319
     },
     {
      "id": "arcade/namco-system-23/Namco System 23 Benchmark.zip",
@@ -4493,7 +4493,7 @@
       "arcade/namco-system-23/README.md"
      ],
      "noSale": false,
-     "size": 827332
+     "size": 826387
     },
     {
      "id": "arcade/namco-system-246/System 246 Benchmark.zip",
@@ -4508,7 +4508,7 @@
       "arcade/namco-system-246/ps2sdk-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 288767
+     "size": 288079
     },
     {
      "id": "arcade/konami-hornet/Konami Hornet Benchmark.zip",
@@ -4521,7 +4521,7 @@
       "arcade/konami-hornet/README.md"
      ],
      "noSale": false,
-     "size": 1795378
+     "size": 1794334
     },
     {
      "id": "arcade/konami-viper/Konami Viper Benchmark.zip",
@@ -4534,7 +4534,7 @@
       "arcade/konami-viper/README.md"
      ],
      "noSale": false,
-     "size": 84907
+     "size": 84312
     },
     {
      "id": "arcade/laserdisc/Laserdisc Benchmark.zip",
@@ -4547,7 +4547,7 @@
       "arcade/laserdisc/README.md"
      ],
      "noSale": false,
-     "size": 51412705
+     "size": 51411618
     },
     {
      "id": "arcade/midway-seattle/Midway Seattle Benchmark.zip",
@@ -4560,7 +4560,7 @@
       "arcade/midway-seattle/README.md"
      ],
      "noSale": false,
-     "size": 43283
+     "size": 42515
     },
     {
      "id": "arcade/midway-vegas/Midway Vegas Benchmark.zip",
@@ -4573,7 +4573,7 @@
       "arcade/midway-vegas/README.md"
      ],
      "noSale": false,
-     "size": 43224
+     "size": 42589
     }
    ]
   },
@@ -4592,7 +4592,7 @@
       "engines/doom/README.md"
      ],
      "noSale": false,
-     "size": 13539649
+     "size": 13538037
     },
     {
      "id": "engines/quake/Quake Engine Benchmark.zip",
@@ -4605,7 +4605,7 @@
       "engines/quake/README.md"
      ],
      "noSale": false,
-     "size": 1558612
+     "size": 1557421
     },
     {
      "id": "engines/quake2/Quake II Engine Benchmark.zip",
@@ -4618,7 +4618,7 @@
       "engines/quake2/README.md"
      ],
      "noSale": false,
-     "size": 2074811
+     "size": 2073601
     },
     {
      "id": "engines/wolf3d/Wolf Engine Benchmark.zip",
@@ -4631,7 +4631,7 @@
       "engines/wolf3d/README.md"
      ],
      "noSale": false,
-     "size": 530726
+     "size": 529461
     },
     {
      "id": "engines/cavestory/Cave Story Engine Benchmark.zip",
@@ -4644,7 +4644,7 @@
       "engines/cavestory/README.md"
      ],
      "noSale": false,
-     "size": 336086
+     "size": 334344
     },
     {
      "id": "engines/flashback/Flashback Engine Benchmark.zip",
@@ -4657,7 +4657,7 @@
       "engines/flashback/README.md"
      ],
      "noSale": false,
-     "size": 493796
+     "size": 492496
     },
     {
      "id": "engines/scummvm/ScummVM Engine Benchmark.zip",
@@ -4670,7 +4670,7 @@
       "engines/scummvm/README.md"
      ],
      "noSale": false,
-     "size": 178061
+     "size": 176542
     },
     {
      "id": "engines/pico8/PICO-8 Benchmark.p8",
@@ -4683,7 +4683,7 @@
       "engines/pico8/README.md"
      ],
      "noSale": false,
-     "size": 46038
+     "size": 44502
     },
     {
      "id": "engines/tic80/TIC-80 Engine Benchmark.tic",
@@ -4696,7 +4696,7 @@
       "engines/tic80/README.md"
      ],
      "noSale": false,
-     "size": 69718
+     "size": 68310
     },
     {
      "id": "engines/wasm4/WASM-4 Engine Benchmark.wasm",
@@ -4709,7 +4709,7 @@
       "engines/wasm4/README.md"
      ],
      "noSale": false,
-     "size": 56107
+     "size": 54926
     },
     {
      "id": "engines/microw8/MicroW8 Engine Benchmark.uw8",
@@ -4722,7 +4722,7 @@
       "engines/microw8/README.md"
      ],
      "noSale": false,
-     "size": 174578
+     "size": 172689
     },
     {
      "id": "engines/lowresnx/LowRes NX Engine Benchmark.nx",
@@ -4735,7 +4735,7 @@
       "engines/lowresnx/README.md"
      ],
      "noSale": false,
-     "size": 51500
+     "size": 50277
     },
     {
      "id": "engines/vircon32/Vircon32 Benchmark.v32",
@@ -4749,7 +4749,7 @@
       "engines/vircon32/vircon32-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 22272042
+     "size": 22270944
     },
     {
      "id": "engines/chip8/CHIP-8 Engine Benchmark.xo8",
@@ -4762,7 +4762,7 @@
       "engines/chip8/README.md"
      ],
      "noSale": false,
-     "size": 67318
+     "size": 66293
     },
     {
      "id": "engines/glulx/glulx-benchmark.gblorb",
@@ -4775,7 +4775,7 @@
       "engines/glulx/README.md"
      ],
      "noSale": false,
-     "size": 571582
+     "size": 570509
     },
     {
      "id": "engines/tads/tads-benchmark.t3",
@@ -4788,7 +4788,7 @@
       "engines/tads/README.md"
      ],
      "noSale": false,
-     "size": 427473
+     "size": 426392
     },
     {
      "id": "engines/z-machine/z-machine-benchmark.zblorb",
@@ -4802,7 +4802,7 @@
       "engines/z-machine/z-machine-benchmark.z5"
      ],
      "noSale": false,
-     "size": 1941008
+     "size": 1939912
     }
    ]
   }
