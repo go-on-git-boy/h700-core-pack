@@ -10,17 +10,17 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** 96 % speed with at most 12 % of one processor core. The usual core, not changed by us.
+**In short:** Full speed with at most 12 % of one processor core. The usual core, not changed by us.
 
 ## Score
 
 | Points | RG35XX SP |
 |---|---|
-| **Out of 100** | **83** |
+| **Out of 100** | **87** |
 | Runs, up to 10 | 10 |
 | Faults, up to 15 | 13 |
-| Speed, up to 25 | 23 |
-| Stutter, up to 15 | 13 |
+| Speed, up to 25 | 25 |
+| Stutter, up to 15 | 15 |
 | Battery, up to 15 | 14 |
 | Accuracy, up to 20 | 10 |
 
@@ -35,7 +35,7 @@ Still to gain: Processor use. Other games not tested by us. [How the points are 
 
 | Benchmark | Time | Load |
 |---|---|---|
-| [Elektronika BK-0010](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/bk0010) | **43.5** seconds, full speed is 42.0 | up to 12 %<br>8 % on average |
+| [Elektronika BK-0010](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/bk0010) | **43.5** seconds, full speed is 43.5 | up to 12 %<br>8 % on average |
 
 "Load" is the load of one processor core at 1512 MHz. The time is taken from pictures, to about half a second. The screen shows 59.5 pictures a second instead of 60, so half a second more is still full speed.
 

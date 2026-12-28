@@ -1687,10 +1687,10 @@
     ]
    },
    "rg35xxsp": {
-    "from": "version 1: 44.0 s instead of 42",
+    "from": "version 1: 44.0 s instead of 42.8",
     "runs": 10,
     "measured": true,
-    "speed": 95.5,
+    "speed": 97.3,
     "loads": [
      99
     ],
@@ -2231,10 +2231,10 @@
    "before_why": "not measured.",
    "after": null,
    "rg35xxsp": {
-    "from": "MSX 42.9 s instead of 42.0",
+    "from": "MSX 42.9 s instead of 42.5",
     "runs": 10,
     "measured": true,
-    "speed": 97.9,
+    "speed": 99.1,
     "loads": [
      24
     ],
@@ -3170,10 +3170,10 @@
    "before_why": "not measured.",
    "after": null,
    "rg35xxsp": {
-    "from": "Sharp X1 45.1 s instead of 42.0",
+    "from": "Sharp X1 45.1 s instead of 43.6",
     "runs": 10,
     "measured": true,
-    "speed": 93.1,
+    "speed": 96.7,
     "loads": [
      7
     ],
@@ -3202,10 +3202,10 @@
    "before_why": "not measured.",
    "after": null,
    "rg35xxsp": {
-    "from": "Thomson MO5 43.3 s instead of 42.0",
+    "from": "Thomson MO5 43.3 s instead of 42.5",
     "runs": 10,
     "measured": true,
-    "speed": 97.0,
+    "speed": 98.2,
     "loads": [
      11
     ],
@@ -3229,10 +3229,10 @@
    "before_why": "not measured.",
    "after": null,
    "rg35xxsp": {
-    "from": "Elektronika BK-0010 43.5 s instead of 42.0",
+    "from": "Elektronika BK-0010 43.5 s instead of 43.5",
     "runs": 10,
     "measured": true,
-    "speed": 96.6,
+    "speed": 100,
     "loads": [
      8
     ],

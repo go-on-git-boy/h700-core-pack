@@ -40,7 +40,7 @@ every run. Compare only numbers of the same game and version. Each core's page h
 - **Philips P2000T**, [M2000](cores/p2000t-m2000/README.md): Full speed with at most 12 % of one processor core. Not faster than the original, but it calculates right: the original shows a wrong check number in our benchmark.
 - **MicroW8**, [uw8](cores/microw8-uw8/README.md): Full speed with at most 74 % of one processor core in version 2 of our benchmark. By calculation the original is too heavy already in version 1.
 - **Quake**, [TyrQuake](cores/quake-tyrquake/README.md): About 98 % speed. In the heaviest scene one processor core is still full. Uses two processor cores. No saved states. Starts in NextUI's own player, where the original stops at its start text.
-- **Quake II**, [vitaQuakeII](cores/quake2-vitaquake2/README.md): About 95 % speed, not full speed yet. By calculation the original is far too heavy for the handheld. Uses three processor cores. No saved states, "Restart" does nothing. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero.
+- **Quake II**, [vitaQuakeII](cores/quake2-vitaquake2/README.md): About 97 % speed, not quite full speed yet. By calculation the original is far too heavy for the handheld. Uses three processor cores. No saved states, "Restart" does nothing. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero.
 - **Doom**, [PrBoom](cores/doom-prboom/README.md): 94 % speed in version 2 of our benchmark, the usual core 65 %. Uses up to four processor cores. Saved states repaired.
 
 <!-- usual -->
@@ -59,7 +59,7 @@ every run. Compare only numbers of the same game and version. Each core's page h
 - **TurboGrafx-16 and TurboGrafx-CD**, [Beetle PCE Fast](cores/turbografx-16-beetle-pce-fast/README.md): Full speed with at most 41 % of one processor core. The usual core, not changed by us.
 - **ColecoVision**, [Gearcoleco](cores/colecovision-gearcoleco/README.md): Full speed with at most 29 % of one processor core. The usual core, not changed by us.
 - **Intellivision**, [FreeIntv](cores/intellivision-freeintv/README.md): Full speed with at most 13 % of one processor core. The usual core, not changed by us.
-- **MSX**, [blueMSX](cores/msx-bluemsx/README.md): 97 % speed with at most 24 % of one processor core. The usual core, not changed by us.
+- **MSX**, [blueMSX](cores/msx-bluemsx/README.md): Full speed with at most 24 % of one processor core. The usual core, not changed by us.
 - **Atari 5200**, [a5200](cores/atari5200-a5200/README.md): Full speed with at most 14 % of one processor core. The usual core, not changed by us.
 - **Vectrex**, [VecX](cores/vectrex-vecx/README.md): Right result page, the time wasn't noted with at most 19 % of one processor core. The usual core, not changed by us.
 - **Odyssey 2 and Videopac+**, [O2EM](cores/odyssey2-o2em/README.md): Full speed with at most 19 % of one processor core. The usual core, not changed by us.
@@ -89,9 +89,9 @@ every run. Compare only numbers of the same game and version. Each core's page h
 - **NEC PC-98**, [Neko Project II kai](cores/pc98-np2kai/README.md): Full speed with at most 32 % of one processor core. The usual core, not changed by us. **No commercial use.**
 - **NEC PC-88**, [QUASI88](cores/pc88-quasi88/README.md): Full speed with at most 14 % of one processor core. The usual core, not changed by us. **No commercial use.**
 - **Sharp X68000**, [PX68k](cores/x68000-px68k/README.md): 6 % too fast in NextUI's player with at most 29 % of one processor core. The usual core, not changed by us. **No commercial use.**
-- **Sharp X1**, [X Millennium](cores/x1-xmil/README.md): **Too slow:** 93 % speed with at most 8 % of one processor core. The usual core, not changed by us.
-- **Thomson MO and TO**, [Theodore](cores/thomson-theodore/README.md): 96 % speed with at most 14 % of one processor core. The usual core, not changed by us.
-- **Elektronika BK-0010 and BK-0011M**, [bk](cores/bk0010-bk/README.md): 96 % speed with at most 12 % of one processor core. The usual core, not changed by us.
+- **Sharp X1**, [X Millennium](cores/x1-xmil/README.md): 96 % speed with at most 8 % of one processor core. The usual core, not changed by us.
+- **Thomson MO and TO**, [Theodore](cores/thomson-theodore/README.md): Full speed with at most 14 % of one processor core. The usual core, not changed by us.
+- **Elektronika BK-0010 and BK-0011M**, [bk](cores/bk0010-bk/README.md): Full speed with at most 12 % of one processor core. The usual core, not changed by us.
 - **Galaksija**, [Galaksija](cores/galaksija-galaksija/README.md): Full speed with at most 15 % of one processor core. The usual core, not changed by us.
 - **Game & Watch**, [gw-libretro](cores/game-and-watch-gw/README.md): Full speed with at most 52 % of one processor core. The usual core, not changed by us.
 - **Palm**, [Mu](cores/palm-mu/README.md): Full speed with at most 20 % of one processor core. The usual core, not changed by us. **No commercial use.**
@@ -139,7 +139,7 @@ Processor at 1512 MHz, our own system. "Load" is the load of one processor core.
 | **PICO-8, FAKE-08**<br>version 2 | 76 % speed (the usual core, an older version) | **99 %** speed<br>Load: up to 46 % |
 | **MicroW8, uw8**<br>version 2 | not measured | **99 %** speed<br>Load: up to 74 % |
 | **Quake, TyrQuake**<br>version 1 | not measured | **about 98 %** speed<br>Load: up to 99 % |
-| **Quake II, vitaQuakeII**<br>version 1 | not measured | **about 95 %** speed<br>Load: up to 83 % |
+| **Quake II, vitaQuakeII**<br>version 1 | not measured | **about 97 %** speed<br>Load: up to 83 % |
 | **Doom, PrBoom**<br>version 2 | 65 % speed (the usual core, an older version) | **94 %** speed<br>Load: up to 89 % |
 | **TIC-80**<br>version 2 | not measured | **full** speed<br>Load: 43 % on average |
 | **WASM-4**<br>version 1 | not measured | **full** speed<br>Load: 14 % on average |

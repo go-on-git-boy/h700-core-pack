@@ -51,7 +51,7 @@ Measured from start to end on the handheld.
 | **PICO-8**<br>[FAKE-08](cores/pico8-fake08/README.md) | 56 / 82 / **84** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pico8-fake08-2.zip) |
 | **MicroW8**<br>[uw8](cores/microw8-uw8/README.md) | 65 / 77 / **80** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-microw8-uw8-1.zip) |
 | **Quake**<br>[TyrQuake](cores/quake-tyrquake/README.md) | 40 / 67 / **62** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake-tyrquake-2.zip) |
-| **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | 11 / 61 / **53** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-3.zip) |
+| **Quake II**<br>[vitaQuakeII](cores/quake2-vitaquake2/README.md) | 11 / 61 / **56** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-quake2-vitaquake2-3.zip) |
 | **Doom**<br>[PrBoom](cores/doom-prboom/README.md) | 31 / 58 / **65** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-doom-prboom-2.zip) |
 | **TIC-80**<br>[TIC-80](cores/tic80-tic80/README.md) | 57 / 77 / **69+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-tic80-tic80-1.zip) |
 | **WASM-4**<br>[WASM-4](cores/wasm4-wasm4/README.md) | 72 / 87 / **73+** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-wasm4-wasm4-1.zip) |
@@ -78,7 +78,7 @@ Measured from start to end on the handheld.
 | **TurboGrafx-16 and TurboGrafx-CD**<br>[Beetle PCE Fast](cores/turbografx-16-beetle-pce-fast/README.md) | **84** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-turbografx-16-beetle-pce-fast-1.zip) |
 | **ColecoVision**<br>[Gearcoleco](cores/colecovision-gearcoleco/README.md) | **85** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-colecovision-gearcoleco-1.zip) |
 | **Intellivision**<br>[FreeIntv](cores/intellivision-freeintv/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-intellivision-freeintv-1.zip) |
-| **MSX**<br>[blueMSX](cores/msx-bluemsx/README.md) | **86** | [build it yourself](cores/msx-bluemsx/README.md) |
+| **MSX**<br>[blueMSX](cores/msx-bluemsx/README.md) | **88** | [build it yourself](cores/msx-bluemsx/README.md) |
 | **Atari 5200**<br>[a5200](cores/atari5200-a5200/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-atari5200-a5200-1.zip) |
 | **Vectrex**<br>[VecX](cores/vectrex-vecx/README.md) | **48+** | [build it yourself](cores/vectrex-vecx/README.md) |
 | **Odyssey 2 and Videopac+**<br>[O2EM](cores/odyssey2-o2em/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-odyssey2-o2em-1.zip) |
@@ -108,9 +108,9 @@ Measured from start to end on the handheld.
 | **NEC PC-98**<br>[Neko Project II kai](cores/pc98-np2kai/README.md) | **84** | [build it yourself](cores/pc98-np2kai/README.md) |
 | **NEC PC-88**<br>[QUASI88](cores/pc88-quasi88/README.md) | **89** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-pc88-quasi88-1.zip)<br>no commercial use |
 | **Sharp X68000**, 6 % too fast<br>[PX68k](cores/x68000-px68k/README.md) | **85** | [build it yourself](cores/x68000-px68k/README.md) |
-| **Sharp X1**, too slow (93 % speed)<br>[X Millennium](cores/x1-xmil/README.md) | **75** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x1-xmil-1.zip) |
-| **Thomson MO and TO**<br>[Theodore](cores/thomson-theodore/README.md) | **85** | [build it yourself](cores/thomson-theodore/README.md) |
-| **Elektronika BK-0010 and BK-0011M**<br>[bk](cores/bk0010-bk/README.md) | **83** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-bk0010-bk-1.zip) |
+| **Sharp X1**<br>[X Millennium](cores/x1-xmil/README.md) | **83** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-x1-xmil-1.zip) |
+| **Thomson MO and TO**<br>[Theodore](cores/thomson-theodore/README.md) | **87** | [build it yourself](cores/thomson-theodore/README.md) |
+| **Elektronika BK-0010 and BK-0011M**<br>[bk](cores/bk0010-bk/README.md) | **87** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-bk0010-bk-1.zip) |
 | **Galaksija**<br>[Galaksija](cores/galaksija-galaksija/README.md) | **87** | [build it yourself](cores/galaksija-galaksija/README.md) |
 | **Game & Watch**<br>[gw-libretro](cores/game-and-watch-gw/README.md) | **80** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-game-and-watch-gw-1.zip) |
 | **Palm**<br>[Mu](cores/palm-mu/README.md) | **88** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-palm-mu-1.zip)<br>no commercial use |

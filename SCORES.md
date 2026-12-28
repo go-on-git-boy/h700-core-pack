@@ -39,7 +39,7 @@ Points are only given for what was calculated, measured or tested.
 | [Quake](cores/quake-tyrquake/README.md)<br>TyrQuake | 40 | **67** | **62** |
 | [PlayStation Portable](cores/psp-ppsspp/README.md)<br>PPSSPP | not measured | **70** | **59** |
 | [Dreamcast](cores/dreamcast-flycast/README.md)<br>Flycast | 34ᴴ | **58** | **58** |
-| [Quake II](cores/quake2-vitaquake2/README.md)<br>vitaQuakeII | 11 | **61** | **53** |
+| [Quake II](cores/quake2-vitaquake2/README.md)<br>vitaQuakeII | 11 | **61** | **56** |
 | [Sega Saturn](cores/saturn-yabasanshiro/README.md)<br>YabaSanshiro | not measured | **not measured** | **40** |
 | [WASM-4](cores/wasm4-wasm4/README.md)<br>WASM-4 | 72 | **87** | **at least 73** |
 | [Game Boy Advance](cores/gba-gpsp/README.md)<br>gpSP | 77 | **85** | not run yet |
@@ -62,6 +62,7 @@ Only measured on the RG35XX SP.
 | [NEC PC-88](cores/pc88-quasi88/README.md)<br>QUASI88 | **89** |
 | [Watara Supervision](cores/supervision-potator/README.md)<br>Potator | **89** |
 | [Atari 2600](cores/atari2600-stella2014/README.md)<br>Stella 2014 | **88** |
+| [MSX](cores/msx-bluemsx/README.md)<br>blueMSX | **88** |
 | [Pokemon mini](cores/pokemon-mini-pokemini/README.md)<br>PokeMini | **88** |
 | [SuperGrafx](cores/supergrafx-beetle/README.md)<br>Beetle SuperGrafx | **88** |
 | [Palm](cores/palm-mu/README.md)<br>Mu | **88** |
@@ -72,16 +73,16 @@ Only measured on the RG35XX SP.
 | [Playdia](cores/playdia-playdiaemu/README.md)<br>PlaydiaEmu | **87** |
 | [GameTank](cores/gametank-gametank/README.md)<br>GameTank | **87** |
 | [ZX81](cores/zx81-eightyone/README.md)<br>EightyOne | **87** |
+| [Thomson MO and TO](cores/thomson-theodore/README.md)<br>Theodore | **87** |
+| [Elektronika BK-0010 and BK-0011M](cores/bk0010-bk/README.md)<br>bk | **87** |
 | [Galaksija](cores/galaksija-galaksija/README.md)<br>Galaksija | **87** |
 | [Nintendo (NES)](cores/nes-fceumm/README.md)<br>FCEUmm | **86** |
 | [Atari 7800](cores/atari7800-prosystem/README.md)<br>ProSystem | **86** |
-| [MSX](cores/msx-bluemsx/README.md)<br>blueMSX | **86** |
 | [Commodore PET](cores/pet-vice-xpet/README.md)<br>VICE xpet | **86** |
 | [Arcadia 2001](cores/arcadia2001-amiarcadia/README.md)<br>AmiArcadia | **86** |
 | [PocketStation](cores/pocketstation-pokket/README.md)<br>Pokket | **86** |
 | [ColecoVision](cores/colecovision-gearcoleco/README.md)<br>Gearcoleco | **85** |
 | [Sharp X68000](cores/x68000-px68k/README.md)<br>PX68k | **85** |
-| [Thomson MO and TO](cores/thomson-theodore/README.md)<br>Theodore | **85** |
 | [PlayStation](cores/ps1-pcsx-rearmed/README.md)<br>PCSX ReARMed | **84** |
 | [Commodore 64](cores/c64-vice-x64/README.md)<br>VICE x64 | **84** |
 | [TurboGrafx-16 and TurboGrafx-CD](cores/turbografx-16-beetle-pce-fast/README.md)<br>Beetle PCE Fast | **84** |
@@ -89,7 +90,7 @@ Only measured on the RG35XX SP.
 | [NEC PC-98](cores/pc98-np2kai/README.md)<br>Neko Project II kai | **84** |
 | [Amstrad CPC](cores/cpc-caprice32/README.md)<br>Caprice32 | **83** |
 | [CreatiVision and My Vision](cores/creativision-jollycv/README.md)<br>JollyCV | **83** |
-| [Elektronika BK-0010 and BK-0011M](cores/bk0010-bk/README.md)<br>bk | **83** |
+| [Sharp X1](cores/x1-xmil/README.md)<br>X Millennium | **83** |
 | [Commodore Plus/4](cores/plus4-vice-xplus4/README.md)<br>VICE xplus4 | **82** |
 | [Virtual Boy](cores/virtual-boy-beetle/README.md)<br>Beetle VB | **81** |
 | [WonderSwan and WonderSwan Color](cores/wonderswan-beetle/README.md)<br>Beetle WonderSwan | **81** |
@@ -103,7 +104,6 @@ Only measured on the RG35XX SP.
 | [Game.com](cores/game-com-cubspielecom/README.md)<br>Cub Spiele.Com | **77** |
 | [Atari ST](cores/atari-st-hatarib/README.md)<br>hatariB | **76** |
 | [Neo Geo AES](cores/neo-geo-geolith/README.md)<br>Geolith | **75** |
-| [Sharp X1](cores/x1-xmil/README.md)<br>X Millennium | **75** |
 | [Commodore Amiga · CD32 and CDTV](cores/amiga-puae2021/README.md)<br>PUAE 2021 | **71** |
 | [DOS](cores/dos-dosbox-pure/README.md)<br>DOSBox Pure | **56** |
 | [Vectrex](cores/vectrex-vecx/README.md)<br>VecX | **at least 48** |
@@ -176,7 +176,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | MicroW8, uw8 | 10 / 10 / 10 | 15 / 15 / 15 | 22 / 25 / 25 | 0 / 5 / 8 | 5 / 9 / 9 | 13 / 13 / 13 | Slowest pictures. No other game tried. |
 | Doom, PrBoom | 10 / 10 / 10 | 8 / 13 / 13 | 0 / 17 / 20 | 0 / 0 / 1 | 0 / 5 / 8 | 13 / 13 / 13 | Speed: 94 % on the handheld. The main part waits for its helpers in FLIGHT. |
 | Quake, TyrQuake | 0 / 10 / 10 | 10 / 10 / 10 | 16 / 25 / 24 | 0 / 7 / 3 | 4 / 5 / 5 | 10 / 10 / 10 | Saved states. No room in FLIGHT. |
-| Quake II, vitaQuakeII | 0 / 10 / 10 | 3 / 5 / 5 | 0 / 25 / 22 | 0 / 8 / 3 | 0 / 5 / 5 | 8 / 8 / 8 | Saved states, Restart, speed (95 %). |
+| Quake II, vitaQuakeII | 0 / 10 / 10 | 3 / 5 / 5 | 0 / 25 / 23 | 0 / 8 / 5 | 0 / 5 / 5 | 8 / 8 / 8 | Saved states, Restart, speed (95 %). |
 | PICO-8, FAKE-08 | 10 / 10 / 10 | 3 / 13 / 13 | 20 / 25 / 25 | 0 / 9 / 12 | 10 / 12 / 11 | 13 / 13 / 13 | Processor use. Other PICO-8 games not tried. |
 | TIC-80, TIC-80 | 10 / 10 / 10 | 10 / 10 / 10 | 19 / 25 / 25 | 0 / 9 / – | 5 / 10 / 11 | 13 / 13 / 13 | Saved states. |
 | PlayStation, PCSX ReARMed | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 13 | – / – / 11 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
@@ -191,7 +191,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | TurboGrafx-16 and TurboGrafx-CD, Beetle PCE Fast | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 12 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | ColecoVision, Gearcoleco | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Intellivision, FreeIntv | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
-| MSX, blueMSX | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 14 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
+| MSX, blueMSX | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 13 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Atari 5200, a5200 | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Saved states and other games not tested by us. |
 | Vectrex, VecX | – / – / 10 | – / – / 15 | – / – / – | – / – / 0 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
 | Odyssey 2 and Videopac+, O2EM | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
@@ -223,9 +223,9 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | NEC PC-98, Neko Project II kai | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 14 | – / – / 12 | – / – / 10 | Processor use. Other games not tested by us. |
 | NEC PC-88, QUASI88 | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
 | Sharp X68000, PX68k | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 14 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
-| Sharp X1, X Millennium | – / – / 10 | – / – / 13 | – / – / 19 | – / – / 9 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
-| Thomson MO and TO, Theodore | – / – / 10 | – / – / 15 | – / – / 23 | – / – / 13 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
-| Elektronika BK-0010 and BK-0011M, bk | – / – / 10 | – / – / 13 | – / – / 23 | – / – / 13 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Sharp X1, X Millennium | – / – / 10 | – / – / 13 | – / – / 23 | – / – / 13 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Thomson MO and TO, Theodore | – / – / 10 | – / – / 15 | – / – / 24 | – / – / 14 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
+| Elektronika BK-0010 and BK-0011M, bk | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
 | Galaksija, Galaksija | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 15 | – / – / 14 | – / – / 10 | Processor use. Other games not tested by us. |
 | Game & Watch, gw-libretro | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 11 | – / – / 11 | – / – / 10 | Processor use. Other games not tested by us. |
 | Palm, Mu | – / – / 10 | – / – / 15 | – / – / 25 | – / – / 15 | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
@@ -398,7 +398,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 
 - Before (PC): calculated, version 1, FLIGHT and RACE. Faults: no saved states (5); Restart does nothing (5); starts with a picture far too large for this screen (2).
 - After (PC): calculated, version 1, FLIGHT and a later scene. Faults: no saved states (5); Restart does nothing (5).
-- RG35XX SP: version 1: 44.0 s instead of 42. Faults: no saved states (5); Restart does nothing (5).
+- RG35XX SP: version 1: 44.0 s instead of 42.8. Faults: no saved states (5); Restart does nothing (5).
 
 **PICO-8, FAKE-08**
 
@@ -462,7 +462,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 
 **MSX, blueMSX**
 
-- RG35XX SP: MSX 42.9 s instead of 42.0. Faults: none known.
+- RG35XX SP: MSX 42.9 s instead of 42.5. Faults: none known.
 
 **Atari 5200, a5200**
 
@@ -592,15 +592,15 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 
 **Sharp X1, X Millennium**
 
-- RG35XX SP: Sharp X1 45.1 s instead of 42.0. Faults: "Continue" after leaving a game and "Restart" don't work in NextUI's player (2).
+- RG35XX SP: Sharp X1 45.1 s instead of 43.6. Faults: "Continue" after leaving a game and "Restart" don't work in NextUI's player (2).
 
 **Thomson MO and TO, Theodore**
 
-- RG35XX SP: Thomson MO5 43.3 s instead of 42.0. Faults: none known.
+- RG35XX SP: Thomson MO5 43.3 s instead of 42.5. Faults: none known.
 
 **Elektronika BK-0010 and BK-0011M, bk**
 
-- RG35XX SP: Elektronika BK-0010 43.5 s instead of 42.0. Faults: "Continue" after leaving a game doesn't work in NextUI's player (2).
+- RG35XX SP: Elektronika BK-0010 43.5 s instead of 43.5. Faults: "Continue" after leaving a game doesn't work in NextUI's player (2).
 
 **Galaksija, Galaksija**
 

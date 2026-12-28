@@ -10,17 +10,17 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** About 95 % speed, not full speed yet. By calculation the original is far too heavy for the handheld. Uses three processor cores. No saved states, "Restart" does nothing. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero.
+**In short:** About 97 % speed, not quite full speed yet. By calculation the original is far too heavy for the handheld. Uses three processor cores. No saved states, "Restart" does nothing. Starts in NextUI's own player, where the original crashes or stays black. Without the mission pack Zaero.
 
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
 |---|---|---|---|
-| **Out of 100** | 11 | **61** | **53** |
+| **Out of 100** | 11 | **61** | **56** |
 | Runs, up to 10 | 0 | 10 | 10 |
 | Faults, up to 15 | 3 | 5 | 5 |
-| Speed, up to 25 | 0 | 25 | 22 |
-| Stutter, up to 15 | 0 | 8 | 3 |
+| Speed, up to 25 | 0 | 25 | 23 |
+| Stutter, up to 15 | 0 | 8 | 5 |
 | Battery, up to 15 | 0 | 5 | 5 |
 | Accuracy, up to 20 | 8 | 8 | 8 |
 
@@ -35,7 +35,7 @@ Everything here is for the [Quake II Engine Benchmark](https://github.com/go-on-
 
 ### This version, on an RG35XX SP
 
-It ran at **about 95 % speed. That isn't full speed yet.** It took 44.0 seconds instead of 42.0, the version before 45.7.
+It ran at **about 97 % speed. That isn't quite full speed yet.** It took 44.0 seconds. Full speed for this benchmark is 42.8 seconds, counted in an emulator on a computer (this page said 42.0 before). The version before took 45.7.
 
 - The busiest part took 53 % of one processor core on average, and at most 83 %. Two helpers took 23 % each.
 - **"Restart" in the pause menu does nothing, and there are no saved states.** The original core has neither.

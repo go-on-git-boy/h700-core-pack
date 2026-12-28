@@ -10,17 +10,17 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** **Too slow:** 93 % speed with at most 8 % of one processor core. The usual core, not changed by us.
+**In short:** 96 % speed with at most 8 % of one processor core. The usual core, not changed by us.
 
 ## Score
 
 | Points | RG35XX SP |
 |---|---|
-| **Out of 100** | **75** |
+| **Out of 100** | **83** |
 | Runs, up to 10 | 10 |
 | Faults, up to 15 | 13 |
-| Speed, up to 25 | 19 |
-| Stutter, up to 15 | 9 |
+| Speed, up to 25 | 23 |
+| Stutter, up to 15 | 13 |
 | Battery, up to 15 | 14 |
 | Accuracy, up to 20 | 10 |
 
@@ -31,11 +31,11 @@ Still to gain: Processor use. Other games not tested by us. [How the points are 
 
 ## Results
 
-**We didn't change this core.** It is the usual one, and it is here because it ran our benchmark on the handheld, **though too slowly**. If we make a faster one, that takes its place.
+**We didn't change this core.** It is the usual one, and it is here because it is fast enough for our benchmark on the handheld. If we make a faster one, that takes its place.
 
 | Benchmark | Time | Load |
 |---|---|---|
-| [Sharp X1](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/x1) | **45.1** seconds, full speed is 42.0 | up to 8 %<br>7 % on average |
+| [Sharp X1](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/computers/x1) | **45.1** seconds, full speed is 43.6 | up to 8 %<br>7 % on average |
 
 "Load" is the load of one processor core at 1512 MHz. The time is taken from pictures, to about half a second. The screen shows 59.5 pictures a second instead of 60, so half a second more is still full speed.
 
@@ -43,7 +43,7 @@ Still to gain: Processor use. Other games not tested by us. [How the points are 
 - **The file in the download is a fresh build of the source below. Our own earlier build of the same version is the one that ran on the handheld.**
 - On a computer, as ARM code in a simulated processor (qemu), both files ran the whole benchmark with the right check number. All pictures and the sound were exactly the same, so this is the right source.
 - "Continue" after leaving a game and "Restart" didn't work. Nobody listened to the sound there.
-- **It ran a little too slowly, but the processor isn't the reason,** it was nearly idle. We don't know the cause yet.
+- Full speed for this benchmark is about 43.6 seconds from the first scene to the result page, counted in an emulator on a computer. This page said 42 before, and called the core too slow. That was wrong.
 - Known fault: "Continue" after leaving a game and "Restart" don't work in NextUI's player.
 - **No bought game was tried by us.**
 
