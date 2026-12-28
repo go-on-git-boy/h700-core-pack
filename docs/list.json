@@ -283,18 +283,6 @@
      "size": 157508
     },
     {
-     "id": "downloads/h700-gba-gpsp-1.zip",
-     "kind": "core",
-     "name": "Game Boy Advance",
-     "detail": "gpSP",
-     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gba-gpsp",
-     "paths": [
-      "downloads/h700-gba-gpsp-1.zip"
-     ],
-     "noSale": false,
-     "size": 324708
-    },
-    {
      "id": "downloads/h700-laseractive-geargrafx-1.zip",
      "kind": "core",
      "name": "Pioneer LaserActive",
@@ -856,6 +844,24 @@
    ]
   },
   {
+   "kind": "core",
+   "name": "Tested on a PC only",
+   "items": [
+    {
+     "id": "downloads/h700-gba-gpsp-1.zip",
+     "kind": "core",
+     "name": "Game Boy Advance",
+     "detail": "gpSP",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gba-gpsp",
+     "paths": [
+      "downloads/h700-gba-gpsp-1.zip"
+     ],
+     "noSale": false,
+     "size": 324686
+    }
+   ]
+  },
+  {
    "kind": "game",
    "name": "Home consoles",
    "items": [
@@ -909,7 +915,7 @@
       "consoles/n64/README.md"
      ],
      "noSale": false,
-     "size": 3149139
+     "size": 3149003
     },
     {
      "id": "consoles/gamecube/GameCube Benchmark.zip",
