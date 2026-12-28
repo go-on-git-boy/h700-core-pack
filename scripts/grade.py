@@ -135,7 +135,7 @@ def page(c):
     b += ''.join('| %s, up to %d | %s |\n' % (n, k, ' | '.join(val(v, n) for v in vs)) for n, k in CATS)
     b += '\n"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld.'
     if not c['rg35xxsp']: b += ' It hasn\'t run there yet.'
-    elif c['rg35xxsp'].get('older'): b += ' °: the version before, this one hasn\'t run there yet.'
+    elif c['rg35xxsp'].get('older'): b += ' °: measured with the version before.'
     if not c['before']: b += ' The original has no fair number yet.'
     elif c['before'].get('handheld'): b += ' ᴴ: the original was only measured on the handheld.'
     if not c['after']: b += ' This version has no number from a computer.'
@@ -184,7 +184,7 @@ def main():
         o += '| [%s](cores/%s/README.md)<br>%s | %s | **%s** | %s |\n' % (c['name'].split(', ', 1)[0], c['core'], c['name'].split(', ', 1)[1], show(c['before']), show(c['after']), '**%s**' % show(c['rg35xxsp']) if c['rg35xxsp'] else 'not run yet')
     us = sorted((c for c in C if c.get('usual')), key=key)
     if us: o += '\n## Usual cores, not changed by us\n\nOnly measured on the RG35XX SP.\n\n| Core | RG35XX SP |\n|---|---|\n' + ''.join('| [%s](cores/%s/README.md)<br>%s | **%s** |\n' % (c['name'].split(', ', 1)[0], c['core'], c['name'].split(', ', 1)[1], cell(c['rg35xxsp'])) for c in us)
-    if any((c['rg35xxsp'] or {}).get('older') for c in C): o += '\n° the version before, the newest one hasn\'t run there yet.\n'
+    if any((c['rg35xxsp'] or {}).get('older') for c in C): o += '\n° measured with the version before.\n'
     o += '\n"At least": a part wasn\'t measured and got no points.\n' + RULES
     fold = lambda title: '\n<details>\n<summary><b>%s</b></summary>\n\n' % title
     o += fold('Points of every core in one table') + 'Each core\'s page has its own points too. In this order: before (PC) / after (PC) / RG35XX SP. "–" is not measured.\n\n'

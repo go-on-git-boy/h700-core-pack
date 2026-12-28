@@ -115,7 +115,7 @@ Only measured on the RG35XX SP.
 | [LowRes NX](cores/lowresnx-lowresnx/README.md)<br>LowRes NX | **at least 71** |
 | [CHIP-8 · S-CHIP and XO-CHIP](cores/chip8-jaxe/README.md)<br>JAXE | **at least 75** |
 
-° the version before, the newest one hasn't run there yet.
+° measured with the version before.
 
 "At least": a part wasn't measured and got no points.
 
