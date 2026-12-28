@@ -10,7 +10,7 @@
 **Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** Score 550 of 1000 in version 5 of our benchmark (release 5: 493), so still only a bit over half speed there. In the easier version 3, release 5 scored 994. Uses two processor cores. Part of the speed needs our own player.
+**In short:** Score 536 of 1000 in version 5 of our benchmark (release 5: 480), so still only a bit over half speed there. In the easier version 3, release 5 scored 994. Uses two processor cores. Part of the speed needs our own player.
 
 ## Score
 
@@ -35,11 +35,11 @@ Everything here is for the [N64 Benchmark](https://github.com/go-on-git-boy/PurM
 
 ### This version, on an RG35XX SP
 
-In version 5 of the benchmark, the newest one, it scored **550 of 1000**: 32.7, 34.2, 34.5 and 30.6 of 60 pictures a second in the four scenes (lowest 30, 32, 32 and 29). The check number was right (`A92DDF01`). Release 5 scored **493** there.
+In version 5 of the benchmark, the newest one, it scored **536 of 1000**: 31.7, 33.1, 33.9 and 30.0 of 60 pictures a second in the four scenes. The check number was right (`A92DDF01`). Release 5 scored **480** there with the same settings.
 
 - So this benchmark still runs at only a bit over half speed.
-- This run was made in performance mode (processor fixed at 1512 MHz) and the 493 run without it, so part of the difference may come from that.
-- No missing or flickering shapes were seen in 18 pictures taken during the run, one every 6 seconds. A short flicker would not show in them.
+- Both runs had the processor at a steady 1512 MHz.
+- No missing or flickering shapes were seen in 18 pictures taken during an earlier run of this release, one every 6 seconds. A short flicker would not show in them.
 - Saved states, "Restart" and real games were not tried with this release.
 
 The main change: the graphics part never got the graphics driver's list of extensions, so it handed every shape over the slow way. It now finds them. Two small cuts were also made on the thread of the emulated console.
