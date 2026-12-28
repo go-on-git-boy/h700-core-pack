@@ -104,38 +104,52 @@ index ecb6cb5..945a332 100644
  extern const Info<bool> GFX_HACK_NO_MIPMAPPING;
  #endif
 diff --git a/Source/Core/Core/Config/MainSettings.cpp b/Source/Core/Core/Config/MainSettings.cpp
-index b25f614..f3e41e0 100644
+index b25f614..7fd25fe 100644
 --- a/Source/Core/Core/Config/MainSettings.cpp
 +++ b/Source/Core/Core/Config/MainSettings.cpp
-@@ -238,6 +238,9 @@ const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS{{System::Main, "Core", "DivByZer
+@@ -238,6 +238,11 @@ const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS{{System::Main, "Core", "DivByZer
  const Info<bool> MAIN_FPRF{{System::Main, "Core", "FPRF"}, false};
  const Info<bool> MAIN_ACCURATE_NANS{{System::Main, "Core", "AccurateNaNs"}, false};
  const Info<bool> MAIN_ACCURATE_FMADDS{{System::Main, "Core", "AccurateFmadds"}, true};
 +const Info<bool> MAIN_FAST_FLOAT_MOVES{{System::Main, "Core", "FastFloatMoves"}, false};
 +const Info<bool> MAIN_FIFO_BATCHES{{System::Main, "Core", "FifoBatches"}, false};
 +const Info<int> MAIN_THREAD_PLACES{{System::Main, "Core", "ThreadPlaces"}, 0};
++const Info<bool> MAIN_RUN_AHEAD{{System::Main, "Core", "RunAhead"}, false};
++const Info<bool> MAIN_WAIT_LOG{{System::Main, "Core", "WaitLog"}, false};
  const Info<bool> MAIN_DISABLE_ICACHE{{System::Main, "Core", "DisableICache"}, false};
  const Info<float> MAIN_EMULATION_SPEED{{System::Main, "Core", "EmulationSpeed"}, 1.0f};
  #if defined(ANDROID)
 diff --git a/Source/Core/Core/Config/MainSettings.h b/Source/Core/Core/Config/MainSettings.h
-index 327af68..2c6ae70 100644
+index 327af68..563ef13 100644
 --- a/Source/Core/Core/Config/MainSettings.h
 +++ b/Source/Core/Core/Config/MainSettings.h
-@@ -134,6 +134,9 @@ extern const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS;
+@@ -134,6 +134,11 @@ extern const Info<bool> MAIN_DIVIDE_BY_ZERO_EXCEPTIONS;
  extern const Info<bool> MAIN_FPRF;
  extern const Info<bool> MAIN_ACCURATE_NANS;
  extern const Info<bool> MAIN_ACCURATE_FMADDS;
 +extern const Info<bool> MAIN_FAST_FLOAT_MOVES;
 +extern const Info<bool> MAIN_FIFO_BATCHES;
 +extern const Info<int> MAIN_THREAD_PLACES;
++extern const Info<bool> MAIN_RUN_AHEAD;
++extern const Info<bool> MAIN_WAIT_LOG;
  extern const Info<bool> MAIN_DISABLE_ICACHE;
  extern const Info<float> MAIN_EMULATION_SPEED;
  extern const Info<bool> MAIN_PRECISION_FRAME_TIMING;
 diff --git a/Source/Core/Core/Core.cpp b/Source/Core/Core/Core.cpp
-index 4f70022..83961fa 100644
+index 4f70022..de4fbf2 100644
 --- a/Source/Core/Core/Core.cpp
 +++ b/Source/Core/Core/Core.cpp
-@@ -351,6 +351,9 @@ static void CpuThread(Core::System& system, const std::optional<std::string> sav
+@@ -2,6 +2,9 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include "Core/Core.h"
++#include "Core/H700.h"
++
++#include <condition_variable>
+ 
+ #include <algorithm>
+ #include <atomic>
+@@ -351,6 +354,9 @@ static void CpuThread(Core::System& system, const std::optional<std::string> sav
    else
      Common::SetCurrentThreadName("CPU-GPU thread");
  
@@ -145,6 +159,76 @@ index 4f70022..83961fa 100644
  #ifdef USE_ANALYTICS
    // This needs to be delayed until after the video backend is ready.
    DolphinAnalytics::Instance().ReportGameStart();
+@@ -978,6 +984,32 @@ void Callback_FramePresented(const PresentInfo& present_info)
+   s_stop_frame_step.store(true);
+ }
+ 
++#ifdef __LIBRETRO__
++// H700, running ahead: the game thread doesn't stop at the end of a field. It goes on with the next
++// one and only waits if the frontend thread hasn't come back for the one before.
++static std::mutex s_field_lock;
++static std::condition_variable s_field_taken;
++static bool s_field_pending = false;
++
++void TakeField()
++{
++  {
++    std::lock_guard lock(s_field_lock);
++    s_field_pending = false;
++  }
++  s_field_taken.notify_one();
++}
++
++static void HandOverField()
++{
++  H700::Timed timed{H700::g_cpu_paused};
++  std::unique_lock lock(s_field_lock);
++  while (s_field_pending && H700::g_run_ahead.load())
++    s_field_taken.wait_for(lock, std::chrono::milliseconds(2));
++  s_field_pending = true;
++}
++#endif
++
+ // Called from VideoInterface::Update (CPU thread) at emulated field boundaries
+ void Callback_NewField(Core::System& system)
+ {
+@@ -1002,8 +1034,21 @@ void Callback_NewField(Core::System& system)
+ 
+   AchievementManager::GetInstance().DoFrame();
+ #ifdef __LIBRETRO__
++  H700::g_fields.fetch_add(1, std::memory_order_relaxed);
++  if (H700::g_log.load(std::memory_order_relaxed))
++  {
++    static thread_local u64 last = 0;
++    const u64 now = H700::ThreadTime();
++    if (last != 0)
++      H700::g_cpu_time.fetch_add(now - last, std::memory_order_relaxed);
++    last = now;
++  }
+   if (system.IsDualCoreMode())
++  {
++    if (H700::g_run_ahead.load())
++      HandOverField();
+     system.GetFifo().StopGpuLoop();
++  }
+   // frontend waiting on audio here holds the thread while
+   // the frame is presented.
+   if (SoundStream* sound_stream = system.GetSoundStream())
+diff --git a/Source/Core/Core/Core.h b/Source/Core/Core/Core.h
+index 7af6cad..8fe541b 100644
+--- a/Source/Core/Core/Core.h
++++ b/Source/Core/Core/Core.h
+@@ -189,6 +189,10 @@ void QueueHostJob(std::function<void(Core::System&)> job, bool run_during_stop =
+ void HostDispatchJobs(Core::System& system);
+ 
+ void DoFrameStep(Core::System& system);
++#ifdef __LIBRETRO__
++// H700: the frontend thread tells the CPU thread that it can draw another field.
++void TakeField();
++#endif
+ 
+ void UpdateInputGate(bool require_focus, bool require_full_focus = false);
+ 
 diff --git a/Source/Core/Core/CoreTiming.cpp b/Source/Core/Core/CoreTiming.cpp
 index 1fa39d7..7aa803e 100644
 --- a/Source/Core/Core/CoreTiming.cpp
@@ -166,6 +250,85 @@ index 1fa39d7..7aa803e 100644
    MoveEvents();
  
    auto& power_pc = m_system.GetPowerPC();
+diff --git a/Source/Core/Core/H700.h b/Source/Core/Core/H700.h
+new file mode 100644
+index 0000000..7a5371b
+--- /dev/null
++++ b/Source/Core/Core/H700.h
+@@ -0,0 +1,44 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// H700: running the game thread ahead of the picture being shown, and a log of what the two
++// busy threads wait for.
++#pragma once
++
++#include <atomic>
++#include <chrono>
++#include <ctime>
++
++#include "Common/CommonTypes.h"
++
++namespace H700
++{
++inline std::atomic<bool> g_run_ahead{false};
++inline std::atomic<bool> g_log{false};
++// nanoseconds since the last log line
++inline std::atomic<u64> g_cpu_paused{0};  // game thread stopped at a field's end
++inline std::atomic<u64> g_cpu_drawing{0};  // game thread idle, waiting for the drawing thread
++inline std::atomic<u64> g_cpu_time{0};     // processor time of the game thread
++inline std::atomic<u32> g_fields{0};
++
++inline u64 Now()
++{
++  return std::chrono::duration_cast<std::chrono::nanoseconds>(
++             std::chrono::steady_clock::now().time_since_epoch())
++      .count();
++}
++inline u64 ThreadTime()
++{
++#ifdef CLOCK_THREAD_CPUTIME_ID
++  timespec t{};
++  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
++  return u64(t.tv_sec) * 1000000000 + t.tv_nsec;
++#else
++  return 0;
++#endif
++}
++struct Timed
++{
++  std::atomic<u64>& sum;
++  u64 start = Now();
++  ~Timed() { sum.fetch_add(Now() - start, std::memory_order_relaxed); }
++};
++}  // namespace H700
+diff --git a/Source/Core/Core/HW/CPU.cpp b/Source/Core/Core/HW/CPU.cpp
+index 12fa2cc..5767188 100644
+--- a/Source/Core/Core/HW/CPU.cpp
++++ b/Source/Core/Core/HW/CPU.cpp
+@@ -15,6 +15,7 @@
+ #include "Core/Config/MainSettings.h"
+ #include "Core/ConfigManager.h"
+ #include "Core/Core.h"
++#include "Core/H700.h"
+ #include "Core/Host.h"
+ #include "Core/PowerPC/GDBStub.h"
+ #include "Core/PowerPC/PowerPC.h"
+@@ -168,6 +169,8 @@ void CPUManager::Run()
+ 
+     case State::Stepping:
+       // Wait for step command.
++      {
++      H700::Timed timed{H700::g_cpu_paused};
+       m_state_cpu_cvar.wait(state_lock, [this, &state_lock, &gdb_step_sync_event] {
+         ExecutePendingJobs(state_lock);
+         CPUThreadConfigCallback::CheckForConfigChanges();
+@@ -194,6 +197,7 @@ void CPUManager::Run()
+         state_lock.lock();
+         return m_state_cpu_step_instruction || !IsStepping();
+       });
++      }
+       if (!IsStepping())
+       {
+         // Signal event if the mode changes.
 diff --git a/Source/Core/Core/HW/GPFifo.cpp b/Source/Core/Core/HW/GPFifo.cpp
 index 0de434b..cc15e30 100644
 --- a/Source/Core/Core/HW/GPFifo.cpp
@@ -614,10 +777,10 @@ index 4aa4f14..0f78d3c 100644
  
  }  // namespace Audio
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 1940d4a..6c136fa 100644
+index 1940d4a..a0379c8 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
-@@ -405,6 +405,13 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -405,6 +405,17 @@ bool retro_load_game(const struct retro_game_info* game)
    Config::SetBase(Config::MAIN_CPU_THREAD,
      Libretro::GetOption<bool>(core::MAIN_CPU_THREAD, /*def=*/true));
  
@@ -626,12 +789,16 @@ index 1940d4a..6c136fa 100644
 +  Config::SetBase(Config::MAIN_ACCURATE_FMADDS, !fast_float_moves);
 +  Config::SetBase(Config::MAIN_FIFO_BATCHES,
 +                  Libretro::GetOption<bool>(core::FIFO_BATCHES, /*def=*/true));
++  Config::SetBase(Config::MAIN_RUN_AHEAD,
++                  Libretro::GetOption<bool>(core::RUN_AHEAD, /*def=*/false));
++  Config::SetBase(Config::MAIN_WAIT_LOG,
++                  Libretro::GetOption<bool>(core::WAIT_LOG, /*def=*/false));
 +  const std::string places = Libretro::GetOption<std::string>(core::THREAD_PLACES, "disabled");
 +  Config::SetBase(Config::MAIN_THREAD_PLACES, places == "game" ? 1 : places == "all" ? 2 : 0);
    // Dual core's GPU thread kept in step with the CPU thread (Dolphin's "Synchronize GPU Thread").
    Config::SetBase(Config::MAIN_SYNC_GPU,
      Libretro::GetOption<bool>(core::MAIN_SYNC_GPU, /*def=*/false));
-@@ -619,6 +626,14 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -619,6 +630,14 @@ bool retro_load_game(const struct retro_game_info* game)
                         Config::GetBase(Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM));
      Config::SetCurrent(Config::GFX_HACK_VI_SKIP, Config::GetBase(Config::GFX_HACK_VI_SKIP));
    }
@@ -646,7 +813,7 @@ index 1940d4a..6c136fa 100644
    Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING,
                   Libretro::GetOption<bool>(gfx_hacks::FAST_TEXTURE_SAMPLING, /*def=*/true));
    #ifdef __APPLE__
-@@ -880,8 +895,14 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+@@ -880,8 +899,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
    return retro_load_game(gc_slot);
  }
  
@@ -655,8 +822,14 @@ index 1940d4a..6c136fa 100644
 +void RestoreThreadPlace();
 +}
 +
++namespace Libretro
++{
++extern "C" void StopRunningAhead();
++}
++
  void retro_unload_game(void)
  {
++  Libretro::StopRunningAhead();
 +  Libretro::RestoreThreadPlace();
    auto& system = Core::System::GetInstance();
    Libretro::g_serialize_size = 0;
@@ -683,10 +856,10 @@ index 2ef2c9d..5eead02 100644
  endif()
  
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index c15a862..634ed77 100644
+index c15a862..608f145 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
-@@ -175,6 +175,49 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -175,6 +175,77 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -719,6 +892,34 @@ index c15a862..634ed77 100644
 +    "enabled"
 +  },
 +  {
++    Libretro::Options::core::RUN_AHEAD,
++    "Core > Game Runs On While a Picture Is Shown",
++    "Game Runs On While a Picture Is Shown",
++    "The thread that runs the game goes on while the last picture is still being shown, by at most one picture. Dual core only. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "disabled"
++  },
++  {
++    Libretro::Options::core::WAIT_LOG,
++    "Core > Log What the Threads Wait For",
++    "Log What the Threads Wait For",
++    "Writes a line every 150 pictures. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "disabled"
++  },
++  {
 +    Libretro::Options::core::THREAD_PLACES,
 +    "Core > Keep Threads on Their Cores",
 +    "Keep Threads on Their Cores",
@@ -736,7 +937,7 @@ index c15a862..634ed77 100644
    {
      Libretro::Options::core::MAIN_SYNC_GPU,
      "Core > Synchronize GPU Thread",
-@@ -604,6 +647,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -604,6 +675,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -757,7 +958,7 @@ index c15a862..634ed77 100644
    {
      Libretro::Options::audio::CALL_BACK_AUDIO,
      "Audio / DSP > Async Audio Callback",
-@@ -1480,6 +1537,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -1480,6 +1565,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "disabled"
    },
@@ -822,20 +1023,22 @@ index c15a862..634ed77 100644
      Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING,
      "Graphics > Hacks > Fast Texture Sampling",
 diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
-index a692c6f..ad894f9 100644
+index a692c6f..5f8d700 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.h
 +++ b/Source/Core/DolphinLibretro/Common/Options.h
-@@ -164,6 +164,9 @@ namespace core {
+@@ -164,6 +164,11 @@ namespace core {
    constexpr const char CPU_CLOCK_RATE[] = "dolphin_cpu_clock_rate";
    constexpr const char EMULATION_SPEED[] = "dolphin_emulation_speed";
    constexpr const char MAIN_CPU_THREAD[] = "dolphin_main_cpu_thread";
 +  constexpr const char FAST_FLOAT_MOVES[] = "dolphin_fast_float_moves";
 +  constexpr const char FIFO_BATCHES[] = "dolphin_fifo_batches";
 +  constexpr const char THREAD_PLACES[] = "dolphin_thread_places";
++  constexpr const char RUN_AHEAD[] = "dolphin_run_ahead";
++  constexpr const char WAIT_LOG[] = "dolphin_wait_log";
    constexpr const char MAIN_SYNC_GPU[] = "dolphin_sync_gpu";
    constexpr const char MAIN_LOAD_GAME_INTO_MEMORY[] = "dolphin_main_load_game_into_memory";
    constexpr const char MAIN_PRECISION_FRAME_TIMING[] = "dolphin_precision_frame_timing";
-@@ -187,6 +190,7 @@ namespace core {
+@@ -187,6 +192,7 @@ namespace core {
    constexpr const char DSP_HLE[] = "dolphin_dsp_hle";
    constexpr const char DSP_JIT[] = "dolphin_dsp_jit";
    constexpr const char CALL_BACK_AUDIO[] = "dolphin_call_back_audio_method";
@@ -843,7 +1046,7 @@ index a692c6f..ad894f9 100644
  }  // namespace audio
  
  // ======================================================
-@@ -305,6 +309,10 @@ namespace gfx_hacks {
+@@ -305,6 +311,10 @@ namespace gfx_hacks {
    constexpr const char VI_SKIP[] = "dolphin_vi_skip";
    constexpr const char OVERRIDE_GAME_HACKS[] = "dolphin_override_game_hacks";
    constexpr const char FAST_TEXTURE_SAMPLING[] = "dolphin_fast_texture_sampling";
@@ -855,10 +1058,18 @@ index a692c6f..ad894f9 100644
    constexpr const char NO_MIPMAPPING[] = "dolphin_no_mipmapping";
  #endif
 diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
-index 437c3c1..626b636 100644
+index 437c3c1..a5fc3b1 100644
 --- a/Source/Core/DolphinLibretro/Main.cpp
 +++ b/Source/Core/DolphinLibretro/Main.cpp
-@@ -53,6 +53,25 @@
+@@ -26,6 +26,7 @@
+ #include "Core/Config/SYSCONFSettings.h"
+ #include "Core/ConfigManager.h"
+ #include "Core/Core.h"
++#include "Core/H700.h"
+ #include "Core/GeckoCode.h"
+ #include "Core/GeckoCodeConfig.h"
+ #include "Core/HW/CPU.h"
+@@ -53,6 +54,25 @@
  #include "VideoCommon/Widescreen.h"
  #include "Core/Boot/Boot.h"
  
@@ -884,7 +1095,7 @@ index 437c3c1..626b636 100644
  #ifdef PERF_TEST
  static struct retro_perf_callback perf_cb;
  
-@@ -85,6 +104,8 @@ double g_core_refresh_rate{0};
+@@ -85,6 +105,8 @@ double g_core_refresh_rate{0};
  // Reset per game (see retro_run): the first refresh-rate settle after boot must not
  // trigger a mode-family reinit, only a real in-game 50<->60 switch should.
  static bool s_refresh_rate_settled = false;
@@ -893,7 +1104,7 @@ index 437c3c1..626b636 100644
  extern void reload_cheats_from_ini();
  extern unsigned msg_interface_version;
  
-@@ -235,6 +256,8 @@ void retro_get_system_av_info(retro_system_av_info* info)
+@@ -235,14 +257,81 @@ void retro_get_system_av_info(retro_system_av_info* info)
    if (fps <= 0.0)
      fps = (retro_get_region() == RETRO_REGION_NTSC) ? (60.0 / 1.001) : 50.0;
    info->timing.fps = fps;
@@ -902,7 +1113,80 @@ index 437c3c1..626b636 100644
    info->timing.sample_rate = Libretro::Audio::GetActiveSampleRate();
  }
  
-@@ -294,6 +317,14 @@ void retro_run(void)
++namespace Libretro
++{
++void StopRunningAhead();
++}
++
+ void retro_reset(void)
+ {
++  Libretro::StopRunningAhead();
+   Core::System::GetInstance().GetProcessorInterface().ResetButton_Tap();
+ }
+ 
++namespace Libretro
++{
++// H700: one line every 150 pictures: where the two busy threads' time goes.
++static void LogWaits(u64 loop_start)
++{
++  static u64 since = 0, last_end = 0, last_cpu = 0, in_loop = 0, outside = 0;
++  static u32 runs = 0;
++  const u64 now = H700::Now();
++  if (last_end == 0)
++  {
++    since = now;
++    last_cpu = H700::ThreadTime();
++  }
++  else
++  {
++    outside += loop_start - last_end;
++  }
++  in_loop += now - loop_start;
++  last_end = now;
++  if (++runs < 150)
++    return;
++  const u64 cpu = H700::ThreadTime();
++  const double wall = static_cast<double>(now - since);
++  const auto part = [wall](u64 ns) { return 100.0 * ns / wall; };
++  std::fprintf(stderr,
++               "H700 waits: %.1f s, %u fields, %.1f pictures/s, run ahead %d | game thread: busy "
++               "%.0f%%, stopped at field end %.0f%%, waiting for drawing %.0f%% | main thread: busy "
++               "%.0f%%, in drawing loop %.0f%%, outside the core %.0f%%\n",
++               wall / 1e9, H700::g_fields.load(), runs / (wall / 1e9), H700::g_run_ahead.load(),
++               part(H700::g_cpu_time.exchange(0)), part(H700::g_cpu_paused.exchange(0)),
++               part(H700::g_cpu_drawing.exchange(0)), part(cpu - last_cpu), part(in_loop),
++               part(outside));
++  H700::g_fields.store(0);
++  since = now;
++  last_cpu = cpu;
++  in_loop = outside = 0;
++  runs = 0;
++}
++
++// H700: back to the state the core is in between two pictures without running ahead (game thread
++// stopped at the end of a field), for save states, reset and closing.
++void StopRunningAhead()
++{
++  Core::System& system = Core::System::GetInstance();
++  if (!H700::g_run_ahead.load() || Core::GetState(system) != Core::State::Running)
++  {
++    H700::g_run_ahead.store(false);
++    return;
++  }
++  Core::s_frame_step = true;
++  H700::g_run_ahead.store(false);
++  Core::TakeField();
++  do
++  {
++    system.GetFifo().RunGpuLoop();
++  } while (Core::GetState(system) == Core::State::Running);
++}
++}  // namespace Libretro
++
+ void retro_run(void)
+ {
+   Libretro::Input::InitSensors();
+@@ -294,6 +383,14 @@ void retro_run(void)
        auto& cpu_manager = system.GetCPU();
        while (!cpu_manager.HasCPURunStateBeenReached())
          std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -917,7 +1201,7 @@ index 437c3c1..626b636 100644
      }
      else
        Core::EmuThread(system, std::move(Core::g_boot_params), wsi);
-@@ -427,7 +458,21 @@ void retro_run(void)
+@@ -427,7 +524,21 @@ void retro_run(void)
      Libretro::s_refresh_rate_settled = true;
  
      if (crosses_50_60)
@@ -939,7 +1223,7 @@ index 437c3c1..626b636 100644
      Libretro::environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
    }
  
-@@ -505,6 +550,12 @@ void retro_run(void)
+@@ -505,6 +616,12 @@ void retro_run(void)
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::VI_SKIP))
      Config::SetBase(Config::GFX_HACK_VI_SKIP, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::VI_SKIP, false));
  
@@ -952,7 +1236,39 @@ index 437c3c1..626b636 100644
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING))
      Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING, true));
  
-@@ -579,7 +630,7 @@ size_t retro_serialize_size(void)
+@@ -544,8 +661,22 @@ void retro_run(void)
+ 
+   if (system.IsDualCoreMode())
+   {
+-    Core::DoFrameStep(system);
++    H700::g_log.store(Config::Get(Config::MAIN_WAIT_LOG));
++    if (Config::Get(Config::MAIN_RUN_AHEAD))
++    {
++      H700::g_run_ahead.store(true);
++      Core::TakeField();
++      if (Core::GetState(system) == Core::State::Paused)
++        Core::SetState(system, Core::State::Running);
++    }
++    else
++    {
++      Core::DoFrameStep(system);
++    }
++    const u64 start = H700::Now();
+     system.GetFifo().RunGpuLoop();
++    if (H700::g_log.load())
++      Libretro::LogWaits(start);
+   }
+   else
+   {
+@@ -565,6 +696,7 @@ size_t retro_serialize_size(void)
+   Core::System& system = Core::System::GetInstance();
+   if (!Core::IsRunning(system))
+     return 0;
++  Libretro::StopRunningAhead();
+ 
+   AsyncRequests* ar = AsyncRequests::GetInstance();
+ 
+@@ -579,7 +711,7 @@ size_t retro_serialize_size(void)
    if (system.IsDualCoreMode())
      ar->SetPassthrough(false);
  
@@ -961,6 +1277,22 @@ index 437c3c1..626b636 100644
    Libretro::g_serialize_size = std::max(Libretro::g_serialize_size, size + SERIALIZE_HEADROOM);
    return Libretro::g_serialize_size;
  }
+@@ -589,6 +721,7 @@ bool retro_serialize(void* data, size_t size)
+   Core::System& system = Core::System::GetInstance();
+   if (!Core::IsRunning(system))
+     return false;
++  Libretro::StopRunningAhead();
+ 
+   AsyncRequests* ar = AsyncRequests::GetInstance();
+ 
+@@ -622,6 +755,7 @@ bool retro_unserialize(const void* data, size_t size)
+   Core::System& system = Core::System::GetInstance();
+   if (!Core::IsRunning(system))
+     return false;
++  Libretro::StopRunningAhead();
+ 
+   AsyncRequests* ar = AsyncRequests::GetInstance();
+ 
 diff --git a/Source/Core/DolphinLibretro/SoundThread.cpp b/Source/Core/DolphinLibretro/SoundThread.cpp
 new file mode 100644
 index 0000000..266c329
@@ -2070,10 +2402,26 @@ index 976592c..a515dff 100644
    void UpdateInterruptsFromVideoBackend(u64 userdata);
  
 diff --git a/Source/Core/VideoCommon/Fifo.cpp b/Source/Core/VideoCommon/Fifo.cpp
-index c4bc594..c322698 100644
+index c4bc594..a9171d5 100644
 --- a/Source/Core/VideoCommon/Fifo.cpp
 +++ b/Source/Core/VideoCommon/Fifo.cpp
-@@ -45,6 +45,7 @@ FifoManager::~FifoManager() = default;
+@@ -5,6 +5,7 @@
+ 
+ #include <atomic>
+ #include <cstring>
++#include <thread>
+ 
+ #include "Common/Assert.h"
+ #include "Common/BlockingLoop.h"
+@@ -16,6 +17,7 @@
+ 
+ #include "Core/Config/MainSettings.h"
+ #include "Core/ConfigManager.h"
++#include "Core/H700.h"
+ #include "Core/CoreTiming.h"
+ #include "Core/HW/GPFifo.h"
+ #include "Core/HW/Memmap.h"
+@@ -45,6 +47,7 @@ FifoManager::~FifoManager() = default;
  void FifoManager::RefreshConfig()
  {
    m_config_sync_gpu = Config::Get(Config::MAIN_SYNC_GPU);
@@ -2081,7 +2429,7 @@ index c4bc594..c322698 100644
    m_config_sync_gpu_max_distance = Config::Get(Config::MAIN_SYNC_GPU_MAX_DISTANCE);
    m_config_sync_gpu_min_distance = Config::Get(Config::MAIN_SYNC_GPU_MIN_DISTANCE);
    m_config_sync_gpu_overclock = Config::Get(Config::MAIN_SYNC_GPU_OVERCLOCK);
-@@ -230,16 +231,16 @@ void* FifoManager::PopFifoAuxBuffer(size_t size)
+@@ -230,16 +233,16 @@ void* FifoManager::PopFifoAuxBuffer(size_t size)
  }
  
  // Description: RunGpuLoop() sends data through this function.
@@ -2102,7 +2450,7 @@ index c4bc594..c322698 100644
        return;
      }
      memmove(m_video_buffer, m_video_buffer_read_ptr, existing_len);
-@@ -248,8 +249,8 @@ void FifoManager::ReadDataFromFifo(u32 read_ptr)
+@@ -248,8 +251,8 @@ void FifoManager::ReadDataFromFifo(u32 read_ptr)
    }
    // Copy new video instructions to m_video_buffer for future use in rendering the new picture
    auto& memory = m_system.GetMemory();
@@ -2113,7 +2461,7 @@ index c4bc594..c322698 100644
  }
  
  // The deterministic_gpu_thread version.
-@@ -347,16 +348,30 @@ void FifoManager::RunGpuLoop()
+@@ -347,16 +350,30 @@ void FifoManager::RunGpuLoop()
  
              u32 cyclesExecuted = 0;
              u32 readPtr = fifo.CPReadPointer.load(std::memory_order_relaxed);
@@ -2147,7 +2495,7 @@ index c4bc594..c322698 100644
              ASSERT_MSG(COMMANDPROCESSOR, distance >= 0,
                         "Negative fifo.CPReadWriteDistance = {} in FIFO Loop !\nThat can produce "
                         "instability in the game. Please report it.",
-@@ -367,7 +382,7 @@ void FifoManager::RunGpuLoop()
+@@ -367,7 +384,7 @@ void FifoManager::RunGpuLoop()
                  DataReader(m_video_buffer_read_ptr, write_ptr), &cyclesExecuted);
  
              fifo.CPReadPointer.store(readPtr, std::memory_order_relaxed);
@@ -2156,6 +2504,27 @@ index c4bc594..c322698 100644
              if ((write_ptr - m_video_buffer_read_ptr) == 0)
              {
                fifo.SafeCPReadPointer.store(fifo.CPReadPointer.load(std::memory_order_relaxed),
+@@ -419,6 +436,20 @@ void FifoManager::FlushGpu()
+   if (!m_system.IsDualCoreMode() || m_use_deterministic_gpu_thread)
+     return;
+ 
++  H700::Timed timed{H700::g_cpu_drawing};
++#ifdef __LIBRETRO__
++  // H700, running ahead: while the frontend shows a picture, nothing draws and Wait() would return
++  // at once. The game would see its drawing take a field longer, so wait for the frontend.
++  auto& command_processor = m_system.GetCommandProcessor();
++  const auto& fifo = command_processor.GetFifo();
++  while (H700::g_run_ahead.load() && !m_gpu_mainloop.IsRunning() &&
++         fifo.bFF_GPReadEnable.load(std::memory_order_relaxed) &&
++         fifo.CPReadWriteDistance.load(std::memory_order_relaxed) != 0 && !AtBreakpoint(m_system) &&
++         !command_processor.IsInterruptWaiting())
++  {
++    std::this_thread::sleep_for(std::chrono::microseconds(200));
++  }
++#endif
+   m_gpu_mainloop.Wait();
+ }
+ 
 diff --git a/Source/Core/VideoCommon/Fifo.h b/Source/Core/VideoCommon/Fifo.h
 index cff4e79..f5ea0f0 100644
 --- a/Source/Core/VideoCommon/Fifo.h

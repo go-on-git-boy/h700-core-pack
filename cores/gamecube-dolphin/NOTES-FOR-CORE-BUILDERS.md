@@ -73,3 +73,13 @@ This is a judgement, not a test. We haven't profiled the Nintendo 64 core.
 
 - The number conversion itself. It comes from PowerPC keeping singles as doubles. The Nintendo 64's processor keeps singles as singles, so this cost shouldn't exist there. Its exact rounding modes and comparisons might be a similar case, and worth a look in the profile.
 - The 32-byte pieces of the command buffer and the registers around it.
+
+## Test: the game runs on while a picture is shown (after version 4)
+
+**Off by default. Not run on a handheld yet.**
+
+In dual core the libretro core stops the game thread at the end of every field until the player calls `retro_run` again. With `dolphin_run_ahead` it goes on with the next field and only waits if the player hasn't come back for the one before. When the game is idle and the drawing loop isn't running, it waits for the loop, so no drawing is skipped. Save states, loading, reset and closing first go back to the stopped state.
+
+`dolphin_wait_log` writes a line to stderr every 150 pictures (`H700 waits:`) with the share of time the game thread is busy, stopped at a field's end and waiting for drawing.
+
+On a PC (Mesa software driver, PurMark version 2): check number `DF72F8B4` both ways. With run ahead, every picture shown also appears in a one-core run, and about 1 % of that run's pictures are not shown. Without it, the game's own count was 47 to 60 pictures a second in two runs and many pictures differ from the one-core run; with it, 60 in two runs. Save, load and closing work.
