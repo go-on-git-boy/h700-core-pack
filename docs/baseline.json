@@ -9,12 +9,12 @@
    "550 of 1000, a bit over half speed \u2020"
   ],
   "snes-snes9x": [
-   "full speed \u2020",
-   "not run yet"
+   "full speed, 56 % of one core \u2020",
+   "full speed, 46 % of one core \u2020"
   ],
   "gba-mgba": [
    "full speed, 61 % of one core \u2020",
-   "not run yet"
+   "full speed, 48 % of one core \u2020"
   ],
   "gba-gpsp": [
    "full speed, 12 % of one core \u2020 (the build that comes with NextUI)",
