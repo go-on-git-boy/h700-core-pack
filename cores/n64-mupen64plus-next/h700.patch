@@ -224,7 +224,7 @@ index bb4fe0e..f429baf 100644
  		}
  	}
 diff --git a/GLideN64/src/DepthBufferRender/DepthBufferRender.cpp b/GLideN64/src/DepthBufferRender/DepthBufferRender.cpp
-index 801193a..fdf6e1f 100644
+index 801193a..d22f13a 100644
 --- a/GLideN64/src/DepthBufferRender/DepthBufferRender.cpp
 +++ b/GLideN64/src/DepthBufferRender/DepthBufferRender.cpp
 @@ -15,11 +15,31 @@
@@ -382,7 +382,7 @@ index 801193a..fdf6e1f 100644
  			return;
  
  		// Scan the right side
-@@ -268,3 +334,288 @@ void Rasterize(vertexi * vtx, int vertices, int dzdx)
+@@ -268,3 +334,297 @@ void Rasterize(vertexi * vtx, int vertices, int dzdx)
  		}
  	}
  }
@@ -463,7 +463,12 @@ index 801193a..fdf6e1f 100644
 +			return;
 +		}
 +		const u32 head = m_head.load(std::memory_order_relaxed);
-+		while (head - m_tail.load(std::memory_order_acquire) >= Size) {
++		// The worker writes its place after every triangle, so look at it only when the queue
++		// seems full: reading it each time moves that memory between the two processors.
++		while (head - m_tailSeen >= Size) {
++			m_tailSeen = m_tail.load(std::memory_order_acquire);
++			if (head - m_tailSeen < Size)
++				break;
 +			wake();
 +			std::this_thread::yield();
 +		}
@@ -622,7 +627,7 @@ index 801193a..fdf6e1f 100644
 +
 +	// Emulator's side
 +	RasterState m_state;
-+	u32 m_begin = 0, m_end = 0, m_woken = 0;
++	u32 m_begin = 0, m_end = 0, m_woken = 0, m_tailSeen = 0;
 +	bool m_hasState = false, m_pending = false, m_failed = false;
 +
 +	std::thread m_thread;
@@ -648,9 +653,13 @@ index 801193a..fdf6e1f 100644
 +	});
 +}
 +
-+void RasterizeTriangle(const vertexclip * vtx, bool clockwise)
++void RasterizeQueue()
 +{
 +	worker.queue();
++}
++
++void RasterizeTriangle(const vertexclip * vtx, bool clockwise)
++{
 +	worker.push([&](RasterWorker::Item & _item) {
 +		_item.kind = RasterWorker::Item::Triangle;
 +		_item.count = clockwise ? 1 : 0;
@@ -672,10 +681,10 @@ index 801193a..fdf6e1f 100644
 +	worker.wait(address, bytes);
 +}
 diff --git a/GLideN64/src/DepthBufferRender/DepthBufferRender.h b/GLideN64/src/DepthBufferRender/DepthBufferRender.h
-index c84cf56..2b51aa7 100644
+index c84cf56..6fb104c 100644
 --- a/GLideN64/src/DepthBufferRender/DepthBufferRender.h
 +++ b/GLideN64/src/DepthBufferRender/DepthBufferRender.h
-@@ -8,12 +8,24 @@
+@@ -8,12 +8,27 @@
  #ifndef DEPTH_BUFFER_RENDER_H
  #define DEPTH_BUFFER_RENDER_H
  
@@ -692,6 +701,9 @@ index c84cf56..2b51aa7 100644
 +// The depth values are written into the emulated memory by a worker thread.
 +// Everything that reads or writes that memory has to wait for it first.
  void Rasterize(vertexi * vtx, int vertices, int dzdx);
++// Before the first RasterizeTriangle of a draw: hands the worker the depth buffer and the scissor,
++// which stay the same for the whole draw.
++void RasterizeQueue();
 +// One triangle, not clipped. The conversion to fixed point is done by the worker.
 +void RasterizeTriangle(const vertexclip * vtx, bool clockwise);
 +// Wait until everything queued so far is in memory.
@@ -3526,6 +3538,39 @@ index bf781a2..2d3bc62 100644
  			return;
  		}
  
+diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
+index c1e51b5..1b687a6 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
+@@ -3,6 +3,7 @@
+ #include "opengl_Utils.h"
+ #include "opengl_GLInfo.h"
+ #include <regex>
++#include <cstring>
+ #include <Graphics/Parameters.h>
+ 
+ #ifdef EGL
+@@ -137,6 +138,20 @@ void GLInfo::init() {
+ 	bufferStorage = (!isGLESX && (numericVersion >= 44)) || Utils::isExtensionSupported(*this, "GL_ARB_buffer_storage") ||
+ 			Utils::isExtensionSupported(*this, "GL_EXT_buffer_storage");
+ 
++	// This build never gets the list of extensions (glGetStringi answers nothing here), so it took the
++	// slow way of handing over every shape. The one old list string still has it.
++	if (isGLESX && numericVersion >= 30) {
++		const char * all = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
++		if (all != nullptr && strstr(all, "GL_EXT_buffer_storage") != nullptr)
++			bufferStorage = true;
++#ifdef EGL
++		if (all != nullptr && numericVersion < 32 && strstr(all, "GL_EXT_draw_elements_base_vertex") != nullptr) {
++			drawElementsBaseVertex = true;
++			ptrDrawRangeElementsBaseVertex = (PFNGLDRAWRANGEELEMENTSBASEVERTEXPROC) eglGetProcAddress("glDrawRangeElementsBaseVertexEXT");
++		}
++#endif
++	}
++
+ 	texStorage = (isGLESX && (numericVersion >= 30)) || (!isGLESX && numericVersion >= 42) ||
+ 			Utils::isExtensionSupported(*this, "GL_ARB_texture_storage");
+ 
 diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_UnbufferedDrawer.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_UnbufferedDrawer.cpp
 index 0737b9e..d348e2a 100644
 --- a/GLideN64/src/Graphics/OpenGLContext/opengl_UnbufferedDrawer.cpp
@@ -3846,7 +3891,7 @@ index a6b6078..1ba60fb 100644
  		*REG.SP_STATUS &= ~(SP_STATUS_TASKDONE | SP_STATUS_HALT | SP_STATUS_BROKE);
  		return;
 diff --git a/GLideN64/src/SoftwareRender.cpp b/GLideN64/src/SoftwareRender.cpp
-index ae6ada6..719bf52 100644
+index ae6ada6..c022cf3 100644
 --- a/GLideN64/src/SoftwareRender.cpp
 +++ b/GLideN64/src/SoftwareRender.cpp
 @@ -1,6 +1,10 @@
@@ -3973,9 +4018,13 @@ index ae6ada6..719bf52 100644
  	vResult.reserve(_numElements * 3);
  
  	//Current depth buffer can be null if we are loading from a save state
-@@ -372,18 +445,16 @@ f32 renderAndDrawTriangles(const SPVertex *_pVertices,
+@@ -370,20 +443,23 @@ f32 renderAndDrawTriangles(const SPVertex *_pVertices,
+ 		config.frameBufferEmulation.copyDepthToRDRAM == Config::cdSoftwareRender &&
+ 		gDP.otherMode.depthUpdate != 0);
  
- 	auto rasterise = [&maxY](const vertexclip* pVtxClip, bool clockwise)
+-	auto rasterise = [&maxY](const vertexclip* pVtxClip, bool clockwise)
++	bool queued = false;
++	auto rasterise = [&maxY, &queued](const vertexclip* pVtxClip, bool clockwise)
  	{
 -		int dzdx = calcDzDx(pVtxClip);
 -		vertexi vdraw[3];
@@ -3985,7 +4034,10 @@ index ae6ada6..719bf52 100644
 -			vdraw[k].x = floatToFixed16(pVtxClip[idx].x);
 -			vdraw[k].y = floatToFixed16(pVtxClip[idx].y);
 -			vdraw[k].z = floatToFixed16(pVtxClip[idx].z);
--		}
++		if (!queued) {
++			RasterizeQueue();
++			queued = true;
+ 		}
 -		Rasterize(vdraw, 3, dzdx);
 +		for (u32 k = 0; k < 3; ++k)
 +			maxY = std::max(maxY, pVtxClip[k].y);
@@ -4000,7 +4052,7 @@ index ae6ada6..719bf52 100644
  	for (u32 i = 0; i < _numElements; i += 3) {
  		u32 orbits = 0;
  		u32 modify = 0;
-@@ -398,7 +469,13 @@ f32 renderAndDrawTriangles(const SPVertex *_pVertices,
+@@ -398,7 +474,13 @@ f32 renderAndDrawTriangles(const SPVertex *_pVertices,
  			// No clipping is necessary.
  			vertexclip vclip[3];
  			bool clockwise = true;
@@ -4014,7 +4066,7 @@ index ae6ada6..719bf52 100644
  				// Culled
  				_statistics.drawnTris--;
  				_statistics.culledTris++;
-@@ -438,7 +515,7 @@ f32 renderAndDrawTriangles(const SPVertex *_pVertices,
+@@ -438,7 +520,7 @@ f32 renderAndDrawTriangles(const SPVertex *_pVertices,
  				continue;
  			}
  

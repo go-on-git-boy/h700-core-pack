@@ -34,7 +34,7 @@ Points are only given for what was calculated, measured or tested.
 | [Atari Jaguar](cores/jaguar-virtualjaguar/README.md)<br>Virtual Jaguar | 36 | **73** | **74** |
 | [Philips CD-i](cores/cdi-mame2015/README.md)<br>CDi 2015 | 15 | **76** | **72** |
 | [NEC PC-FX](cores/pcfx-beetle/README.md)<br>Beetle PC-FX | 42 | **73** | **69** |
-| [Nintendo 64](cores/n64-mupen64plus-next/README.md)<br>Mupen64Plus-Next | at least 25ᴴ | **74** | **66** |
+| [Nintendo 64](cores/n64-mupen64plus-next/README.md)<br>Mupen64Plus-Next | at least 25ᴴ | **74** | **66°** |
 | [Doom](cores/doom-prboom/README.md)<br>PrBoom | 31 | **58** | **65** |
 | [Quake](cores/quake-tyrquake/README.md)<br>TyrQuake | 40 | **67** | **62** |
 | [PlayStation Portable](cores/psp-ppsspp/README.md)<br>PPSSPP | not measured | **70** | **59** |
@@ -114,6 +114,8 @@ Only measured on the RG35XX SP.
 | [Flashback](cores/flashback-reminiscence/README.md)<br>REminiscence | **at least 74** |
 | [LowRes NX](cores/lowresnx-lowresnx/README.md)<br>LowRes NX | **at least 71** |
 | [CHIP-8 · S-CHIP and XO-CHIP](cores/chip8-jaxe/README.md)<br>JAXE | **at least 75** |
+
+° the version before, the newest one hasn't run there yet.
 
 "At least": a part wasn't measured and got no points.
 

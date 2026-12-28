@@ -5,18 +5,18 @@
 [Mupen64Plus-Next](https://github.com/libretro/mupen64plus-libretro-nx) by m4xw, gonetz, the Mupen64Plus team and contributors, at commit
 `8623e490a8773fcb6c10f424cebbdb0ac44e88ea`, plus [h700.patch](h700.patch).
 
-**[Download](../../downloads/h700-n64-mupen64plus-next-5.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+**[Download](../../downloads/h700-n64-mupen64plus-next-6.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
 **Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** Score 994 of 1000 in version 3 of our benchmark, 99 to 100 % speed in every scene. Uses two processor cores. Part of the speed needs our own player.
+**In short:** Score 550 of 1000 in version 5 of our benchmark (release 5: 493), so still only a bit over half speed there. In the easier version 3, release 5 scored 994. Uses two processor cores. Part of the speed needs our own player.
 
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
 |---|---|---|---|
-| **Out of 100** | at least 25ᴴ | **74** | **66** |
+| **Out of 100** | at least 25ᴴ | **74** | **66°** |
 | Runs, up to 10 | 7 | 7 | 7 |
 | Faults, up to 15 | 8 | 15 | 15 |
 | Speed, up to 25 | 0 | 25 | 25 |
@@ -24,20 +24,33 @@
 | Battery, up to 15 | – | 9 | 3 |
 | Accuracy, up to 20 | 10 | 9 | 9 |
 
-"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. ᴴ: the original was only measured on the handheld. "At least": a part wasn't measured and got no points.
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. °: the version before, this one hasn't run there yet. ᴴ: the original was only measured on the handheld. "At least": a part wasn't measured and got no points.
 
 Still to gain: Processor use: more than one whole core. Needs our own player for part of the speed. [How the points are given](../../SCORES.md).
 <!-- /score -->
 
 ## Results
 
-Everything here is for the [N64 Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/n64). Its version 3 is much harder than versions 1 and 2, so compare only numbers of the same version.
+Everything here is for the [N64 Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/n64).
 
 ### This version, on an RG35XX SP
 
-It scored **994 of 1000**, and 993 in a second run. The version before had 977 and 976. The check number was right each time (`EA819064`).
+In version 5 of the benchmark, the newest one, it scored **550 of 1000**: 32.7, 34.2, 34.5 and 30.6 of 60 pictures a second in the four scenes (lowest 30, 32, 32 and 29). The check number was right (`A92DDF01`). Release 5 scored **493** there.
 
-| Scene | This version | Version before |
+- So this benchmark still runs at only a bit over half speed.
+- This run was made in performance mode (processor fixed at 1512 MHz) and the 493 run without it, so part of the difference may come from that.
+- No missing or flickering shapes were seen in 18 pictures taken during the run, one every 6 seconds. A short flicker would not show in them.
+- Saved states, "Restart" and real games were not tried with this release.
+
+The main change: the graphics part never got the graphics driver's list of extensions, so it handed every shape over the slow way. It now finds them. Two small cuts were also made on the thread of the emulated console.
+
+The sections below are about release 5 and older, in version 3 of the benchmark. Its numbers can't be compared with version 5.
+
+### Release 5, on an RG35XX SP
+
+It scored **994 of 1000** in version 3, and 993 in a second run. The version before had 977 and 976. The check number was right each time (`EA819064`).
+
+| Scene | Release 5 | Version before |
 |---|---|---|
 | WORLD | **99 % speed** | 99 % |
 | CROWD | **99 %** | 99 % |
@@ -48,7 +61,7 @@ It scored **994 of 1000**, and 993 in a second run. The version before had 977 a
 - The busiest part took 64 % of one processor core on average, and at most 81 %.
 - Saving and loading a state, continuing later and "Restart" worked. The sound output was running, but nobody has listened to it yet.
 
-### This version, on a computer
+### Release 5, on a computer
 
 It is made for the scene EFFECTS, where the graphics chip is the limit and not the processor. The program that the chip runs for every textured point of the picture is shorter now. By calculation a typical one takes 3.5 cycles instead of 6.5, for this chip (Mali-G31) but with another driver than the handheld's.
 
@@ -62,7 +75,7 @@ It is made for the scene EFFECTS, where the graphics chip is the limit and not t
 <details>
 <summary><b>Version before, on an RG35XX SP</b></summary>
 
-It scored **977 of 1000** in version 3 of the benchmark, and 976 in a second run. The older versions had 929 and 830. The check number was right each time (`EA819064`). Version 5 of the benchmark is online now. It hasn't run on the handheld yet, and its numbers can't be compared with these.
+It scored **977 of 1000** in version 3 of the benchmark, and 976 in a second run. The older versions had 929 and 830. The check number was right each time (`EA819064`).
 
 | Scene | Version before | Release 3 | Release 2 |
 |---|---|---|---|
@@ -115,6 +128,7 @@ The handheld tests were made on an RG35XX SP with our own system. Other firmware
 
 ## What was changed
 
+- **Handing over shapes:** the core finds the two driver extensions that let it pass shapes to the graphics chip the fast way. **Two smaller cuts** on the console thread for the depth values.
 - **Textures:** the graphics chip finds the place in a texture with whole numbers, for two neighbouring points at once, wherever that gives the same result. Checks that are almost never needed share one branch.
 - **Two processor cores:** the orders to the graphics driver are carried out by the program that runs the core, while the emulated console goes on in a thread of its own. No picture comes later than before. **New option "Split Graphics Driver", on from the start.** If a game makes trouble, turn it off and start the game again.
 - **Drawing:** triangles that follow each other without a change of settings are sent together, in one drawing order. Each point also takes less memory on its way to the graphics driver, 52 bytes instead of 88.
