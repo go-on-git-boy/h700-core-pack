@@ -1,0 +1,2669 @@
+diff --git a/Source/Core/Common/GL/GLExtensions/GLExtensions.cpp b/Source/Core/Common/GL/GLExtensions/GLExtensions.cpp
+index f1453bc..c7db11e 100644
+--- a/Source/Core/Common/GL/GLExtensions/GLExtensions.cpp
++++ b/Source/Core/Common/GL/GLExtensions/GLExtensions.cpp
+@@ -1679,7 +1679,7 @@ const GLFunc gl_function_array[] = {
+     GLFUNC_REQUIRES(glInvalidateTexImage, "VERSION_4_3"),
+     GLFUNC_REQUIRES(glInvalidateBufferSubData, "VERSION_4_3"),
+     GLFUNC_REQUIRES(glInvalidateBufferData, "VERSION_4_3"),
+-    GLFUNC_REQUIRES(glInvalidateFramebuffer, "VERSION_4_3"),
++    GLFUNC_REQUIRES(glInvalidateFramebuffer, "VERSION_GLES_3 |VERSION_4_3"),
+     GLFUNC_REQUIRES(glInvalidateSubFramebuffer, "VERSION_4_3"),
+     GLFUNC_REQUIRES(glMultiDrawArraysIndirect, "VERSION_4_3"),
+     GLFUNC_REQUIRES(glMultiDrawElementsIndirect, "VERSION_4_3"),
+diff --git a/Source/Core/Common/MemArenaUnix.cpp b/Source/Core/Common/MemArenaUnix.cpp
+index 26a123c..38d290d 100644
+--- a/Source/Core/Common/MemArenaUnix.cpp
++++ b/Source/Core/Common/MemArenaUnix.cpp
+@@ -29,13 +29,18 @@ MemArena::~MemArena() = default;
+ void MemArena::GrabSHMSegment(size_t size, std::string_view base_name)
+ {
+   const std::string file_name = fmt::format("/{}.{}", base_name, getpid());
+-  m_shm_fd = shm_open(file_name.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600);
++  // needs no /dev/shm, which small systems don't have or keep small
++  m_shm_fd = memfd_create(file_name.c_str() + 1, MFD_CLOEXEC);
+   if (m_shm_fd == -1)
+   {
+-    ERROR_LOG_FMT(MEMMAP, "shm_open failed: {}", strerror(errno));
+-    return;
++    m_shm_fd = shm_open(file_name.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600);
++    if (m_shm_fd == -1)
++    {
++      ERROR_LOG_FMT(MEMMAP, "shm_open failed: {}", strerror(errno));
++      return;
++    }
++    shm_unlink(file_name.c_str());
+   }
+-  shm_unlink(file_name.c_str());
+   if (ftruncate(m_shm_fd, size) < 0)
+     ERROR_LOG_FMT(MEMMAP, "Failed to allocate low memory space");
+ }
+diff --git a/Source/Core/Core/Config/GraphicsSettings.cpp b/Source/Core/Core/Config/GraphicsSettings.cpp
+index 497adf0..d55c2df 100644
+--- a/Source/Core/Core/Config/GraphicsSettings.cpp
++++ b/Source/Core/Core/Config/GraphicsSettings.cpp
+@@ -212,6 +212,10 @@ const Info<bool> GFX_HACK_VERTEX_ROUNDING{{System::GFX, "Hacks", "VertexRounding
+ const Info<bool> GFX_HACK_VI_SKIP{{System::GFX, "Hacks", "VISkip"}, false};
+ const Info<u32> GFX_HACK_MISSING_COLOR_VALUE{{System::GFX, "Hacks", "MissingColorValue"},
+                                              0xFFFFFFFF};
++const Info<int> GFX_HACK_REDUCED_RESOLUTION{{System::GFX, "Hacks", "ReducedResolution"}, 100};
++const Info<bool> GFX_HACK_ROUGH_PIXEL_MATH{{System::GFX, "Hacks", "RoughPixelMath"}, false};
++const Info<bool> GFX_HACK_FAST_PIXEL_MATH{{System::GFX, "Hacks", "FastPixelMath"}, true};
++const Info<bool> GFX_HACK_FEWER_PICTURE_LOADS{{System::GFX, "Hacks", "FewerPictureLoads"}, true};
+ const Info<bool> GFX_HACK_FAST_TEXTURE_SAMPLING{{System::GFX, "Hacks", "FastTextureSampling"},
+                                                 true};
+ #ifdef __APPLE__
+diff --git a/Source/Core/Core/Config/GraphicsSettings.h b/Source/Core/Core/Config/GraphicsSettings.h
+index ecb6cb5..945a332 100644
+--- a/Source/Core/Core/Config/GraphicsSettings.h
++++ b/Source/Core/Core/Config/GraphicsSettings.h
+@@ -184,6 +184,10 @@ extern const Info<bool> GFX_HACK_VERTEX_ROUNDING;
+ extern const Info<bool> GFX_HACK_VI_SKIP;
+ extern const Info<u32> GFX_HACK_MISSING_COLOR_VALUE;
+ extern const Info<bool> GFX_HACK_FAST_TEXTURE_SAMPLING;
++extern const Info<bool> GFX_HACK_FAST_PIXEL_MATH;
++extern const Info<bool> GFX_HACK_ROUGH_PIXEL_MATH;
++extern const Info<int> GFX_HACK_REDUCED_RESOLUTION;
++extern const Info<bool> GFX_HACK_FEWER_PICTURE_LOADS;
+ #ifdef __APPLE__
+ extern const Info<bool> GFX_HACK_NO_MIPMAPPING;
+ #endif
+diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
+index 1940d4a..0f8b839 100644
+--- a/Source/Core/DolphinLibretro/Boot.cpp
++++ b/Source/Core/DolphinLibretro/Boot.cpp
+@@ -619,6 +619,14 @@ bool retro_load_game(const struct retro_game_info* game)
+                        Config::GetBase(Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM));
+     Config::SetCurrent(Config::GFX_HACK_VI_SKIP, Config::GetBase(Config::GFX_HACK_VI_SKIP));
+   }
++  Config::SetBase(Config::GFX_HACK_FAST_PIXEL_MATH,
++                 Libretro::GetOption<bool>(gfx_hacks::FAST_PIXEL_MATH, /*def=*/true));
++  Config::SetBase(Config::GFX_HACK_ROUGH_PIXEL_MATH,
++                 Libretro::GetOption<bool>(gfx_hacks::ROUGH_PIXEL_MATH, /*def=*/false));
++  Config::SetBase(Config::GFX_HACK_REDUCED_RESOLUTION,
++                 Libretro::GetOption<int>(gfx_hacks::REDUCED_RESOLUTION, /*def=*/100));
++  Config::SetBase(Config::GFX_HACK_FEWER_PICTURE_LOADS,
++                 Libretro::GetOption<bool>(gfx_hacks::FEWER_PICTURE_LOADS, /*def=*/true));
+   Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING,
+                  Libretro::GetOption<bool>(gfx_hacks::FAST_TEXTURE_SAMPLING, /*def=*/true));
+   #ifdef __APPLE__
+diff --git a/Source/Core/DolphinLibretro/CMakeLists.txt b/Source/Core/DolphinLibretro/CMakeLists.txt
+index 2ef2c9d..582dff1 100644
+--- a/Source/Core/DolphinLibretro/CMakeLists.txt
++++ b/Source/Core/DolphinLibretro/CMakeLists.txt
+@@ -87,7 +87,7 @@ if(MINGW)
+   )
+ endif()
+ 
+-if(MINGW OR LIBRETRO_STATIC OR WEBOS)
++if(MINGW OR LIBRETRO_STATIC OR WEBOS OR UNIX)
+ 	target_link_options(dolphin_libretro PRIVATE -static-libgcc -static-libstdc++)
+ endif()
+ 
+diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
+index c15a862..3aad8d0 100644
+--- a/Source/Core/DolphinLibretro/Common/Options.cpp
++++ b/Source/Core/DolphinLibretro/Common/Options.cpp
+@@ -1480,6 +1480,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
+     },
+     "disabled"
+   },
++  {
++    Libretro::Options::gfx_hacks::FAST_PIXEL_MATH,
++    "Graphics > Hacks > Fast Pixel Math",
++    "Fast Pixel Math",
++    "Calculate pixels in floats, with the same result. OpenGL ES only.",
++    nullptr,
++    CATEGORY_GFX_HACKS,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "enabled"
++  },
++  {
++    Libretro::Options::gfx_hacks::ROUGH_PIXEL_MATH,
++    "Graphics > Hacks > Rough Pixel Math",
++    "Rough Pixel Math",
++    "Skip the rounding of the original console between the steps of a pixel. Faster, but colors can be a few steps off. Needs Fast Pixel Math. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_GFX_HACKS,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "disabled"
++  },
++  {
++    Libretro::Options::gfx_hacks::REDUCED_RESOLUTION,
++    "Graphics > Hacks > Reduced Resolution",
++    "Reduced Resolution",
++    "Draw fewer pixels than the original console. Faster on weak graphics chips, but the picture gets softer. Only with an internal resolution of 1x. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_GFX_HACKS,
++    {
++      { "100", "Off (640x528)" },
++      { "75", "75% (480x396)" },
++      { "50", "50% (320x264)" },
++      { nullptr, nullptr }
++    },
++    "100"
++  },
++  {
++    Libretro::Options::gfx_hacks::FEWER_PICTURE_LOADS,
++    "Graphics > Hacks > Fewer Picture Loads",
++    "Fewer Picture Loads",
++    "Keep mobile chips from loading old pictures that are not needed. Same picture. OpenGL ES only.",
++    nullptr,
++    CATEGORY_GFX_HACKS,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "enabled"
++  },
+   {
+     Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING,
+     "Graphics > Hacks > Fast Texture Sampling",
+diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
+index a692c6f..e41df15 100644
+--- a/Source/Core/DolphinLibretro/Common/Options.h
++++ b/Source/Core/DolphinLibretro/Common/Options.h
+@@ -305,6 +305,10 @@ namespace gfx_hacks {
+   constexpr const char VI_SKIP[] = "dolphin_vi_skip";
+   constexpr const char OVERRIDE_GAME_HACKS[] = "dolphin_override_game_hacks";
+   constexpr const char FAST_TEXTURE_SAMPLING[] = "dolphin_fast_texture_sampling";
++  constexpr const char REDUCED_RESOLUTION[] = "dolphin_reduced_resolution";
++  constexpr const char ROUGH_PIXEL_MATH[] = "dolphin_rough_pixel_math";
++  constexpr const char FAST_PIXEL_MATH[] = "dolphin_fast_pixel_math";
++  constexpr const char FEWER_PICTURE_LOADS[] = "dolphin_fewer_picture_loads";
+ #ifdef __APPLE__
+   constexpr const char NO_MIPMAPPING[] = "dolphin_no_mipmapping";
+ #endif
+diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
+index 437c3c1..a0fb508 100644
+--- a/Source/Core/DolphinLibretro/Main.cpp
++++ b/Source/Core/DolphinLibretro/Main.cpp
+@@ -85,6 +85,8 @@ double g_core_refresh_rate{0};
+ // Reset per game (see retro_run): the first refresh-rate settle after boot must not
+ // trigger a mode-family reinit, only a real in-game 50<->60 switch should.
+ static bool s_refresh_rate_settled = false;
++// The rate the frontend knows. It asks before the program has set up its picture.
++static double s_told_refresh_rate = 0;
+ extern void reload_cheats_from_ini();
+ extern unsigned msg_interface_version;
+ 
+@@ -235,6 +237,8 @@ void retro_get_system_av_info(retro_system_av_info* info)
+   if (fps <= 0.0)
+     fps = (retro_get_region() == RETRO_REGION_NTSC) ? (60.0 / 1.001) : 50.0;
+   info->timing.fps = fps;
++  if (!Libretro::g_emuthread_launched)
++    Libretro::s_told_refresh_rate = fps;
+   info->timing.sample_rate = Libretro::Audio::GetActiveSampleRate();
+ }
+ 
+@@ -427,7 +431,21 @@ void retro_run(void)
+     Libretro::s_refresh_rate_settled = true;
+ 
+     if (crosses_50_60)
++    {
++      Libretro::s_told_refresh_rate = new_rate;
+       Libretro::environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &info);
++    }
++    Libretro::environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
++  }
++
++  // A program without a region (.dol, .elf) is announced with 50 Hz. A frontend that isn't told
++  // otherwise would play a 60 Hz one too slowly.
++  if ((Libretro::s_told_refresh_rate > 55.0) != (new_rate > 55.0) && new_rate > 1.0)
++  {
++    Libretro::s_told_refresh_rate = new_rate;
++    retro_system_av_info info;
++    retro_get_system_av_info(&info);
++    Libretro::environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &info);
+     Libretro::environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
+   }
+ 
+@@ -505,6 +523,12 @@ void retro_run(void)
+   if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::VI_SKIP))
+     Config::SetBase(Config::GFX_HACK_VI_SKIP, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::VI_SKIP, false));
+ 
++  if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::FAST_PIXEL_MATH))
++    Config::SetBase(Config::GFX_HACK_FAST_PIXEL_MATH, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::FAST_PIXEL_MATH, true));
++
++  if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::FEWER_PICTURE_LOADS))
++    Config::SetBase(Config::GFX_HACK_FEWER_PICTURE_LOADS, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::FEWER_PICTURE_LOADS, true));
++
+   if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING))
+     Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING, true));
+ 
+@@ -579,7 +603,7 @@ size_t retro_serialize_size(void)
+   if (system.IsDualCoreMode())
+     ar->SetPassthrough(false);
+ 
+-  constexpr size_t SERIALIZE_HEADROOM = 64 * 1024 * 1024;
++  constexpr size_t SERIALIZE_HEADROOM = 16 * 1024 * 1024;
+   Libretro::g_serialize_size = std::max(Libretro::g_serialize_size, size + SERIALIZE_HEADROOM);
+   return Libretro::g_serialize_size;
+ }
+diff --git a/Source/Core/VideoBackends/OGL/OGLConfig.cpp b/Source/Core/VideoBackends/OGL/OGLConfig.cpp
+index 986846c..453e711 100644
+--- a/Source/Core/VideoBackends/OGL/OGLConfig.cpp
++++ b/Source/Core/VideoBackends/OGL/OGLConfig.cpp
+@@ -217,6 +217,8 @@ void InitDriverInfo()
+                       std::string(srenderer));
+ }
+ 
++u32 g_ogl_batch_vertices = 0;
++
+ bool PopulateConfig(GLContext* m_main_gl_context)
+ {
+   bool bSuccess = true;
+@@ -759,6 +761,12 @@ bool PopulateConfig(GLContext* m_main_gl_context)
+   else
+     WARN_LOG_FMT(VIDEO, "Missing OGL Extensions: {}", missing_extensions);
+ 
++  // Mesa's Mali driver copies textures on the processor, reading graphics memory back in every
++  // frame. A framebuffer blit does the same copy on the graphics chip.
++  if (g_ogl_config.bIsES)
++    g_ogl_config.bSupportsCopySubImage = false;
++  g_backend_info.bIsMobileGPU = g_ogl_config.bIsES;
++
+   return true;
+ }
+ 
+diff --git a/Source/Core/VideoBackends/OGL/OGLConfig.h b/Source/Core/VideoBackends/OGL/OGLConfig.h
+index 6387dc0..6096c06 100644
+--- a/Source/Core/VideoBackends/OGL/OGLConfig.h
++++ b/Source/Core/VideoBackends/OGL/OGLConfig.h
+@@ -3,6 +3,8 @@
+ 
+ #pragma once
+ 
++#include "Common/CommonTypes.h"
++
+ class GLContext;
+ 
+ namespace OGL
+@@ -86,5 +88,7 @@ void InitDriverInfo();
+ bool PopulateConfig(GLContext* main_gl_context);
+ 
+ extern VideoConfig g_ogl_config;
++// vertices of the batch committed last
++extern u32 g_ogl_batch_vertices;
+ 
+ }  // namespace OGL
+diff --git a/Source/Core/VideoBackends/OGL/OGLGfx.cpp b/Source/Core/VideoBackends/OGL/OGLGfx.cpp
+index ff5402b..5741b9a 100644
+--- a/Source/Core/VideoBackends/OGL/OGLGfx.cpp
++++ b/Source/Core/VideoBackends/OGL/OGLGfx.cpp
+@@ -11,6 +11,7 @@
+ #include "VideoBackends/OGL/OGLConfig.h"
+ #include "VideoBackends/OGL/OGLPipeline.h"
+ #include "VideoBackends/OGL/OGLShader.h"
++#include "VideoBackends/OGL/OGLStreamBuffer.h"
+ #include "VideoBackends/OGL/OGLTexture.h"
+ #include "VideoBackends/OGL/ProgramShaderCache.h"
+ #include "VideoBackends/OGL/SamplerCache.h"
+@@ -279,7 +280,19 @@ void OGLGfx::Draw(u32 base_vertex, u32 num_vertices)
+ 
+ void OGLGfx::DrawIndexed(u32 base_index, u32 num_indices, u32 base_vertex)
+ {
+-  if (g_ogl_config.bSupportsGLBaseVertex)
++  ProgramShaderCache::UploadFastConstants(
++      static_cast<const OGLPipeline*>(m_current_pipeline)->GetProgram()->shader);
++
++  if (g_ogl_config.bSupportsGLBaseVertex && g_ogl_batch_vertices != 0)
++  {
++    // Say which vertices the indices reach: without it some drivers (Mali, Panfrost) read the
++    // whole index buffer back to find out, for every draw.
++    glDrawRangeElementsBaseVertex(
++        static_cast<const OGLPipeline*>(m_current_pipeline)->GetGLPrimitive(), 0,
++        g_ogl_batch_vertices - 1, num_indices, GL_UNSIGNED_SHORT,
++        static_cast<u16*>(nullptr) + base_index, base_vertex);
++  }
++  else if (g_ogl_config.bSupportsGLBaseVertex)
+   {
+     glDrawElementsBaseVertex(static_cast<const OGLPipeline*>(m_current_pipeline)->GetGLPrimitive(),
+                              num_indices, GL_UNSIGNED_SHORT,
+@@ -337,8 +350,63 @@ void OGLGfx::SetFramebuffer(AbstractFramebuffer* framebuffer)
+ 
+ void OGLGfx::SetAndDiscardFramebuffer(AbstractFramebuffer* framebuffer)
+ {
+-  // EXT_discard_framebuffer could be used here to save bandwidth on tilers.
+   SetFramebuffer(framebuffer);
++
++  // Chips that draw in tiles load the old picture into their tile memory first. Mesa's Mali driver
++  // does so even after glInvalidateFramebuffer, but not when the pass starts with a clear, which
++  // costs these chips nothing.
++  if (g_ActiveConfig.UseFewerPictureLoads())
++  {
++    static constexpr ClearColor black{};
++    static constexpr float depth = 0.0f;
++    ClearTargets(nullptr, framebuffer->HasColorBuffer() ? &black : nullptr,
++                 framebuffer->HasDepthBuffer() ? &depth : nullptr);
++  }
++}
++
++void OGLGfx::ClearTargets(const MathUtil::Rectangle<int>* part, const ClearColor* color,
++                          const float* depth)
++{
++  GLbitfield mask = 0;
++  if (color)
++  {
++    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
++    glClearColor((*color)[0], (*color)[1], (*color)[2], (*color)[3]);
++    mask |= GL_COLOR_BUFFER_BIT;
++  }
++  if (depth)
++  {
++    glDepthMask(GL_TRUE);
++    glClearDepthf(*depth);
++    mask |= GL_DEPTH_BUFFER_BIT;
++  }
++  if (mask == 0)
++    return;
++
++  if (part)
++    SetScissorRect(*part);
++  else
++    glDisable(GL_SCISSOR_TEST);
++  glClear(mask);
++  if (part)
++    SetScissorRect(GetViewportAndScissor().scissor_rect);
++  else
++    glEnable(GL_SCISSOR_TEST);
++
++  if (color)
++  {
++    glColorMask(m_current_blend_state.color_update, m_current_blend_state.color_update,
++                m_current_blend_state.color_update, m_current_blend_state.alpha_update);
++  }
++  if (depth)
++    glDepthMask(m_current_depth_state.update_enable);
++}
++
++void OGLGfx::DiscardDepth()
++{
++  static constexpr GLenum attachment = GL_DEPTH_ATTACHMENT;
++  if (glInvalidateFramebuffer)
++    glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &attachment);
+ }
+ 
+ void OGLGfx::SetAndClearFramebuffer(AbstractFramebuffer* framebuffer, const ClearColor& color_value,
+@@ -417,6 +485,8 @@ bool OGLGfx::BindBackbuffer(const ClearColor& clear_color)
+ 
+ void OGLGfx::PresentBackbuffer()
+ {
++  StreamBuffer::CreateLateFences();
++
+   if (g_ogl_config.bSupportsDebug)
+   {
+     if (Common::Log::LogManager::GetInstance()->IsEnabled(Common::Log::LogType::HOST_GPU,
+diff --git a/Source/Core/VideoBackends/OGL/OGLGfx.h b/Source/Core/VideoBackends/OGL/OGLGfx.h
+index cad88fc..4098365 100644
+--- a/Source/Core/VideoBackends/OGL/OGLGfx.h
++++ b/Source/Core/VideoBackends/OGL/OGLGfx.h
+@@ -47,6 +47,9 @@ public:
+   void SetAndDiscardFramebuffer(AbstractFramebuffer* framebuffer) override;
+   void SetAndClearFramebuffer(AbstractFramebuffer* framebuffer, const ClearColor& color_value = {},
+                               float depth_value = 0.0f) override;
++  void ClearTargets(const MathUtil::Rectangle<int>* part, const ClearColor* color,
++                    const float* depth) override;
++  void DiscardDepth() override;
+   void ClearRegion(const MathUtil::Rectangle<int>& target_rc, bool colorEnable, bool alphaEnable,
+                    bool zEnable, u32 color, u32 z) override;
+   void SetScissorRect(const MathUtil::Rectangle<int>& rc) override;
+diff --git a/Source/Core/VideoBackends/OGL/OGLStreamBuffer.cpp b/Source/Core/VideoBackends/OGL/OGLStreamBuffer.cpp
+index 2eec584..72d1934 100644
+--- a/Source/Core/VideoBackends/OGL/OGLStreamBuffer.cpp
++++ b/Source/Core/VideoBackends/OGL/OGLStreamBuffer.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "VideoBackends/OGL/OGLStreamBuffer.h"
+ 
++#include <vector>
++
+ #include "Common/Align.h"
+ #include "Common/MathUtil.h"
+ #include "Common/MemoryUtil.h"
+@@ -10,9 +12,12 @@
+ #include "VideoBackends/OGL/OGLConfig.h"
+ 
+ #include "VideoCommon/DriverDetails.h"
++#include "VideoCommon/VideoConfig.h"
+ 
+ namespace OGL
+ {
++static std::vector<StreamBuffer*> s_buffers;
++
+ // moved out of constructor, so m_buffer is allowed to be const
+ static u32 GenBuffer()
+ {
+@@ -28,10 +33,12 @@ StreamBuffer::StreamBuffer(u32 type, u32 size)
+   m_iterator = 0;
+   m_used_iterator = 0;
+   m_free_iterator = 0;
++  s_buffers.push_back(this);
+ }
+ 
+ StreamBuffer::~StreamBuffer()
+ {
++  std::erase(s_buffers, this);
+   glDeleteBuffers(1, &m_buffer);
+ }
+ 
+@@ -79,20 +86,59 @@ void StreamBuffer::DeleteFences()
+     glDeleteSync(m_fences[i]);
+   }
+ }
++void StreamBuffer::CreateLateFences()
++{
++  for (StreamBuffer* buffer : s_buffers)
++    buffer->CreateOwnLateFences();
++}
++
++void StreamBuffer::CreateOwnLateFences()
++{
++  for (int i = 0; i < SYNC_POINTS; i++)
++  {
++    if (m_late_fences[i])
++    {
++      m_fences[i] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
++      m_late_fences[i] = false;
++    }
++  }
++}
++
++void StreamBuffer::AddFence(int slot)
++{
++  if (g_ActiveConfig.UseFewerPictureLoads())
++  {
++    m_fences[slot] = nullptr;
++    m_late_fences[slot] = true;
++  }
++  else
++  {
++    m_fences[slot] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
++  }
++}
++
++void StreamBuffer::WaitFence(int slot)
++{
++  // More than the whole buffer was used within one frame
++  if (m_late_fences[slot])
++    CreateOwnLateFences();
++  glClientWaitSync(m_fences[slot], GL_SYNC_FLUSH_COMMANDS_BIT, GL_TIMEOUT_IGNORED);
++  glDeleteSync(m_fences[slot]);
++}
++
+ void StreamBuffer::AllocMemory(u32 size)
+ {
+   // insert waiting slots for used memory
+   for (int i = Slot(m_used_iterator); i < Slot(m_iterator); i++)
+   {
+-    m_fences[i] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
++    AddFence(i);
+   }
+   m_used_iterator = m_iterator;
+ 
+   // wait for new slots to end of buffer
+   for (int i = Slot(m_free_iterator) + 1; i <= Slot(m_iterator + size) && i < SYNC_POINTS; i++)
+   {
+-    glClientWaitSync(m_fences[i], GL_SYNC_FLUSH_COMMANDS_BIT, GL_TIMEOUT_IGNORED);
+-    glDeleteSync(m_fences[i]);
++    WaitFence(i);
+   }
+ 
+   // If we allocate a large amount of memory (A), commit a smaller amount, then allocate memory
+@@ -108,7 +154,7 @@ void StreamBuffer::AllocMemory(u32 size)
+     // insert waiting slots in unused space at the end of the buffer
+     for (int i = Slot(m_used_iterator); i < SYNC_POINTS; i++)
+     {
+-      m_fences[i] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
++      AddFence(i);
+     }
+ 
+     // move to the start
+@@ -117,8 +163,7 @@ void StreamBuffer::AllocMemory(u32 size)
+     // wait for space at the start
+     for (int i = 0; i <= Slot(m_iterator + size); i++)
+     {
+-      glClientWaitSync(m_fences[i], GL_SYNC_FLUSH_COMMANDS_BIT, GL_TIMEOUT_IGNORED);
+-      glDeleteSync(m_fences[i]);
++      WaitFence(i);
+     }
+     m_free_iterator = m_iterator + size;
+   }
+diff --git a/Source/Core/VideoBackends/OGL/OGLStreamBuffer.h b/Source/Core/VideoBackends/OGL/OGLStreamBuffer.h
+index efbb826..36a6baa 100644
+--- a/Source/Core/VideoBackends/OGL/OGLStreamBuffer.h
++++ b/Source/Core/VideoBackends/OGL/OGLStreamBuffer.h
+@@ -43,6 +43,10 @@ public:
+     return Map(size);
+   }
+ 
++  // Creates the fences that were put off, once per frame. Mesa's Mali driver ends the picture it is
++  // drawing for every new fence, and then has to load that picture back to go on with it.
++  static void CreateLateFences();
++
+   const u32 m_buffer;
+ 
+ protected:
+@@ -63,6 +67,11 @@ private:
+   int Slot(u32 x) const { return x >> m_bit_per_slot; }
+   const int m_bit_per_slot;
+ 
++  void AddFence(int slot);
++  void WaitFence(int slot);
++  void CreateOwnLateFences();
++
+   std::array<GLsync, SYNC_POINTS> m_fences{};
++  std::array<bool, SYNC_POINTS> m_late_fences{};
+ };
+ }  // namespace OGL
+diff --git a/Source/Core/VideoBackends/OGL/OGLVertexManager.cpp b/Source/Core/VideoBackends/OGL/OGLVertexManager.cpp
+index 614d066..4c3389f 100644
+--- a/Source/Core/VideoBackends/OGL/OGLVertexManager.cpp
++++ b/Source/Core/VideoBackends/OGL/OGLVertexManager.cpp
+@@ -10,6 +10,7 @@
+ #include "Common/GL/GLExtensions/GLExtensions.h"
+ #include "Common/GL/GLUtil.h"
+ 
++#include "VideoBackends/OGL/OGLConfig.h"
+ #include "VideoBackends/OGL/OGLGfx.h"
+ #include "VideoBackends/OGL/OGLStreamBuffer.h"
+ #include "VideoBackends/OGL/ProgramShaderCache.h"
+@@ -173,6 +174,7 @@ void VertexManager::CommitBuffer(u32 num_vertices, u32 vertex_stride, u32 num_in
+ {
+   u32 vertex_data_size = num_vertices * vertex_stride;
+   u32 index_data_size = num_indices * sizeof(u16);
++  g_ogl_batch_vertices = num_vertices;
+ 
+   *out_base_vertex = vertex_stride > 0 ? (m_vertex_buffer->GetCurrentOffset() / vertex_stride) : 0;
+   *out_base_index = m_index_buffer->GetCurrentOffset() / sizeof(u16);
+diff --git a/Source/Core/VideoBackends/OGL/ProgramShaderCache.cpp b/Source/Core/VideoBackends/OGL/ProgramShaderCache.cpp
+index 1dfd026..5f014e1 100644
+--- a/Source/Core/VideoBackends/OGL/ProgramShaderCache.cpp
++++ b/Source/Core/VideoBackends/OGL/ProgramShaderCache.cpp
+@@ -31,6 +31,7 @@
+ #include "VideoBackends/OGL/OGLVertexManager.h"
+ 
+ #include "VideoCommon/GeometryShaderManager.h"
++#include "VideoCommon/PixelShaderFast.h"
+ #include "VideoCommon/PixelShaderManager.h"
+ #include "VideoCommon/Statistics.h"
+ #include "VideoCommon/VertexShaderManager.h"
+@@ -221,6 +222,20 @@ u32 ProgramShaderCache::GetUniformBufferAlignment()
+   return s_ubo_align;
+ }
+ 
++static std::array<float4, NUM_FAST_CONSTANTS> s_fast_constants;
++static u64 s_fast_constants_version = 0;
++
++void ProgramShaderCache::UploadFastConstants(const SHADER& shader)
++{
++  if (shader.fast_constants_location < 0 ||
++      shader.fast_constants_version == s_fast_constants_version)
++  {
++    return;
++  }
++  shader.fast_constants_version = s_fast_constants_version;
++  glUniform4fv(shader.fast_constants_location, NUM_FAST_CONSTANTS, s_fast_constants[0].data());
++}
++
+ void ProgramShaderCache::UploadConstants()
+ {
+   auto& system = Core::System::GetInstance();
+@@ -269,6 +284,19 @@ void ProgramShaderCache::UploadConstants()
+     glBindBufferRange(GL_UNIFORM_BUFFER, 4, s_buffer->m_buffer, buffer.second + size,
+                       sizeof(GeometryShaderConstants));
+ 
++    if (pixel_shader_manager.dirty && g_backend_info.bIsMobileGPU)
++    {
++      std::array<float4, NUM_FAST_CONSTANTS> constants;
++      GetFastPixelConstants(pixel_shader_manager.constants, g_ActiveConfig.UseRoughPixelMath(),
++                            &constants);
++      if (s_fast_constants_version == 0 ||
++          std::memcmp(&constants, &s_fast_constants, sizeof(constants)) != 0)
++      {
++        s_fast_constants = constants;
++        s_fast_constants_version++;
++      }
++    }
++
+     pixel_shader_manager.dirty = false;
+     vertex_shader_manager.dirty = false;
+     geometry_shader_manager.dirty = false;
+@@ -650,6 +678,7 @@ PipelineProgram* ProgramShaderCache::GetPipelineProgram(const GLVertexFormat* ve
+   // Set program variables on the shader which will be returned.
+   // This is only needed for drivers which don't support binding layout.
+   prog->shader.SetProgramVariables();
++  prog->shader.fast_constants_location = glGetUniformLocation(prog->shader.glprogid, "fp");
+ 
+   // If this is a shared context, ensure we sync before we return the program to
+   // the main thread. If we don't do this, some driver can lock up (e.g. AMD).
+diff --git a/Source/Core/VideoBackends/OGL/ProgramShaderCache.h b/Source/Core/VideoBackends/OGL/ProgramShaderCache.h
+index 1454385..ec16f3b 100644
+--- a/Source/Core/VideoBackends/OGL/ProgramShaderCache.h
++++ b/Source/Core/VideoBackends/OGL/ProgramShaderCache.h
+@@ -35,6 +35,10 @@ struct SHADER
+   GLuint psid = 0;
+   GLuint glprogid = 0;
+ 
++  // Plain uniforms of the fast pixel shaders, see VideoCommon/PixelShaderFast.cpp
++  GLint fast_constants_location = -1;
++  mutable u64 fast_constants_version = 0;
++
+   void SetProgramVariables();
+   void SetProgramBindings(bool is_compute);
+   void Bind() const;
+@@ -82,6 +86,8 @@ public:
+   static StreamBuffer* GetUniformBuffer();
+   static u32 GetUniformBufferAlignment();
+   static void UploadConstants();
++  // Brings the plain uniforms of the bound program up to date.
++  static void UploadFastConstants(const SHADER& shader);
+   static void UploadConstants(const void* data, u32 data_size);
+ 
+   static void Init();
+diff --git a/Source/Core/VideoBackends/Software/SWGfx.h b/Source/Core/VideoBackends/Software/SWGfx.h
+index 8b3eec3..2574635 100644
+--- a/Source/Core/VideoBackends/Software/SWGfx.h
++++ b/Source/Core/VideoBackends/Software/SWGfx.h
+@@ -46,7 +46,7 @@ public:
+ 
+   void ScaleTexture(AbstractFramebuffer* dst_framebuffer, const MathUtil::Rectangle<int>& dst_rect,
+                     const AbstractTexture* src_texture,
+-                    const MathUtil::Rectangle<int>& src_rect) override;
++                    const MathUtil::Rectangle<int>& src_rect, bool nearest = false) override;
+ 
+   void SetScissorRect(const MathUtil::Rectangle<int>& rc) override;
+ 
+diff --git a/Source/Core/VideoBackends/Software/SWTexture.cpp b/Source/Core/VideoBackends/Software/SWTexture.cpp
+index 8519731..b85fda4 100644
+--- a/Source/Core/VideoBackends/Software/SWTexture.cpp
++++ b/Source/Core/VideoBackends/Software/SWTexture.cpp
+@@ -49,7 +49,7 @@ void CopyTextureData(const TextureConfig& src_config, const u8* src_ptr, u32 src
+ void SWGfx::ScaleTexture(AbstractFramebuffer* dst_framebuffer,
+                          const MathUtil::Rectangle<int>& dst_rect,
+                          const AbstractTexture* src_texture,
+-                         const MathUtil::Rectangle<int>& src_rect)
++                         const MathUtil::Rectangle<int>& src_rect, bool nearest)
+ {
+   const SWTexture* software_source_texture = static_cast<const SWTexture*>(src_texture);
+   SWTexture* software_dest_texture = static_cast<SWTexture*>(dst_framebuffer->GetColorAttachment());
+diff --git a/Source/Core/VideoCommon/AbstractFramebuffer.cpp b/Source/Core/VideoCommon/AbstractFramebuffer.cpp
+index 18a6cd6..73460d6 100644
+--- a/Source/Core/VideoCommon/AbstractFramebuffer.cpp
++++ b/Source/Core/VideoCommon/AbstractFramebuffer.cpp
+@@ -4,6 +4,7 @@
+ #include "VideoCommon/AbstractFramebuffer.h"
+ 
+ #include "VideoCommon/AbstractTexture.h"
++#include "VideoCommon/VideoConfig.h"
+ 
+ AbstractFramebuffer::AbstractFramebuffer(AbstractTexture* color_attachment,
+                                          AbstractTexture* depth_attachment,
+@@ -36,7 +37,9 @@ bool AbstractFramebuffer::ValidateConfig(
+   // MSAA textures are not supported with mip levels on most backends, and it simplifies our
+   // handling of framebuffers.
+   auto CheckAttachment = [](const AbstractTexture* tex) {
+-    return tex->GetConfig().IsRenderTarget() && tex->GetConfig().levels == 1;
++    // OpenGL can draw into any texture
++    return (tex->GetConfig().IsRenderTarget() || g_backend_info.api_type == APIType::OpenGL) &&
++           tex->GetConfig().levels == 1;
+   };
+   if ((color_attachment && !CheckAttachment(color_attachment)) ||
+       (depth_attachment && !CheckAttachment(depth_attachment)))
+diff --git a/Source/Core/VideoCommon/AbstractGfx.cpp b/Source/Core/VideoCommon/AbstractGfx.cpp
+index 136c180..df3e55b 100644
+--- a/Source/Core/VideoCommon/AbstractGfx.cpp
++++ b/Source/Core/VideoCommon/AbstractGfx.cpp
+@@ -108,7 +108,7 @@ void AbstractGfx::SetViewportAndScissor(const MathUtil::Rectangle<int>& rect, fl
+ void AbstractGfx::ScaleTexture(AbstractFramebuffer* dst_framebuffer,
+                                const MathUtil::Rectangle<int>& dst_rect,
+                                const AbstractTexture* src_texture,
+-                               const MathUtil::Rectangle<int>& src_rect)
++                               const MathUtil::Rectangle<int>& src_rect, bool nearest)
+ {
+   ASSERT(dst_framebuffer->GetColorFormat() == AbstractTextureFormat::RGBA8);
+ 
+@@ -137,7 +137,8 @@ void AbstractGfx::ScaleTexture(AbstractFramebuffer* dst_framebuffer,
+   SetPipeline(dst_framebuffer->GetLayers() > 1 ? g_shader_cache->GetRGBA8StereoCopyPipeline() :
+                                                  g_shader_cache->GetRGBA8CopyPipeline());
+   SetTexture(0, src_texture);
+-  SetSamplerState(0, RenderState::GetLinearSamplerState());
++  SetSamplerState(0, nearest ? RenderState::GetPointSamplerState() :
++                               RenderState::GetLinearSamplerState());
+   Draw(0, 3);
+   EndUtilityDrawing();
+   if (dst_framebuffer->GetColorAttachment())
+diff --git a/Source/Core/VideoCommon/AbstractGfx.h b/Source/Core/VideoCommon/AbstractGfx.h
+index 3a3c72c..c6a2f88 100644
+--- a/Source/Core/VideoCommon/AbstractGfx.h
++++ b/Source/Core/VideoCommon/AbstractGfx.h
+@@ -86,6 +86,14 @@ public:
+   virtual void SetAndClearFramebuffer(AbstractFramebuffer* framebuffer,
+                                       const ClearColor& color_value = {}, float depth_value = 0.0f);
+ 
++  // Clears color and/or depth of the current framebuffer: all of it, or only a part.
++  virtual void ClearTargets(const MathUtil::Rectangle<int>* part, const ClearColor* color,
++                            const float* depth)
++  {
++  }
++  // The depth values of the current framebuffer won't be needed any more.
++  virtual void DiscardDepth() {}
++
+   virtual void ClearRegion(const MathUtil::Rectangle<int>& target_rc, bool colorEnable,
+                            bool alphaEnable, bool zEnable, u32 color, u32 z);
+ 
+@@ -137,6 +145,8 @@ public:
+     float viewport_far_depth = 0;
+   };
+ 
++  const ViewportAndScissor& GetViewportAndScissor() const { return m_viewport_and_scissor; }
++
+   // Stores the last viewport and scissor, the stored data is restored in 'EndUtilityDrawing'
+   void StoreViewportAndScissor(const ViewportAndScissor& viewport_and_scissor);
+ 
+@@ -149,7 +159,7 @@ public:
+   virtual void ScaleTexture(AbstractFramebuffer* dst_framebuffer,
+                             const MathUtil::Rectangle<int>& dst_rect,
+                             const AbstractTexture* src_texture,
+-                            const MathUtil::Rectangle<int>& src_rect);
++                            const MathUtil::Rectangle<int>& src_rect, bool nearest = false);
+ 
+   // Converts an upper-left to lower-left if required by the backend, optionally
+   // clamping to the framebuffer size.
+diff --git a/Source/Core/VideoCommon/BPStructs.cpp b/Source/Core/VideoCommon/BPStructs.cpp
+index 1bcfb84..e3596b9 100644
+--- a/Source/Core/VideoCommon/BPStructs.cpp
++++ b/Source/Core/VideoCommon/BPStructs.cpp
+@@ -243,6 +243,10 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager&
+     // The values in bpmem.copyTexSrcXY and bpmem.copyTexSrcWH are updated in case 0x49 and 0x4a in
+     // this function
+ 
++    g_framebuffer_manager->EndPass();
++    if (g_presenter)
++      g_presenter->DoLateSwap();
++
+     u32 destAddr = bpmem.copyTexDest << 5;
+     u32 destStride = bpmem.copyDestStride << 5;
+ 
+@@ -304,6 +308,12 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager&
+       // ZBuffer (Zbuffer uses 24-bit Format)
+       bool is_depth_copy = bpmem.zcontrol.pixel_format == PixelFormat::Z24;
+ 
++      if (PE_copy.clear && !is_depth_copy)
++      {
++        g_framebuffer_manager->PrepareCopyBeforeClear(srcRect,
++                                                      bpmem.zmode.update_enable.Value() != 0);
++      }
++
+       FramebufferCopyRawData framebuffer_copy_data{
+           .dest_address = destAddr,
+           .copy_width = copy_width,
+diff --git a/Source/Core/VideoCommon/CMakeLists.txt b/Source/Core/VideoCommon/CMakeLists.txt
+index 659dcf6..dd8b3dd 100644
+--- a/Source/Core/VideoCommon/CMakeLists.txt
++++ b/Source/Core/VideoCommon/CMakeLists.txt
+@@ -136,6 +136,8 @@ add_library(videocommon
+   PipelineUtils.h
+   PixelEngine.cpp
+   PixelEngine.h
++  PixelShaderFast.cpp
++  PixelShaderFast.h
+   PixelShaderGen.cpp
+   PixelShaderGen.h
+   PixelShaderManager.cpp
+diff --git a/Source/Core/VideoCommon/CPUCull.cpp b/Source/Core/VideoCommon/CPUCull.cpp
+index d469235..fa4caf3 100644
+--- a/Source/Core/VideoCommon/CPUCull.cpp
++++ b/Source/Core/VideoCommon/CPUCull.cpp
+@@ -3,6 +3,10 @@
+ 
+ #include "VideoCommon/CPUCull.h"
+ 
++#include <algorithm>
++#include <array>
++#include <cmath>
++
+ #include "Common/Assert.h"
+ #include "Common/CPUDetect.h"
+ #include "Common/MathUtil.h"
+@@ -135,6 +139,35 @@ void CPUCull::Init()
+   m_cull_table[Prim::GX_DRAW_TRIANGLE_FAN] = GetCullFunction1<Prim::GX_DRAW_TRIANGLE_FAN>();
+ }
+ 
++std::optional<CPUCull::Bounds> CPUCull::GetBounds(const PortableVertexDeclaration& declaration,
++                                                  const u8* src, u32 count)
++{
++  // some room at the end: the vector code writes whole groups
++  alignas(32) std::array<TransformedVertex, 64 + 8> vertices;
++  if (count > 64 || !m_transform_table[0][0])
++    return std::nullopt;
++
++  const TransformFunction transform =
++      m_transform_table[declaration.position.components >= 3][declaration.posmtx.enable];
++  transform(vertices.data(), src, declaration.stride, count);
++
++  Bounds bounds{1e9f, -1e9f, 1e9f, -1e9f};
++  for (u32 i = 0; i < count; i++)
++  {
++    const auto& v = vertices[i];
++    if (!(v.w > 1e-6f))
++      return std::nullopt;
++    const float x = v.x / v.w, y = v.y / v.w;
++    if (!std::isfinite(x) || !std::isfinite(y))
++      return std::nullopt;
++    bounds.left = std::min(bounds.left, x);
++    bounds.right = std::max(bounds.right, x);
++    bounds.bottom = std::min(bounds.bottom, y);
++    bounds.top = std::max(bounds.top, y);
++  }
++  return bounds;
++}
++
+ bool CPUCull::AreAllVerticesCulled(VertexLoaderBase* loader, OpcodeDecoder::Primitive primitive,
+                                    const u8* src, u32 count)
+ {
+diff --git a/Source/Core/VideoCommon/CPUCull.h b/Source/Core/VideoCommon/CPUCull.h
+index a5c59af..77253c0 100644
+--- a/Source/Core/VideoCommon/CPUCull.h
++++ b/Source/Core/VideoCommon/CPUCull.h
+@@ -3,8 +3,11 @@
+ 
+ #pragma once
+ 
++#include <optional>
++
+ #include "VideoCommon/BPMemory.h"
+ #include "VideoCommon/DataReader.h"
++#include "VideoCommon/NativeVertexFormat.h"
+ #include "VideoCommon/OpcodeDecoding.h"
+ 
+ class CPUCull
+@@ -15,6 +18,14 @@ public:
+   bool AreAllVerticesCulled(VertexLoaderBase* loader, OpcodeDecoder::Primitive primitive,
+                             const u8* src, u32 count);
+ 
++  struct Bounds
++  {
++    float left, right, bottom, top;  // -1..1 is the viewport
++  };
++  // Where the vertices are on the screen. Nothing if one of them is behind the viewer.
++  std::optional<Bounds> GetBounds(const PortableVertexDeclaration& declaration, const u8* src,
++                                  u32 count);
++
+   struct alignas(16) TransformedVertex
+   {
+     float x, y, z, w;
+diff --git a/Source/Core/VideoCommon/FramebufferManager.cpp b/Source/Core/VideoCommon/FramebufferManager.cpp
+index 6277598..d87f2ec 100644
+--- a/Source/Core/VideoCommon/FramebufferManager.cpp
++++ b/Source/Core/VideoCommon/FramebufferManager.cpp
+@@ -4,6 +4,8 @@
+ #include "VideoCommon/FramebufferManager.h"
+ 
+ #include <fmt/format.h>
++#include <algorithm>
++#include <cmath>
+ #include <memory>
+ 
+ #include "Common/ChunkFile.h"
+@@ -182,22 +184,32 @@ FramebufferManager::ConvertEFBRectangle(const MathUtil::Rectangle<int>& rc) cons
+   result.top = EFBToScaledY(rc.top);
+   result.right = EFBToScaledX(rc.right);
+   result.bottom = EFBToScaledY(rc.bottom);
++  // Below the original resolution a line of one pixel can fall between two pixels
++  if (m_efb_scale < 1.0f)
++  {
++    if (rc.right > rc.left && result.right <= result.left)
++      result.left = std::max(result.right - 1, 0), result.right = result.left + 1;
++    if (rc.bottom > rc.top && result.bottom <= result.top)
++      result.top = std::max(result.bottom - 1, 0), result.bottom = result.top + 1;
++  }
+   return result;
+ }
+ 
+-unsigned int FramebufferManager::GetEFBScale() const
++float FramebufferManager::GetEFBScale() const
+ {
+   return m_efb_scale;
+ }
+ 
+ int FramebufferManager::EFBToScaledX(int x) const
+ {
+-  return x * static_cast<int>(m_efb_scale);
++  return m_efb_scale < 1.0f ? static_cast<int>(std::ceil(x * m_efb_scale)) :
++                              x * static_cast<int>(m_efb_scale);
+ }
+ 
+ int FramebufferManager::EFBToScaledY(int y) const
+ {
+-  return y * static_cast<int>(m_efb_scale);
++  return m_efb_scale < 1.0f ? static_cast<int>(std::ceil(y * m_efb_scale)) :
++                              y * static_cast<int>(m_efb_scale);
+ }
+ 
+ float FramebufferManager::EFBToScaledXf(float x) const
+@@ -217,12 +229,16 @@ std::tuple<u32, u32> FramebufferManager::CalculateTargetSize(int efb_scale)
+   else
+     m_efb_scale = efb_scale;
+ 
++  // Only from the original resolution down, in steps that keep 640x528 whole
++  if (m_efb_scale == 1.0f)
++    m_efb_scale = g_ActiveConfig.iReducedResolution / 100.0f;
++
+   const u32 max_size = g_backend_info.MaxTextureSize;
+   if (max_size < EFB_WIDTH * m_efb_scale)
+     m_efb_scale = max_size / EFB_WIDTH;
+ 
+-  u32 new_efb_width = std::max(EFB_WIDTH * static_cast<int>(m_efb_scale), 1u);
+-  u32 new_efb_height = std::max(EFB_HEIGHT * static_cast<int>(m_efb_scale), 1u);
++  const u32 new_efb_width = std::max(EFBToScaledX(EFB_WIDTH), 1);
++  const u32 new_efb_height = std::max(EFBToScaledY(EFB_HEIGHT), 1);
+ 
+   return std::make_tuple(new_efb_width, new_efb_height);
+ }
+@@ -292,6 +308,14 @@ bool FramebufferManager::CreateEFBFramebuffer(int efb_scale)
+   // Clear the renderable textures out.
+   g_gfx->SetAndClearFramebuffer(m_efb_framebuffer.get(), {{0.0f, 0.0f, 0.0f, 0.0f}},
+                                 g_backend_info.bSupportsReversedDepthRange ? 1.0f : 0.0f);
++  ForgetClears();
++  if (g_ActiveConfig.UseFewerPictureLoads())
++  {
++    m_cleared_color.push_back({m_efb_framebuffer->GetRect(), {}, false, true});
++    m_cleared_depth.push_back({m_efb_framebuffer->GetRect(),
++                               {g_backend_info.bSupportsReversedDepthRange ? 1.0f : 0.0f},
++                               false, true});
++  }
+ 
+   // Pixel Shader uses EFB scale as a constant, dirty that in case it changed
+   Core::System::GetInstance().GetPixelShaderManager().Dirty();
+@@ -318,6 +342,8 @@ void FramebufferManager::BindEFBFramebuffer()
+ 
+ AbstractTexture* FramebufferManager::ResolveEFBColorTexture(const MathUtil::Rectangle<int>& region)
+ {
++  PrepareEFBRead(region, true, false);
++
+   // Return the normal EFB texture if multisampling is off.
+   if (!IsEFBMultisampled())
+     return m_efb_color_texture.get();
+@@ -355,6 +381,8 @@ AbstractTexture* FramebufferManager::ResolveEFBColorTexture(const MathUtil::Rect
+ AbstractTexture* FramebufferManager::ResolveEFBDepthTexture(const MathUtil::Rectangle<int>& region,
+                                                             bool force_r32f)
+ {
++  PrepareEFBRead(region, false, true);
++
+   if (!IsEFBMultisampled() &&
+       (!force_r32f || m_efb_depth_texture->GetFormat() == AbstractTextureFormat::D32F))
+   {
+@@ -385,6 +413,9 @@ bool FramebufferManager::ReinterpretPixelData(EFBReinterpretType convtype)
+   if (!m_format_conversion_pipelines[static_cast<u32>(convtype)])
+     return false;
+ 
++  PrepareEFBRead(m_efb_framebuffer->GetRect(), true, true);
++  ForgetClears();
++
+   // Draw to the secondary framebuffer.
+   // We don't discard here because discarding the framebuffer also throws away the depth
+   // buffer, which we want to preserve. If we find this to be hindering performance in the
+@@ -855,6 +886,219 @@ void FramebufferManager::PopulateEFBCache(bool depth, u32 tile_index, bool async
+   data.tiles[tile_index].present = true;
+ }
+ 
++static bool Overlap(const MathUtil::Rectangle<int>& a, const MathUtil::Rectangle<int>& b)
++{
++  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
++}
++
++static MathUtil::Rectangle<int> Intersection(const MathUtil::Rectangle<int>& a,
++                                             const MathUtil::Rectangle<int>& b)
++{
++  return {std::max(a.left, b.left), std::max(a.top, b.top), std::min(a.right, b.right),
++          std::min(a.bottom, b.bottom)};
++}
++
++static int Area(const MathUtil::Rectangle<int>& rect)
++{
++  return std::max(rect.right - rect.left, 0) * std::max(rect.bottom - rect.top, 0);
++}
++
++void FramebufferManager::ForgetClears()
++{
++  m_cleared_color.clear();
++  m_cleared_depth.clear();
++}
++
++void FramebufferManager::RemoveArea(ClearedAreas* areas, const MathUtil::Rectangle<int>& rect)
++{
++  for (size_t i = 0; i < areas->size();)
++  {
++    const ClearedArea old = (*areas)[i];
++    if (!Overlap(old.rect, rect))
++    {
++      i++;
++      continue;
++    }
++    areas->erase(areas->begin() + i);
++    // up to four parts of the old area stay
++    const auto keep = [&](int left, int top, int right, int bottom) {
++      if (left < right && top < bottom)
++      {
++        areas->insert(areas->begin() + i, {{left, top, right, bottom}, old.value, old.pending,
++                                              old.stored});
++        i++;
++      }
++    };
++    const auto cut = Intersection(old.rect, rect);
++    keep(old.rect.left, old.rect.top, old.rect.right, cut.top);
++    keep(old.rect.left, cut.bottom, old.rect.right, old.rect.bottom);
++    keep(old.rect.left, cut.top, cut.left, cut.bottom);
++    keep(cut.right, cut.top, old.rect.right, cut.bottom);
++  }
++}
++
++bool FramebufferManager::CoversEFB(const ClearedAreas& areas) const
++{
++  int covered = 0;
++  for (const auto& area : areas)
++    covered += Area(area.rect);
++  return covered == Area(m_efb_framebuffer->GetRect());
++}
++
++void FramebufferManager::DoPendingClears(const MathUtil::Rectangle<int>& rect, bool color,
++                                         bool depth, bool for_read)
++{
++  const auto is_needed = [&](const ClearedAreas& areas) {
++    return std::ranges::any_of(areas, [&](const auto& area) {
++      return area.pending && !(for_read && area.stored) && Overlap(area.rect, rect);
++    });
++  };
++  color = color && is_needed(m_cleared_color);
++  depth = depth && is_needed(m_cleared_depth);
++  if (!color && !depth)
++    return;
++
++  AbstractFramebuffer* const previous_framebuffer = g_gfx->GetCurrentFramebuffer();
++  BindEFBFramebuffer();
++
++  // Nothing but cleared areas: one clear of everything, with the value that most of it needs.
++  const auto find_main = [&](const ClearedAreas& areas) -> const ClearedArea* {
++    if (!CoversEFB(areas))
++      return nullptr;
++    return &*std::ranges::max_element(areas, {}, [&rect](const auto& area) {
++      return Area(Intersection(area.rect, rect));
++    });
++  };
++  const ClearedArea* main_color = color ? find_main(m_cleared_color) : nullptr;
++  const ClearedArea* main_depth = depth ? find_main(m_cleared_depth) : nullptr;
++  if (main_color || main_depth)
++  {
++    const ClearColor color_value = main_color ? main_color->value : ClearColor{};
++    const ClearColor depth_value = main_depth ? main_depth->value : ClearColor{};
++    g_gfx->ClearTargets(nullptr, main_color ? &color_value : nullptr,
++                        main_depth ? &depth_value[0] : nullptr);
++    if (main_color)
++    {
++      for (auto& area : m_cleared_color)
++      {
++        area.pending = area.value != color_value;
++        area.stored = !area.pending;
++      }
++    }
++    if (main_depth)
++    {
++      for (auto& area : m_cleared_depth)
++      {
++        area.pending = area.value != depth_value;
++        area.stored = !area.pending;
++      }
++    }
++  }
++
++  // What needs another value, or lies between things that are drawn already.
++  if (color)
++  {
++    for (auto& area : m_cleared_color)
++    {
++      if (area.pending && Overlap(area.rect, rect))
++      {
++        g_gfx->ClearTargets(&area.rect, &area.value, nullptr);
++        area.pending = false;
++        area.stored = true;
++      }
++    }
++  }
++  if (depth)
++  {
++    for (auto& area : m_cleared_depth)
++    {
++      if (area.pending && Overlap(area.rect, rect))
++      {
++        g_gfx->ClearTargets(&area.rect, nullptr, &area.value[0]);
++        area.pending = false;
++        area.stored = true;
++      }
++    }
++  }
++
++  if (previous_framebuffer && previous_framebuffer != m_efb_framebuffer.get())
++    g_gfx->SetFramebuffer(previous_framebuffer);
++}
++
++void FramebufferManager::PrepareEFBDraw(const MathUtil::Rectangle<int>& rect, bool writes_color,
++                                        bool writes_depth)
++{
++  m_pass_open = true;
++  if (m_cleared_color.empty() && m_cleared_depth.empty())
++    return;
++
++  // A draw that writes only one of them may still test against or blend with the other.
++  DoPendingClears(rect, true, true);
++  if (writes_color)
++    RemoveArea(&m_cleared_color, rect);
++  if (writes_depth)
++    RemoveArea(&m_cleared_depth, rect);
++
++  // Too many pieces to be worth it
++  if (m_cleared_color.size() > 16 || m_cleared_depth.size() > 16)
++  {
++    DoPendingClears(m_efb_framebuffer->GetRect(), true, true);
++    ForgetClears();
++  }
++}
++
++void FramebufferManager::PrepareEFBRead(const MathUtil::Rectangle<int>& rect, bool color,
++                                        bool depth)
++{
++  DoPendingClears(rect, color, depth, true);
++
++  // The read ends the pass. What still holds known values everywhere is cleared again at the
++  // start of the next one, because that costs nothing and loading it does.
++  ClearAgain(&m_cleared_color);
++  ClearAgain(&m_cleared_depth);
++}
++
++void FramebufferManager::ClearAgain(ClearedAreas* areas) const
++{
++  if (areas->empty() || !CoversEFB(*areas))
++    return;
++  const auto main = *std::ranges::max_element(
++      *areas, {}, [](const auto& area) { return Area(area.rect); });
++  int others = 0;
++  for (const auto& area : *areas)
++    others += area.value != main.value ? Area(area.rect) : 0;
++  // Such as the lines of the EFB that a game never draws to
++  if (others * 8 > Area(m_efb_framebuffer->GetRect()))
++    return;
++  for (auto& area : *areas)
++    area.pending = true;
++}
++
++void FramebufferManager::PrepareCopyBeforeClear(const MathUtil::Rectangle<int>& native_rect,
++                                                bool clears_depth)
++{
++  if (!g_ActiveConfig.UseFewerPictureLoads() || !clears_depth || IsEFBMultisampled())
++    return;
++
++  const auto rect = g_gfx->ConvertFramebufferRectangle(ConvertEFBRectangle(native_rect),
++                                                       m_efb_framebuffer.get());
++  // Is the depth known everywhere once the clear is done? Then nobody reads what is there now.
++  ClearedAreas after = m_cleared_depth;
++  RemoveArea(&after, rect);
++  after.push_back({rect, {}, true, false});
++  if (!CoversEFB(after))
++    return;
++
++  DoPendingClears(rect, true, false);
++  BindEFBFramebuffer();
++  g_gfx->DiscardDepth();
++  for (auto& area : m_cleared_depth)
++  {
++    area.pending = true;
++    area.stored = false;
++  }
++}
++
+ void FramebufferManager::ClearEFB(const MathUtil::Rectangle<int>& rc, bool color_enable,
+                                   bool alpha_enable, bool z_enable, u32 color, u32 z,
+                                   PixelFormat pixel_format)
+@@ -879,7 +1123,40 @@ void FramebufferManager::ClearEFB(const MathUtil::Rectangle<int>& rc, bool color
+     color &= 0x00FFFFFF;
+   }
+ 
+-  g_gfx->ClearRegion(target_rc, color_enable, alpha_enable, z_enable, color, z);
++  if (!g_ActiveConfig.UseFewerPictureLoads())
++  {
++    DoPendingClears(m_efb_framebuffer->GetRect(), true, true);
++    ForgetClears();
++    g_gfx->ClearRegion(target_rc, color_enable, alpha_enable, z_enable, color, z);
++    return;
++  }
++
++  target_rc.ClampUL(0, 0, m_efb_framebuffer->GetWidth(), m_efb_framebuffer->GetHeight());
++  if (Area(target_rc) == 0)
++    return;
++  if (color_enable && alpha_enable)
++  {
++    RemoveArea(&m_cleared_color, target_rc);
++    m_cleared_color.push_back({target_rc,
++                               {static_cast<float>((color >> 16) & 0xFF) / 255.0f,
++                                static_cast<float>((color >> 8) & 0xFF) / 255.0f,
++                                static_cast<float>(color & 0xFF) / 255.0f,
++                                static_cast<float>((color >> 24) & 0xFF) / 255.0f},
++                               true, false});
++  }
++  else if (color_enable || alpha_enable)
++  {
++    // Only some of the channels: they need the others' values, so do it now.
++    DoPendingClears(target_rc, true, false);
++    RemoveArea(&m_cleared_color, target_rc);
++    g_gfx->ClearRegion(target_rc, color_enable, alpha_enable, false, color, z);
++  }
++  if (z_enable)
++  {
++    RemoveArea(&m_cleared_depth, target_rc);
++    m_cleared_depth.push_back(
++        {target_rc, {static_cast<float>(z & 0xFFFFFF) / 16777216.0f, 0.0f, 0.0f, 0.0f}, true, false});
++  }
+ }
+ 
+ bool FramebufferManager::CompileClearPipelines()
+@@ -988,7 +1265,7 @@ void FramebufferManager::CreatePokeVertices(std::vector<EFBPokeVertex>* destinat
+     // GPU will expand the point to a quad.
+     const float cs_x = (static_cast<float>(x) + 0.5f) * cs_pixel_width - 1.0f;
+     const float cs_y = 1.0f - (static_cast<float>(y) + 0.5f) * cs_pixel_height;
+-    const float point_size = static_cast<float>(GetEFBScale());
++    const float point_size = std::max(GetEFBScale(), 1.0f);
+     destination_list->push_back({{cs_x, cs_y, z, point_size}, color});
+     return;
+   }
+@@ -1026,6 +1303,8 @@ void FramebufferManager::FlushEFBPokes()
+ void FramebufferManager::DrawPokeVertices(const EFBPokeVertex* vertices, u32 vertex_count,
+                                           const AbstractPipeline* pipeline)
+ {
++  PrepareEFBDraw(m_efb_framebuffer->GetRect(), true, true);
++
+   // Copy to vertex buffer.
+   g_gfx->BeginUtilityDrawing();
+   u32 base_vertex, base_index;
+@@ -1138,6 +1417,7 @@ void FramebufferManager::DoLoadState(PointerWrap& p)
+ {
+   // Invalidate any peek cache tiles.
+   InvalidatePeekCache(true);
++  ForgetClears();
+ 
+   // Deserialize the color and depth textures. This could fail.
+   auto color_tex = g_texture_cache->DeserializeTexture(p);
+diff --git a/Source/Core/VideoCommon/FramebufferManager.h b/Source/Core/VideoCommon/FramebufferManager.h
+index 9f10918..4f8cc2f 100644
+--- a/Source/Core/VideoCommon/FramebufferManager.h
++++ b/Source/Core/VideoCommon/FramebufferManager.h
+@@ -7,11 +7,14 @@
+ #include <memory>
+ #include <optional>
+ #include <tuple>
++#include <vector>
+ 
+ #include "Common/CommonTypes.h"
+ #include "Common/EnumFormatter.h"
+ 
++#include "Common/MathUtil.h"
+ #include "VideoCommon/AbstractFramebuffer.h"
++#include "VideoCommon/AbstractGfx.h"
+ #include "VideoCommon/AbstractPipeline.h"
+ #include "VideoCommon/AbstractStagingTexture.h"
+ #include "VideoCommon/AbstractTexture.h"
+@@ -74,7 +77,8 @@ public:
+   // Use this to convert a whole native EFB rect to backbuffer coordinates
+   MathUtil::Rectangle<int> ConvertEFBRectangle(const MathUtil::Rectangle<int>& rc) const;
+ 
+-  unsigned int GetEFBScale() const;
++  // Below 1 with the option for less than the original resolution
++  float GetEFBScale() const;
+ 
+   // Use this to upscale native EFB coordinates to IDEAL internal resolution
+   int EFBToScaledX(int x) const;
+@@ -112,6 +116,19 @@ public:
+   void ClearEFB(const MathUtil::Rectangle<int>& rc, bool clear_color, bool clear_alpha,
+                 bool clear_z, u32 color, u32 z, PixelFormat pixel_format);
+ 
++  // Clears are remembered and done when a draw or a copy needs them. Chips that draw in tiles start
++  // a pass for free with a clear of the whole target, but have to load the old picture for a clear
++  // of a part of it (most games clear 640x480 of the 640x528 pixels).
++  //
++  // Call before something draws to or reads from a part of the EFB, in framebuffer coordinates.
++  void PrepareEFBDraw(const MathUtil::Rectangle<int>& rect, bool writes_color, bool writes_depth);
++  void PrepareEFBRead(const MathUtil::Rectangle<int>& rect, bool color, bool depth);
++  // Did something draw to the EFB since its last copy?
++  bool IsPassOpen() const { return m_pass_open; }
++  void EndPass() { m_pass_open = false; }
++  // Call before a color copy that is followed by a clear of the same part, in native coordinates.
++  void PrepareCopyBeforeClear(const MathUtil::Rectangle<int>& native_rect, bool clears_depth);
++
+   AbstractPipeline* GetClearPipeline(bool clear_color, bool clear_alpha, bool clear_z) const;
+ 
+   // Reads a framebuffer value back from the GPU. This may block if the cache is not current.
+@@ -160,6 +177,27 @@ protected:
+     bool needs_flush;
+   };
+ 
++  // The parts of the EFB that hold one known value since a clear.
++  struct ClearedArea
++  {
++    MathUtil::Rectangle<int> rect;
++    ClearColor value;  // depth: only [0]
++    bool pending;      // clear it (again) before the next draw
++    bool stored;       // the memory holds the value already
++  };
++  using ClearedAreas = std::vector<ClearedArea>;
++
++  void ForgetClears();
++  void DoPendingClears(const MathUtil::Rectangle<int>& rect, bool color, bool depth,
++                       bool for_read = false);
++  void ClearAgain(ClearedAreas* areas) const;
++  static void RemoveArea(ClearedAreas* areas, const MathUtil::Rectangle<int>& rect);
++  bool CoversEFB(const ClearedAreas& areas) const;
++
++  bool m_pass_open = false;
++  ClearedAreas m_cleared_color;
++  ClearedAreas m_cleared_depth;
++
+   bool CreateEFBFramebuffer(int efb_scale);
+   void DestroyEFBFramebuffer();
+ 
+diff --git a/Source/Core/VideoCommon/GXPipelineTypes.h b/Source/Core/VideoCommon/GXPipelineTypes.h
+index 22014c9..847a3b7 100644
+--- a/Source/Core/VideoCommon/GXPipelineTypes.h
++++ b/Source/Core/VideoCommon/GXPipelineTypes.h
+@@ -19,7 +19,7 @@ namespace VideoCommon
+ // As pipelines encompass both shader UIDs and render states, changes to either of these should
+ // also increment the pipeline UID version. Incrementing the UID version will cause all UID
+ // caches to be invalidated.
+-constexpr u32 GX_PIPELINE_UID_VERSION = 9;  // Last changed in PR 14789
++constexpr u32 GX_PIPELINE_UID_VERSION = 0x10009;  // Last changed in PR 14789
+ 
+ struct GXPipelineUid
+ {
+diff --git a/Source/Core/VideoCommon/PipelineUtils.cpp b/Source/Core/VideoCommon/PipelineUtils.cpp
+index 7562c99..b89c1f9 100644
+--- a/Source/Core/VideoCommon/PipelineUtils.cpp
++++ b/Source/Core/VideoCommon/PipelineUtils.cpp
+@@ -59,6 +59,14 @@ GXPipelineUid ApplyDriverBugs(const GXPipelineUid& in)
+     ps->no_dual_src = true;
+     blend.use_dual_src = false;
+   }
++  else if (g_ActiveConfig.UseFastPixelMath() && (!blend.RequiresDualSrc() || !blend.alpha_update))
++  {
++    // Chips like the Mali-G31 blend with a second source in a shader, at a cost for every pixel.
++    // It is needed only when the alpha that is stored differs from the alpha that blends.
++    ps->no_dual_src = true;
++    ps->alpha_only_blends = !blend.alpha_update;
++    blend.use_dual_src = false;
++  }
+ 
+   if (g_backend_info.bSupportsFramebufferFetch)
+   {
+diff --git a/Source/Core/VideoCommon/PixelShaderFast.cpp b/Source/Core/VideoCommon/PixelShaderFast.cpp
+new file mode 100644
+index 0000000..ba57489
+--- /dev/null
++++ b/Source/Core/VideoCommon/PixelShaderFast.cpp
+@@ -0,0 +1,622 @@
++// Copyright 2026 Dolphin Emulator Project
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++// Pixel shaders for the common case, written in floating point.
++//
++// The console calculates colors in integers. All of its values fit into a 32 bit float without
++// loss, so floor() and multiply-add give the same result as the integer shifts, adds and
++// multiplies of PixelShaderGen.cpp. On small mobile chips (measured with the compiler of Mesa's
++// driver for the Mali-G31) this needs about half as many instructions.
++//
++// The constants are plain uniforms instead of a uniform buffer, because that driver keeps only
++// those in the chip's fast constant registers.
++//
++// Everything rare (indirect textures, z textures, logic ops, ...) stays with PixelShaderGen.cpp.
++
++#include "VideoCommon/PixelShaderFast.h"
++
++#include <array>
++#include <cmath>
++#include <string>
++
++#include <fmt/format.h>
++
++#include "Common/EnumMap.h"
++#include "VideoCommon/BPMemory.h"
++#include "VideoCommon/ConstantManager.h"
++#include "VideoCommon/PixelShaderGen.h"
++#include "VideoCommon/RenderState.h"
++#include "VideoCommon/VideoConfig.h"
++
++namespace
++{
++constexpr const char* CHANNELS = "rgba";
++
++// The rough variant (off by default) works in 0..1 instead of 0..255 and doesn't round after each
++// step, so colors can be a few steps off. Only what is compared is rounded.
++// Shaders are written by more than one thread.
++thread_local bool s_rough = false;
++
++// An input of a combiner stage.
++struct Input
++{
++  std::string text;
++  // The value is known to be 0..255, so the console's "& 255" does nothing.
++  bool is_byte = true;
++  // The value when it is a constant, or -1.
++  int constant = -1;
++};
++
++struct Register
++{
++  bool color_is_byte = false;
++  bool alpha_is_byte = false;
++};
++
++std::string Vec(int components, int value)
++{
++  if (s_rough)
++  {
++    const std::string number = fmt::format("{:.7f}", value / 255.0);
++    return components == 3 ? fmt::format("vec3({})", number) : number;
++  }
++  return components == 3 ? fmt::format("vec3({}.0)", value) : fmt::format("{}.0", value);
++}
++
++std::string Masked(const Input& in)
++{
++  return in.is_byte ? in.text : fmt::format("byte_({})", in.text);
++}
++
++// The console's lerp(a, b, c) * scale + rounding, rounded down.
++std::string Lerp(int components, const Input& a, const Input& b, const Input& c, int scale,
++                 const char* rounding)
++{
++  const auto times = [scale](const std::string& text) {
++    return scale == 1 ? text : fmt::format("({} * {}.0)", text, scale);
++  };
++  if (c.constant == 0 || a.text == b.text)
++    return times(Masked(a));
++  if (c.constant == 255)
++    return times(Masked(b));
++
++  if (s_rough)
++  {
++    if (a.constant == 0)
++      return b.constant == 0 ? Vec(components, 0) : times(fmt::format("({} * {})", Masked(b), Masked(c)));
++    if (b.constant == 0)
++      return times(fmt::format("({0} - {0} * {1})", Masked(a), Masked(c)));
++    return times(fmt::format("mix({}, {}, {})", Masked(a), Masked(b), Masked(c)));
++  }
++
++  // c is stretched from 0..255 to 0..256 and then divided by 256.
++  const std::string factor = fmt::format("(stretch({}) * {})", Masked(c),
++                                         scale == 1 ? "(1.0 / 256.0)" :
++                                         scale == 2 ? "(2.0 / 256.0)" :
++                                                      "(4.0 / 256.0)");
++  if (a.constant == 0)
++  {
++    if (b.constant == 0)
++      return Vec(components, 0);
++    return fmt::format("floor({} * {} + {})", Masked(b), factor, rounding);
++  }
++  if (b.constant == 0)
++    return fmt::format("floor({0} * ({1}.0 - {2}) + {3})", Masked(a), scale, factor, rounding);
++  return fmt::format("floor(({1} - {0}) * {2} + ({0} * {3}.0 + {4}))", Masked(a), Masked(b), factor,
++                     scale, rounding);
++}
++
++// (d + bias) * scale +- lerp, clamped. Returns whether the result is known to be 0..255.
++bool WriteRegular(ShaderCode& out, const std::string& target, int components, const Input& a,
++                  const Input& b, const Input& c, const Input& d, TevBias bias, TevOp op,
++                  bool clamp, TevScale scale)
++{
++  const bool half = scale == TevScale::Divide2;
++  const int factor = scale == TevScale::Scale2 ? 2 : scale == TevScale::Scale4 ? 4 : 1;
++  const char* rounding = half ? "0.0" : op == TevOp::Add ? "0.5" : "(127.0 / 256.0)";
++  const std::string lerp = Lerp(components, a, b, c, factor, rounding);
++
++  std::string base;
++  const int bias_value = bias == TevBias::AddHalf ? 128 : bias == TevBias::SubHalf ? -128 : 0;
++  if (d.constant != 0)
++    base = bias_value == 0 ? d.text : fmt::format(s_rough ? fmt::runtime("({} + {} * (1.0 / 255.0))") : fmt::runtime("({} + {}.0)"), d.text,
++                                                       bias_value);
++  else if (bias_value != 0)
++    base = Vec(components, bias_value);
++  if (!base.empty() && factor != 1)
++    base = fmt::format("{} * {}.0", base, factor);
++
++  std::string value;
++  if (base.empty())
++    value = op == TevOp::Add ? lerp : "-" + lerp;
++  else
++    value = fmt::format("{} {} {}", base, op == TevOp::Add ? '+' : '-', lerp);
++  if (half)
++    value = fmt::format(fmt::runtime(s_rough ? "({}) * 0.5" : "floor(({}) * 0.5)"), value);
++
++  const bool never_negative = op == TevOp::Add && bias_value >= 0 && d.is_byte;
++  const bool in_range = never_negative && base.empty() && factor == 1;
++  if (in_range || (s_rough && !clamp))
++    out.Write("\t{} = {};\n", target, value);
++  else if (s_rough)
++    out.Write("\t{} = clamp({}, 0.0, 1.0);\n", target, value);
++  else if (!clamp)
++    out.Write("\t{} = clamp({}, -1024.0, 1023.0);\n", target, value);
++  else if (never_negative)
++    out.Write("\t{} = min({}, 255.0);\n", target, value);
++  else
++    out.Write("\t{} = clamp({}, 0.0, 255.0);\n", target, value);
++  return clamp || in_range;
++}
++
++bool WriteCompare(ShaderCode& out, const std::string& target, int components, const Input& c,
++                  const Input& d, TevComparison comparison, TevCompareMode mode, bool clamp)
++{
++  const char* op = comparison == TevComparison::EQ ? "==" : ">";
++  std::string value;
++  if (mode == TevCompareMode::RGB8)  // the same number as A8
++  {
++    if (components == 3)
++    {
++      value = fmt::format("vec3({}(cmp_a.rgb, cmp_b.rgb)) * {}",
++                          comparison == TevComparison::EQ ? "equal" : "greaterThan", Masked(c));
++    }
++    else
++    {
++      value = fmt::format("(cmp_a.a {} cmp_b.a ? {} : 0.0)", op, Masked(c));
++    }
++  }
++  else
++  {
++    const char* weights = mode == TevCompareMode::R8   ? "vec3(1.0, 0.0, 0.0)" :
++                          mode == TevCompareMode::GR16 ? "vec3(1.0, 256.0, 0.0)" :
++                                                         "vec3(1.0, 256.0, 65536.0)";
++    value = fmt::format("(dot(cmp_a.rgb, {0}) {1} dot(cmp_b.rgb, {0}) ? {2} : {3})", weights, op,
++                        Masked(c), Vec(components, 0));
++  }
++  if (d.constant != 0)
++    value = fmt::format("{} + {}", d.text, value);
++  if (s_rough)
++    out.Write("\t{} = clamp({}, {});\n", target, value, clamp ? "0.0, 1.0" : "-4.0, 4.0");
++  else
++    out.Write("\t{} = clamp({}, {});\n", target, value, clamp ? "0.0, 255.0" : "-1024.0, 1023.0");
++  return clamp;
++}
++
++Input KonstColor(KonstSel sel)
++{
++  const u32 n = static_cast<u32>(sel);
++  static constexpr std::array<int, 8> fixed{255, 223, 191, 159, 128, 96, 64, 32};
++  if (n < 8)
++    return {Vec(3, fixed[n]), true, fixed[n]};
++  if (n < 12)
++    return {Vec(3, 0), true, 0};
++  if (n < 16)
++    return {fmt::format("fp[{}].rgb", FAST_KCOLORS + n - 12)};
++  const char channel = CHANNELS[(n - 16) / 4];
++  return {fmt::format("fp[{}].{}{}{}", FAST_KCOLORS + (n - 16) % 4, channel, channel, channel)};
++}
++
++Input KonstAlpha(KonstSel sel)
++{
++  const u32 n = static_cast<u32>(sel);
++  static constexpr std::array<int, 8> fixed{255, 223, 191, 159, 128, 96, 64, 32};
++  if (n < 8)
++    return {Vec(1, fixed[n]), true, fixed[n]};
++  if (n < 16)
++    return {Vec(1, 0), true, 0};
++  return {fmt::format("fp[{}].{}", FAST_KCOLORS + (n - 16) % 4, CHANNELS[(n - 16) / 4])};
++}
++}  // namespace
++
++bool CanUseFastPixelShader(APIType api_type, const ShaderHostConfig& host_config,
++                           const pixel_shader_uid_data* uid_data)
++{
++  if (!host_config.fast_pixel_math || api_type != APIType::OpenGL)
++    return false;
++  if (host_config.msaa || host_config.ssaa || host_config.stereo || host_config.per_pixel_lighting ||
++      host_config.backend_geometry_shaders || !host_config.fast_depth_calc ||
++      host_config.manual_texture_sampling || host_config.backend_sampler_lod_bias)
++  {
++    return false;
++  }
++  if (uid_data->per_pixel_depth || uid_data->zfreeze || uid_data->bounding_box ||
++      uid_data->uint_output || uid_data->rgba6_format || uid_data->dither ||
++      uid_data->blend_enable || uid_data->logic_op_enable ||
++      uid_data->emulate_logic_op_with_blend || uid_data->ztest == EmulatedZ::EarlyWithFBFetch ||
++      uid_data->ztest == EmulatedZ::EarlyWithZComplocHack ||
++      (uid_data->ztex_op != ZTexOp::Disabled && uid_data->fog_fsel != FogType::Off))
++  {
++    return false;
++  }
++  for (u32 n = 0; n <= uid_data->genMode_numtevstages; n++)
++  {
++    // indirect textures, coordinate wrapping, adding to the coordinate of the stage before
++    if (uid_data->stagehash[n].tevind != 0)
++      return false;
++  }
++  return true;
++}
++
++ShaderCode GenerateFastPixelShader(const ShaderHostConfig& host_config,
++                                   const pixel_shader_uid_data* uid_data)
++{
++  ShaderCode out;
++  s_rough = host_config.rough_pixel_math;
++  const u32 num_stages = uid_data->genMode_numtevstages + 1;
++  const u32 num_texgens = uid_data->genMode_numtexgens;
++
++  out.Write("// Fast pixel shader: {} TEV stages, {} texgens\n", num_stages, num_texgens);
++  if (s_rough)
++    out.Write("precision mediump float;\n");
++  out.Write("SAMPLER_BINDING(0) uniform {} sampler2DArray samp[8];\n"
++            "uniform highp vec4 fp[{}];\n\n",
++            s_rough ? "mediump" : "highp", NUM_FAST_CONSTANTS);
++  if (uid_data->ztest == EmulatedZ::ForcedEarly)
++    out.Write("FORCE_EARLY_Z;\n");
++
++  out.Write("FRAGMENT_OUTPUT_LOCATION_INDEXED(0, 0) out vec4 ocol0;\n");
++  if (!uid_data->no_dual_src)
++    out.Write("FRAGMENT_OUTPUT_LOCATION_INDEXED(0, 1) out vec4 ocol1;\n");
++
++  u32 counter = 0;
++  out.Write("VARYING_LOCATION({}) in vec4 colors_0;\n", counter++);
++  out.Write("VARYING_LOCATION({}) in vec4 colors_1;\n", counter++);
++  for (u32 i = 0; i < num_texgens; ++i)
++    out.Write("VARYING_LOCATION({}) in highp vec3 tex{};\n", counter++, i);
++
++  out.Write("\n");
++  if (s_rough)
++  {
++    out.Write("float byte_(float x) {{ return x - floor(x * (255.0 / 256.0)) * (256.0 / 255.0); }}\n"
++              "vec3 byte_(vec3 x) {{ return x - floor(x * (255.0 / 256.0)) * (256.0 / 255.0); }}\n");
++  }
++  else
++  {
++    out.Write("float byte_(float x) {{ return x - floor(x * (1.0 / 256.0)) * 256.0; }}\n"
++              "vec3 byte_(vec3 x) {{ return x - floor(x * (1.0 / 256.0)) * 256.0; }}\n"
++              "float stretch(float x) {{ return x + step(128.0, x); }}\n"
++              "vec3 stretch(vec3 x) {{ return x + step(vec3(128.0), x); }}\n");
++  }
++  out.Write("\nvoid main()\n{{\n");
++
++  // Registers: prev, c0, c1, c2
++  static constexpr std::array<const char*, 4> names{"prev", "c0", "c1", "c2"};
++  std::array<Register, 4> registers{};
++  for (u32 i = 0; i < 4; i++)
++    out.Write("\tvec4 {} = fp[{}];\n", names[i], FAST_COLORS + i);
++
++  std::array<bool, 8> coord_written{};
++  std::array<bool, 2> color_written{};
++  std::array<std::array<bool, 8>, 8> sampled{};
++
++  for (u32 n = 0; n < num_stages; n++)
++  {
++    const auto& stage = uid_data->stagehash[n];
++    TevStageCombiner::ColorCombiner cc;
++    TevStageCombiner::AlphaCombiner ac;
++    cc.hex = stage.cc;
++    ac.hex = stage.ac;
++    out.Write("\t// stage {}\n", n);
++
++    // The texture of this stage
++    std::string texture;
++    int texture_constant = -1;
++    if (stage.tevorders_enable && num_texgens > 0)
++    {
++      // Quirk: when the tex coord is not less than the number of tex gens (i.e. the tex coord does
++      // not exist), then tex coord 0 is used (though sometimes glitchy effects happen on console).
++      const u32 coord = stage.tevorders_texcoord < num_texgens ? stage.tevorders_texcoord : 0;
++      const u32 map = stage.tevorders_texmap;
++      if (s_rough)
++      {
++        texture = fmt::format("t{}_{}", map, coord);
++        if (!sampled[map][coord])
++        {
++          sampled[map][coord] = true;
++          const std::string scale =
++              coord == map ? fmt::format("fp[{}].{}", FAST_TEX_DIRECT + map / 2, map % 2 ? "zw" : "xy") :
++                             fmt::format("(fp[{}].xy * fp[{}].zw)", FAST_TEX + coord, FAST_TEX + map);
++          const bool projected = (uid_data->texMtxInfo_n_projection >> coord) & 1;
++          out.Write("\tvec4 {0} = texture(samp[{1}], vec3(tex{2}.xy{3} * {4}, 0.0), fp[{5}].{6});\n",
++                    texture, map, coord,
++                    projected ? fmt::format(" / (tex{0}.z == 0.0 ? 1.0 : tex{0}.z)", coord) : "",
++                    scale, FAST_LOD_BIAS + map / 4, CHANNELS[map % 4]);
++        }
++      }
++      else if (!coord_written[coord])
++      {
++        coord_written[coord] = true;
++        // Also without a projection, where z is 1: leaving the division out moves a few pixels by one
++        // step. The rough variant does so.
++        out.Write("\tvec2 uv{0} = trunc((tex{0}.z == 0.0 ? tex{0}.xy : tex{0}.xy / tex{0}.z) * "
++                  "fp[{1}].xy);\n",
++                  coord, FAST_TEX + coord);
++      }
++      texture = fmt::format("t{}_{}", map, coord);
++      if (!sampled[map][coord])
++      {
++        sampled[map][coord] = true;
++        out.Write("\tvec4 {0} = round(texture(samp[{1}], vec3(uv{2} * fp[{3}].zw, 0.0), "
++                  "fp[{4}].{5}) * 255.0);\n",
++                  texture, map, coord, FAST_TEX + map, FAST_LOD_BIAS + map / 4,
++                  CHANNELS[map % 4]);
++      }
++    }
++    else
++    {
++      texture_constant = num_texgens == 0 ? 0 : 255;
++    }
++
++    // The interpolated color of this stage
++    std::string ras;
++    const u32 channel = static_cast<u32>(stage.tevorders_colorchan);
++    const auto get_ras = [&](std::string_view swizzle, int components) -> Input {
++      if (channel > 1)  // zero, or the bump value, which is zero without an indirect stage
++        return {Vec(components, 0), true, 0};
++      if (!color_written[channel])
++      {
++        color_written[channel] = true;
++        out.Write(fmt::runtime(s_rough ? "\tvec4 ras{0} = colors_{0};\n" :
++                                         "\tvec4 ras{0} = round(colors_{0} * 255.0);\n"),
++                  channel);
++      }
++      return {fmt::format("ras{}.{}", channel, swizzle)};
++    };
++    const auto swizzled = [](u32 r, u32 g, u32 b) {
++      return fmt::format("{}{}{}", CHANNELS[r], CHANNELS[g], CHANNELS[b]);
++    };
++    const auto triple = [](u32 c) { return std::string(3, CHANNELS[c]); };
++    const auto get_texture = [&](std::string_view swizzle, int components) -> Input {
++      if (texture_constant >= 0)
++        return {Vec(components, texture_constant), true, texture_constant};
++      return {fmt::format("{}.{}", texture, swizzle)};
++    };
++    const u32 tex_r = static_cast<u32>(stage.tex_swap_r);
++    const u32 tex_g = static_cast<u32>(stage.tex_swap_g);
++    const u32 tex_b = static_cast<u32>(stage.tex_swap_b);
++    const u32 tex_a = static_cast<u32>(stage.tex_swap_a);
++    const u32 ras_r = static_cast<u32>(stage.ras_swap_r);
++    const u32 ras_g = static_cast<u32>(stage.ras_swap_g);
++    const u32 ras_b = static_cast<u32>(stage.ras_swap_b);
++    const u32 ras_a = static_cast<u32>(stage.ras_swap_a);
++
++    const auto color_input = [&](TevColorArg arg) -> Input {
++      const u32 i = static_cast<u32>(arg);
++      if (i < 8)
++      {
++        const Register& reg = registers[i / 2];
++        if (i & 1)
++          return {fmt::format("vec3({}.a)", names[i / 2]), reg.alpha_is_byte};
++        return {fmt::format("{}.rgb", names[i / 2]), reg.color_is_byte};
++      }
++      switch (arg)
++      {
++      case TevColorArg::TexColor:
++        return get_texture(swizzled(tex_r, tex_g, tex_b), 3);
++      case TevColorArg::TexAlpha:
++        return get_texture(triple(tex_a), 3);
++      case TevColorArg::RasColor:
++        return get_ras(swizzled(ras_r, ras_g, ras_b), 3);
++      case TevColorArg::RasAlpha:
++        return get_ras(triple(ras_a), 3);
++      case TevColorArg::One:
++        return {Vec(3, 255), true, 255};
++      case TevColorArg::Half:
++        return {Vec(3, 128), true, 128};
++      case TevColorArg::Konst:
++        return KonstColor(stage.tevksel_kc);
++      default:
++        return {Vec(3, 0), true, 0};
++      }
++    };
++    const auto alpha_input = [&](TevAlphaArg arg) -> Input {
++      const u32 i = static_cast<u32>(arg);
++      if (i < 4)
++        return {fmt::format("{}.a", names[i]), registers[i].alpha_is_byte};
++      switch (arg)
++      {
++      case TevAlphaArg::TexAlpha:
++        return get_texture(std::string_view(&CHANNELS[tex_a], 1), 1);
++      case TevAlphaArg::RasAlpha:
++        return get_ras(std::string_view(&CHANNELS[ras_a], 1), 1);
++      case TevAlphaArg::Konst:
++        return KonstAlpha(stage.tevksel_ka);
++      default:
++        return {Vec(1, 0), true, 0};
++      }
++    };
++
++    const Input color_a = color_input(cc.a), color_b = color_input(cc.b),
++                color_c = color_input(cc.c), color_d = color_input(cc.d);
++    const Input alpha_a = alpha_input(ac.a), alpha_b = alpha_input(ac.b),
++                alpha_c = alpha_input(ac.c), alpha_d = alpha_input(ac.d);
++
++    const bool color_compares = cc.bias == TevBias::Compare;
++    const bool alpha_compares = ac.bias == TevBias::Compare;
++    if (color_compares || alpha_compares)
++    {
++      out.Write(fmt::runtime(s_rough ? "\t{{\n\thighp vec4 cmp_a = round(vec4({}, {}) * 255.0);\n"
++                                       "\thighp vec4 cmp_b = round(vec4({}, {}) * 255.0);\n" :
++                                       "\t{{\n\tvec4 cmp_a = vec4({}, {});\n\tvec4 cmp_b = vec4({}, {});\n"),
++                Masked(color_a), Masked(alpha_a), Masked(color_b), Masked(alpha_b));
++    }
++
++    // Both parts read the registers as they were before the stage.
++    const u32 color_dest = static_cast<u32>(cc.dest.Value());
++    const u32 alpha_dest = static_cast<u32>(ac.dest.Value());
++    out.Write("\tvec3 rgb{};\n", n);
++    const std::string rgb = fmt::format("rgb{}", n);
++    bool color_is_byte;
++    if (color_compares)
++      color_is_byte = WriteCompare(out, rgb, 3, color_c, color_d, cc.comparison, cc.compare_mode,
++                                   cc.clamp);
++    else
++      color_is_byte = WriteRegular(out, rgb, 3, color_a, color_b, color_c, color_d, cc.bias, cc.op,
++                                   cc.clamp, cc.scale);
++
++    // A color that the color part writes is not read by the alpha part (it reads alphas only,
++    // except for comparisons, which have their copy).
++    const std::string alpha = fmt::format("{}.a", names[alpha_dest]);
++    bool alpha_is_byte;
++    if (alpha_compares)
++      alpha_is_byte = WriteCompare(out, alpha, 1, alpha_c, alpha_d, ac.comparison, ac.compare_mode,
++                                   ac.clamp);
++    else
++      alpha_is_byte = WriteRegular(out, alpha, 1, alpha_a, alpha_b, alpha_c, alpha_d, ac.bias,
++                                   ac.op, ac.clamp, ac.scale);
++    out.Write("\t{}.rgb = {};\n", names[color_dest], rgb);
++    registers[color_dest].color_is_byte = color_is_byte;
++    registers[alpha_dest].alpha_is_byte = alpha_is_byte;
++    if (color_compares || alpha_compares)
++      out.Write("\t}}\n");
++  }
++
++  // The last stage's destinations are the result.
++  {
++    const auto& last = uid_data->stagehash[num_stages - 1];
++    TevStageCombiner::ColorCombiner cc;
++    TevStageCombiner::AlphaCombiner ac;
++    cc.hex = last.cc;
++    ac.hex = last.ac;
++    const u32 color_dest = static_cast<u32>(cc.dest.Value());
++    const u32 alpha_dest = static_cast<u32>(ac.dest.Value());
++    if (color_dest != 0)
++      out.Write("\tprev.rgb = {}.rgb;\n", names[color_dest]);
++    if (alpha_dest != 0)
++      out.Write("\tprev.a = {}.a;\n", names[alpha_dest]);
++    if (!registers[color_dest].color_is_byte)
++      out.Write("\tprev.rgb = byte_(prev.rgb);\n");
++    if (!registers[alpha_dest].alpha_is_byte)
++      out.Write("\tprev.a = byte_(prev.a);\n");
++  }
++
++  if (uid_data->Pretest == AlphaTestResult::Undetermined ||
++      (uid_data->Pretest == AlphaTestResult::Fail && uid_data->ztest == EmulatedZ::Late))
++  {
++    static constexpr Common::EnumMap<const char*, CompareMode::Always> compares{
++        "false",       "alpha < {}",  "alpha == {}", "alpha <= {}",
++        "alpha > {}",  "alpha != {}", "alpha >= {}", "true",
++    };
++    out.Write("\thighp float alpha = {};\n", s_rough ? "round(prev.a * 255.0)" : "prev.a");
++    static constexpr Common::EnumMap<const char*, AlphaTestOp::Xnor> ops{"&&", "||", "!=", "=="};
++    const auto compare = [](CompareMode mode, char ref) {
++      std::string text = compares[mode];
++      if (const size_t pos = text.find("{}"); pos != std::string::npos)
++        text.replace(pos, 2, fmt::format("fp[{}].{}", FAST_ALPHA, ref));
++      return text;
++    };
++    out.Write("\tif (!(({}) {} ({})))\n\t\tdiscard;\n", compare(uid_data->alpha_test_comp0, 'r'),
++              ops[uid_data->alpha_test_logic], compare(uid_data->alpha_test_comp1, 'g'));
++  }
++
++  // Hardware testing indicates that an alpha of 1 can pass an alpha test, but doesn't do anything
++  // in blending
++  if (!s_rough)
++    out.Write("\tif (prev.a == 1.0) prev.a = 0.0;\n");
++
++  if (uid_data->fog_fsel != FogType::Off)
++  {
++    out.Write("\thighp float z = clamp(floor({} * 16777216.0), 0.0, 16777215.0);\n",
++              host_config.backend_reversed_depth_range ? "gl_FragCoord.z" :
++                                                         "(1.0 - gl_FragCoord.z)");
++    if (uid_data->fog_proj == FogProjection::Perspective)
++    {
++      out.Write("\thighp float ze = fp[{0}].x / (fp[{0}].y - floor(z * fp[{1}].w));\n", FAST_FOG,
++                FAST_FOG_COLOR);
++    }
++    else
++    {
++      out.Write("\thighp float ze = fp[{}].x * z / 16777216.0;\n", FAST_FOG + 1);
++    }
++    if (uid_data->fog_RangeBaseEnabled)
++    {
++      out.Write("\thighp float offset = (2.0 * (gl_FragCoord.x / fp[{0}].w)) - 1.0 - fp[{0}].z;\n"
++                "\thighp float floatindex = clamp(9.0 - abs(offset) * 9.0, 0.0, 9.0);\n"
++                "\tint lower = int(floatindex);\n"
++                "\tint upper = lower + 1;\n"
++                "\thighp float klower = fp[{1} + (lower >> 2)][lower & 3];\n"
++                "\thighp float kupper = fp[{1} + (upper >> 2)][upper & 3];\n"
++                "\thighp float k = mix(klower, kupper, fract(floatindex));\n"
++                "\tze *= sqrt(offset * offset + k * k) / k;\n",
++                FAST_FOG + 1, FAST_FOG_RANGE);
++    }
++    out.Write("\thighp float fog = clamp(ze - fp[{}].z, 0.0, 1.0);\n", FAST_FOG);
++    switch (uid_data->fog_fsel)
++    {
++    case FogType::Exp:
++      out.Write("\tfog = 1.0 - exp2(-8.0 * fog);\n");
++      break;
++    case FogType::ExpSq:
++      out.Write("\tfog = 1.0 - exp2(-8.0 * fog * fog);\n");
++      break;
++    case FogType::BackwardsExp:
++      out.Write("\tfog = exp2(-8.0 * (1.0 - fog));\n");
++      break;
++    case FogType::BackwardsExpSq:
++      out.Write("\tfog = 1.0 - fog;\n\tfog = exp2(-8.0 * fog * fog);\n");
++      break;
++    default:
++      break;
++    }
++    if (s_rough)
++      out.Write("\tprev.rgb = mix(prev.rgb, fp[{}].rgb, fog);\n", FAST_FOG_COLOR);
++    else
++      out.Write("\tprev.rgb = floor((fp[{0}].rgb - prev.rgb) * (round(fog * 256.0) * (1.0 / 256.0)) "
++                "+ prev.rgb);\n",
++                FAST_FOG_COLOR);
++  }
++
++  const char* const to_output = s_rough ? "" : " * (1.0 / 255.0)";
++  out.Write("\tocol0.rgb = prev.rgb{};\n", to_output);
++  if (uid_data->useDstAlpha)
++    out.Write("\tocol0.a = floor(fp[{}].a * 0.25) * (1.0 / 63.0);\n", FAST_ALPHA);
++  else if (uid_data->alpha_only_blends || s_rough)
++    out.Write("\tocol0.a = prev.a{};\n", to_output);
++  else
++    out.Write("\tocol0.a = floor(prev.a * 0.25) * (1.0 / 63.0);\n");
++  if (!uid_data->no_dual_src)
++    out.Write("\tocol1 = vec4(0.0, 0.0, 0.0, prev.a{});\n", to_output);
++  out.Write("}}\n");
++  return out;
++}
++
++void GetFastPixelConstants(const PixelShaderConstants& in, bool rough,
++                           std::array<float4, NUM_FAST_CONSTANTS>* constants)
++{
++  auto& out = *constants;
++  const float color_scale = rough ? 1.0f / 255.0f : 1.0f;
++  for (size_t i = 0; i < 4; i++)
++  {
++    for (size_t c = 0; c < 4; c++)
++    {
++      out[FAST_COLORS + i][c] = static_cast<float>(in.colors[i][c]) * color_scale;
++      out[FAST_KCOLORS + i][c] = static_cast<float>(in.kcolors[i][c]) * color_scale;
++    }
++  }
++  for (size_t c = 0; c < 4; c++)
++    out[FAST_ALPHA][c] = static_cast<float>(in.alpha[c]);
++  for (size_t i = 0; i < 8; i++)
++  {
++    const auto& dims = in.texdims[i];
++    auto& tex = out[FAST_TEX + i];
++    tex[0] = static_cast<float>(dims[2] * 128);
++    tex[1] = static_cast<float>(dims[3] * 128);
++    tex[2] = dims[0] != 0 ? 1.0f / static_cast<float>(dims[0] * 128) : 0.0f;
++    tex[3] = dims[1] != 0 ? 1.0f / static_cast<float>(dims[1] * 128) : 0.0f;
++    auto& direct = out[FAST_TEX_DIRECT + i / 2];
++    direct[i % 2 * 2] = tex[0] * tex[2];
++    direct[i % 2 * 2 + 1] = tex[1] * tex[3];
++    SamplerState::TM0 tm0;
++    tm0.hex = in.pack2[i][2];
++    out[FAST_LOD_BIAS + i / 4][i % 4] = static_cast<float>(tm0.lod_bias) / 256.0f;
++  }
++  out[FAST_FOG_COLOR] = {static_cast<float>(in.fogcolor[0]) * color_scale,
++                         static_cast<float>(in.fogcolor[1]) * color_scale,
++                         static_cast<float>(in.fogcolor[2]) * color_scale,
++                         std::ldexp(1.0f, -static_cast<int>(in.fogi[3] & 31))};
++  out[FAST_FOG] = {in.fogf[0] * 16777216.0f, static_cast<float>(in.fogi[1]), in.fogf[1], 0.0f};
++  out[FAST_FOG + 1] = {in.fogf[0], 0.0f, in.fogf[2], in.fogf[3]};
++  for (size_t i = 0; i < 3; i++)
++    out[FAST_FOG_RANGE + i] = in.fogrange[i];
++}
+diff --git a/Source/Core/VideoCommon/PixelShaderFast.h b/Source/Core/VideoCommon/PixelShaderFast.h
+new file mode 100644
+index 0000000..fb9c1e8
+--- /dev/null
++++ b/Source/Core/VideoCommon/PixelShaderFast.h
+@@ -0,0 +1,33 @@
++// Copyright 2026 Dolphin Emulator Project
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#pragma once
++
++#include <array>
++
++#include "Common/CommonTypes.h"
++#include "VideoCommon/ConstantManager.h"
++#include "VideoCommon/ShaderGenCommon.h"
++
++enum class APIType;
++struct pixel_shader_uid_data;
++
++// Places of the constants in the shader's "fp" array
++constexpr u32 FAST_COLORS = 0;
++constexpr u32 FAST_KCOLORS = 4;
++constexpr u32 FAST_ALPHA = 8;
++constexpr u32 FAST_TEX = 9;  // xy: coordinate scale, zw: 1 / (texture size * 128)
++constexpr u32 FAST_LOD_BIAS = 17;
++constexpr u32 FAST_FOG_COLOR = 19;  // w: 1 / 2^shift
++constexpr u32 FAST_FOG = 20;        // A * 2^24, B, C, -; then A, -, range center, range width
++constexpr u32 FAST_FOG_RANGE = 22;
++constexpr u32 FAST_TEX_DIRECT = 25;  // scale / texture size, for coordinate n with texture n
++constexpr u32 NUM_FAST_CONSTANTS = 29;
++
++// Whether the shader can be written the fast way, see PixelShaderFast.cpp
++bool CanUseFastPixelShader(APIType api_type, const ShaderHostConfig& host_config,
++                           const pixel_shader_uid_data* uid_data);
++ShaderCode GenerateFastPixelShader(const ShaderHostConfig& host_config,
++                                   const pixel_shader_uid_data* uid_data);
++void GetFastPixelConstants(const PixelShaderConstants& in, bool rough,
++                           std::array<float4, NUM_FAST_CONSTANTS>* constants);
+diff --git a/Source/Core/VideoCommon/PixelShaderGen.cpp b/Source/Core/VideoCommon/PixelShaderGen.cpp
+index 669d80e..52795b2 100644
+--- a/Source/Core/VideoCommon/PixelShaderGen.cpp
++++ b/Source/Core/VideoCommon/PixelShaderGen.cpp
+@@ -11,6 +11,7 @@
+ #include "VideoCommon/BoundingBox.h"
+ #include "VideoCommon/DriverDetails.h"
+ #include "VideoCommon/LightingShaderGen.h"
++#include "VideoCommon/PixelShaderFast.h"
+ #include "VideoCommon/RenderState.h"
+ #include "VideoCommon/VideoCommon.h"
+ #include "VideoCommon/VideoConfig.h"
+@@ -749,6 +750,12 @@ ShaderCode GeneratePixelShaderCode(APIType api_type, const ShaderHostConfig& hos
+                                    const pixel_shader_uid_data* uid_data,
+                                    CustomPixelContents custom_contents)
+ {
++  if (custom_contents.shader.empty() && custom_contents.uniforms.empty() &&
++      CanUseFastPixelShader(api_type, host_config, uid_data))
++  {
++    return GenerateFastPixelShader(host_config, uid_data);
++  }
++
+   ShaderCode out;
+ 
+   const bool per_pixel_lighting = g_ActiveConfig.bEnablePixelLighting;
+@@ -1830,7 +1837,10 @@ static void WriteColor(ShaderCode& out, APIType api_type, const pixel_shader_uid
+   }
+   else
+   {
+-    out.Write("\tocol0.a = float(prev.a >> 2) / 63.0;\n");
++    if (uid_data->alpha_only_blends)
++      out.Write("\tocol0.a = float(prev.a) / 255.0;\n");
++    else
++      out.Write("\tocol0.a = float(prev.a >> 2) / 63.0;\n");
+     if (use_dual_source)
+       out.Write("\tocol1 = float4(0.0, 0.0, 0.0, float(prev.a) / 255.0);\n");
+   }
+diff --git a/Source/Core/VideoCommon/PixelShaderGen.h b/Source/Core/VideoCommon/PixelShaderGen.h
+index f8c0fa9..b4478ea 100644
+--- a/Source/Core/VideoCommon/PixelShaderGen.h
++++ b/Source/Core/VideoCommon/PixelShaderGen.h
+@@ -27,7 +27,9 @@ struct pixel_shader_uid_data
+ 
+   u32 num_values;  // TODO: Shouldn't be a u32
+   u32 NumValues() const { return num_values; }
+-  u32 pad0 : 4;
++  u32 pad0 : 3;
++  // The target keeps no alpha, so the output's alpha is for blending alone and stays at 8 bits.
++  u32 alpha_only_blends : 1;
+   u32 useDstAlpha : 1;
+   u32 no_dual_src : 1;
+   AlphaTestResult Pretest : 2;
+diff --git a/Source/Core/VideoCommon/Present.cpp b/Source/Core/VideoCommon/Present.cpp
+index 9989001..88318cf 100644
+--- a/Source/Core/VideoCommon/Present.cpp
++++ b/Source/Core/VideoCommon/Present.cpp
+@@ -86,7 +86,7 @@ static void TryToSnapToXFBSize(int& width, int& height, int xfb_width, int xfb_h
+   // The reason why the threshold is 1 pixel (per internal resolution multiplier) is because of
+   // minor inaccuracies of the VI aspect ratio (and because some resolutions are rounded
+   // while other are floored).
+-  const unsigned int efb_scale = g_framebuffer_manager->GetEFBScale();
++  const unsigned int efb_scale = std::max(g_framebuffer_manager->GetEFBScale(), 1.0f);
+   const unsigned int pixel_difference_width = std::abs(width - xfb_width);
+   const unsigned int pixel_difference_height = std::abs(height - xfb_height);
+   // We ignore this if there's an offset on both hor and ver size,
+@@ -174,6 +174,45 @@ bool Presenter::FetchXFB(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_heigh
+ 
+ void Presenter::ViSwap(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_height, u64 ticks,
+                        TimePoint presentation_time)
++{
++#ifdef __LIBRETRO__
++  // Showing a picture ends the pass that is being drawn, and a chip that draws in tiles has to load
++  // that half drawn picture back to go on with it. So wait until the game is done with the pass.
++  // Only a copy ends it, so what is at the address can't change until then.
++  if (g_ActiveConfig.UseFewerPictureLoads() && g_backend_info.api_type == APIType::OpenGL &&
++      g_framebuffer_manager->IsPassOpen())
++  {
++    static constexpr int MAX_FIELDS = 4;
++    if (!m_late_swap)
++    {
++      m_late_swap = LateSwap{xfb_addr, fb_width, fb_stride, fb_height, ticks, presentation_time, 1};
++      return;
++    }
++    if (m_late_swap->xfb_addr == xfb_addr && m_late_swap->fb_width == fb_width &&
++        m_late_swap->fb_stride == fb_stride && m_late_swap->fb_height == fb_height &&
++        m_late_swap->fields < MAX_FIELDS)
++    {
++      m_late_swap->fields++;
++      return;
++    }
++  }
++  DoLateSwap();
++#endif
++  ShowXFB(xfb_addr, fb_width, fb_stride, fb_height, ticks, presentation_time);
++}
++
++void Presenter::DoLateSwap()
++{
++  if (!m_late_swap)
++    return;
++  const LateSwap swap = *m_late_swap;
++  m_late_swap.reset();
++  ShowXFB(swap.xfb_addr, swap.fb_width, swap.fb_stride, swap.fb_height, swap.ticks,
++          swap.presentation_time);
++}
++
++void Presenter::ShowXFB(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_height, u64 ticks,
++                        TimePoint presentation_time)
+ {
+   bool is_duplicate = FetchXFB(xfb_addr, fb_width, fb_stride, fb_height, ticks);
+ 
+@@ -463,16 +502,16 @@ MathUtil::Rectangle<int> Presenter::GetCustomCrop(const MathUtil::Rectangle<int>
+ 
+   const int uncropped_source_width = rect.GetWidth();
+   const int uncropped_source_height = rect.GetHeight();
+-  const int efb_scale = g_framebuffer_manager->GetEFBScale();
++  const float efb_scale = g_framebuffer_manager->GetEFBScale();
+ 
+   // Determine amount of pixels to crop from the source rect.
+   const int source_crop_left =
+-      std::min(g_ActiveConfig.iCropCustomLeft * efb_scale, uncropped_source_width);
+-  const int source_crop_right = std::min(g_ActiveConfig.iCropCustomRight * efb_scale,
++      std::min(static_cast<int>(g_ActiveConfig.iCropCustomLeft * efb_scale), uncropped_source_width);
++  const int source_crop_right = std::min(static_cast<int>(g_ActiveConfig.iCropCustomRight * efb_scale),
+                                          uncropped_source_width - source_crop_left);
+   const int source_crop_top =
+-      std::min(g_ActiveConfig.iCropCustomTop * efb_scale, uncropped_source_height);
+-  const int source_crop_bottom = std::min(g_ActiveConfig.iCropCustomBottom * efb_scale,
++      std::min(static_cast<int>(g_ActiveConfig.iCropCustomTop * efb_scale), uncropped_source_height);
++  const int source_crop_bottom = std::min(static_cast<int>(g_ActiveConfig.iCropCustomBottom * efb_scale),
+                                           uncropped_source_height - source_crop_top);
+ 
+   return MathUtil::Rectangle<int>(source_crop_left, source_crop_top, source_crop_right,
+@@ -1070,6 +1109,8 @@ void Presenter::SetMousePress(u32 button_mask)
+ 
+ void Presenter::DoState(PointerWrap& p)
+ {
++  if (p.IsReadMode())
++    m_late_swap.reset();
+   p.Do(m_frame_count);
+   p.Do(m_last_xfb_ticks);
+   p.Do(m_last_xfb_addr);
+diff --git a/Source/Core/VideoCommon/Present.h b/Source/Core/VideoCommon/Present.h
+index 83fd0df..37b77a5 100644
+--- a/Source/Core/VideoCommon/Present.h
++++ b/Source/Core/VideoCommon/Present.h
+@@ -14,6 +14,7 @@
+ #include <array>
+ #include <memory>
+ #include <mutex>
++#include <optional>
+ #include <tuple>
+ 
+ class AbstractTexture;
+@@ -40,6 +41,8 @@ public:
+ 
+   void ViSwap(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_height, u64 ticks,
+               TimePoint presentation_time);
++  // Shows the picture that ViSwap kept back while a picture was being drawn.
++  void DoLateSwap();
+   void ImmediateSwap(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_height);
+ 
+   void SetNextSwapEstimatedTime(u64 ticks, TimePoint host_time);
+@@ -174,6 +177,18 @@ private:
+   u64 m_present_count = 0;
+ 
+   // XFB tracking
++  void ShowXFB(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_height, u64 ticks,
++               TimePoint presentation_time);
++
++  struct LateSwap
++  {
++    u32 xfb_addr, fb_width, fb_stride, fb_height;
++    u64 ticks;
++    TimePoint presentation_time;
++    int fields;
++  };
++  std::optional<LateSwap> m_late_swap;
++
+   u64 m_last_xfb_ticks = 0;
+   u32 m_last_xfb_addr = 0;
+   // Native XFB width
+diff --git a/Source/Core/VideoCommon/ShaderGenCommon.cpp b/Source/Core/VideoCommon/ShaderGenCommon.cpp
+index 93a9686..8ba97df 100644
+--- a/Source/Core/VideoCommon/ShaderGenCommon.cpp
++++ b/Source/Core/VideoCommon/ShaderGenCommon.cpp
+@@ -45,6 +45,8 @@ ShaderHostConfig ShaderHostConfig::GetCurrent()
+   bits.backend_dynamic_vertex_loader = g_backend_info.bSupportsDynamicVertexLoader;
+   bits.backend_vs_point_line_expand = g_ActiveConfig.UseVSForLinePointExpand();
+   bits.backend_gl_layer_in_fs = g_backend_info.bSupportsGLLayerInFS;
++  bits.fast_pixel_math = g_ActiveConfig.UseFastPixelMath();
++  bits.rough_pixel_math = g_ActiveConfig.UseRoughPixelMath();
+   return bits;
+ }
+ 
+diff --git a/Source/Core/VideoCommon/ShaderGenCommon.h b/Source/Core/VideoCommon/ShaderGenCommon.h
+index fe4d114..2d0852a 100644
+--- a/Source/Core/VideoCommon/ShaderGenCommon.h
++++ b/Source/Core/VideoCommon/ShaderGenCommon.h
+@@ -180,6 +180,8 @@ union ShaderHostConfig
+   BitField<27, 1, bool, u32> backend_dynamic_vertex_loader;
+   BitField<28, 1, bool, u32> backend_vs_point_line_expand;
+   BitField<29, 1, bool, u32> backend_gl_layer_in_fs;
++  BitField<30, 1, bool, u32> fast_pixel_math;
++  BitField<31, 1, bool, u32> rough_pixel_math;
+ 
+   static ShaderHostConfig GetCurrent();
+ };
+diff --git a/Source/Core/VideoCommon/TMEM.cpp b/Source/Core/VideoCommon/TMEM.cpp
+index 7c27131..7c5e52c 100644
+--- a/Source/Core/VideoCommon/TMEM.cpp
++++ b/Source/Core/VideoCommon/TMEM.cpp
+@@ -132,8 +132,11 @@ void ConfigurationChanged(TexUnitAddress bp_addr, u32 config)
+   }
+ }
+ 
++u32 g_texture_epoch = 1;
++
+ void InvalidateAll()
+ {
++  ++g_texture_epoch;
+   for (auto& unit : s_unit)
+   {
+     unit.state = TextureUnitState::State::INVALID;
+diff --git a/Source/Core/VideoCommon/TMEM.h b/Source/Core/VideoCommon/TMEM.h
+index 6a1eff4..68f1990 100644
+--- a/Source/Core/VideoCommon/TMEM.h
++++ b/Source/Core/VideoCommon/TMEM.h
+@@ -13,6 +13,9 @@
+ namespace TMEM
+ {
+ void InvalidateAll();
++// Counts up whenever textures in the emulated memory may have changed: the game cleared the texture
++// memory, a picture ended, or a copy of the screen was written.
++extern u32 g_texture_epoch;
+ void Invalidate(u32 param);
+ void ConfigurationChanged(TexUnitAddress bp_addr, u32 config);
+ void Bind(u32 unit, int num_blocks_width, int num_blocks_height, bool is_mipmapped, bool is_32_bit);
+diff --git a/Source/Core/VideoCommon/TextureCacheBase.cpp b/Source/Core/VideoCommon/TextureCacheBase.cpp
+index a9b689d..9c319c7 100644
+--- a/Source/Core/VideoCommon/TextureCacheBase.cpp
++++ b/Source/Core/VideoCommon/TextureCacheBase.cpp
+@@ -68,6 +68,27 @@ static int xfb_count = 0;
+ 
+ std::unique_ptr<TextureCacheBase> g_texture_cache;
+ 
++// Mesa's Mali driver ends every pass it has open for a plain copy between textures, so the EFB would
++// have to be loaded again after it. A draw into the other texture leaves the EFB's pass open.
++static bool CopyWithDraw(TCacheEntry* entry, const MathUtil::Rectangle<int>& dst_rect,
++                         const AbstractTexture* src, const MathUtil::Rectangle<int>& src_rect,
++                         u32 layers)
++{
++  AbstractTexture* const dst = entry->texture.get();
++  if (!g_ActiveConfig.UseFewerPictureLoads() || layers != 1 || dst->GetLayers() != 1 ||
++      dst->GetLevels() != 1 || dst->GetFormat() != AbstractTextureFormat::RGBA8 ||
++      src->GetFormat() != AbstractTextureFormat::RGBA8 || src == dst)
++  {
++    return false;
++  }
++  if (!entry->framebuffer)
++    entry->framebuffer = g_gfx->CreateFramebuffer(dst, nullptr);
++  if (!entry->framebuffer)
++    return false;
++  g_gfx->ScaleTexture(entry->framebuffer.get(), dst_rect, src, src_rect, true);
++  return true;
++}
++
+ TCacheEntry::TCacheEntry(std::unique_ptr<AbstractTexture> tex,
+                          std::unique_ptr<AbstractFramebuffer> fb)
+     : texture(std::move(tex)), framebuffer(std::move(fb))
+@@ -133,6 +154,29 @@ bool TextureCacheBase::Initialize()
+   return true;
+ }
+ 
++// The console keeps textures in its own texture memory until the game clears it. So the same memory
++// needs to be hashed only once until then, however often a picture switches between its textures.
++// Only used by the video thread.
++static u64 HashOnce(const u8* data, u32 size, u32 samples)
++{
++  struct Known
++  {
++    const u8* data;
++    u32 size, samples, epoch;
++    u64 hash;
++  };
++  static std::array<Known, 512> s_known;
++
++  const uintptr_t address = reinterpret_cast<uintptr_t>(data);
++  Known& known = s_known[((address >> 5) ^ (address >> 14) ^ size) % s_known.size()];
++  if (known.data != data || known.size != size || known.samples != samples ||
++      known.epoch != TMEM::g_texture_epoch)
++  {
++    known = {data, size, samples, TMEM::g_texture_epoch, Common::GetHash64(data, size, samples)};
++  }
++  return known.hash;
++}
++
+ void TextureCacheBase::Invalidate()
+ {
+   FlushEFBCopies();
+@@ -553,6 +597,7 @@ std::optional<TextureCacheBase::TexPoolEntry> TextureCacheBase::DeserializeTextu
+ 
+ void TextureCacheBase::DoState(PointerWrap& p)
+ {
++  ++TMEM::g_texture_epoch;
+   // Flush all pending XFB copies before either loading or saving.
+   FlushEFBCopies();
+ 
+@@ -787,6 +832,7 @@ void TextureCacheBase::DoLoadState(PointerWrap& p)
+ 
+ void TextureCacheBase::OnFrameEnd()
+ {
++  ++TMEM::g_texture_epoch;
+   // Flush any outstanding EFB copies to RAM, in case the game is running at an uncapped frame
+   // rate and not waiting for vblank. Otherwise, we'd end up with a huge list of pending
+   // copies.
+@@ -1112,6 +1158,13 @@ void TextureCacheBase::ExecutePartialTextureUpdate(const PartialTextureUpdateCon
+     }
+   }
+ 
++  if (CopyWithDraw(target.get(), context.dst_rect, source->texture.get(),
++                   context.src_rect, context.layers_to_copy))
++  {
++    target->texture->FinishedRendering();
++    return;
++  }
++
+   for (u32 layer = 0; layer < context.layers_to_copy; layer++)
+   {
+     target->texture->CopyRectangleFromTexture(source->texture.get(), context.src_rect, layer, 0,
+@@ -1473,14 +1526,14 @@ RcTcacheEntry TextureCacheBase::GetTexture(const int textureCacheSafetyColorSamp
+ 
+   // TODO: This doesn't hash GB tiles for preloaded RGBA8 textures (instead, it's hashing more data
+   // from the low tmem bank than it should)
+-  base_hash = Common::GetHash64(texture_info.GetData(), texture_info.GetTextureSize(),
++  base_hash = HashOnce(texture_info.GetData(), texture_info.GetTextureSize(),
+                                 textureCacheSafetyColorSampleSize);
+   u32 palette_size = 0;
+   if (texture_info.GetPaletteSize())
+   {
+     palette_size = *texture_info.GetPaletteSize();
+     full_hash =
+-        base_hash ^ Common::GetHash64(texture_info.GetTlutAddress(), *texture_info.GetPaletteSize(),
++        base_hash ^ HashOnce(texture_info.GetTlutAddress(), *texture_info.GetPaletteSize(),
+                                       textureCacheSafetyColorSampleSize);
+   }
+   else
+@@ -2207,6 +2260,10 @@ void TextureCacheBase::StitchXFBCopy(RcTcacheEntry& stitched_entry)
+       g_gfx->ScaleTexture(stitched_entry->framebuffer.get(), dstrect, entry->texture.get(),
+                           srcrect);
+     }
++    else if (CopyWithDraw(stitched_entry.get(), dstrect, entry->texture.get(), srcrect,
++                          std::min(entry->GetNumLayers(), stitched_entry->GetNumLayers())))
++    {
++    }
+     else
+     {
+       // If one copy is stereo, and the other isn't... not much we can do here :/
+@@ -2273,6 +2330,7 @@ bool TextureCacheBase::CopyFilterCanOverflow(const std::array<u32, 3>& coefficie
+ 
+ void TextureCacheBase::CopyRenderTargetToTexture(FramebufferCopyResolvedData& resolved_data)
+ {
++  ++TMEM::g_texture_epoch;
+   // Emulation methods:
+   //
+   // - EFB to RAM:
+@@ -2411,6 +2469,7 @@ void TextureCacheBase::CopyRenderTargetToTexture(FramebufferCopyResolvedData& re
+ 
+ void TextureCacheBase::FlushEFBCopies()
+ {
++  ++TMEM::g_texture_epoch;
+   if (m_pending_efb_copies.empty())
+     return;
+ 
+@@ -2431,6 +2490,7 @@ void TextureCacheBase::FlushStaleBinds()
+ void TextureCacheBase::WriteEFBCopyToRAM(u8* dst_ptr, u32 width, u32 height, u32 stride,
+                                          std::unique_ptr<AbstractStagingTexture> staging_texture)
+ {
++  ++TMEM::g_texture_epoch;
+   MathUtil::Rectangle<int> copy_rect(0, 0, static_cast<int>(width), static_cast<int>(height));
+   staging_texture->ReadTexels(copy_rect, dst_ptr, stride);
+   ReleaseEFBCopyStagingTexture(std::move(staging_texture));
+@@ -2438,6 +2498,7 @@ void TextureCacheBase::WriteEFBCopyToRAM(u8* dst_ptr, u32 width, u32 height, u32
+ 
+ void TextureCacheBase::FlushEFBCopy(TCacheEntry* entry)
+ {
++  ++TMEM::g_texture_epoch;
+   const u32 covered_range = entry->pending_efb_copy_height * entry->memory_stride;
+ 
+   // Copy from texture -> guest memory.
+@@ -3165,7 +3226,7 @@ u64 TCacheEntry::CalculateHash() const
+   u8* ptr = memory.GetPointerForRange(addr, size_in_bytes);
+   if (memory_stride == bytes_per_row)
+   {
+-    return Common::GetHash64(ptr, size_in_bytes, hash_sample_size);
++    return HashOnce(ptr, size_in_bytes, hash_sample_size);
+   }
+   else
+   {
+@@ -3184,7 +3245,7 @@ u64 TCacheEntry::CalculateHash() const
+     {
+       // Multiply by a prime number to mix the hash up a bit. This prevents identical blocks from
+       // canceling each other out
+-      temp_hash = (temp_hash * 397) ^ Common::GetHash64(ptr, bytes_per_row, samples_per_row);
++      temp_hash = (temp_hash * 397) ^ HashOnce(ptr, bytes_per_row, samples_per_row);
+       ptr += memory_stride;
+     }
+     return temp_hash;
+diff --git a/Source/Core/VideoCommon/VertexManagerBase.cpp b/Source/Core/VideoCommon/VertexManagerBase.cpp
+index 011b7ff..30e15b8 100644
+--- a/Source/Core/VideoCommon/VertexManagerBase.cpp
++++ b/Source/Core/VideoCommon/VertexManagerBase.cpp
+@@ -6,6 +6,8 @@
+ #include <array>
+ #include <cmath>
+ #include <memory>
++#include <tuple>
++#include <utility>
+ 
+ #include "Common/ChunkFile.h"
+ #include "Common/CommonTypes.h"
+@@ -355,7 +357,58 @@ void VertexManagerBase::DrawCurrentBatch(u32 base_index, u32 num_indices, u32 ba
+     g_bounding_box->Flush();
+   }
+ 
++  const DepthState& depth = m_current_pipeline_config.depth_state;
++  const BlendingState& blend = m_current_pipeline_config.blending_state;
++  g_framebuffer_manager->PrepareEFBDraw(m_draw_rect ? *m_draw_rect :
++                                                      g_gfx->GetViewportAndScissor().scissor_rect,
++                                        blend.color_update || blend.alpha_update,
++                                        depth.test_enable && depth.update_enable);
++  if (m_draw_rect)
++    g_gfx->SetScissorRect(*m_draw_rect);
+   g_gfx->DrawIndexed(base_index, num_indices, base_vertex);
++  if (m_draw_rect)
++    g_gfx->SetScissorRect(g_gfx->GetViewportAndScissor().scissor_rect);
++}
++
++void VertexManagerBase::FindDrawRect()
++{
++  m_draw_rect.reset();
++  const u32 count = m_index_generator.GetNumVerts();
++  if (!g_ActiveConfig.UseFewerPictureLoads() || count == 0 || count > 64 ||
++      (m_current_primitive_type != PrimitiveType::Triangles &&
++       m_current_primitive_type != PrimitiveType::TriangleStrip) ||
++      g_ActiveConfig.stereo_mode != StereoMode::Off)
++  {
++    return;
++  }
++
++  const auto bounds = m_cpu_cull.GetBounds(
++      VertexLoaderManager::GetCurrentVertexFormat()->GetVertexDeclaration(), m_base_buffer_pointer,
++      count);
++  if (!bounds)
++    return;
++
++  // From -1..1 to pixels, as the vertex shader and the viewport do it
++  const auto& state = g_gfx->GetViewportAndScissor();
++  float left = bounds->left, right = bounds->right, bottom = bounds->bottom, top = bounds->top;
++  if (xfmem.viewport.wd < 0)
++    std::tie(left, right) = std::make_pair(-right, -left);
++  if (xfmem.viewport.ht > 0)
++    std::tie(bottom, top) = std::make_pair(-top, -bottom);
++  const auto to_pixels = [](float value, float start, float size) {
++    return std::clamp(start + (value + 1.0f) * 0.5f * size, -4096.0f, 4096.0f);
++  };
++  const auto& scissor = state.scissor_rect;
++  // 2 pixels of room for the shift of the pixel centers and for rounding
++  MathUtil::Rectangle<int> rect(
++      std::max(scissor.left, static_cast<int>(std::floor(to_pixels(left, state.viewport_x, state.viewport_width))) - 2),
++      std::max(scissor.top, static_cast<int>(std::floor(to_pixels(bottom, state.viewport_y, state.viewport_height))) - 2),
++      std::min(scissor.right, static_cast<int>(std::ceil(to_pixels(right, state.viewport_x, state.viewport_width))) + 2),
++      std::min(scissor.bottom, static_cast<int>(std::ceil(to_pixels(top, state.viewport_y, state.viewport_height))) + 2));
++  if (rect.left >= rect.right || rect.top >= rect.bottom)
++    return;
++  if (rect.GetWidth() * rect.GetHeight() * 2 < scissor.GetWidth() * scissor.GetHeight())
++    m_draw_rect = rect;
+ }
+ 
+ void VertexManagerBase::UploadUniforms()
+@@ -1061,6 +1114,8 @@ void VertexManagerBase::ProcessEmulatedMesh(
+   const u32 vertex_stride = VertexLoaderManager::GetCurrentVertexFormat()->GetVertexStride();
+   const u32 index_size = m_index_generator.GetIndexLen();
+ 
++  FindDrawRect();
++
+   u32 base_vertex, base_index;
+   CommitBuffer(m_index_generator.GetNumVerts(), vertex_stride, index_size, &base_vertex,
+                &base_index);
+diff --git a/Source/Core/VideoCommon/VertexManagerBase.h b/Source/Core/VideoCommon/VertexManagerBase.h
+index 84d0c54..78ff5e6 100644
+--- a/Source/Core/VideoCommon/VertexManagerBase.h
++++ b/Source/Core/VideoCommon/VertexManagerBase.h
+@@ -4,6 +4,7 @@
+ #pragma once
+ 
+ #include <memory>
++#include <optional>
+ #include <span>
+ #include <vector>
+ 
+@@ -237,6 +238,11 @@ protected:
+   Slope m_zslope = {};
+ 
+   VideoCommon::GXPipelineUid m_current_pipeline_config;
++
++  // For small draws: the part of the screen that the draw can reach. A chip that draws in tiles
++  // then leaves the rest of the picture alone.
++  void FindDrawRect();
++  std::optional<MathUtil::Rectangle<int>> m_draw_rect;
+   VideoCommon::GXUberPipelineUid m_current_uber_pipeline_config;
+   const AbstractPipeline* m_current_pipeline_object = nullptr;
+   PrimitiveType m_current_primitive_type = PrimitiveType::Points;
+diff --git a/Source/Core/VideoCommon/VideoConfig.cpp b/Source/Core/VideoCommon/VideoConfig.cpp
+index 60d95d0..5a5584a 100644
+--- a/Source/Core/VideoCommon/VideoConfig.cpp
++++ b/Source/Core/VideoCommon/VideoConfig.cpp
+@@ -193,6 +193,10 @@ void VideoConfig::Refresh()
+   iEFBAccessTileSize = Config::Get(Config::GFX_HACK_EFB_ACCESS_TILE_SIZE);
+   iMissingColorValue = Config::Get(Config::GFX_HACK_MISSING_COLOR_VALUE);
+   bFastTextureSampling = Config::Get(Config::GFX_HACK_FAST_TEXTURE_SAMPLING);
++  iReducedResolution = std::clamp(Config::Get(Config::GFX_HACK_REDUCED_RESOLUTION), 25, 100);
++  bRoughPixelMath = Config::Get(Config::GFX_HACK_ROUGH_PIXEL_MATH);
++  bFastPixelMath = Config::Get(Config::GFX_HACK_FAST_PIXEL_MATH);
++  bFewerPictureLoads = Config::Get(Config::GFX_HACK_FEWER_PICTURE_LOADS);
+ #ifdef __APPLE__
+   bNoMipmapping = Config::Get(Config::GFX_HACK_NO_MIPMAPPING);
+ #endif
+@@ -309,6 +313,7 @@ void CheckForConfigChanges()
+   const bool old_vsync = g_ActiveConfig.bVSyncActive;
+   const bool old_bbox = g_ActiveConfig.bBBoxEnable;
+   const int old_efb_scale = g_ActiveConfig.iEFBScale;
++  const int old_reduced_resolution = g_ActiveConfig.iReducedResolution;
+   const u32 old_game_mod_changes =
+       g_ActiveConfig.graphics_mod_config ? g_ActiveConfig.graphics_mod_config->GetChangeCount() : 0;
+   const bool old_graphics_mods_enabled = g_ActiveConfig.bGraphicMods;
+@@ -359,7 +364,8 @@ void CheckForConfigChanges()
+     changed_bits |= CONFIG_CHANGE_BIT_VSYNC;
+   if (old_bbox != g_ActiveConfig.bBBoxEnable)
+     changed_bits |= CONFIG_CHANGE_BIT_BBOX;
+-  if (old_efb_scale != g_ActiveConfig.iEFBScale)
++  if (old_efb_scale != g_ActiveConfig.iEFBScale ||
++      old_reduced_resolution != g_ActiveConfig.iReducedResolution)
+     changed_bits |= CONFIG_CHANGE_BIT_TARGET_SIZE;
+   if (old_aspect_mode != g_ActiveConfig.aspect_mode)
+     changed_bits |= CONFIG_CHANGE_BIT_ASPECT_RATIO;
+diff --git a/Source/Core/VideoCommon/VideoConfig.h b/Source/Core/VideoCommon/VideoConfig.h
+index d686135..7f5d858 100644
+--- a/Source/Core/VideoCommon/VideoConfig.h
++++ b/Source/Core/VideoCommon/VideoConfig.h
+@@ -174,6 +174,8 @@ struct BackendInfo
+   bool bSupportsCoarseDerivatives = false;
+   bool bSupportsTextureQueryLevels = false;
+   bool bSupportsLodBiasInSampler = false;
++  // Mobile chips: math in floats, plain uniforms, whole-target clears and discards are cheaper
++  bool bIsMobileGPU = false;
+   bool bSupportsSettingObjectNames = false;
+   bool bSupportsPartialMultisampleResolve = false;
+   bool bSupportsDynamicVertexLoader = false;
+@@ -310,6 +312,10 @@ struct VideoConfig final
+   int iSaveTargetId = 0;  // TODO: Should be dropped
+   u32 iMissingColorValue = 0;
+   bool bFastTextureSampling = false;
++  bool bFastPixelMath = false;
++  bool bRoughPixelMath = false;
++  int iReducedResolution = 100;  // percent, only at 1x
++  bool bFewerPictureLoads = false;
+ #ifdef __APPLE__
+   bool bNoMipmapping = false;  // Used by macOS fifoci to work around an M1 bug
+ #endif
+@@ -375,6 +381,10 @@ struct VideoConfig final
+            !bArbitraryMipmapDetection;
+   }
+   bool UseVertexRounding() const { return bVertexRounding && iEFBScale != 1; }
++  bool IsOriginalResolution() const { return iEFBScale == 1 && iReducedResolution == 100; }
++  bool UseFastPixelMath() const { return bFastPixelMath && g_backend_info.bIsMobileGPU; }
++  bool UseRoughPixelMath() const { return bRoughPixelMath && UseFastPixelMath(); }
++  bool UseFewerPictureLoads() const { return bFewerPictureLoads && g_backend_info.bIsMobileGPU; }
+   bool ManualTextureSamplingWithCustomTextureSizes() const
+   {
+     // If manual texture sampling is disabled, we don't need to do anything.
+@@ -386,7 +396,7 @@ struct VideoConfig final
+       return true;
+     // Hi-res EFB copies (but not native-resolution EFB copies at higher internal resolutions)
+     // also result in different texture sizes that need special handling.
+-    if (iEFBScale != 1 && bCopyEFBScaled)
++    if (!IsOriginalResolution() && bCopyEFBScaled)
+       return true;
+     // Stereoscopic 3D changes the number of layers some textures have (EFB copies have 2 layers,
+     // while game textures still have 1), meaning bounds checks need to be added.
