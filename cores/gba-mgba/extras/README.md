@@ -39,6 +39,8 @@ Build the example with clang, lld and llvm (`make` in `example/`). Then, for the
 
 Put `example.gba` and the `.ext` folder together in your GBA folder.
 
+A small example in an existing game, as a source patch: [a date and time window](examples/firered-clock/README.md).
+
 ## Registers
 
 16-bit registers at 0x04FFF7C0.
