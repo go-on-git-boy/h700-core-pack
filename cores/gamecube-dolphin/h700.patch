@@ -1902,10 +1902,10 @@ index 0000000..7f33223
 +}
 diff --git a/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp
 new file mode 100644
-index 0000000..52ea60f
+index 0000000..1aa75e5
 --- /dev/null
 +++ b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp
-@@ -0,0 +1,434 @@
+@@ -0,0 +1,519 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +#include "Core/PowerPC/JitArm64/H700Reorder.h"
 +
@@ -2222,60 +2222,145 @@ index 0000000..52ea60f
 +  }
 +};
 +
-+bool Depends(const Ins& later, const Ins& earlier)
-+{
-+  return (earlier.writes & (later.reads | later.writes)) || (earlier.reads & later.writes) ||
-+         (earlier.writes_flags && (later.reads_flags || later.writes_flags)) ||
-+         (earlier.reads_flags && later.writes_flags) || (earlier.memory && later.memory);
-+}
++// Longest stretch scheduled as one piece.
++constexpr int WINDOW = 200;
++constexpr int SETS = (WINDOW + 63) / 64;  // words for one bit per instruction
 +
 +// one stretch with no jump into or out of its middle
++// Runs while the game waits for new code, so it must be quick: no allocations, and only the
++// instructions whose turn can come are looked at.
 +bool Schedule(u32* code, const Ins* ins, int n)
 +{
-+  std::vector<int> waiting(n, 0), height(n, 0), order;
-+  std::vector<std::vector<int>> after(n);
-+  for (int i = n - 1; i >= 0; --i)
-+  {
-+    height[i] = ins[i].latency;
-+    for (int j = i + 1; j < n; ++j)
-+    {
-+      if (Depends(ins[j], ins[i]))
-+      {
-+        after[i].push_back(j);
-+        ++waiting[j];
-+        height[i] = std::max(height[i], ins[i].latency + height[j]);
-+      }
-+    }
-+  }
-+  Machine machine;
-+  std::vector<bool> done(n, false);
-+  order.reserve(n);
-+  for (int count = 0; count < n; ++count)
-+  {
-+    int best = -1, best_at = 0;
-+    for (int i = 0; i < n; ++i)
-+    {
-+      if (done[i] || waiting[i])
-+        continue;
-+      const int at = machine.Earliest(ins[i]);
-+      if (best < 0 || at < best_at || (at == best_at && height[i] > height[best]))
-+      {
-+        best = i;
-+        best_at = at;
-+      }
-+    }
-+    done[best] = true;
-+    order.push_back(best);
-+    machine.Issue(ins[best]);
-+    for (const int j : after[best])
-+      --waiting[j];
-+  }
++  // As it stands. An order that loses no cycle cannot be bettered.
 +  Machine old;
 +  for (int i = 0; i < n; ++i)
 +    old.Issue(ins[i]);
++  if (old.cycle <= (n - 1) / 2)
++    return false;
++
++  // What each instruction must come after. Only the latest writer of a register and its readers
++  // since then are needed: what came before them is waited for through them. The heights come out
++  // as with every pair compared, because a longer way is never shorter than the direct one.
++  int waiting[WINDOW], height[WINDOW], order[WINDOW], ready[WINDOW];
++  u64 after[WINDOW][SETS];
++  u64 readers[65][SETS];
++  int writer[65];
++  const int words = (n + 63) / 64;
++  for (int r = 0; r < 65; ++r)
++  {
++    writer[r] = -1;
++    for (int w = 0; w < words; ++w)
++      readers[r][w] = 0;
++  }
++  int last_memory = -1;
++  for (int i = 0; i < n; ++i)
++  {
++    waiting[i] = 0;
++    for (int w = 0; w < words; ++w)
++      after[i][w] = 0;
++  }
++  for (int j = 0; j < n; ++j)
++  {
++    auto need = [&](int i) {
++      const u64 bit = 1ull << (j % 64);
++      if (!(after[i][j / 64] & bit))
++      {
++        after[i][j / 64] |= bit;
++        ++waiting[j];
++      }
++    };
++    const Ins& in = ins[j];
++    auto read = [&](int r) {
++      if (writer[r] >= 0)
++        need(writer[r]);
++    };
++    auto write = [&](int r) {
++      read(r);
++      for (int w = 0; w < words; ++w)
++      {
++        for (u64 m = readers[r][w]; m; m &= m - 1)
++          need(w * 64 + __builtin_ctzll(m));
++      }
++    };
++    for (u64 r = in.reads; r; r &= r - 1)
++      read(__builtin_ctzll(r));
++    if (in.reads_flags)
++      read(64);
++    for (u64 r = in.writes; r; r &= r - 1)
++      write(__builtin_ctzll(r));
++    if (in.writes_flags)
++      write(64);
++    if (in.memory)
++    {
++      if (last_memory >= 0)
++        need(last_memory);
++      last_memory = j;
++    }
++
++    auto reads = [&](int r) { readers[r][j / 64] |= 1ull << (j % 64); };
++    for (u64 r = in.reads; r; r &= r - 1)
++      reads(__builtin_ctzll(r));
++    if (in.reads_flags)
++      reads(64);
++    auto written = [&](int r) {
++      writer[r] = j;
++      for (int w = 0; w < words; ++w)
++        readers[r][w] = 0;
++    };
++    for (u64 r = in.writes; r; r &= r - 1)
++      written(__builtin_ctzll(r));
++    if (in.writes_flags)
++      written(64);
++  }
++  int available = 0;
++  for (int i = n - 1; i >= 0; --i)
++  {
++    height[i] = ins[i].latency;
++    for (int w = i / 64; w < words; ++w)
++    {
++      for (u64 m = after[i][w]; m; m &= m - 1)
++        height[i] = std::max(height[i], ins[i].latency + height[w * 64 + __builtin_ctzll(m)]);
++    }
++  }
++  for (int i = 0; i < n; ++i)
++  {
++    if (!waiting[i])
++      ready[available++] = i;
++  }
++  Machine machine;
++  for (int count = 0; count < n; ++count)
++  {
++    int best = -1, best_at = 0, slot = 0;
++    for (int k = 0; k < available; ++k)
++    {
++      const int i = ready[k];
++      const int at = machine.Earliest(ins[i]);
++      if (best < 0 || at < best_at ||
++          (at == best_at &&
++           (height[i] > height[best] || (height[i] == height[best] && i < best))))
++      {
++        best = i;
++        best_at = at;
++        slot = k;
++      }
++    }
++    ready[slot] = ready[--available];
++    order[count] = best;
++    machine.Issue(ins[best]);
++    for (int w = best / 64; w < words; ++w)
++    {
++      for (u64 m = after[best][w]; m; m &= m - 1)
++      {
++        const int j = w * 64 + __builtin_ctzll(m);
++        if (!--waiting[j])
++          ready[available++] = j;
++      }
++    }
++  }
 +  if (machine.cycle >= old.cycle)
 +    return false;
-+  const std::vector<u32> copy(code, code + n);
++  u32 copy[WINDOW];
++  std::copy(code, code + n, copy);
 +  for (int i = 0; i < n; ++i)
 +    code[i] = copy[order[i]];
 +  return true;
@@ -2330,7 +2415,7 @@ index 0000000..52ea60f
 +  for (size_t i = 0; i <= size; ++i)
 +  {
 +    const bool stop = i == size || ins[i].fixed;
-+    if (stop || boundary[i] || i - start >= 200)
++    if (stop || boundary[i] || i - start >= WINDOW)
 +    {
 +      if (i - start > 1)
 +        moved |= Schedule(code + start, ins.data() + start, static_cast<int>(i - start));
