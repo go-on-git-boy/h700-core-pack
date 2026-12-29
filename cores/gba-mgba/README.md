@@ -3,11 +3,11 @@
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 
 [mGBA](https://github.com/libretro/mgba) by Jeffrey Pfau (endrift), contributors and the libretro team, at commit
-`0756cfb071bf1031b60777cfa02efa360a015c32`, plus [h700.patch](h700.patch).
+`0756cfb071bf1031b60777cfa02efa360a015c32`, plus [h700.patch](h700.patch) and then [h700-extras.patch](h700-extras.patch).
 
-**[Download](../../downloads/h700-gba-mgba-1.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+**[Download](../../downloads/h700-gba-mgba-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: RG35XX SP**
+**Tested on: RG35XX SP** (release 1). **Release 2, the download here, has not run on the handheld yet.** The handheld numbers and the score below are release 1's.
 
 <!-- score -->
 **In short:** Full speed with at most 55 % of one processor core, the usual core 59 %. So this one only leaves a little more room. It is the more exact of the two emulators, gpSP is the lighter one.
@@ -30,6 +30,16 @@ Still to gain: Processor use. Saved states not tried on the handheld, and no bou
 <!-- /score -->
 
 ## Results
+
+### Extra features for your own games
+
+This core gives Game Boy Advance games things a real GBA doesn't have: a faster processor, sharp full-colour pictures, a link between two handhelds, the date and time, and more. A game asks whether they are there; other games run as before.
+
+**[The guide, with header, example and tools](extras/README.md)**, which also says what has run on a handheld and what on a computer only. To give an existing game a faster processor: `extras/tools/h700_patch.py`.
+
+Release 2 gave the same pictures, sound and saved states as release 1 on a computer, in our three Game Boy benchmarks and three test programs (2026-12-29). The estimated load on the GBA Benchmark is the same.
+
+### Speed and checks
 
 **Two cores for the Game Boy Advance are in this pack for a reason:** they are different emulators. [gpSP](../gba-gpsp/README.md) is much lighter, mGBA is the more exact one. mGBA also runs games of the Game Boy and Game Boy Color.
 
@@ -63,18 +73,19 @@ By calculation, load as a share of one processor core at 1512 MHz. **These numbe
 Some free games: Good Boy Advance 30 to 21 %, Holy Hell 35 to 28 %, Push It 31 to 25 %, Castle Master 25 to 22 %, Anguna 15 to 14 %.
 
 - **This core won't look faster.** The usual core is fast enough for full speed too. The gain is room for a lower clock, for the battery, and for a faster fast-forward.
-- A clean build of what is here (the same file as in the download) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,400 pictures and the sound were exactly the same as from the original core, with the right check number `59E58809`.
+- A clean build of what is here (release 1) ran the whole benchmark on a computer, as ARM code in a simulated processor (qemu). All 3,400 pictures and the sound were exactly the same as from the original core, with the right check number `59E58809`.
 - Version 3 of the benchmark, which is heavier and newer than these numbers, showed its right check number `D1B6EF64` in this core too, on a computer.
 - 71 free Game Boy Advance games (1,461 pictures each), 9 free games for the Game Boy and Game Boy Color, and a test game that does random things also gave the same pictures and sound.
 - Saved states work in a fresh start, also those of the original core, and go on exactly as they do there.
 - **Not tried:** bought games, saves inside a game and the link cable. The program for saves is unchanged.
 
-The file in the download itself ran on an RG35XX SP in the night of 2026-12-27 to 28: our benchmark reached its result page with the right check number.
+The download is release 2. It hasn't run on the handheld. Release 1's file ran there in the night of 2026-12-27 to 28.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
+- **Extra features for games** (release 2): see the [guide](extras/README.md).
 - **Drawing:** backgrounds, sprites, blending and fading work on 8 points at once.
 - **Processor:** every instruction goes straight on to the next one instead of back to a loop. The two work memories and the cartridge are read in a shorter way.
 - **Copying (DMA):** plain memory is copied in one go up to the next event.
