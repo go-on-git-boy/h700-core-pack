@@ -42,16 +42,16 @@
      "size": 1222724
     },
     {
-     "id": "downloads/h700-gba-mgba-2.zip",
+     "id": "downloads/h700-gba-mgba-3.zip",
      "kind": "core",
      "name": "Game Boy Advance, also Game Boy and Game Boy Color",
      "detail": "mGBA",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gba-mgba",
      "paths": [
-      "downloads/h700-gba-mgba-2.zip"
+      "downloads/h700-gba-mgba-3.zip"
      ],
      "noSale": false,
-     "size": 539715
+     "size": 542351
     },
     {
      "id": "downloads/h700-dreamcast-flycast-2.zip",
