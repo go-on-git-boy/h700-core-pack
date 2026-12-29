@@ -2820,7 +2820,7 @@ index 2ef2c9d..5eead02 100644
  endif()
  
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index c15a862..0c7071d 100644
+index c15a862..f948dd4 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
 @@ -147,6 +147,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
@@ -2844,7 +2844,7 @@ index c15a862..0c7071d 100644
    {
      Libretro::Options::core::EMULATION_SPEED,
      "Core > Emulation Speed",
-@@ -175,6 +189,145 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -175,6 +189,147 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -2902,6 +2902,8 @@ index c15a862..0c7071d 100644
 +      { "enabled", nullptr },
 +      { nullptr, nullptr }
 +    },
++    "disabled"
++  },
 +  {
 +    Libretro::Options::core::WAIT_LOG,
 +    "Core > Log What the Threads Wait For",
@@ -2990,7 +2992,7 @@ index c15a862..0c7071d 100644
    {
      Libretro::Options::core::MAIN_SYNC_GPU,
      "Core > Synchronize GPU Thread",
-@@ -604,6 +757,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -604,6 +759,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -3011,7 +3013,7 @@ index c15a862..0c7071d 100644
    {
      Libretro::Options::audio::CALL_BACK_AUDIO,
      "Audio / DSP > Async Audio Callback",
-@@ -1480,6 +1647,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -1480,6 +1649,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "disabled"
    },
