@@ -104,3 +104,9 @@ In our processor model (not on the handheld) PurMark's game thread needs 11 % le
 
 In our processor model (not on the handheld) one of PurMark's vertex loops takes 134 to 152 cycles a vertex, against 220 from Dolphin with reordering and about 97 written by hand. On the final build: 300 random loops give the same results with it on and off (one mistake with denormals found and fixed; two earlier runs showed one or two differing loops that 16 later runs did not repeat, cause not found); a rewritten loop, save then load, PurMark's pictures and memory, and 19 free programs are identical. Not run on the handheld, not tried with bought games, not tried together with the PurMark split.
 
+## Lowering the console's clock only when slow (test, off)
+
+Dolphin's "CPU Clock Rate" makes the emulated processor slower while video and sound timing stay as they are. A game that keeps time then drops pictures instead of running slowly. `dolphin_auto_cpu_clock` does it only when needed: once a second, too slow means one step down (to 60 % at most), and after some good seconds one step up is tried.
+
+Tested on a computer only. A program of our own with light and heavy scenes, clock fixed at 70 %: light scenes kept every picture, heavy ones every other one, and game time was unchanged. A game that moves by counting pictures moves slower for every picture dropped. In a computer model of PurMark (calculated), 70 % halves the game thread's work per screen refresh and about 273 of 500 refreshes get a new picture. The automatic version steps down when slow and stays at 100 % when fast; stepping back up is not tested.
+

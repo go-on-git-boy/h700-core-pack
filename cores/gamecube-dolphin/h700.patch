@@ -2810,10 +2810,31 @@ index 2ef2c9d..5eead02 100644
  endif()
  
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index c15a862..6a0e3df 100644
+index c15a862..13dae1c 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
-@@ -175,6 +175,133 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -147,6 +147,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+     },
+     "1.00"
+   },
++  {
++    Libretro::Options::core::AUTO_CPU_CLOCK,
++    "Core > Lower CPU Clock Only When Slow (Test)",
++    "Lower CPU Clock Only When Slow (Test)",
++    "The emulated processor runs slower while the game can't keep full speed, down to 60%, so that time and sound keep up and pictures are dropped. It goes back up when there is room. Overrides CPU Clock Rate.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "disabled"
++  },
+   {
+     Libretro::Options::core::EMULATION_SPEED,
+     "Core > Emulation Speed",
+@@ -175,6 +189,133 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -2947,7 +2968,7 @@ index c15a862..6a0e3df 100644
    {
      Libretro::Options::core::MAIN_SYNC_GPU,
      "Core > Synchronize GPU Thread",
-@@ -604,6 +731,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -604,6 +745,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -2968,7 +2989,7 @@ index c15a862..6a0e3df 100644
    {
      Libretro::Options::audio::CALL_BACK_AUDIO,
      "Audio / DSP > Async Audio Callback",
-@@ -1480,6 +1621,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -1480,6 +1635,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "disabled"
    },
@@ -3033,11 +3054,14 @@ index c15a862..6a0e3df 100644
      Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING,
      "Graphics > Hacks > Fast Texture Sampling",
 diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
-index a692c6f..68c4573 100644
+index a692c6f..7233b0e 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.h
 +++ b/Source/Core/DolphinLibretro/Common/Options.h
-@@ -164,6 +164,15 @@ namespace core {
+@@ -162,8 +162,18 @@ inline std::string CPUCoreToString(PowerPC::CPUCore core)
+ namespace core {
+   constexpr const char CPU_CORE[] = "dolphin_cpu_core";
    constexpr const char CPU_CLOCK_RATE[] = "dolphin_cpu_clock_rate";
++  constexpr const char AUTO_CPU_CLOCK[] = "dolphin_auto_cpu_clock";
    constexpr const char EMULATION_SPEED[] = "dolphin_emulation_speed";
    constexpr const char MAIN_CPU_THREAD[] = "dolphin_main_cpu_thread";
 +  constexpr const char FAST_FLOAT_MOVES[] = "dolphin_fast_float_moves";
@@ -3052,7 +3076,7 @@ index a692c6f..68c4573 100644
    constexpr const char MAIN_SYNC_GPU[] = "dolphin_sync_gpu";
    constexpr const char MAIN_LOAD_GAME_INTO_MEMORY[] = "dolphin_main_load_game_into_memory";
    constexpr const char MAIN_PRECISION_FRAME_TIMING[] = "dolphin_precision_frame_timing";
-@@ -187,6 +196,7 @@ namespace core {
+@@ -187,6 +197,7 @@ namespace core {
    constexpr const char DSP_HLE[] = "dolphin_dsp_hle";
    constexpr const char DSP_JIT[] = "dolphin_dsp_jit";
    constexpr const char CALL_BACK_AUDIO[] = "dolphin_call_back_audio_method";
@@ -3060,7 +3084,7 @@ index a692c6f..68c4573 100644
  }  // namespace audio
  
  // ======================================================
-@@ -305,6 +315,10 @@ namespace gfx_hacks {
+@@ -305,6 +316,10 @@ namespace gfx_hacks {
    constexpr const char VI_SKIP[] = "dolphin_vi_skip";
    constexpr const char OVERRIDE_GAME_HACKS[] = "dolphin_override_game_hacks";
    constexpr const char FAST_TEXTURE_SAMPLING[] = "dolphin_fast_texture_sampling";
@@ -3072,18 +3096,27 @@ index a692c6f..68c4573 100644
    constexpr const char NO_MIPMAPPING[] = "dolphin_no_mipmapping";
  #endif
 diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
-index 437c3c1..a5fc3b1 100644
+index 437c3c1..8e92fee 100644
 --- a/Source/Core/DolphinLibretro/Main.cpp
 +++ b/Source/Core/DolphinLibretro/Main.cpp
-@@ -26,6 +26,7 @@
+@@ -1,5 +1,6 @@
+ 
+ #include <algorithm>
++#include <chrono>
+ #include <cmath>
+ #include <cstdint>
+ #include <libretro.h>
+@@ -26,6 +27,9 @@
  #include "Core/Config/SYSCONFSettings.h"
  #include "Core/ConfigManager.h"
  #include "Core/Core.h"
++#include "Core/CoreTiming.h"
++#include "Core/HW/SystemTimers.h"
 +#include "Core/H700.h"
  #include "Core/GeckoCode.h"
  #include "Core/GeckoCodeConfig.h"
  #include "Core/HW/CPU.h"
-@@ -53,6 +54,25 @@
+@@ -53,6 +57,25 @@
  #include "VideoCommon/Widescreen.h"
  #include "Core/Boot/Boot.h"
  
@@ -3109,7 +3142,7 @@ index 437c3c1..a5fc3b1 100644
  #ifdef PERF_TEST
  static struct retro_perf_callback perf_cb;
  
-@@ -85,6 +105,8 @@ double g_core_refresh_rate{0};
+@@ -85,6 +108,8 @@ double g_core_refresh_rate{0};
  // Reset per game (see retro_run): the first refresh-rate settle after boot must not
  // trigger a mode-family reinit, only a real in-game 50<->60 switch should.
  static bool s_refresh_rate_settled = false;
@@ -3118,7 +3151,7 @@ index 437c3c1..a5fc3b1 100644
  extern void reload_cheats_from_ini();
  extern unsigned msg_interface_version;
  
-@@ -235,14 +257,81 @@ void retro_get_system_av_info(retro_system_av_info* info)
+@@ -235,14 +260,142 @@ void retro_get_system_av_info(retro_system_av_info* info)
    if (fps <= 0.0)
      fps = (retro_get_region() == RETRO_REGION_NTSC) ? (60.0 / 1.001) : 50.0;
    info->timing.fps = fps;
@@ -3197,10 +3230,71 @@ index 437c3c1..a5fc3b1 100644
 +}
 +}  // namespace Libretro
 +
++// H700: lower the emulated processor's clock only while the device can't keep full speed.
++// Once a second: too slow means one step down. After some good seconds one step up is tried, and if
++// that is too slow again the next try waits twice as long.
++static void H700AutoCpuClock(Core::System& system)
++{
++  using Clock = std::chrono::steady_clock;
++  static Clock::time_point s_start, s_last;
++  static u64 s_ticks = 0;
++  static int s_tenths = 10, s_good = 0, s_wait = 4;
++  static bool s_tried_up = false;
++  static const double s_scale = getenv("H700_SPEED_SCALE") ? atof(getenv("H700_SPEED_SCALE")) : 1.0;
++  static const bool s_log = getenv("H700_CLOCKLOG") != nullptr;
++
++  const auto now = Clock::now();
++  const u64 ticks = system.GetCoreTiming().GetTicks();
++  // Start again after a pause, a loaded state or the first call.
++  const bool restart = now - s_last > std::chrono::seconds(5) || ticks < s_ticks;
++  s_last = now;
++  if (restart)
++  {
++    s_start = now;
++    s_ticks = ticks;
++    return;
++  }
++  const double wall = std::chrono::duration<double>(now - s_start).count();
++  if (wall < 1.0)
++    return;
++  const double speed =
++      double(ticks - s_ticks) / system.GetSystemTimers().GetTicksPerSecond() / wall * s_scale;
++  s_start = now;
++  s_ticks = ticks;
++
++  const int old = s_tenths;
++  if (speed < 0.96)
++  {
++    s_good = 0;
++    if (s_tried_up)
++      s_wait = std::min(s_wait * 2, 64);
++    s_tried_up = false;
++    s_tenths = std::max(s_tenths - 1, 6);
++  }
++  else if (speed >= 0.98)
++  {
++    s_tried_up = false;
++    if (++s_good >= s_wait && s_tenths < 10)
++    {
++      s_good = 0;
++      s_tried_up = true;
++      ++s_tenths;
++    }
++  }
++  if (s_log)
++    fprintf(stderr, "H700 clock speed %.2f clock %d0%%\n", speed, s_tenths);
++  // Set even without a change: something else may have set the clock in between.
++  if (s_tenths != old || s_tenths != 10)
++  {
++    Config::SetCurrent(Config::MAIN_OVERCLOCK, s_tenths / 10.0f);
++    Config::SetCurrent(Config::MAIN_OVERCLOCK_ENABLE, s_tenths != 10);
++  }
++}
++
  void retro_run(void)
  {
    Libretro::Input::InitSensors();
-@@ -294,6 +383,14 @@ void retro_run(void)
+@@ -294,6 +447,14 @@ void retro_run(void)
        auto& cpu_manager = system.GetCPU();
        while (!cpu_manager.HasCPURunStateBeenReached())
          std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -3215,7 +3309,17 @@ index 437c3c1..a5fc3b1 100644
      }
      else
        Core::EmuThread(system, std::move(Core::g_boot_params), wsi);
-@@ -427,7 +524,21 @@ void retro_run(void)
+@@ -352,6 +513,9 @@ void retro_run(void)
+     return;
+   }
+ 
++  if (Libretro::Options::GetCached<bool>(Libretro::Options::core::AUTO_CPU_CLOCK, false))
++    H700AutoCpuClock(system);
++
+   if (g_gfx && Config::Get(Config::MAIN_GFX_BACKEND) == "OGL")
+   {
+     static_cast<OGL::OGLGfx*>(g_gfx.get())
+@@ -427,7 +591,21 @@ void retro_run(void)
      Libretro::s_refresh_rate_settled = true;
  
      if (crosses_50_60)
@@ -3237,7 +3341,7 @@ index 437c3c1..a5fc3b1 100644
      Libretro::environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
    }
  
-@@ -505,6 +616,12 @@ void retro_run(void)
+@@ -505,6 +683,12 @@ void retro_run(void)
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::VI_SKIP))
      Config::SetBase(Config::GFX_HACK_VI_SKIP, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::VI_SKIP, false));
  
@@ -3250,7 +3354,7 @@ index 437c3c1..a5fc3b1 100644
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING))
      Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING, true));
  
-@@ -544,8 +661,22 @@ void retro_run(void)
+@@ -544,8 +728,22 @@ void retro_run(void)
  
    if (system.IsDualCoreMode())
    {
@@ -3274,7 +3378,7 @@ index 437c3c1..a5fc3b1 100644
    }
    else
    {
-@@ -565,6 +696,7 @@ size_t retro_serialize_size(void)
+@@ -565,6 +763,7 @@ size_t retro_serialize_size(void)
    Core::System& system = Core::System::GetInstance();
    if (!Core::IsRunning(system))
      return 0;
@@ -3282,7 +3386,7 @@ index 437c3c1..a5fc3b1 100644
  
    AsyncRequests* ar = AsyncRequests::GetInstance();
  
-@@ -579,7 +711,7 @@ size_t retro_serialize_size(void)
+@@ -579,7 +778,7 @@ size_t retro_serialize_size(void)
    if (system.IsDualCoreMode())
      ar->SetPassthrough(false);
  
@@ -3291,7 +3395,7 @@ index 437c3c1..a5fc3b1 100644
    Libretro::g_serialize_size = std::max(Libretro::g_serialize_size, size + SERIALIZE_HEADROOM);
    return Libretro::g_serialize_size;
  }
-@@ -589,6 +721,7 @@ bool retro_serialize(void* data, size_t size)
+@@ -589,6 +788,7 @@ bool retro_serialize(void* data, size_t size)
    Core::System& system = Core::System::GetInstance();
    if (!Core::IsRunning(system))
      return false;
@@ -3299,7 +3403,7 @@ index 437c3c1..a5fc3b1 100644
  
    AsyncRequests* ar = AsyncRequests::GetInstance();
  
-@@ -622,6 +755,7 @@ bool retro_unserialize(const void* data, size_t size)
+@@ -622,6 +822,7 @@ bool retro_unserialize(const void* data, size_t size)
    Core::System& system = Core::System::GetInstance();
    if (!Core::IsRunning(system))
      return false;
