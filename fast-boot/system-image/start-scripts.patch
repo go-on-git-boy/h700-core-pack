@@ -1,0 +1,251 @@
+--- a/etc/init.d/rcS
++++ b/etc/init.d/rcS
+@@ -2,27 +2,30 @@
+ # BaseOS 2 startup. Everything slow runs in the background.
+ export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+ umask 022
+-mount -t proc -o nodev,noexec,nosuid proc /proc
+-mount -t sysfs -o nodev,noexec,nosuid sys /sys
++# None of these is inside another one, so they can be made side by side.
++mount -t proc -o nodev,noexec,nosuid proc /proc &
++mount -t sysfs -o nodev,noexec,nosuid sys /sys &
++mount -t tmpfs -o mode=1777,size=256m tmpfs /tmp &
++mount -t tmpfs -o mode=755,size=32m tmpfs /run &
++mount -t tmpfs -o mode=755,size=64m tmpfs /var &
+ mkdir -p /dev/pts /dev/shm
+-mount -t devpts -o gid=5,mode=620 devpts /dev/pts
+-mount -t tmpfs -o mode=1777,size=128m tmpfs /dev/shm
+-mount -t tmpfs -o mode=1777,size=256m tmpfs /tmp
+-mount -t tmpfs -o mode=755,size=32m tmpfs /run
+-mount -t tmpfs -o mode=755,size=64m tmpfs /var
++mount -t devpts -o gid=5,mode=620 devpts /dev/pts &
++mount -t tmpfs -o mode=1777,size=128m tmpfs /dev/shm &
++wait
++read -r cmdline < /proc/cmdline
+ mkdir -p /run/baseos /var/lib /var/log /var/tmp /var/empty
+ ln -s /run /var/run
+-cut -d' ' -f1 /proc/uptime > /run/baseos/t-rcS
++up() { read -r up _ < /proc/uptime; echo "$up"; }
++up > /run/baseos/t-rcS
+ /usr/sbin/mem 0x07000134 0xb2000030 >/dev/null   # start-up breadcrumb (baseos-overlay.c)
+ # Which handheld this is, for frontends: the BaseOS 1.x identity keys in
+ # /etc/baseos-release and the stock model string in /mnt/vendor/bin/dmenu.bin.
+ model=$(tr '\0' '\n' < /proc/device-tree/compatible | sed -n '1s/^anbernic,//p')
+-IFS='|' read -r id name model_string ccw features <<EOF
+-$(grep "^$model|" /usr/share/baseos/devices)
+-EOF
++while IFS='|' read -r id name model_string ccw features; do [ "$id" != "$model" ] || break; done < /usr/share/baseos/devices
++read -r version < /usr/share/baseos/version
+ has() { case " $features " in *" $1 "*) echo 1 ;; *) echo 0 ;; esac; }
+ printf 'BASEOS=2\nBASEOS_PLATFORM=h700\nBASEOS_VERSION=%s\nBASEOS_TARGET=%s\nBASEOS_DEVICE=%s\nBASEOS_MODEL="%s"\nBASEOS_MODEL_STRING=%s\nBASEOS_PANEL_ROTATION_CCW=%s\nBASEOS_WIFI=%s\nBASEOS_BLUETOOTH=%s\n' \
+-	"$(cat /usr/share/baseos/version)" "$id" "$id" "$name" "$model_string" "$ccw" "$(has wifi)" "$(has bluetooth)" > /run/baseos/release
++	"$version" "$id" "$id" "$name" "$model_string" "$ccw" "$(has wifi)" "$(has bluetooth)" > /run/baseos/release
+ echo "$model_string" > /run/baseos/dmenu.bin
+ # SDL scans /dev/input by mtime without udev; give it a nonzero one.
+ touch -c -d @1 /dev/input
+@@ -37,7 +40,7 @@
+ /usr/sbin/mem 0x07000134 0xb2000031 >/dev/null
+ # Development boots: keep the kernel log on /data while starting up, since a
+ # crash resets the board and RAM does not survive (stock can read /data too).
+-case " $(cat /proc/cmdline) " in *' baseos.dev '*)
++case " $cmdline " in *' baseos.dev '*)
+ 	( mkdir -p /data/baseos2; i=0; while [ $i -lt 40 ]; do dmesg > /data/baseos2/early-dmesg.new &&
+ 	  mv /data/baseos2/early-dmesg.new /data/baseos2/early-dmesg && sync; sleep 0.5; i=$((i+1)); done ) &
+ esac
+@@ -52,7 +55,7 @@
+ # /data/no-charger-off opt-out, an unset clock or a switch-off less
+ # than two minutes ago (a possible loop) wait for a one-second POWER hold
+ # instead, with the screen off.
+-case " $(cat /proc/cmdline) " in *' bootreason=charger '*)
++case " $cmdline " in *' bootreason=charger '*)
+ 	now=$(cat /sys/class/rtc/rtc0/since_epoch 2>/dev/null) last=$(cat /data/charger-off-stamp 2>/dev/null)
+ 	case "$now" in ''|*[!0-9]*) now=0 ;; esac
+ 	case "$last" in ''|*[!0-9]*) last=0 ;; esac
+@@ -60,7 +63,7 @@
+ 	   [ "$now" -gt 1700000000 ] && [ $((now - last)) -ge 120 ]; then
+ 		# Confirm the boot to the loader first (see the end of this file), or
+ 		# the next start would be the stock system.
+-		case " $(cat /proc/cmdline) " in *' baseos.dev '*) ;;
++		case " $cmdline " in *' baseos.dev '*) ;;
+ 		*) /usr/sbin/mem 0x07000138 0 >/dev/null && /usr/sbin/mem 0x0700013c 0 >/dev/null ;; esac
+ 		echo "$now" > /data/charger-off-stamp && sync && umount /data && poweroff -f
+ 	fi
+@@ -71,6 +74,12 @@
+ 	echo "$b" > $bl/brightness; echo "$g" > $gov
+ 	;;
+ esac
++# fast-boot: what the menu will need is read into memory beside this script (only if /data has
++# that package, and it is switched on). Not before the two checks above: they let go of /data.
++[ ! -f /data/boot-speed/early.sh ] || sh /data/boot-speed/early.sh </dev/null >/dev/null 2>&1 &
++# What the menu doesn't need waits until its first picture is there; at most six seconds, for
++# starts without one and for other menus.
++menu_up() { n=0; while [ ! -e /run/menu-up ] && [ $n -lt 60 ]; do sleep 0.1; n=$((n + 1)); done; }
+ # Count the starts that never got to a running menu; the count goes away once one does
+ # (below) or at a proper switch-off (rcK). Keep the logs of the last few that didn't.
+ B2=/data/baseos2 tries=0
+@@ -82,21 +91,24 @@
+ 	for i in 3 2 1; do [ ! -d $B2/failed-start-$i ] || mv $B2/failed-start-$i $B2/failed-start-$((i + 1)); done
+ 	mv $B2/last-boot $B2/failed-start-1
+ fi
+-echo $((tries + 1)) > $B2/start-tries; sync
++# In the background, and only this file: writing it can take as long as the card likes.
++( echo $((tries + 1)) > $B2/start-tries; sync $B2/start-tries ) </dev/null >/dev/null 2>&1 &
++{ # beside the rest: the menu needs none of it
+ # A stable machine id (D-Bus wants one); kept on /data so it survives updates.
+ [ -s /data/machine-id ] || tr -d - < /proc/sys/kernel/random/uuid > /data/machine-id
+ cp /data/machine-id /run/machine-id
+ # The system message bus (frontends and Bluetooth use it); start it early.
+-mkdir -p /run/dbus && dbus-daemon --system &
+ ln -s /data/bluetooth /var/lib/bluetooth
+ ln -s /data/bluealsa /var/lib/bluealsa
++mkdir -p /run/dbus && dbus-daemon --system
++} </dev/null >/dev/null 2>&1 &
+ # A card that wasn't let go properly (power cut, crash) can carry an error that makes
+ # the kernel lock it halfway through the start. Repair it first. Costs nothing on a clean one.
+ heal() {
+ 	case "$(dd if="$1" bs=1 skip=54 count=36 2>/dev/null | tr -d '\0')" in
+ 	*FAT32*) at=65 ;; *FAT16*) at=37 ;; *) return 0 ;;
+ 	esac
+-	flags=$(dd if="$1" bs=1 skip=$at count=1 2>/dev/null | od -An -tu1 | tr -d ' ')
++	flags=$(od -An -tu1 -j$at -N1 "$1" 2>/dev/null)
+ 	[ $((${flags:-0} & 1)) = 1 ] || return 0
+ 	{ echo "$(date) $1"; timeout -s KILL 300 fsck.fat -a "$1"; echo "result $?"; } > $B2/last-card-repair 2>&1
+ 	sync
+@@ -125,67 +137,76 @@
+ done
+ [ -n "$card" ] || use_card /dev/mmcblk0p7
+ # Three starts in a row without a menu: back to BaseOS 1.x, like MENU at switch-on.
+-case " $(cat /proc/cmdline) " in *' baseos.dev '*) ;; *)
++case " $cmdline " in *' baseos.dev '*) ;; *)
+ 	if [ "$tries" -ge 3 ]; then
+ 		/usr/sbin/mem 0x07000138 0x9f559c26 >/dev/null && /usr/sbin/mem 0x0700013c 0x42535031 >/dev/null && {
+ 			rm -f $B2/start-tries; echo "$(date) three failed starts, back to the old system" >> $B2/start-fallbacks
+ 			umount /mnt/sdcard 2>/dev/null; sync; umount /data || mount -o remount,ro /data; reboot -f; }
+ 	fi ;;
+ esac
+-# TF1 holds BaseOS settings even when the frontend is on TF2.
+-if [ "$card" = /dev/mmcblk0p7 ]; then
+-	/usr/sbin/baseos-config /mnt/sdcard/baseos.conf
+-elif [ -n "$card" ]; then
+-	mkdir -p /run/baseos/tf1 && mount -t vfat -o ro /dev/mmcblk0p7 /run/baseos/tf1 &&
+-		{ /usr/sbin/baseos-config /run/baseos/tf1/baseos.conf; umount /run/baseos/tf1; }
+-fi
+-[ ! -x /usr/bin/timedatectl ] || /usr/bin/timedatectl apply
++# The menu's start only needs to know that the card is there.
+ [ -z "$card" ] || printf '%s\n' "$card" > /run/baseos/persistence-ready
++# The clock's time zone first: frontend-session waits for it before it starts the menu.
++# TF1 holds BaseOS settings even when the frontend is on TF2.
++{
++	[ ! -x /usr/bin/timedatectl ] || /usr/bin/timedatectl apply
++	: > /run/baseos/time-ready
++	if [ "$card" = /dev/mmcblk0p7 ]; then
++		/usr/sbin/baseos-config /mnt/sdcard/baseos.conf
++	elif [ -n "$card" ]; then
++		mkdir -p /run/baseos/tf1 && mount -t vfat -o ro /dev/mmcblk0p7 /run/baseos/tf1 &&
++			{ /usr/sbin/baseos-config /run/baseos/tf1/baseos.conf; umount /run/baseos/tf1; }
++	fi
++	: > /run/baseos/config-ready
++} </dev/null >/dev/null 2>&1 &
+ # RG35XX SP: the charging light is reached over I2C. Tiny,
+ # so it is there when the menu applies the LED Control settings.
+-case "$(tr '\0' '\n' < /proc/device-tree/compatible | head -1)" in
+-anbernic,rg35xxsp) [ -e /data/baseos2/no-modules ] || modprobe -a i2c-dev >/dev/null 2>&1 ;;
++case "anbernic,$model" in
++anbernic,rg35xxsp) [ -e /data/baseos2/no-modules ] || modprobe -a i2c-dev >/dev/null 2>&1 & ;;
+ esac
+ # Drivers that nothing needs during startup: load them once the frontend is
+ # on its way. Per model: rumble, external clock, Wi-Fi, Bluetooth. (Not the
+ # USB host controllers: they would take the port from the device side.)
+ # (Lists from v2/kernel/MODELS.md; only the RG28XX and RG SP are tried on hardware.)
+ radio="gpio-vibra rtc-pcf8563 rtw88_8821cs hci_uart" sticks="sun20i_gpadc_iio mux_gpio iio_mux adc_joystick"
+-case "$(tr '\0' '\n' < /proc/device-tree/compatible | head -1)" in
++case "anbernic,$model" in
+ anbernic,rgsp|anbernic,rg34xx|anbernic,rg35xxplus|anbernic,rg35xxsp) mods=$radio ;;
+ anbernic,rg34xxsp|anbernic,rg40xxh|anbernic,rg40xxv|anbernic,rgcubexx) mods="$radio $sticks" ;;
+ anbernic,rg35xxh|anbernic,rg35xxpro) mods="$radio $sticks ehci_platform ohci_platform" ;;
+ *) mods= ;;
+ esac
+ [ -z "$mods" ] || [ -e /data/baseos2/no-modules ] ||
+-	( sleep 3; modprobe -a $mods ) </dev/null >/dev/null 2>&1 &
++	( menu_up; modprobe -a $mods ) </dev/null >/dev/null 2>&1 &
+ # Platform events and automatic audio routing (baseos events, baseos audio).
+ /usr/sbin/baseos-events --daemon </dev/null >/dev/null 2>&1 &
+-cut -d' ' -f1 /proc/uptime > /run/baseos/t-rcS-done
++up > /run/baseos/t-rcS-done
+ # Boot succeeded: clear the loader's one-shot RTC pair so the next start is
+ # BaseOS 2 again. Development boots keep it, so any reset returns to stock.
+-case " $(cat /proc/cmdline) " in
++case " $cmdline " in
+ *' baseos.dev '*) ;;
+-*) /usr/sbin/mem 0x07000138 0 >/dev/null && /usr/sbin/mem 0x0700013c 0 >/dev/null ;;
++*) { /usr/sbin/mem 0x07000138 0 >/dev/null && /usr/sbin/mem 0x0700013c 0 >/dev/null; } & ;;
+ esac
+ # Compressed swap in RAM, so several paused games fit in 1 GB. Used only under
+ # pressure; a page fault from here costs microseconds, not a card read.
+-( if modprobe zram 2>/dev/null || [ -e /sys/block/zram0 ]; then
++( menu_up
++  if modprobe zram 2>/dev/null || [ -e /sys/block/zram0 ]; then
+ 	echo lz4 > /sys/block/zram0/comp_algorithm
+ 	echo 512M > /sys/block/zram0/disksize && mkswap /dev/zram0 && swapon -p 100 /dev/zram0
+ 	echo 100 > /proc/sys/vm/swappiness; echo 0 > /proc/sys/vm/page-cluster
+   fi ) </dev/null >/dev/null 2>&1 &
+ # SSH with a stored key only (never a password), if one was set up before.
+ if [ -s /data/roothome/.ssh/authorized_keys ]; then
+-	mount --bind /data/roothome /root
+-	( mkdir -p /data/dropbear
++	( mount --bind /data/roothome /root
++	  menu_up
++	  while [ ! -e /run/baseos/config-ready ]; do sleep 0.1; done # the password file
++	  mkdir -p /data/dropbear
+ 	  for t in rsa ed25519; do k=/data/dropbear/dropbear_${t}_host_key; [ -f $k ] || dropbearkey -t $t -f $k; done
+ 	  dropbear -s -r /data/dropbear/dropbear_rsa_host_key -r /data/dropbear/dropbear_ed25519_host_key ) </dev/null >/dev/null 2>&1 &
+ fi
+ # Keep the last boot's logs on /data (ext4, survives resets) for diagnosis.
+ # More than once, so that a start that is cut off leaves something too.
+-( d=/data/baseos2/last-boot; mkdir -p $d; rm -f $d/*
+-  for s in 2 2 4 8 14; do
++( d=/data/baseos2/last-boot; mkdir -p $d; rm -f $d/*; menu_up
++  for s in 0 2 4 8 14; do
+ 	sleep $s
+ 	dmesg > $d/dmesg.new && mv $d/dmesg.new $d/dmesg; cp /run/baseos/*.log /run/baseos/t-* $d/ 2>/dev/null; ps > $d/ps; sync
+   done ) &
+--- a/usr/sbin/frontend-session
++++ b/usr/sbin/frontend-session
+@@ -25,6 +25,9 @@
+ fi
+ [ "$FRONTEND" != slot ] || export SLOT_ROOT="$SD"
+ [ "$FRONTEND" != nextui ] || /usr/sbin/nextui-overlay on
++# rcS sets the time zone in the background; the menu's clock needs it. Half a second at most.
++n=0
++while [ ! -e /run/baseos/time-ready ] && [ $n -lt 25 ]; do sleep 0.02; n=$((n + 1)); done
+ cd "$SD"
+ # This measures the pre-launcher exec handoff, not a visible menu.
+ first_start=
+--- a/usr/sbin/nextui-overlay
++++ b/usr/sbin/nextui-overlay
+@@ -12,15 +12,18 @@
+ }
+ case "$1" in
+ on)
+-	grep -q " $SD/.system/h700 " /proc/mounts && exit 0
+-	over $SRC/h700 $SD/.system/h700
+-	over $SRC/common $SD/.system/common
+-	over $SRC/settings.elf $SD/Tools/h700/Settings.pak/settings.elf
+-	over $SRC/h700/bin/minarch.elf $MOD/minarch-ui.elf
++	[ "$SRC/h700" -ef "$SD/.system/h700" ] && exit 0 # done already
++	# Side by side; the second batch is partly inside the first.
++	over $SRC/h700 $SD/.system/h700 &
++	over $SRC/common $SD/.system/common &
++	wait
++	over $SRC/settings.elf $SD/Tools/h700/Settings.pak/settings.elf &
++	over $SRC/h700/bin/minarch.elf $MOD/minarch-ui.elf &
+ 	# Start-up scripts for the old kernel: patches, vendor modules and tuning.
+ 	for hook in 0-rg35xxsp-patch.sync.sh 00-zram-module.sync.sh ui-mod.sync.sh performance.sh baseos-tune.sh; do
+-		over $SRC/skip.sh "$HOOKS/$hook"
+-	done ;;
++		over $SRC/skip.sh "$HOOKS/$hook" &
++	done
++	wait ;;
+ off)
+ 	# Newest first; /proc/mounts escapes spaces as \040.
+ 	sed -n "s#^[^ ]* \($SD/[^ ]*\) .*#\1#p" /proc/mounts | sed '1!G;h;$!d' | while read -r target; do

@@ -1,0 +1,105 @@
+#!/bin/sh
+# New system only: starts programs from the card that are newer than the ones in the
+# system image, so that such an update needs no trip to the old system.
+#   3-newer-programs.sync.sh        at every start, run by NextUI before the first menu
+#   3-newer-programs.sync.sh now    right after installing
+#   3-newer-programs.sync.sh off    lets go of them again
+# .userdata/shared/newer-programs/: "state" is on or off, "list" has one line for each program:
+# PATH OLD-SHA256 NEW-SHA256, with PATH below .system/h700, or below the card's top folder when it
+# starts with a slash; %20 in it is a space. A program is only used while the
+# image still has the old one and while the new one is undamaged. If two starts in a row never
+# get to a lasting menu, the third one uses the programs of the image.
+[ -x "${NEW_MARK:-/usr/bin/baseos}" ] || exit 0
+SD=$(readlink -f "${SDCARD_PATH:-/mnt/SDCARD}")
+NEW="$SD/.userdata/shared/newer-programs"
+SYS="$SD/.system/h700"
+RUN=${RUN_DIR:-/run/newer-programs} # copies in memory, so that the card can be let go
+TRIES=${TRIES_FILE:-/data/newer-programs-tries}
+LOG="${LOGS_PATH:-$SD/.userdata/h700/logs}/newer-programs.txt"
+[ -n "${1:-}" ] || : > "$LOG"
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
+sum() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
+at() { case "$1" in /*) echo "$SD$1" ;; *) echo "$SYS/$1" ;; esac | sed 's/%20/ /g'; }
+# Is our copy the one on top there? (The system lays its own programs over the card's the same way.)
+bound() { awk -v t="$(at "$1")" -v c="${RUN##*/}/${1##*/}" '{ gsub(/\\040/, " ", $5) } $5 == t { top = $4 } END { exit !(top != "" && substr(top, length(top) - length(c) + 1) == c) }' /proc/self/mountinfo; }
+
+# The battery logger is already running when this script comes: start it again if the one in
+# place is now another one. TERM lets it write down its last seconds.
+logger() {
+	f="$(at bin/batmon.elf)"; want=$(sum "$f"); [ -n "$want" ] || return 0
+	for p in $(pidof batmon.elf); do
+		[ "$(sum /proc/$p/exe)" != "$want" ] || return 0
+		kill "$p" 2>/dev/null; n=0
+		while kill -0 "$p" 2>/dev/null && [ $n -lt 4 ]; do sleep 1; n=$((n + 1)); done
+		! kill -0 "$p" 2>/dev/null || return 0
+		"$f" > "${LOG%/*}/batmon.txt" 2>&1 </dev/null &
+		log "bin/batmon.elf: started again"
+		return 0
+	done
+}
+
+[ -f "$NEW/list" ] || exit 0
+if [ "${1:-}" = off ]; then
+	while read -r f old new; do
+		while bound "$f"; do umount "$(at "$f")" 2>/dev/null || umount -l "$(at "$f")" || exit 1; done
+	done < "$NEW/list"
+	logger
+	echo 0 > "$TRIES"
+	exit 0
+fi
+[ "$(cat "$NEW/state" 2>/dev/null)" = on ] || exit 0
+
+if [ -z "${1:-}" ]; then
+	tries=0
+	[ ! -s "$TRIES" ] || read -r tries < "$TRIES"
+	case "$tries" in ''|*[!0-9]*) tries=0 ;; esac
+	if [ "$tries" -ge 2 ]; then
+		echo 0 > "$TRIES"
+		: > /run/newer-programs.none
+		log "two starts without a menu: this one uses the programs of the system"
+		exit 0
+	fi
+	( echo $((tries + 1)) > "$TRIES"; sync "$TRIES" ) </dev/null >/dev/null 2>&1 & # only this file, the menu does not wait
+	# The menu or a game that is still the same after ten seconds is a good start
+	(
+		n=0 before=
+		while [ $n -lt 30 ]; do
+			sleep 10
+			after=$(pidof nextui.elf minarch.elf)
+			for p in $before; do
+				case " $after " in *" $p "*) echo 0 > "$TRIES"; exit 0 ;; esac
+			done
+			before=$after n=$((n + 1))
+		done
+	) </dev/null >/dev/null 2>&1 &
+fi
+
+mkdir -p "$RUN"
+place() { # reads lines of the list
+	while read -r f old new; do
+		[ -n "$new" ] && ! bound "$f" || continue
+		[ "$(sum "$(at "$f")")" = "$old" ] || { log "$f: the system has another version, using that one"; continue; }
+		copy="$RUN/${f##*/}"
+		cp "$NEW/files/$f" "$copy.new" && chmod 755 "$copy.new" && [ "$(sum "$copy.new")" = "$new" ] && mv -f "$copy.new" "$copy" || { log "$f: damaged, using the one of the system"; continue; }
+		if mount --bind "$copy" "$(at "$f")"; then log "$f: using the newer one"; else log "$f: could not be put in place"; fi
+	done
+}
+rest() { grep -v '^bin/nextui\.elf ' "$NEW/list" | place; logger; }
+# fast-boot: the menu program with a few steps instead of the many above, at a start only.
+quick() {
+	f= new=
+	while read -r f old new; do [ "$f" != bin/nextui.elf ] || break; done < "$NEW/list"
+	[ "$f" = bin/nextui.elf ] && [ -n "$new" ] && [ ! -e "$RUN/nextui.elf" ] || return 1
+	cp "$NEW/files/$f" "$RUN/nextui.elf.new" && chmod 755 "$RUN/nextui.elf.new" || return 1
+	set -- $(sha256sum "$SYS/$f" "$RUN/nextui.elf.new")
+	[ "$1" = "$old" ] && [ "$3" = "$new" ] && mv -f "$RUN/nextui.elf.new" "$RUN/nextui.elf" && mount --bind "$RUN/nextui.elf" "$SYS/$f" || return 1
+	log "$f: using the newer one" &
+}
+# fast-boot: frontend-wrap runs this at a start for the menu program alone; the launcher runs it again with
+# "later" after the menu's first picture, with its own settings, which the battery logger needs.
+case "${1:-}" in
+'') quick || grep '^bin/nextui\.elf ' "$NEW/list" | place ;;
+later) [ -e /run/newer-programs.none ] || rest ;;
+*) grep '^bin/nextui\.elf ' "$NEW/list" | place; rest ;;
+esac
+exit 0

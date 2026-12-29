@@ -1,0 +1,122 @@
+#!/bin/sh
+# boot-speed: BaseOS runs this instead of the menu's launcher ("frontend-wrap /bin/sh launch.sh").
+# It lays timed or menu-first copies of the start scripts over the originals for this start only,
+# then runs the launcher as before. Nothing on the card or in the system image is changed.
+# Mode (file mode): timed = original order with time stamps; first = menu first, with stamps;
+# fast = our own launcher (launch.fast.sh), with the parts named in the file parts; off.
+# After two starts in a row that never reach a lasting menu: fast becomes first, the others off.
+B=${BOOT_SPEED_DIR:-/data/boot-speed}
+SD=${SD_DIR:-/mnt/sdcard}
+RUN=${RUN_DIR:-/run}
+LAUNCH=$2
+# The menu is running, or what it started is: the menu leaves its order in /tmp/next until that
+# game or tool ends, whatever its program is called (ld-linux-aarch64.so.1 for some games).
+up_now() { pidof nextui.elf minarch.elf >/dev/null || [ -s "${NEXT_FILE:-/tmp/next}" ]; }
+# The system's and the newer programs' start checks only look for nextui.elf and minarch.elf.
+# After 15 seconds of the above in a row, say for all of them that this start worked. In every mode.
+guard() {
+	[ ! -e "$RUN/boot-speed.guard" ] || return 0
+	: > "$RUN/boot-speed.guard"
+	(
+		up=0
+		while [ $up -lt 15 ]; do
+			sleep 1
+			if up_now; then up=$((up + 1)); else up=0; fi
+		done
+		rm -f "${B2_DIR:-/data/baseos2}/start-tries"
+		N=${NEWER_TRIES:-/data/newer-programs-tries}
+		[ ! -s "$N" ] || echo 0 > "$N"
+		[ ! -s "$B/tries" ] || echo 0 > "$B/tries"
+		sync
+	) </dev/null >/dev/null 2>&1 &
+}
+sum() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
+note() { echo "boot-speed: $1" >> "$RUN/boot-times"; }
+second_card_list() { # fast: which parts of the second card this start read, for the next one
+	card2=$(awk -v at="$SD/Roms/.card2" '$2 == at { print $1; exit }' /proc/mounts)
+	if [ -b "$card2" ]; then nice -n 19 /usr/sbin/baseos-prefetch record "$B/second-card-prefetch" "$card2"; else rm -f "$B/second-card-prefetch"; fi
+}
+keep_times() {
+	{ date '+== %Y-%m-%d %H:%M:%S'; cat "$RUN/boot-times"; dmesg | grep 'frontend frame at'; } >> "$SD/.userdata/h700/logs/boot-times.txt"
+}
+# Our own launcher. Returns if it can't be used: then the start goes on as in mode first.
+fast() {
+	[ ! -e "$RUN/boot-speed.done" ] || return
+	sh "$B/early.sh" </dev/null >/dev/null 2>&1 &
+	tries=0
+	[ ! -s "$B/tries" ] || read -r tries < "$B/tries"
+	case "$tries" in ''|*[!0-9]*) tries=0 ;; esac
+	if [ "$tries" -ge 2 ]; then
+		echo first > "$B/mode"; echo 0 > "$B/tries"; note "two starts without a menu: back to the start before fast-boot"; return
+	fi
+	H="$SD/.userdata/h700/.hooks/boot.d/3-newer-programs.sync.sh"
+	set -- $(sha256sum "$LAUNCH" "$SD/.system/common/launch.sh" "$H" 2>/dev/null)
+	[ "$1 $3" = "7884d5c936c72d7681e7219d0e2b6c40cf1822cd38e3ae654083fda81b9a65e2 6b8189b142aacb7b9c39c4e8454e2297ffc6e664c276f24ca444f3df0cce76aa" ] ||
+		{ note "the menu's launcher is another version, starting it the way before fast-boot"; return; }
+	: > "$RUN/boot-speed.done"
+	( echo $((tries + 1)) > "$B/tries"; sync "$B/tries" ) </dev/null >/dev/null 2>&1 & # the menu doesn't wait for the card
+	note "mode fast"
+	# Two things the menu waits for, beside the launcher: the second card's games, and the newer menu program.
+	: > "$RUN/second-card.started"
+	( sh "$SD/.system/common/second-card.sh"; : > "$RUN/second-card.ready" ) </dev/null >/dev/null 2>&1 &
+	if [ "$5" = 7388e7cb10b1b49148896c658a142e71d53c18dbf2d463f054367d6a8916b6fe ]; then # another version: the launcher runs it
+		: > "$RUN/newer-programs.started"
+		( sh "$B/hook.fast.zb"; : > "$RUN/newer-programs.ready" ) </dev/null >/dev/null 2>&1 &
+	fi
+	(
+		n=0
+		while [ $n -lt 60 ]; do sleep 1; up_now && break; n=$((n + 1)); done
+		sleep ${SETTLE:-10}
+		second_card_list
+		keep_times
+		sync
+	) </dev/null >/dev/null 2>&1 &
+	exec /bin/sh "$B/launch.fast.sh"
+}
+over() { # our copy, target, checksum the target must have
+	[ -f "$B/$1" ] && [ "$(sum "$2")" = "$3" ] || { note "$2 is another version, left alone"; return 1; }
+	mount --bind "$B/$1" "$2" && echo "$2" >> "$RUN/boot-speed.bound"
+}
+# The start scripts that NextUI runs in the background (battery, sleep light) don't hold up the menu
+nowait() {
+	R="$SD/.system/h700/bin/run_hooks.sh"; C="$RUN/boot-speed.run_hooks.sh"
+	[ "$(grep -c '^wait$' "$R" 2>/dev/null)" = 1 ] || { note "$R is another version, left alone"; return; }
+	sed -e 's/^wait$/[ "$DIR_NAME" = boot.d ] || wait/' \
+		-e 's|^\t\[ -f "$script" \] .. continue$|&\n\t[ "$DIR_NAME" != boot.d ] \|\| { read -r up _ < /proc/uptime; echo "$up ${script##*/}" >> /run/boot-times; }|' "$R" > "$C" &&
+		sh -n "$C" 2>/dev/null && chmod 755 "$C" && mount --bind "$C" "$R" && echo "$R" >> "$RUN/boot-speed.bound"
+}
+go() {
+	mode=$(cat "$B/mode" 2>/dev/null)
+	[ "$mode" != fast ] || { fast; mode=first; }
+	case "$mode" in timed|first) ;; *) return ;; esac
+	[ ! -e "$RUN/boot-speed.done" ] || return # only the first launcher of a start
+	: > "$RUN/boot-speed.done"
+	tries=$(cat "$B/tries" 2>/dev/null)
+	case "$tries" in ''|*[!0-9]*) tries=0 ;; esac
+	if [ "$tries" -ge 2 ]; then echo off > "$B/mode"; echo 0 > "$B/tries"; note "two starts without a menu: switched off"; return; fi
+	echo $((tries + 1)) > "$B/tries"; sync "$B/tries" </dev/null >/dev/null 2>&1 &
+	note "mode $mode"
+	over launch.$mode.sh "$LAUNCH" 7884d5c936c72d7681e7219d0e2b6c40cf1822cd38e3ae654083fda81b9a65e2
+	over common.timed.sh "$SD/.system/common/launch.sh" 6b8189b142aacb7b9c39c4e8454e2297ffc6e664c276f24ca444f3df0cce76aa
+	H="$SD/.userdata/h700/.hooks/boot.d/3-newer-programs.sync.sh"
+	if [ "$mode" = first ]; then
+		nowait
+		case "$(sum "$H")" in
+		c3075e1cb5e27ca9d9c19c74a857c12dded61044e7565e3c615bbdf1e2fca050) over hook.first.za "$H" c3075e1cb5e27ca9d9c19c74a857c12dded61044e7565e3c615bbdf1e2fca050 ;;
+		7388e7cb10b1b49148896c658a142e71d53c18dbf2d463f054367d6a8916b6fe) over hook.first.zb "$H" 7388e7cb10b1b49148896c658a142e71d53c18dbf2d463f054367d6a8916b6fe ;;
+		*) note "newer-programs script is another version, left alone" ;;
+		esac
+	fi
+	# Once the menu has been there for a while: let the scripts go (an update may replace them),
+	# and keep this start's times on the card.
+	(
+		n=0
+		while [ $n -lt 60 ]; do sleep 1; up_now && break; n=$((n + 1)); done
+		sleep ${SETTLE:-10}
+		while read -r at; do umount "$at" 2>/dev/null || umount -l "$at"; done < "$RUN/boot-speed.bound"
+		keep_times
+		sync
+	) </dev/null >/dev/null 2>&1 &
+}
+[ -n "$LAUNCH" ] && { guard; go; }
+exec "$@"

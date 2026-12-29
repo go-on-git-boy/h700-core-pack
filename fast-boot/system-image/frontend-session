@@ -1,0 +1,59 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+# Mesa keeps compiled GL shaders on the internal data partition, so they are
+# compiled once instead of on every start.
+export MESA_SHADER_CACHE_DIR=/data/mesa-shader-cache MESA_SHADER_CACHE_MAX_SIZE=32M
+[ ! -e /run/baseos/stopping ] || { sleep 5; exit 1; }
+[ -s /run/baseos/persistence-ready ] || { sleep 5; exit 1; }
+SD=/mnt/sdcard
+LAUNCH= FRONTEND= LAUNCH_TYPE=script
+# v1.5.3 discovery order. (ALSA reads /etc/asound.conf through its own
+# alsa.conf; pointing ALSA_CONFIG_PATH at it would drop the hw plugins.)
+if [ -f "$SD/System/frontend" ]; then
+ LAUNCH="$SD/System/frontend"; FRONTEND=generic; LAUNCH_TYPE=binary
+elif [ -f "$SD/System/launch_frontend.sh" ]; then
+ LAUNCH="$SD/System/launch_frontend.sh"; FRONTEND=generic
+elif [ -f "$SD/System/slot" ]; then
+ LAUNCH="$SD/System/slot"; FRONTEND=slot; LAUNCH_TYPE=binary
+elif [ -f "$SD/.system/h700/paks/MinUI.pak/launch.sh" ]; then
+ LAUNCH="$SD/.system/h700/paks/MinUI.pak/launch.sh"; FRONTEND=nextui
+elif [ -f /mnt/SDCARD/spruce/scripts/runtime.sh ]; then
+ LAUNCH=/mnt/SDCARD/spruce/scripts/runtime.sh; FRONTEND=spruce
+else
+ sleep 5; exit 1
+fi
+[ "$FRONTEND" != slot ] || export SLOT_ROOT="$SD"
+[ "$FRONTEND" != nextui ] || /usr/sbin/nextui-overlay on
+# rcS sets the time zone in the background; the menu's clock needs it. Half a second at most.
+n=0
+while [ ! -e /run/baseos/time-ready ] && [ $n -lt 25 ]; do sleep 0.02; n=$((n + 1)); done
+cd "$SD"
+# This measures the pre-launcher exec handoff, not a visible menu.
+first_start=
+if [ ! -e /run/boot-clock-handoff ]; then
+ /usr/bin/boot-clock > /run/boot-clock-handoff 2>/dev/null || :
+ first_start=1
+fi
+# Development only: /data/baseos2/frontend-wrap (e.g. strace) wraps the launch.
+WRAP=
+[ ! -x /data/baseos2/frontend-wrap ] || WRAP=/data/baseos2/frontend-wrap
+if [ "$LAUNCH_TYPE" = binary ]; then
+ setsid $WRAP /lib/ld-linux-aarch64.so.1 "$LAUNCH" &
+else
+ setsid $WRAP /bin/sh "$LAUNCH" &
+fi
+child=$!
+/usr/sbin/mem 0x07000134 0xb2000040 >/dev/null || :   # start-up breadcrumb
+# Radio firmware, association and DHCP must never hold up the launcher.
+# NextUI runs its own Wi-Fi and Bluetooth services; two would fight.
+[ "$FRONTEND" = nextui ] || /usr/sbin/baseos-radio daemon </dev/null >/run/baseos/radio.log 2>&1 &
+# First start after boot: read the parts of the card the last boot needed
+# (folder listings above all) in big background batches while the frontend
+# sets itself up. Not earlier: the card is then busy with system startup.
+[ -z "$first_start" ] || [ ! -s /data/boot-prefetch ] ||
+ /usr/sbin/baseos-prefetch replay /data/boot-prefetch </dev/null >/dev/null 2>&1 &
+printf '%s\n' "$child" > /run/baseos/frontend-pgid
+trap 'kill -TERM -- "-$child" 2>/dev/null || :; wait "$child" || :' TERM INT
+wait "$child" || :
+rm -f /run/baseos/frontend-pgid

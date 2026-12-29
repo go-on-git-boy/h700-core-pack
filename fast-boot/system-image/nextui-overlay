@@ -1,0 +1,33 @@
+#!/bin/sh
+# Lay this system's own NextUI over the card's while BaseOS 2 runs. The card's
+# files are never changed, so BaseOS 1.x keeps running exactly what it had.
+# usage: nextui-overlay on|off
+SD=/mnt/sdcard
+SRC=/usr/share/nextui
+MOD=$SD/.userdata/shared/ui-mod
+HOOKS=$SD/.userdata/h700/.hooks/boot.d
+over() { # source, target: bind only over something that exists
+	[ -e "$1" ] && [ -e "$2" ] || return 0
+	mount --bind "$1" "$2"
+}
+case "$1" in
+on)
+	[ "$SRC/h700" -ef "$SD/.system/h700" ] && exit 0 # done already
+	# Side by side; the second batch is partly inside the first.
+	over $SRC/h700 $SD/.system/h700 &
+	over $SRC/common $SD/.system/common &
+	wait
+	over $SRC/settings.elf $SD/Tools/h700/Settings.pak/settings.elf &
+	over $SRC/h700/bin/minarch.elf $MOD/minarch-ui.elf &
+	# Start-up scripts for the old kernel: patches, vendor modules and tuning.
+	for hook in 0-rg35xxsp-patch.sync.sh 00-zram-module.sync.sh ui-mod.sync.sh performance.sh baseos-tune.sh; do
+		over $SRC/skip.sh "$HOOKS/$hook" &
+	done
+	wait ;;
+off)
+	# Newest first; /proc/mounts escapes spaces as \040.
+	sed -n "s#^[^ ]* \($SD/[^ ]*\) .*#\1#p" /proc/mounts | sed '1!G;h;$!d' | while read -r target; do
+		umount "$(printf '%b' "$target")"
+	done ;;
+*) echo "usage: nextui-overlay on|off" >&2; exit 2 ;;
+esac
