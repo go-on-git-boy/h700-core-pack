@@ -1017,6 +1017,20 @@ index 10cca6c..b575edf 100644
                     processor_interface.m_fifo_cpu_write_pointer = val & mask;
                   }));
  
+diff --git a/Source/Core/Core/PowerPC/Interpreter/Interpreter_SystemRegisters.cpp b/Source/Core/Core/PowerPC/Interpreter/Interpreter_SystemRegisters.cpp
+index 8f30be8..39bdf1b 100644
+--- a/Source/Core/Core/PowerPC/Interpreter/Interpreter_SystemRegisters.cpp
++++ b/Source/Core/Core/PowerPC/Interpreter/Interpreter_SystemRegisters.cpp
+@@ -394,6 +394,9 @@ void Interpreter::mtspr(Interpreter& interpreter, UGeckoInstruction inst)
+     ASSERT_MSG(POWERPC, ppc_state.spr[SPR_WPAR] == GPFifo::GATHER_PIPE_PHYSICAL_ADDRESS,
+                "Gather pipe changed to unexpected address {:08x} @ PC {:08x}",
+                ppc_state.spr[SPR_WPAR], ppc_state.pc);
++    // H700: only a part-filled 32-byte piece is dropped, as on the console. Whole pieces still
++    // waiting to be sent in a batch go out first.
++    interpreter.m_system.GetGPFifo().SendWaiting();
+     interpreter.m_system.GetGPFifo().ResetGatherPipe();
+     break;
+ 
 diff --git a/Source/Core/Core/PowerPC/Jit64/Jit.cpp b/Source/Core/Core/PowerPC/Jit64/Jit.cpp
 index 2e880a0..5f3237f 100644
 --- a/Source/Core/Core/PowerPC/Jit64/Jit.cpp

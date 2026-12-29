@@ -30,6 +30,8 @@ The game's own code can't be split: it is one line of steps that build on each o
 
 The console sends commands in pieces of 32 bytes. Dolphin did a copy, two atomic additions, a status check and a wake-up for each. Now up to 256 bytes wait on the game thread's side, and the drawing thread takes up to 2048 at once (`dolphin_fifo_batches`). What waits is sent early at every timer step and before the game looks at a register that would show it. If the game has set a breakpoint in the buffer, the drawing thread goes back to 32 bytes.
 
+**Fault found and fixed (2026-12-29):** when a program resets the gather pipe (libogc does in `GX_RestoreWriteGatherPipe`), Dolphin threw away everything still waiting, which with batches could be up to 224 bytes the console would already have written. A test program writing 4 to 500 words through a redirected pipe got 0, 0, 0, 0, 64, 64, 192 and 448 of them; with the fix, or with batches off, all of them. Display lists made with `GX_BeginDispList` were right either way. Builds made before the fix (including handheld test version 4) need `dolphin_fifo_batches=disabled` to be safe.
+
 ## Sound thread
 
 `Source/Core/DolphinLibretro/SoundThread.cpp` in the patch.
