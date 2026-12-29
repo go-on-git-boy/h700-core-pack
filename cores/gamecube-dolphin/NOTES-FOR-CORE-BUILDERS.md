@@ -116,3 +116,7 @@ Tested on a computer only. A program of our own with light and heavy scenes, clo
 With "XFB to texture only" (the default) the memory of each screen copy is filled with a fixed pattern, and Dolphin then reads all of it back to work out its check value, once after the copy and again when the picture is shown. On the handheld texture check values were 13 % of the drawing thread's processor time, and on a computer PurMark showed two full 614 KB reads per screen copy. `dolphin_known_copy_hash` works out the first check value once for each size and reuses it. The read when the picture is shown stays, so memory written by the game is still noticed.
 
 Checked on a computer: the reads per screen copy fell from two to one, and PurMark's pictures with it on differ from off no more than two runs with it off differ from each other. The gain on the handheld is not measured.
+
+## Building with a recorded profile (test)
+
+The core can be built with link-time optimization and a profile: `-DENABLE_LTO=ON`, first with `-fprofile-generate=DIR`, run some free programs and PurMark, then rebuild the same folder with `-fprofile-use=DIR -fprofile-partial-training -fprofile-correction`. The test host must call `__gcov_exit` before it ends, or nothing is saved. In our processor model (calculated, PurMark, which was also in the profile) the drawing thread needed 12 % fewer cycles and the game thread 1 % fewer, because the game thread mostly runs translated code. Not measured on the handheld.
