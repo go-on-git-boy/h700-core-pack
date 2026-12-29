@@ -86,6 +86,8 @@ instead of 4.8 (about 4.5 s from power-on). The emulator's card is no use for ti
 - **It can't show a wrong list of games.** The menu still reads the folders itself. This only puts the card's own data into memory before.
 - Another card in the slot: known by the card's own number, then the list isn't used in that start and a new one is made. No second card: nothing
   happens. New games on the card: shown; a moved folder is read the slow way once. At most 24 MB are read.
+- In the RG's run S (28/29 Dec, commit b953098) the list had grown to 24 MB, mostly other parts of the card that happened to be in memory. Since then the list is made
+  anew once for each card, ten seconds after the menu is there, with the game folders only. Emulator: 6 MB, though 16 MB of other data had been read before.
 - exFAT cards work too; they were read in bigger pieces already, so less is gained there.
 
 On the RG, please: **run S**, `sh install.sh "clock quiet second"`, three restarts and one cold start; then **run T**, `"clock quiet second picture"`, the same.

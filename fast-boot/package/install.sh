@@ -25,7 +25,7 @@ if [ "$(sum "$W")" != "$(sum files/frontend-wrap)" ]; then
 fi
 put() { cp "$1" "$2.new" && chmod 755 "$2.new" && sync "$2.new" && mv -f "$2.new" "$2"; }
 for f in early.sh launch.fast.sh common.fast.sh hook.fast.zb menu-warm menu-start.so menu-picture.so; do put files/$f "$B/$f" || no "copying failed"; done
-rm -f "$B/menu-picture.so.failed"; echo "$parts" > "$B/parts" && put files/frontend-wrap "$W" || no "copying failed"
+rm -f "$B/menu-picture.so.failed" "$B/second-card-prefetch.short"; echo "$parts" > "$B/parts" && put files/frontend-wrap "$W" || no "copying failed"
 echo fast > "$B/mode"; echo 0 > "$B/tries"
 # The menu of this start has opened the second card's folders already: note where they are, for the first fast start.
 card2=$(awk '$2 ~ "/Roms/[.]card2$" { print $1; exit }' /proc/mounts)

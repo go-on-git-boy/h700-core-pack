@@ -35,9 +35,15 @@ note() { echo "boot-speed: $1" >> "$RUN/boot-times"; }
 second_card_list() { # fast: which parts of the second card this start read, for the next one
 	card2=$(awk -v at="$SD/Roms/.card2" '$2 == at { print $1; exit }' /proc/mounts)
 	if [ -b "$card2" ]; then
-		nice -n 19 /usr/sbin/baseos-prefetch record "$B/second-card-prefetch" "$card2"
-		"$B/menu-warm" note "$B/second-card-prefetch"
-	else rm -f "$B/second-card-prefetch" "$B/second-card-prefetch.card"; fi
+		L=$B/second-card-prefetch
+		nice -n 19 /usr/sbin/baseos-prefetch record "$L" "$card2"
+		"$B/menu-warm" note "$L"
+		# Once for each card: only the game folders, without what else was in memory. The list would keep that for ever.
+		if ! cmp -s "$L.card" "$L.short"; then
+			nice -n 19 "$B/menu-warm" again "$card2" "$SD/Roms/.card2" &&
+				nice -n 19 /usr/sbin/baseos-prefetch record "$L" "$card2" && cp "$L.card" "$L.short"
+		fi
+	else rm -f "$B/second-card-prefetch" "$B/second-card-prefetch.card" "$B/second-card-prefetch.short"; fi
 }
 keep_times() {
 	{ date '+== %Y-%m-%d %H:%M:%S'; cat "$RUN/boot-times"; dmesg | grep 'frontend frame at'; } >> "$SD/.userdata/h700/logs/boot-times.txt"

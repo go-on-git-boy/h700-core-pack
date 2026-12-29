@@ -13,6 +13,9 @@
  *                             kernel read all of it, in pieces of 512 bytes, and the menu opens every
  *                             folder there. LIST says where they are; it was made in the last start.
  *                             Not before the card is mounted: mounting throws away what was read.
+ *   menu-warm again DEV AT    makes the memory hold the folders at AT of the mounted card DEV and nothing else of
+ *                             that card, before LIST is written anew. Without it LIST would carry on for ever
+ *                             everything that it once had.
  *   menu-warm note LIST       writes down which card LIST is about. LIST isn't used for another card.
  *
  * It only reads. If it fails, is stopped or is missing, the menu starts as it did before. */
@@ -362,6 +365,27 @@ static int second(const char *list, int note)
 	return 0;
 }
 
+static int again(const char *dev, const char *at)
+{
+	int fd = open(dev, O_RDONLY | O_CLOEXEC);
+	DIR *d = opendir(at), *in;
+	struct dirent *e;
+
+	if (fd < 0 || !d)
+		return 1;
+	posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED);
+	while ((e = readdir(d))) {
+		int f = *e->d_name == '.' ? -1 : openat(dirfd(d), e->d_name, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+
+		if (f < 0 || !(in = fdopendir(f)))
+			continue;
+		while (readdir(in))
+			;
+		closedir(in);
+	}
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc >= 2 && !strcmp(argv[1], "start"))
@@ -372,8 +396,10 @@ int main(int argc, char **argv)
 		return card(argv[2], argc > 3 ? (argv[3][0] - '0') : 9);
 	if (argc >= 3 && !strcmp(argv[1], "second"))
 		return second(argv[2], 0);
+	if (argc >= 4 && !strcmp(argv[1], "again"))
+		return again(argv[2], argv[3]);
 	if (argc >= 3 && !strcmp(argv[1], "note"))
 		return second(argv[2], 1);
-	fprintf(stderr, "usage: menu-warm start | screen | card SD [SECS] | second LIST | note LIST\n");
+	fprintf(stderr, "usage: menu-warm start | screen | card SD [SECS] | second LIST | again DEV AT | note LIST\n");
 	return 2;
 }
