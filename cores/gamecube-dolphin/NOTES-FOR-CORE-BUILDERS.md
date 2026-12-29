@@ -110,3 +110,9 @@ Dolphin's "CPU Clock Rate" makes the emulated processor slower while video and s
 
 Tested on a computer only. A program of our own with light and heavy scenes, clock fixed at 70 %: light scenes kept every picture, heavy ones every other one, and game time was unchanged. A game that moves by counting pictures moves slower for every picture dropped. In a computer model of PurMark (calculated), 70 % halves the game thread's work per screen refresh and about 273 of 500 refreshes get a new picture. The automatic version was tried with a made-up device that keeps full speed only up to a given clock (test build only): it stepped down to that clock, tried one step up with doubling waits, and went back to 100 % once the device was fast. With PurMark at 70 % fixed, the pictures looked right and the sound matched full clock (0.996 loudness match after lining up the start, no gaps), while the animation advanced by pictures and so fell behind.
 
+
+## Not reading the empty screen copy back (test, off)
+
+With "XFB to texture only" (the default) the memory of each screen copy is filled with a fixed pattern, and Dolphin then reads all of it back to work out its check value, once after the copy and again when the picture is shown. On the handheld texture check values were 13 % of the drawing thread's processor time, and on a computer PurMark showed two full 614 KB reads per screen copy. `dolphin_known_copy_hash` works out the first check value once for each size and reuses it. The read when the picture is shown stays, so memory written by the game is still noticed.
+
+Checked on a computer: the reads per screen copy fell from two to one, and PurMark's pictures with it on differ from off no more than two runs with it off differ from each other. The gain on the handheld is not measured.

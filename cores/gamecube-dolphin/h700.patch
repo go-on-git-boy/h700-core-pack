@@ -2723,10 +2723,19 @@ index 4aa4f14..0f78d3c 100644
  
  }  // namespace Audio
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 1940d4a..efcbdd5 100644
+index 1940d4a..6372aad 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
-@@ -405,6 +405,25 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -46,6 +46,8 @@
+ #include "VideoCommon/Fifo.h"
+ #include "VideoCommon/OnScreenDisplay.h"
+ 
++extern bool g_h700_known_copy_hash;  // VideoCommon/TextureCacheBase.cpp
++
+ namespace fs = std::filesystem;
+ 
+ namespace Libretro
+@@ -405,6 +407,26 @@ bool retro_load_game(const struct retro_game_info* game)
    Config::SetBase(Config::MAIN_CPU_THREAD,
      Libretro::GetOption<bool>(core::MAIN_CPU_THREAD, /*def=*/true));
  
@@ -2747,12 +2756,13 @@ index 1940d4a..efcbdd5 100644
 +                  Libretro::GetOption<bool>(core::FAST_ROUTINES, /*def=*/false));
 +  Config::SetBase(Config::MAIN_WAIT_LOG,
 +                  Libretro::GetOption<bool>(core::WAIT_LOG, /*def=*/false));
++  g_h700_known_copy_hash = Libretro::GetOption<bool>(core::KNOWN_COPY_HASH, /*def=*/false);
 +  const std::string places = Libretro::GetOption<std::string>(core::THREAD_PLACES, "disabled");
 +  Config::SetBase(Config::MAIN_THREAD_PLACES, places == "game" ? 1 : places == "all" ? 2 : 0);
    // Dual core's GPU thread kept in step with the CPU thread (Dolphin's "Synchronize GPU Thread").
    Config::SetBase(Config::MAIN_SYNC_GPU,
      Libretro::GetOption<bool>(core::MAIN_SYNC_GPU, /*def=*/false));
-@@ -619,6 +638,14 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -619,6 +641,14 @@ bool retro_load_game(const struct retro_game_info* game)
                         Config::GetBase(Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM));
      Config::SetCurrent(Config::GFX_HACK_VI_SKIP, Config::GetBase(Config::GFX_HACK_VI_SKIP));
    }
@@ -2767,7 +2777,7 @@ index 1940d4a..efcbdd5 100644
    Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING,
                   Libretro::GetOption<bool>(gfx_hacks::FAST_TEXTURE_SAMPLING, /*def=*/true));
    #ifdef __APPLE__
-@@ -880,8 +907,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+@@ -880,8 +910,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
    return retro_load_game(gc_slot);
  }
  
@@ -2810,7 +2820,7 @@ index 2ef2c9d..5eead02 100644
  endif()
  
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index c15a862..13dae1c 100644
+index c15a862..0c7071d 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
 @@ -147,6 +147,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
@@ -2834,7 +2844,7 @@ index c15a862..13dae1c 100644
    {
      Libretro::Options::core::EMULATION_SPEED,
      "Core > Emulation Speed",
-@@ -175,6 +189,133 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -175,6 +189,145 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -2880,6 +2890,18 @@ index c15a862..13dae1c 100644
 +    },
 +    "disabled"
 +  },
++  {
++    Libretro::Options::core::KNOWN_COPY_HASH,
++    "Core > Do Not Re-read the Screen Copy",
++    "Do Not Re-read the Screen Copy",
++    "Works out the check value of an empty screen copy once instead of reading it back every picture.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
 +  {
 +    Libretro::Options::core::WAIT_LOG,
 +    "Core > Log What the Threads Wait For",
@@ -2968,7 +2990,7 @@ index c15a862..13dae1c 100644
    {
      Libretro::Options::core::MAIN_SYNC_GPU,
      "Core > Synchronize GPU Thread",
-@@ -604,6 +745,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -604,6 +757,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -2989,7 +3011,7 @@ index c15a862..13dae1c 100644
    {
      Libretro::Options::audio::CALL_BACK_AUDIO,
      "Audio / DSP > Async Audio Callback",
-@@ -1480,6 +1635,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -1480,6 +1647,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "disabled"
    },
@@ -3054,10 +3076,10 @@ index c15a862..13dae1c 100644
      Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING,
      "Graphics > Hacks > Fast Texture Sampling",
 diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
-index a692c6f..7233b0e 100644
+index a692c6f..3f5af52 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.h
 +++ b/Source/Core/DolphinLibretro/Common/Options.h
-@@ -162,8 +162,18 @@ inline std::string CPUCoreToString(PowerPC::CPUCore core)
+@@ -162,8 +162,19 @@ inline std::string CPUCoreToString(PowerPC::CPUCore core)
  namespace core {
    constexpr const char CPU_CORE[] = "dolphin_cpu_core";
    constexpr const char CPU_CLOCK_RATE[] = "dolphin_cpu_clock_rate";
@@ -3069,6 +3091,7 @@ index a692c6f..7233b0e 100644
 +  constexpr const char THREAD_PLACES[] = "dolphin_thread_places";
 +  constexpr const char RUN_AHEAD[] = "dolphin_run_ahead";
 +  constexpr const char WAIT_LOG[] = "dolphin_wait_log";
++  constexpr const char KNOWN_COPY_HASH[] = "dolphin_known_copy_hash";
 +  constexpr const char FAST_ROUTINES[] = "dolphin_fast_routines";
 +  constexpr const char SKIP_DRAW_WAIT[] = "dolphin_skip_draw_wait";
 +  constexpr const char REORDER_CODE[] = "dolphin_reorder_code";
@@ -3076,7 +3099,7 @@ index a692c6f..7233b0e 100644
    constexpr const char MAIN_SYNC_GPU[] = "dolphin_sync_gpu";
    constexpr const char MAIN_LOAD_GAME_INTO_MEMORY[] = "dolphin_main_load_game_into_memory";
    constexpr const char MAIN_PRECISION_FRAME_TIMING[] = "dolphin_precision_frame_timing";
-@@ -187,6 +197,7 @@ namespace core {
+@@ -187,6 +198,7 @@ namespace core {
    constexpr const char DSP_HLE[] = "dolphin_dsp_hle";
    constexpr const char DSP_JIT[] = "dolphin_dsp_jit";
    constexpr const char CALL_BACK_AUDIO[] = "dolphin_call_back_audio_method";
@@ -3084,7 +3107,7 @@ index a692c6f..7233b0e 100644
  }  // namespace audio
  
  // ======================================================
-@@ -305,6 +316,10 @@ namespace gfx_hacks {
+@@ -305,6 +317,10 @@ namespace gfx_hacks {
    constexpr const char VI_SKIP[] = "dolphin_vi_skip";
    constexpr const char OVERRIDE_GAME_HACKS[] = "dolphin_override_game_hacks";
    constexpr const char FAST_TEXTURE_SAMPLING[] = "dolphin_fast_texture_sampling";
@@ -6086,7 +6109,7 @@ index 6a1eff4..68f1990 100644
  void ConfigurationChanged(TexUnitAddress bp_addr, u32 config);
  void Bind(u32 unit, int num_blocks_width, int num_blocks_height, bool is_mipmapped, bool is_32_bit);
 diff --git a/Source/Core/VideoCommon/TextureCacheBase.cpp b/Source/Core/VideoCommon/TextureCacheBase.cpp
-index a9b689d..9c319c7 100644
+index a9b689d..6058656 100644
 --- a/Source/Core/VideoCommon/TextureCacheBase.cpp
 +++ b/Source/Core/VideoCommon/TextureCacheBase.cpp
 @@ -68,6 +68,27 @@ static int xfb_count = 0;
@@ -6117,13 +6140,18 @@ index a9b689d..9c319c7 100644
  TCacheEntry::TCacheEntry(std::unique_ptr<AbstractTexture> tex,
                           std::unique_ptr<AbstractFramebuffer> fb)
      : texture(std::move(tex)), framebuffer(std::move(fb))
-@@ -133,6 +154,29 @@ bool TextureCacheBase::Initialize()
+@@ -133,6 +154,34 @@ bool TextureCacheBase::Initialize()
    return true;
  }
  
 +// The console keeps textures in its own texture memory until the game clears it. So the same memory
 +// needs to be hashed only once until then, however often a picture switches between its textures.
 +// Only used by the video thread.
++// With "XFB to texture only" the memory of a screen copy is filled with a fixed pattern, so its
++// check value depends only on its shape. Reading all of it back right after writing it costs a
++// Cortex-A53 about a millisecond a picture. Off unless the front end turns it on.
++bool g_h700_known_copy_hash = false;
++
 +static u64 HashOnce(const u8* data, u32 size, u32 samples)
 +{
 +  struct Known
@@ -6147,7 +6175,7 @@ index a9b689d..9c319c7 100644
  void TextureCacheBase::Invalidate()
  {
    FlushEFBCopies();
-@@ -553,6 +597,7 @@ std::optional<TextureCacheBase::TexPoolEntry> TextureCacheBase::DeserializeTextu
+@@ -553,6 +602,7 @@ std::optional<TextureCacheBase::TexPoolEntry> TextureCacheBase::DeserializeTextu
  
  void TextureCacheBase::DoState(PointerWrap& p)
  {
@@ -6155,7 +6183,7 @@ index a9b689d..9c319c7 100644
    // Flush all pending XFB copies before either loading or saving.
    FlushEFBCopies();
  
-@@ -787,6 +832,7 @@ void TextureCacheBase::DoLoadState(PointerWrap& p)
+@@ -787,6 +837,7 @@ void TextureCacheBase::DoLoadState(PointerWrap& p)
  
  void TextureCacheBase::OnFrameEnd()
  {
@@ -6163,7 +6191,7 @@ index a9b689d..9c319c7 100644
    // Flush any outstanding EFB copies to RAM, in case the game is running at an uncapped frame
    // rate and not waiting for vblank. Otherwise, we'd end up with a huge list of pending
    // copies.
-@@ -1112,6 +1158,13 @@ void TextureCacheBase::ExecutePartialTextureUpdate(const PartialTextureUpdateCon
+@@ -1112,6 +1163,13 @@ void TextureCacheBase::ExecutePartialTextureUpdate(const PartialTextureUpdateCon
      }
    }
  
@@ -6177,7 +6205,7 @@ index a9b689d..9c319c7 100644
    for (u32 layer = 0; layer < context.layers_to_copy; layer++)
    {
      target->texture->CopyRectangleFromTexture(source->texture.get(), context.src_rect, layer, 0,
-@@ -1473,14 +1526,14 @@ RcTcacheEntry TextureCacheBase::GetTexture(const int textureCacheSafetyColorSamp
+@@ -1473,14 +1531,14 @@ RcTcacheEntry TextureCacheBase::GetTexture(const int textureCacheSafetyColorSamp
  
    // TODO: This doesn't hash GB tiles for preloaded RGBA8 textures (instead, it's hashing more data
    // from the low tmem bank than it should)
@@ -6194,7 +6222,7 @@ index a9b689d..9c319c7 100644
                                        textureCacheSafetyColorSampleSize);
    }
    else
-@@ -2207,6 +2260,10 @@ void TextureCacheBase::StitchXFBCopy(RcTcacheEntry& stitched_entry)
+@@ -2207,6 +2265,10 @@ void TextureCacheBase::StitchXFBCopy(RcTcacheEntry& stitched_entry)
        g_gfx->ScaleTexture(stitched_entry->framebuffer.get(), dstrect, entry->texture.get(),
                            srcrect);
      }
@@ -6205,7 +6233,7 @@ index a9b689d..9c319c7 100644
      else
      {
        // If one copy is stereo, and the other isn't... not much we can do here :/
-@@ -2273,6 +2330,7 @@ bool TextureCacheBase::CopyFilterCanOverflow(const std::array<u32, 3>& coefficie
+@@ -2273,6 +2335,7 @@ bool TextureCacheBase::CopyFilterCanOverflow(const std::array<u32, 3>& coefficie
  
  void TextureCacheBase::CopyRenderTargetToTexture(FramebufferCopyResolvedData& resolved_data)
  {
@@ -6213,7 +6241,7 @@ index a9b689d..9c319c7 100644
    // Emulation methods:
    //
    // - EFB to RAM:
-@@ -2411,6 +2469,7 @@ void TextureCacheBase::CopyRenderTargetToTexture(FramebufferCopyResolvedData& re
+@@ -2411,6 +2474,7 @@ void TextureCacheBase::CopyRenderTargetToTexture(FramebufferCopyResolvedData& re
  
  void TextureCacheBase::FlushEFBCopies()
  {
@@ -6221,7 +6249,7 @@ index a9b689d..9c319c7 100644
    if (m_pending_efb_copies.empty())
      return;
  
-@@ -2431,6 +2490,7 @@ void TextureCacheBase::FlushStaleBinds()
+@@ -2431,6 +2495,7 @@ void TextureCacheBase::FlushStaleBinds()
  void TextureCacheBase::WriteEFBCopyToRAM(u8* dst_ptr, u32 width, u32 height, u32 stride,
                                           std::unique_ptr<AbstractStagingTexture> staging_texture)
  {
@@ -6229,7 +6257,7 @@ index a9b689d..9c319c7 100644
    MathUtil::Rectangle<int> copy_rect(0, 0, static_cast<int>(width), static_cast<int>(height));
    staging_texture->ReadTexels(copy_rect, dst_ptr, stride);
    ReleaseEFBCopyStagingTexture(std::move(staging_texture));
-@@ -2438,6 +2498,7 @@ void TextureCacheBase::WriteEFBCopyToRAM(u8* dst_ptr, u32 width, u32 height, u32
+@@ -2438,6 +2503,7 @@ void TextureCacheBase::WriteEFBCopyToRAM(u8* dst_ptr, u32 width, u32 height, u32
  
  void TextureCacheBase::FlushEFBCopy(TCacheEntry* entry)
  {
@@ -6237,7 +6265,7 @@ index a9b689d..9c319c7 100644
    const u32 covered_range = entry->pending_efb_copy_height * entry->memory_stride;
  
    // Copy from texture -> guest memory.
-@@ -3165,7 +3226,7 @@ u64 TCacheEntry::CalculateHash() const
+@@ -3165,7 +3231,7 @@ u64 TCacheEntry::CalculateHash() const
    u8* ptr = memory.GetPointerForRange(addr, size_in_bytes);
    if (memory_stride == bytes_per_row)
    {
@@ -6246,7 +6274,7 @@ index a9b689d..9c319c7 100644
    }
    else
    {
-@@ -3184,7 +3245,7 @@ u64 TCacheEntry::CalculateHash() const
+@@ -3184,7 +3250,7 @@ u64 TCacheEntry::CalculateHash() const
      {
        // Multiply by a prime number to mix the hash up a bit. This prevents identical blocks from
        // canceling each other out
@@ -6255,6 +6283,34 @@ index a9b689d..9c319c7 100644
        ptr += memory_stride;
      }
      return temp_hash;
+@@ -3510,7 +3576,26 @@ void TextureCacheBase::FinalizeFramebufferCopy(RcTcacheEntry& entry,
+   // texture in a subsequent draw before it is flushed, it will have the same hash.
+   if (entry)
+   {
+-    const u64 hash = entry->CalculateHash();
++    u64 hash;
++    if (g_h700_known_copy_hash && resolved_data.is_xfb && !resolved_data.copy_to_ram &&
++        entry->should_force_safe_hashing)
++    {
++      // Only used by the video thread.
++      static std::array<u32, 4> s_shape{};
++      static u64 s_hash = 0;
++      const std::array<u32, 4> shape{entry->size_in_bytes, entry->memory_stride,
++                                     entry->BytesPerRow(), entry->NumBlocksY()};
++      if (shape != s_shape)
++      {
++        s_hash = entry->CalculateHash();
++        s_shape = shape;
++      }
++      hash = s_hash;
++    }
++    else
++    {
++      hash = entry->CalculateHash();
++    }
+     entry->SetHashes(hash, hash);
+ 
+     m_textures_by_address.emplace(resolved_data.source_data.dest_address, entry);
 diff --git a/Source/Core/VideoCommon/VertexManagerBase.cpp b/Source/Core/VideoCommon/VertexManagerBase.cpp
 index 011b7ff..30e15b8 100644
 --- a/Source/Core/VideoCommon/VertexManagerBase.cpp
