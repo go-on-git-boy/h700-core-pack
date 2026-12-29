@@ -6,13 +6,14 @@ mkdir -p $C/.system/h700/paks/MinUI.pak $C/.system/common $C/Tools/h700/Settings
 cp $N/h700/paks/MinUI.pak/launch.sh $C/.system/h700/paks/MinUI.pak/
 touch $C/Tools/h700/Settings.pak/settings.elf
 cp -r /tmp/src/nextui/skeleton/SYSTEM/res $C/.system/
-cp /tmp/w/nextui-zf.elf $C/.userdata/shared/newer-programs/files/bin/nextui.elf
-P=$C/.userdata/shared/newer-programs; echo on > $P/state; echo "bin/nextui.elf $(sha256sum $N/h700/bin/nextui.elf | cut -d' ' -f1) $(sha256sum /tmp/w/nextui-zf.elf|cut -d' ' -f1)" > $P/list
+cp ${MENU:-/tmp/w/nextui-zf.elf} $C/.userdata/shared/newer-programs/files/bin/nextui.elf
+P=$C/.userdata/shared/newer-programs; echo on > $P/state; echo "bin/nextui.elf $(sha256sum $N/h700/bin/nextui.elf | cut -d' ' -f1) $(sha256sum ${MENU:-/tmp/w/nextui-zf.elf}|cut -d' ' -f1)" > $P/list
 (cat $N/h700/bin/minarch.elf; echo new) > $P/files/bin/minarch.elf; echo "bin/minarch.elf $(sha256sum $N/h700/bin/minarch.elf | cut -d' ' -f1) $(sha256sum $P/files/bin/minarch.elf|cut -d' ' -f1)" >> $P/list
 (cat $N/h700/bin/batmon.elf; echo new) > $P/files/bin/batmon.elf; echo "bin/batmon.elf $(sha256sum $N/h700/bin/batmon.elf | cut -d' ' -f1) $(sha256sum $P/files/bin/batmon.elf|cut -d' ' -f1)" >> $P/list
 cp pkg1/hook.orig $C/.userdata/h700/.hooks/boot.d/3-newer-programs.sync.sh
 printf '#!/bin/sh\nread -r u _ < /proc/uptime; echo "$u test-hook" >> /run/boot-times\nsync\n' > $C/.userdata/h700/.hooks/boot.d/5-battery.sh
 for s in "Game Boy (GB)" "Game Boy Advance (GBA)" "Super Nintendo (SFC)" "Sega Genesis (MD)"; do mkdir -p "$C/Roms/$s"; for i in $(seq 1 60); do echo x > "$C/Roms/$s/Game $i.zip"; done; done
+for t in GB GBA SFC MD; do mkdir -p $C/.system/h700/paks/Emus/$t.pak; printf '#!/bin/sh\nread -r u _ < /proc/uptime; echo "$u GAME started: $1" >> /run/boot-times\nsleep 3\n' > $C/.system/h700/paks/Emus/$t.pak/launch.sh; done
 rm -f $I $I.6 $I.7; truncate -s 2G $I
 sgdisk -a 1 -n 1:2048:+1M -n 2:0:+1M -n 3:0:+1M -n 4:0:+1M -n 5:0:+1M -n 6:0:+128M -n 7:0:0 $I >/dev/null
 sec() { sgdisk -i $1 $I | sed -n "s/$2: \([0-9]*\).*/\1/p"; }

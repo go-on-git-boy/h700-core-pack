@@ -4,5 +4,7 @@ mount -t devtmpfs dev /dev 2>/dev/null
 mount -t tmpfs tmpfs /run
 ( exec </dev/ttyAMA0 >/dev/ttyAMA0 2>&1; while :; do sh; sleep 1; done ) &
 ( while ! grep -q " /run tmpfs rw,.*mode=755" /proc/mounts 2>/dev/null; do sleep 0.2; done; sleep 0.5; mount -t tmpfs tmpfs /sys/class/power_supply; mkdir -p /sys/class/power_supply/axp20x-battery; echo 80 > /sys/class/power_supply/axp20x-battery/capacity; echo Discharging > /sys/class/power_supply/axp20x-battery/status ) >/dev/null 2>&1 &
+( while [ ! -e /dev/dri/card0 ] || ! grep -q ' /run tmpfs rw,.*mode=755' /proc/mounts; do sleep 0.02; done; exec /usr/share/qt/watch ) >/dev/null 2>&1 &
+( while ! grep -q " /data " /proc/mounts; do sleep 0.05; done; exec /usr/share/qt/pad ) >/dev/null 2>&1 &
 export GBM_ALWAYS_SOFTWARE=1 LIBGL_ALWAYS_SOFTWARE=1
 exec /sbin/init

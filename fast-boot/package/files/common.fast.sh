@@ -188,9 +188,15 @@ run_nextui() {
 		else # the first one of this start: says when its picture is there
 			with="$B/menu-start.so"
 			[ ! -s "$B/menu-profile.so" ] || with="$with $B/menu-profile.so" # only for a measuring start
+			case " $(cat "$B/parts" 2>/dev/null) " in # first pictures without the graphics driver
+				*" picture "*) [ ! -s "$B/menu-picture.so" ] || with="$with $B/menu-picture.so" ;;
+			esac
 			LD_PRELOAD="$with" nextui.elf > "$LOGS_PATH/nextui.txt" 2>&1
 			status=$?
 			: > /run/menu-up
+			case "$status" in # it crashed: from now on without that part
+				132|134|135|136|139) [ "$with" = "${with#*menu-picture}" ] || mv "$B/menu-picture.so" "$B/menu-picture.so.failed" ;;
+			esac
 		fi
 		log_launch "nextui.elf exited $status"
 		[ "$status" = 0 ] || sleep 1

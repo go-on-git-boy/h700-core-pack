@@ -1,4 +1,7 @@
-# Fast start for the RG35XX SP (28 Dec 2026)
+# Fast start for the RG35XX SP, version 2 with the part `picture` (28 Dec 2026)
+
+Version 1 (branch `fast-boot`, commit 1e7c0a8) is the one with runs A to E. This version adds one part, `picture`, which is
+OFF unless named: `sh install.sh "clock ahead quiet picture"`. Without it, starts are the same as with version 1.
 
 For the new system (BaseOS 2, kernel 7.3.1-baseos2+) only. Two parts that work alone or together:
 
@@ -27,7 +30,7 @@ or a power cut the card repair adds 2 to 4 s more; that repair stays as it is.
 
 PaperPlane is quick because (1) its first menu picture is drawn by the processor straight to the screen, the
 graphics driver comes later, (2) everything else starts after that picture, (3) full processor clock from the
-kernel on. This package does (2) and (3). (1) is a different menu program, see "What is left".
+kernel on. This package does (2) and (3). (1) is the part `picture`.
 
 ## What the parts do
 
@@ -37,6 +40,7 @@ kernel on. This package does (2) and (3). (1) is a different menu program, see "
 | `clock` | Full processor clock from the first script until the menu is ready. The menu goes back to automatic by itself | real |
 | `quiet` | Battery logger, Wi-Fi, Bluetooth, sound watcher, background hooks, the other newer programs: after the first menu picture (8 s at most). Wi-Fi is therefore up a little later than before | real for the menu |
 | `ahead` | Reads the graphics driver, the menu's files and the cards' folder lists into memory beside the scripts | real if the card is what the menu waits for; the RG has to show it |
+| `picture` | The menu's first pictures without the graphics driver, see below. Off unless named | real: it is the menu itself and takes buttons |
 | `system-image/` | The same idea in rcS: time zone, settings, message bus, zram, SSH, logs and radio drivers beside or after the menu; no waiting for the card to finish writing | real |
 
 Nothing here only shows something sooner. No feature is left out.
@@ -51,9 +55,48 @@ Nothing here only shows something sooner. No feature is left out.
 
 After that point the emulator draws without a graphics chip, so its later times mean nothing for the RG.
 
+## The part `picture`: the menu before the graphics driver is ready
+
+The menu program draws its pages with the processor anyway. It uses the graphics driver only to lay finished pages over each other
+and to show them. `menu-picture.so` sits between the menu program and SDL: it opens the driver on another processor core, shows the
+pages itself through the kernel's screen interface meanwhile, and hands everything to the driver between two pictures once it is ready.
+The menu program is not changed: no source patch is needed, and it was tried with the menu of the firmware project's update zm
+(sha256 7ad5e1a8…, Running tab and Recents). If a later menu uses a drawing call that the part doesn't know, it steps aside and says
+which one in `boot-times.txt`.
+
+Emulator, 4 clean starts, seconds since Linux started, all parts on, middle value:
+
+| | Seconds |
+| --- | --- |
+| Menu program starts | 2.3 |
+| **First picture of the menu** | **3.25** |
+| A press at that moment shows on the screen | 3.55 (this emulator needs about 0.25 s for each new picture) |
+| Graphics driver ready (drawn without a graphics chip there, so no figure for the RG) | 5.0 |
+
+What it should save on the RG: most of the 1.84 s of opening the screen. That is an estimate; the RG has to show it.
+
+- **Black flash or mode change:** none in the emulator. The kernel's own log has one mode change per start, that of the logo. The logo
+  stays until the first finished page; the empty screen in between is gone. The screen is taken over with the mode it has. The RG's own panel
+  still has to confirm it.
+- **Look:** the first page is the same, pixel for pixel. With random test pages (moved, faded, coloured, scaled) the difference to the driver is
+  at most 4 of 255 steps, from rounding.
+- **Buttons:** they work from the first picture. A press shorter than one pass of the menu's own loop can get lost, as in the
+  menu without this part.
+- **A game or tool opened before the driver is ready:** the menu waits for the driver, hands over, then ends as usual.
+- **While the driver isn't ready** pages move with fewer pictures per second, because the processor does the work.
+
+Falls back by itself: a TV is connected, or the screen is not on in the menu's size (not used, noted in `boot-times.txt`); the menu crashes (started again at
+once without the part, which stays off as `menu-picture.so.failed` until the next install); damaged file (ignored); driver doesn't open (the menu
+goes on without it); two starts without a lasting menu (the whole package goes back to 27 Dec).
+It is used for the first menu of a start only.
+
+On the RG, please, after runs A to C: **run P**, `sh install.sh "clock ahead quiet picture"`, three restarts and one cold start. The lines to read are
+"picture: first picture of the menu", "driver: ready behind the menu" and "handed over" (that one comes with the next change on the screen). By eye: no flash when the
+logo goes and none within the next seconds; buttons at once; a game opened at once; sleep and wake; a start with the TV cable in.
+
 ## Install
 1. Copy `package/` to the handheld, `sh install.sh`, restart.
-2. Other parts: `sh install.sh "clock quiet"` (any of clock, ahead, quiet).
+2. Other parts: `sh install.sh "clock quiet"` (any of clock, ahead, quiet, picture).
 3. Way back: `sh undo.sh`, from the next start on.
 
 It refuses if the faster start of 27 Dec is missing, or if `frontend-wrap` is another version than it knows.
@@ -91,8 +134,7 @@ Not checked there: sound, Wi-Fi, Bluetooth, lights, MENU held, TV, power use, re
 
 ## What is left to PaperPlane
 - The boot loader (0.2 to 0.3 s). Ours stays, as decided on 26 Dec.
-- The graphics driver (up to 1.84 s). To go under it, the first menu picture has to be drawn without the graphics chip and
-  the usual menu take over behind it. That is a change inside the menu program, and still to be decided.
+- The graphics driver (up to 1.84 s): that is what `picture` is for.
 - Showing a stored picture of the last menu at about 1.5 s is possible too, but would only look quicker.
 
 ## Findings worth keeping
@@ -106,4 +148,4 @@ Not checked there: sound, Wi-Fi, Bluetooth, lights, MENU held, TV, power use, re
 its NOTICE, both in `licenses/`); `system-image/` are changed copies of BaseOS 2's scripts (pvaibhav/baseos, MIT). The helpers in `source/` are new. The license texts are in `licenses/`; `emulator-check/` holds the scripts of the emulator runs.
 PaperPlaneOS (GPL-3.0) was read to learn the order of its start; no code of it is in here.
 
-Build: `aarch64-linux-gnu-gcc -O2 -s -o menu-warm menu-warm.c`; `… -shared -fPIC -s -o menu-start.so menu-start.c` (same for menu-profile). Needs glibc 2.34 or newer.
+Build: `aarch64-linux-gnu-gcc -O2 -s -o menu-warm menu-warm.c`; `… -shared -fPIC -s -o menu-start.so menu-start.c` (same for menu-profile). menu-picture.so: `… -O3 -mcpu=cortex-a53 -shared -fPIC -s -DSDL_VIDEO_DRIVER_KMSDRM=1 -I<SDL 2.28.5 headers> -I<libdrm headers>`. Needs glibc 2.34 or newer.
