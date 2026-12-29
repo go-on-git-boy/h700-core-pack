@@ -128,15 +128,46 @@ index 3d70d5666..36924c2eb 100644
  void GBAVideoProxyRendererShim(struct GBAVideo* video, struct GBAVideoProxyRenderer* renderer);
  void GBAVideoProxyRendererUnshim(struct GBAVideo* video, struct GBAVideoProxyRenderer* renderer);
 diff --git a/include/mgba/internal/gba/renderers/video-software.h b/include/mgba/internal/gba/renderers/video-software.h
-index f2625d841..ef56380df 100644
+index f2625d841..48baedcf9 100644
 --- a/include/mgba/internal/gba/renderers/video-software.h
 +++ b/include/mgba/internal/gba/renderers/video-software.h
-@@ -79,7 +79,59 @@ struct Window {
+@@ -79,7 +79,90 @@ struct Window {
  	struct WindowControl control;
  };
  
 +#define GBA_ART_WIDTH 640
-+#define GBA_ART_HEIGHT 427 // 160 lines * 8/3
++#define GBA_ART_HEIGHT 427 // 160 lines * 8/3; screen pictures in the file
++#define GBA_ART_MAX_HEIGHT 480
++
++// The height of the picture given to the player, chosen when the game is loaded:
++// 427 (rows * 8/3) or 480 (rows * 3, for a player that stretches to 640x480)
++extern int GBAArtHeight, GBAArtNum, GBAArtDen;
++
++// First output row of a GBA line
++static inline int GBAArtRow(int y) {
++	return (y * GBAArtNum + GBAArtDen - 1) / GBAArtDen;
++}
++
++// w thirty-seconds of b in a, RGB565
++static inline uint16_t GBAArtMix(uint32_t a, uint32_t b, unsigned w) {
++	a = (a | a << 16) & 0x07E0F81F;
++	b = (b | b << 16) & 0x07E0F81F;
++	a = ((a * (32 - w) + b * w + 0x02008010) >> 5) & 0x07E0F81F;
++	return a | a >> 16;
++}
++
++// 240 pixels to 640, evenly: each source pixel is 2 2/3 wide, so two of every
++// eight output pixels are a blend of the two they fall on
++#define GBA_ART_WIDEN(OUT, ROW) do { \
++	int widenX; \
++	uint16_t* widenOut = (OUT); \
++	for (widenX = 0; widenX < 240; widenX += 3, widenOut += 8) { \
++		const uint16_t a = (ROW)[widenX], b = (ROW)[widenX + 1], c = (ROW)[widenX + 2]; \
++		widenOut[0] = a; widenOut[1] = a; widenOut[2] = GBAArtMix(a, b, 11); \
++		widenOut[3] = b; widenOut[4] = b; widenOut[5] = GBAArtMix(b, c, 21); \
++		widenOut[6] = c; widenOut[7] = c; \
++	} \
++} while (0)
 +
 +// H700 sharp card art: a 640x427 picture shown where one background is the top layer
 +struct GBAArtLayer {
@@ -191,7 +222,7 @@ index f2625d841..ef56380df 100644
  	struct GBAVideoRenderer d;
  
  	mColor* outputBuffer;
-@@ -154,6 +206,10 @@ struct GBAVideoSoftwareRenderer {
+@@ -154,6 +237,10 @@ struct GBAVideoSoftwareRenderer {
  	int end;
  
  	uint8_t lastHighlightAmount;
@@ -730,19 +761,25 @@ index 5b87d0796..10ffa6666 100644
  	int period = -until & 0x1F;
  
 diff --git a/src/gba/renderers/video-software.c b/src/gba/renderers/video-software.c
-index f24643618..36102dc2e 100644
+index f24643618..ddf98a438 100644
 --- a/src/gba/renderers/video-software.c
 +++ b/src/gba/renderers/video-software.c
-@@ -558,6 +558,203 @@ static void GBAVideoSoftwareRendererPrepareWindow(struct GBAVideoSoftwareRendere
+@@ -558,6 +558,217 @@ static void GBAVideoSoftwareRendererPrepareWindow(struct GBAVideoSoftwareRendere
  	}
  }
  
 +#ifdef COLOR_16_BIT
 +// The same picture as the line in row[], 8/3 as large, with the art in place of
 +// the chosen background wherever that background is what shows.
++int GBAArtHeight = 427, GBAArtNum = 8, GBAArtDen = 3;
++
 +static void _drawArtLine(struct GBAVideoSoftwareRenderer* r, int y, bool blank) {
-+	int first = (y * 8 + 2) / 3;
-+	int end = ((y + 1) * 8 + 2) / 3;
++	int first = GBAArtRow(y);
++	int end = GBAArtRow(y + 1);
++	uint16_t wide[GBA_ART_WIDTH];
++	if (!blank) {
++		GBA_ART_WIDEN(wide, r->row);
++	}
 +	uint32_t order[GBA_VIDEO_HORIZONTAL_PIXELS];
 +	const uint8_t* cover = &r->art.cover[GBA_VIDEO_HORIZONTAL_PIXELS * y];
 +	uint32_t match[4];
@@ -762,7 +799,12 @@ index f24643618..36102dc2e 100644
 +		int n = cover[x] - 1;
 +		order[x] = 0;
 +		faded[x] = 0;
-+		if (n >= 0 && !blank && r->bg[n].enabled == ENABLED_MAX) {
++		if (n >= 4 && !blank) {
++			// Under sprites: n - 4 is their priority. Where the top pixel is one of them
++			order[x] = (r->row[x] & FLAG_ORDER_MASK) == (uint32_t) (n - 4) << OFFSET_PRIORITY;
++			faded[x] = r->target1Obj && (r->blendEffect == BLEND_DARKEN || r->blendEffect == BLEND_BRIGHTEN) &&
++			    GBAWindowControlIsBlendEnable(r->windows[w].control.packed);
++		} else if (n >= 0 && !blank && r->bg[n].enabled == ENABLED_MAX) {
 +			// The background itself, or a hole in it with nothing but the backdrop behind
 +			uint32_t top = r->row[x] & FLAG_ORDER_MASK;
 +			order[x] = top == match[n] || top == FLAG_ORDER_MASK;
@@ -781,7 +823,8 @@ index f24643618..36102dc2e 100644
 +				}
 +				out[ox] = color;
 +			} else {
-+				out[ox] = blank ? M_COLOR_WHITE : r->row[x];
++				// No blend with a pixel that is hidden under the picture
++				out[ox] = blank ? M_COLOR_WHITE : (x < 239 && order[x + 1]) || (x && order[x - 1]) ? r->row[x] : wide[ox];
 +			}
 +		}
 +	}
@@ -792,18 +835,20 @@ index f24643618..36102dc2e 100644
 +void GBAVideoSoftwareRendererDrawBoardLine(struct GBAVideoSoftwareRenderer* r, int y) {
 +	const struct GBABoard* board = r->board;
 +	const uint8_t* vram = (const uint8_t*) r->d.vram;
-+	int oy = (y * 8 + 2) / 3;
-+	const int end = ((y + 1) * 8 + 2) / 3;
++	int oy = GBAArtRow(y);
++	const int end = GBAArtRow(y + 1);
++	uint16_t wide[GBA_ART_WIDTH];
++	GBA_ART_WIDEN(wide, board->line[y].row);
 +	uint16_t* restrict out = &board->out[oy * GBA_ART_WIDTH];
 +	struct GBABoardCard cards[GBA_BOARD_SLOTS]; // a copy the compiler need not read again
 +	memcpy(cards, board->card, sizeof(cards));
 +	for (; oy < end; ++oy, out += GBA_ART_WIDTH) {
-+		int part = oy * 3 % 8; // eighths of the way to the next line
++		int part = oy * GBAArtDen % GBAArtNum * 8 / GBAArtNum; // eighths of the way to the next line
 +		const struct GBABoardLine* line = &board->line[y];
 +		int ox;
 +		if (!line->affine) {
 +			for (ox = 0; ox < GBA_ART_WIDTH; ++ox) {
-+				out[ox] = line->row[ox * 3 / 8];
++				out[ox] = wide[ox];
 +			}
 +			continue;
 +		}
@@ -842,7 +887,7 @@ index f24643618..36102dc2e 100644
 +			x = end;
 +			if (!(flags & GBA_BOARD_PLANE)) {
 +				for (; ox < oEnd; ++ox) {
-+					out[ox] = line->row[ox * 3 >> 3];
++					out[ox] = wide[ox];
 +				}
 +				continue;
 +			}
@@ -851,7 +896,7 @@ index f24643618..36102dc2e 100644
 +			for (; ox < oEnd; ++ox, px += stepX, py += stepY) {
 +				const uint32_t tx = (uint32_t) (px >> 3) & wrap, ty = (uint32_t) (py >> 3) & wrap;
 +				if (UNLIKELY((tx | ty) & outside)) {
-+					out[ox] = line->row[ox * 3 >> 3];
++					out[ox] = wide[ox];
 +					continue;
 +				}
 +				unsigned color;
@@ -865,7 +910,7 @@ index f24643618..36102dc2e 100644
 +					const unsigned tile = screen[(tx >> 11) + (((ty >> 7) & 0x7F0) << shift)];
 +					const unsigned index = chars[(tile << 6) + ((ty & 0x700) >> 5) + ((tx & 0x700) >> 8)];
 +					if (UNLIKELY(!index)) {
-+						out[ox] = line->row[ox * 3 >> 3];
++						out[ox] = wide[ox];
 +						continue;
 +					}
 +					color = palette[index];
@@ -937,7 +982,7 @@ index f24643618..36102dc2e 100644
  static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* renderer, int y) {
  	struct GBAVideoSoftwareRenderer* softwareRenderer = (struct GBAVideoSoftwareRenderer*) renderer;
  
-@@ -594,6 +791,10 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
+@@ -594,6 +805,10 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
  	softwareRenderer->cache[y].windowOn[0] = softwareRenderer->winN[0].on;
  	softwareRenderer->cache[y].windowOn[1] = softwareRenderer->winN[1].on;
  
@@ -948,7 +993,7 @@ index f24643618..36102dc2e 100644
  	if (!dirty) {
  		if (GBARegisterDISPCNTGetMode(softwareRenderer->dispcnt) != 0) {
  			if (softwareRenderer->bg[2].enabled == ENABLED_MAX) {
-@@ -616,6 +817,14 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
+@@ -616,6 +831,14 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
  		for (x = 0; x < GBA_VIDEO_HORIZONTAL_PIXELS; ++x) {
  			row[x] = M_COLOR_WHITE;
  		}
@@ -963,7 +1008,7 @@ index f24643618..36102dc2e 100644
  		return;
  	}
  
-@@ -675,6 +884,11 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
+@@ -675,6 +898,11 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
  	}
  
  	GBAVideoSoftwareRendererPostprocessBuffer(softwareRenderer);
@@ -975,7 +1020,7 @@ index f24643618..36102dc2e 100644
  
  	if (GBARegisterDISPCNTGetMode(softwareRenderer->dispcnt) != 0) {
  		if (softwareRenderer->bg[2].enabled == ENABLED_MAX) {
-@@ -704,6 +918,12 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
+@@ -704,6 +932,12 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
  		DIRTY_SCANLINE(softwareRenderer, y);
  	}
  
@@ -1617,7 +1662,7 @@ index 000000000..71a84b2e6
 +
 +#endif
 diff --git a/src/platform/libretro/libretro.c b/src/platform/libretro/libretro.c
-index abed4cc7c..cf67d18c3 100644
+index abed4cc7c..fdeff7791 100644
 --- a/src/platform/libretro/libretro.c
 +++ b/src/platform/libretro/libretro.c
 @@ -24,6 +24,9 @@
@@ -1638,7 +1683,7 @@ index abed4cc7c..cf67d18c3 100644
  
  #define GBA_AUDIO_CHUNK_FRAMES 1024
  #define GB_SAMPLES 512
-@@ -92,6 +96,818 @@ static void* data;
+@@ -92,6 +96,891 @@ static void* data;
  static size_t dataSize;
  static void* savedata;
  static struct mAVStream stream;
@@ -1647,7 +1692,8 @@ index abed4cc7c..cf67d18c3 100644
 +// H700 sharp card art. The pictures sit beside the ROM in .ext/<name>.tcgx:
 +// header "TCGX", u16 version, width, height, zero, u32 count, u32 index offset;
 +// index entries of 16 bytes, sorted by id: u32 id, offset, length, u8 format.
-+#define ART_BYTES (GBA_ART_WIDTH * GBA_ART_HEIGHT * 2)
++#define ART_BYTES (GBA_ART_WIDTH * GBA_ART_HEIGHT * 2) // a screen picture in the file
++#define ART_ROOM (GBA_ART_WIDTH * GBA_ART_MAX_HEIGHT * 2)
 +static FILE* artFile;
 +static uint8_t* artIndex;
 +static uint32_t artCount;
@@ -1903,6 +1949,55 @@ index abed4cc7c..cf67d18c3 100644
 +	_boardStop();
 +}
 +
++// Is our handheld player set to stretch this game to the whole screen? It keeps
++// that in <card>/.userdata/h700/<system>-mgba/, the game's own file first.
++static int _playerSetting(const char* path) {
++	FILE* file = fopen(path, "r");
++	char line[256];
++	int found = -1; // no file
++	if (!file) {
++		return found;
++	}
++	found = 0;
++	while (fgets(line, sizeof(line), file)) {
++		const char* at = strstr(line, "minarch_screen_scaling = ");
++		if (at) {
++			found = !strncmp(at + 25, "Fullscreen", 10);
++		}
++	}
++	fclose(file);
++	return found;
++}
++
++static int _artWantedHeight(const char* rom) {
++	const char* asked = getenv("H700_SCREEN"); // for tests: 427 or 480
++	if (asked) {
++		return atoi(asked) == 480 ? 480 : 427;
++	}
++	const char* saves = NULL;
++	const char* device = getenv("DEVICE");
++	if (!rom || !environCallback(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &saves) || !saves) {
++		return 427;
++	}
++	const char* at = strstr(saves, "/Saves/");
++	const char* name = strrchr(rom, '/');
++	name = name ? name + 1 : rom;
++	if (!at) {
++		return 427;
++	}
++	char path[PATH_MAX];
++	int root = (int) (at - saves);
++	const char* dash = device ? "-" : "";
++	device = device ? device : "";
++	snprintf(path, sizeof(path), "%.*s/.userdata/h700/%s-mgba/%s%s%s.cfg", root, saves, at + 7, name, dash, device);
++	int setting = _playerSetting(path);
++	if (setting < 0) {
++		snprintf(path, sizeof(path), "%.*s/.userdata/h700/%s-mgba/minarch%s%s.cfg", root, saves, at + 7, dash, device);
++		setting = _playerSetting(path);
++	}
++	return setting == 1 ? 480 : 427;
++}
++
 +static void _artOpen(const char* rom) {
 +	char path[PATH_MAX];
 +	uint8_t head[32];
@@ -1933,29 +2028,40 @@ index abed4cc7c..cf67d18c3 100644
 +		return;
 +	}
 +	artIndex = malloc(count * 16);
-+	artPicture = malloc(ART_BYTES);
-+	artOut = malloc(ART_BYTES);
++	artPicture = malloc(ART_ROOM);
++	artOut = malloc(ART_ROOM);
 +	if (!artIndex || !artPicture || !artOut || fread(artIndex, 16, count, artFile) != count) {
 +		_artClose();
 +		return;
 +	}
 +	artCount = count;
++	GBAArtHeight = _artWantedHeight(rom);
++	GBAArtNum = GBAArtHeight == 480 ? 3 : 8;
++	GBAArtDen = GBAArtHeight == 480 ? 1 : 3;
 +}
 +
-+// The game's own 240x160 picture at 640x427
++// The game's own 240x160 picture at 640 x GBAArtHeight
 +static void _artEnlarge(const uint16_t* source) {
-+	int ox, oy, last = -1;
++	static uint16_t wide[2][GBA_ART_WIDTH]; // the line being written and the next
++	int oy, ox, have = -1;
 +	uint16_t* out = artOut;
-+	for (oy = 0; oy < GBA_ART_HEIGHT; ++oy, out += GBA_ART_WIDTH) {
-+		int y = oy * 3 / 8;
-+		if (y == last) {
-+			memcpy(out, out - GBA_ART_WIDTH, GBA_ART_WIDTH * 2);
-+			continue;
++	for (oy = 0; oy < GBAArtHeight; ++oy, out += GBA_ART_WIDTH) {
++		int y = oy * GBAArtDen / GBAArtNum;
++		int part = oy * GBAArtDen % GBAArtNum;
++		if (y != have) {
++			have = y;
++			GBA_ART_WIDEN(wide[0], &source[VIDEO_WIDTH_MAX * y]);
++			GBA_ART_WIDEN(wide[1], &source[VIDEO_WIDTH_MAX * (y < 159 ? y + 1 : y)]);
 +		}
-+		last = y;
-+		const uint16_t* row = &source[VIDEO_WIDTH_MAX * y];
-+		for (ox = 0; ox < GBA_ART_WIDTH; ++ox) {
-+			out[ox] = row[ox * 3 >> 3];
++		// At 8/3 the rows that fall on two lines are a blend of both
++		int over = part + GBAArtDen - GBAArtNum;
++		if (over <= 0) {
++			memcpy(out, wide[0], GBA_ART_WIDTH * 2);
++		} else {
++			unsigned w = over == 1 ? 11 : 21;
++			for (ox = 0; ox < GBA_ART_WIDTH; ++ox) {
++				out[ox] = GBAArtMix(wide[0][ox], wide[1][ox], w);
++			}
 +		}
 +	}
 +}
@@ -1992,6 +2098,18 @@ index abed4cc7c..cf67d18c3 100644
 +		return false;
 +	}
 +	artHave = fread(artPicture, 1, ART_BYTES, artFile) == ART_BYTES;
++	if (artHave && GBAArtHeight != GBA_ART_HEIGHT) {
++		// From the bottom up, so that no row is overwritten before it is used
++		int oy, ox;
++		for (oy = GBAArtHeight - 1; oy >= 0; --oy) {
++			int v = ((2 * oy + 1) * GBA_ART_HEIGHT * 16) / GBAArtHeight - 16; // 32nds
++			v = v < 0 ? 0 : v > (GBA_ART_HEIGHT - 1) * 32 ? (GBA_ART_HEIGHT - 1) * 32 : v;
++			const int y0 = v >> 5, y1 = y0 + 1 < GBA_ART_HEIGHT ? y0 + 1 : y0, part = v & 31;
++			for (ox = 0; ox < GBA_ART_WIDTH; ++ox) {
++				artPicture[oy * GBA_ART_WIDTH + ox] = GBAArtMix(artPicture[y0 * GBA_ART_WIDTH + ox], artPicture[y1 * GBA_ART_WIDTH + ox], part);
++			}
++		}
++	}
 +	artStretch = 0;
 +	artLoaded = id;
 +	return artHave;
@@ -2068,7 +2186,7 @@ index abed4cc7c..cf67d18c3 100644
 +	}
 +	if (!board) {
 +		board = calloc(1, sizeof(*board));
-+		artOut = artOut ? artOut : malloc(ART_BYTES);
++		artOut = artOut ? artOut : malloc(ART_ROOM);
 +		if (!board || !artOut) {
 +			return false;
 +		}
@@ -2161,7 +2279,7 @@ index abed4cc7c..cf67d18c3 100644
 +// A picture (RGB565, little endian) smoothly scaled into a rectangle of the screen
 +static void _artScale(const uint8_t* source, int sw, int sh, int x, int y, int w, int h) {
 +	int left = (x * 8 + 2) / 3, right = ((x + w) * 8 + 2) / 3;
-+	int top = (y * 8 + 2) / 3, bottom = ((y + h) * 8 + 2) / 3;
++	int top = GBAArtRow(y), bottom = GBAArtRow(y + h);
 +	int ox, oy;
 +	for (oy = top; oy < bottom; ++oy) {
 +		// Pixel centres, in 1/256 of a source pixel
@@ -2326,7 +2444,7 @@ index abed4cc7c..cf67d18c3 100644
 +	// (0: by the width, as on the board; 1 Active, 2 Bench, 3 close-up)
 +	int size = slot >> 4;
 +	slot &= 15;
-+	if (!renderer || !artCount || size > 3 || bg < 0 || bg > 3 ||
++	if (!renderer || !artCount || size > 3 || bg < 0 || bg > 7 ||
 +	    x + w > GBA_VIDEO_HORIZONTAL_PIXELS || y + h > GBA_VIDEO_VERTICAL_PIXELS) {
 +		return false;
 +	}
@@ -2457,22 +2575,23 @@ index abed4cc7c..cf67d18c3 100644
  static bool sensorsInitDone;
  static bool rumbleInitDone;
  static struct mRumbleIntegrator rumble;
-@@ -1352,6 +2168,14 @@ void retro_get_system_av_info(struct retro_system_av_info* info) {
+@@ -1352,6 +2241,15 @@ void retro_get_system_av_info(struct retro_system_av_info* info) {
  	core->baseVideoSize(core, &width, &height);
  	info->geometry.max_width = width;
  	info->geometry.max_height = height;
 +#if defined(M_CORE_GBA) && defined(COLOR_16_BIT)
 +	if (artCount) {
 +		info->geometry.base_width = GBA_ART_WIDTH;
-+		info->geometry.base_height = GBA_ART_HEIGHT;
++		info->geometry.base_height = GBAArtHeight;
 +		info->geometry.max_width = GBA_ART_WIDTH;
-+		info->geometry.max_height = GBA_ART_HEIGHT;
++		info->geometry.max_height = GBAArtHeight;
++		info->geometry.aspect_ratio = 1.5; // the GBA's shape, whatever the rows
 +	}
 +#endif
  
  	info->timing.fps = core->frequency(core) / (float) core->frameCycles(core);
  
-@@ -1692,6 +2516,30 @@ void retro_run(void) {
+@@ -1692,6 +2590,30 @@ void retro_run(void) {
  		}
  	}
  
@@ -2497,13 +2616,13 @@ index abed4cc7c..cf67d18c3 100644
 +#endif
 +			_artEnlarge(source);
 +		}
-+		videoCallback(skipFrame ? NULL : artOut, GBA_ART_WIDTH, GBA_ART_HEIGHT, GBA_ART_WIDTH * 2);
++		videoCallback(skipFrame ? NULL : artOut, GBA_ART_WIDTH, GBAArtHeight, GBA_ART_WIDTH * 2);
 +	} else
 +#endif
  	if (!skipFrame) {
  #if defined(COLOR_16_BIT) && defined(COLOR_5_6_5)
  		if (videoPostProcess) {
-@@ -1931,6 +2779,13 @@ static void _setupMaps(struct mCore* core) {
+@@ -1931,6 +2853,13 @@ static void _setupMaps(struct mCore* core) {
  }
  
  void retro_reset(void) {
@@ -2517,7 +2636,7 @@ index abed4cc7c..cf67d18c3 100644
  	core->reset(core);
  	mRumbleIntegratorReset(&rumble);
  	_setupMaps(core);
-@@ -2055,6 +2910,35 @@ bool retro_load_game(const struct retro_game_info* game) {
+@@ -2055,6 +2984,35 @@ bool retro_load_game(const struct retro_game_info* game) {
  
  	_reloadSettings();
  	core->loadROM(core, rom);
@@ -2553,7 +2672,7 @@ index abed4cc7c..cf67d18c3 100644
  	deferredSetup = true;
  
  	const char* sysDir = 0;
-@@ -2124,6 +3008,12 @@ void retro_unload_game(void) {
+@@ -2124,6 +3082,12 @@ void retro_unload_game(void) {
  	if (!core) {
  		return;
  	}
@@ -2566,7 +2685,7 @@ index abed4cc7c..cf67d18c3 100644
  	mCoreConfigDeinit(&core->config);
  	core->deinit(core);
  	mappedMemoryFree(data, dataSize);
-@@ -2158,16 +3048,38 @@ bool retro_serialize(void* data, size_t size) {
+@@ -2158,16 +3122,38 @@ bool retro_serialize(void* data, size_t size) {
  	vfm->seek(vfm, 0, SEEK_SET);
  	vfm->read(vfm, data, size);
  	vfm->close(vfm);

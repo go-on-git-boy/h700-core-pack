@@ -50,6 +50,7 @@ static inline int h700_art_show(int id, int x, int y, int w, int h, int bg) {
 static inline int h700_art_zoom(int id, int x, int y, int w, int h, int bg) {
 	return h700_cmd(H700_ART_SHOW, id, x | y << 8, w | h << 8, bg | 3 << 2);
 }
+/* bg: 0-3 a background, 4-7 sprites of priority 0-3 */
 static inline int h700_flat_art(int slot, int id, int x, int y, int w, int h, int bg) {
 	return h700_cmd(H700_FLAT_ART, id, x | y << 8, w | h << 8, slot | bg << 8);
 }

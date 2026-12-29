@@ -74,7 +74,7 @@ Every command answers at once, so read STATUS right after writing CMD.
 | 12 | LINK_CLOSE | | |
 | 13 | BOARD_CARD | id, x \| y<<8, w \| h<<8, slot (0-11) \| 2<<8 | w or h 0 empties the slot |
 | 14 | BOARD_CLEAR | | |
-| 15 | FLAT_ART | id, x \| y<<8, w \| h<<8, slot (0-15) \| BG<<8 | w or h 0 empties the slot |
+| 15 | FLAT_ART | id, x \| y<<8, w \| h<<8, slot (0-15) \| BG<<8 (0-3 background, 4-7 sprites of priority 0-3) | w or h 0 empties the slot. 3: not accepted |
 | 16 | FLAT_CLEAR | | |
 | 17 | CLOCK_READ | | R0 year, R1 month \| day<<8, R2 hour \| minute<<8, R3 second \| weekday<<8 (0 = Sunday) |
 
@@ -82,8 +82,10 @@ Addresses must be in work RAM (EWRAM or IWRAM).
 
 ## Pictures
 
-The picture file sits beside the ROM as `.ext/<ROM name>.tcgx`. **The picture features, and the 640x427 output, exist
-only when it is there.** Ids are 0 to 65535.
+The picture file sits beside the ROM as `.ext/<ROM name>.tcgx`. **The picture features, and the 640-wide output, exist
+only when it is there.** The output is 640x427, or 640x480 when the player's screen scaling for the game is set to
+Fullscreen (read once, when the game starts), so the player does not have to stretch it again. The 640x480 output is
+checked on a computer only, and costs about 10% more processor time there than 640x427. Ids are 0 to 65535.
 
 * **ART_SHOW** (ids as they are): a picture the size of the whole screen (640x427). The rectangle (GBA pixels, 240x160)
   says which part of it shows. Make these with `--screen`.
@@ -96,6 +98,11 @@ only when it is there.** Ids are 0 to 65535.
 A picture shows only where its background is on top (or where that background is see-through with nothing behind it),
 so text boxes, sprites and windows stay above, and fades still work. **Draw your own normal art under it**: that is what
 shows elsewhere, and for a moment while a picture is read.
+
+**FLAT_ART over sprites** (BG 4 to 7): the picture lies on sprites of priority 0 to 3 instead of a background, for card
+tiles made of sprites. It shows where the top pixel is any sprite of that priority, so **the sprite under it must be
+opaque**, and give a cursor or label that has to stay on top a lower priority number. It fades with the sprites. A core
+without this answers 3 (failed).
 
 After loading a saved state, send ART_SHOW and FLAT_ART again (asking once a second is cheap). Board pictures are kept.
 

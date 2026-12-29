@@ -5,9 +5,9 @@
 [mGBA](https://github.com/libretro/mgba) by Jeffrey Pfau (endrift), contributors and the libretro team, at commit
 `0756cfb071bf1031b60777cfa02efa360a015c32`, plus [h700.patch](h700.patch) and then [h700-extras.patch](h700-extras.patch).
 
-**[Download](../../downloads/h700-gba-mgba-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+**[Download](../../downloads/h700-gba-mgba-3.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: RG35XX SP** (release 1). **Release 2, the download here, has not run on the handheld yet.** The handheld numbers and the score below are release 1's.
+**Tested on: RG35XX SP** (release 1). **Release 3, the download here, has not run on the handheld yet.** The handheld numbers and the score below are release 1's.
 
 <!-- score -->
 **In short:** Full speed with at most 55 % of one processor core, the usual core 59 %. So this one only leaves a little more room. It is the more exact of the two emulators, gpSP is the lighter one.
@@ -37,7 +37,9 @@ This core gives Game Boy Advance games things a real GBA doesn't have: a faster 
 
 **[The guide, with header, example and tools](extras/README.md)**, which also says what has run on a handheld and what on a computer only. To give an existing game a faster processor: `extras/tools/h700_patch.py`.
 
-Release 2 gave the same pictures, sound and saved states as release 1 on a computer, in our three Game Boy benchmarks and three test programs (2026-12-29). The estimated load on the GBA Benchmark is the same.
+New in release 3: a 640x480 picture for games with a picture file when the screen scaling is Fullscreen, and pictures that lie over sprites. Both are checked on a computer only.
+
+Release 3 gave the same pictures, sound and saved states as release 1 on a computer, in our three Game Boy benchmarks and three test programs (2026-12-29). The estimated load on the GBA Benchmark is the same.
 
 ### Speed and checks
 
@@ -79,13 +81,13 @@ Some free games: Good Boy Advance 30 to 21 %, Holy Hell 35 to 28 %, Push It 31 t
 - Saved states work in a fresh start, also those of the original core, and go on exactly as they do there.
 - **Not tried:** bought games, saves inside a game and the link cable. The program for saves is unchanged.
 
-The download is release 2. It hasn't run on the handheld. Release 1's file ran there in the night of 2026-12-27 to 28.
+The download is release 3. It hasn't run on the handheld. Release 1's file ran there in the night of 2026-12-27 to 28.
 
 The handheld tests were made on an RG35XX SP with our own system. Other firmwares are untested, see the [main page](../../README.md).
 
 ## What was changed
 
-- **Extra features for games** (release 2): see the [guide](extras/README.md).
+- **Extra features for games** (releases 2 and 3): see the [guide](extras/README.md).
 - **Drawing:** backgrounds, sprites, blending and fading work on 8 points at once.
 - **Processor:** every instruction goes straight on to the next one instead of back to a loop. The two work memories and the cartridge are read in a shorter way.
 - **Copying (DMA):** plain memory is copied in one go up to the next event.
