@@ -1,0 +1,147 @@
+diff --git a/src/start_menu.c b/src/start_menu.c
+index 88cc377..feb28cd 100644
+--- a/src/start_menu.c
++++ b/src/start_menu.c
+@@ -252,6 +252,110 @@ static void SetUpStartMenu_UnionRoom(void)
+     AppendToStartMenuItems(STARTMENU_EXIT);
+ }
+ 
++// Date and time from the H700 mGBA core. Elsewhere the registers read as
++// something else, and the menu looks the same as before.
++#define H700_REG(off) (*(vu16 *)(0x04FFF7C0 + (off)))
++#define H700_HAS_DATE 1024
++#define H700_CLOCK_READ 17
++#define H700_DONE 2
++
++static EWRAM_DATA u8 sClockWindowId = 0;
++static EWRAM_DATA u8 sClockShown = FALSE;
++static EWRAM_DATA u8 sClockSecond = 0;
++
++static const struct WindowTemplate sClockWindowTemplate = {
++    .bg = 0,
++    .tilemapLeft = 1,
++    .tilemapTop = 1,
++    .width = 12,
++    .height = 4,
++    .paletteNum = 15,
++    .baseBlock = 0x008
++};
++
++static const u8 sText_Months[][4] = {
++    _("JAN"), _("FEB"), _("MAR"), _("APR"), _("MAY"), _("JUN"),
++    _("JUL"), _("AUG"), _("SEP"), _("OCT"), _("NOV"), _("DEC")
++};
++static const u8 sText_Weekdays[][4] = {
++    _("SUN"), _("MON"), _("TUE"), _("WED"), _("THU"), _("FRI"), _("SAT")
++};
++static const u8 sText_Space[] = _(" ");
++static const u8 sText_Comma[] = _(", ");
++static const u8 sText_Colon[] = _(":");
++static const u8 sText_Am[] = _(" AM");
++static const u8 sText_Pm[] = _(" PM");
++
++static bool8 ReadClock(void)
++{
++    if (H700_REG(0x00) != 0x4741 || H700_REG(0x02) != 0x4354 || !(H700_REG(0x06) & H700_HAS_DATE))
++        return FALSE;
++    H700_REG(0x0C) = H700_CLOCK_READ;
++    return H700_REG(0x0E) == H700_DONE;
++}
++
++static void PrintClock(void)
++{
++    u8 text[32];
++    u16 year = H700_REG(0x18);
++    u8 month = H700_REG(0x1A) & 0xFF, day = H700_REG(0x1A) >> 8;
++    u8 hour = H700_REG(0x1C) & 0xFF, minute = H700_REG(0x1C) >> 8;
++    u8 second = H700_REG(0x1E) & 0xFF, weekday = H700_REG(0x1E) >> 8;
++    u8 *end;
++
++    sClockSecond = second;
++    FillWindowPixelBuffer(sClockWindowId, PIXEL_FILL(1));
++
++    end = StringCopy(text, sText_Weekdays[weekday]);
++    end = StringCopy(end, sText_Space);
++    end = StringCopy(end, sText_Months[month - 1]);
++    end = StringCopy(end, sText_Space);
++    end = ConvertIntToDecimalStringN(end, day, STR_CONV_MODE_LEFT_ALIGN, 2);
++    AddTextPrinterParameterized(sClockWindowId, FONT_NORMAL, text, 4, 2, 0xFF, NULL);
++
++    end = ConvertIntToDecimalStringN(text, (hour + 11) % 12 + 1, STR_CONV_MODE_LEFT_ALIGN, 2);
++    end = StringCopy(end, sText_Colon);
++    end = ConvertIntToDecimalStringN(end, minute, STR_CONV_MODE_LEADING_ZEROS, 2);
++    end = StringCopy(end, sText_Colon);
++    end = ConvertIntToDecimalStringN(end, second, STR_CONV_MODE_LEADING_ZEROS, 2);
++    end = StringCopy(end, hour < 12 ? sText_Am : sText_Pm);
++    AddTextPrinterParameterized(sClockWindowId, FONT_NORMAL, text, 4, 16, 0xFF, NULL);
++
++    ConvertIntToDecimalStringN(text, year, STR_CONV_MODE_LEFT_ALIGN, 4);
++    AddTextPrinterParameterized(sClockWindowId, FONT_NORMAL, text, 68, 2, 0xFF, NULL);
++
++    CopyWindowToVram(sClockWindowId, COPYWIN_GFX);
++}
++
++static void DrawClockWindow(void)
++{
++    sClockShown = FALSE;
++    if (GetSafariZoneFlag() || !ReadClock()) // the Safari Zone uses this corner
++        return;
++    sClockWindowId = AddWindow(&sClockWindowTemplate);
++    sClockShown = TRUE;
++    PutWindowTilemap(sClockWindowId);
++    DrawStdWindowFrame(sClockWindowId, FALSE);
++    PrintClock();
++}
++
++static void UpdateClockWindow(void)
++{
++    if (sClockShown && ReadClock() && (H700_REG(0x1E) & 0xFF) != sClockSecond)
++        PrintClock();
++}
++
++static void DestroyClockWindow(void)
++{
++    if (sClockShown)
++    {
++        ClearStdWindowAndFrameToTransparent(sClockWindowId, FALSE);
++        CopyWindowToVram(sClockWindowId, COPYWIN_FULL);
++        RemoveWindow(sClockWindowId);
++        sClockShown = FALSE;
++    }
++}
++
+ static void DrawSafariZoneStatsWindow(void)
+ {
+     sSafariZoneStatsWindowId = AddWindow(&sSafariZoneStatsWindowTemplate);
+@@ -319,6 +423,7 @@ static s8 DoDrawStartMenu(void)
+     case 3:
+         if (GetSafariZoneFlag())
+             DrawSafariZoneStatsWindow();
++        DrawClockWindow();
+         sDrawStartMenuState[0]++;
+         break;
+     case 4:
+@@ -407,6 +512,7 @@ void ShowStartMenu(void)
+ 
+ static bool8 StartCB_HandleInput(void)
+ {
++    UpdateClockWindow();
+     if (JOY_NEW(DPAD_UP))
+     {
+         PlaySE(SE_SELECT);
+@@ -708,6 +814,7 @@ static bool8 SaveDialog_Wait60FramesThenCheckAButtonHeld(void)
+ 
+ static u8 SaveDialogCB_PrintAskSaveText(void)
+ {
++    DestroyClockWindow();
+     ClearStdWindowAndFrame(GetStartMenuWindowId(), FALSE);
+     RemoveStartMenuWindow();
+     DestroyHelpMessageWindow(0);
+@@ -1002,6 +1109,7 @@ static void CloseSaveStatsWindow(void)
+ 
+ static void CloseStartMenu(void)
+ {
++    DestroyClockWindow();
+     PlaySE(SE_SELECT);
+     ClearStdWindowAndFrame(GetStartMenuWindowId(), TRUE);
+     RemoveStartMenuWindow();
