@@ -1,7 +1,7 @@
-# Fast start for the RG35XX SP, version 2 with the part `picture` (28 Dec 2026)
+# Fast start for the RG35XX SP, version 2 with the parts `second` and `picture` (28 Dec 2026)
 
-Version 1 (branch `fast-boot`, commit 1e7c0a8) is the one with runs A to E. This version adds one part, `picture`, which is
-OFF unless named: `sh install.sh "clock ahead quiet picture"`. Without it, starts are the same as with version 1.
+Version 1 (branch `fast-boot`, commit 1e7c0a8) is the one with runs A to E. This version adds two parts,
+both OFF unless named: `second` (the one that matters, see "What the RG said") and `picture`. Recommended to try: `sh install.sh "clock quiet second"`.
 
 For the new system (BaseOS 2, kernel 7.3.1-baseos2+) only. Two parts that work alone or together:
 
@@ -32,6 +32,19 @@ PaperPlane is quick because (1) its first menu picture is drawn by the processor
 graphics driver comes later, (2) everything else starts after that picture, (3) full processor clock from the
 kernel on. This package does (2) and (3). (1) is the part `picture`.
 
+## What the RG said to version 1 (28 Dec, 10:29 to 10:39 PM, seconds since Linux started)
+
+| Run | Screen emptied | Menu drawn |
+| --- | --- | --- |
+| A, as before | 5.19, 4.82, 4.71 | not recorded |
+| B, clock ahead quiet | 2.81, 4.43, 2.85 | 4.79, 5.60, 4.89 |
+| C, clock quiet | 2.79, 3.23, 4.32 | 4.82, 5.21, 5.22 |
+
+- The graphics driver is open about half a second after the menu program starts. The 1.84 s in the table above was the driver plus waiting.
+- Between "buttons ready" (2.9) and the first picture (4.8) the menu opens every system's folder, first on the main card, then in
+  `Roms/.card2`. By the profile of run E nearly all of that time goes into opening the folders of the SECOND card, single ones 0.3 to 0.5 s.
+- `ahead` read those folders too, but only after everything of the main card, so it came too late (4.05 to 5.05). No gain from it shows in B against C.
+
 ## What the parts do
 
 | Part | What | Real gain or only looks quicker |
@@ -40,6 +53,7 @@ kernel on. This package does (2) and (3). (1) is the part `picture`.
 | `clock` | Full processor clock from the first script until the menu is ready. The menu goes back to automatic by itself | real |
 | `quiet` | Battery logger, Wi-Fi, Bluetooth, sound watcher, background hooks, the other newer programs: after the first menu picture (8 s at most). Wi-Fi is therefore up a little later than before | real for the menu |
 | `ahead` | Reads the graphics driver, the menu's files and the cards' folder lists into memory beside the scripts | real if the card is what the menu waits for; the RG has to show it |
+| `second` | The second card's game folders in a few big reads, right after that card is mounted. Off unless named | real |
 | `picture` | The menu's first pictures without the graphics driver, see below. Off unless named | real: it is the menu itself and takes buttons |
 | `system-image/` | The same idea in rcS: time zone, settings, message bus, zram, SSH, logs and radio drivers beside or after the menu; no waiting for the card to finish writing | real |
 
@@ -54,6 +68,29 @@ Nothing here only shows something sooner. No feature is left out.
 | `package/` and `system-image/` | 2.24 | 2.49 |
 
 After that point the emulator draws without a graphics chip, so its later times mean nothing for the RG.
+
+## The part `second`: the second card's folders
+
+When a program opens a folder of a FAT card for the first time, the kernel reads all of that folder (it counts what is in it), in pieces of
+512 bytes. The menu opens each system's folder at every start. In the emulator, with a second card of 60 systems, three of them with 4,000 games:
+
+| Second card | Reads until the menu is drawn | Of these by the menu |
+| --- | --- | --- |
+| without the part | 8,249 (4.1 MB) | about 8,100 |
+| with it | 208 (6.2 MB) | 3 |
+
+That is the cause as far as the emulator can show it; how much time it saves on the RG has to be measured. Estimate: the menu drawn at about 3.3 to 3.5
+instead of 4.8 (about 4.5 s from power-on). The emulator's card is no use for times here: it stops the whole machine while it reads.
+
+- Where the folders are is written down ten seconds after each menu start (`second-card-prefetch`), and once by `install.sh`.
+- **It can't show a wrong list of games.** The menu still reads the folders itself. This only puts the card's own data into memory before.
+- Another card in the slot: known by the card's own number, then the list isn't used in that start and a new one is made. No second card: nothing
+  happens. New games on the card: shown; a moved folder is read the slow way once. At most 24 MB are read.
+- exFAT cards work too; they were read in bigger pieces already, so less is gained there.
+
+On the RG, please: **run S**, `sh install.sh "clock quiet second"`, three restarts and one cold start; then **run T**, `"clock quiet second picture"`, the same.
+Lines to read: "second card's folders asked for" and "menu: first picture of the menu". Also useful: the size of `/data/boot-speed/second-card-prefetch` in ranges and bytes, and the second card's file system.
+By eye: the same games and numbers on the home page as before, also with the second card taken out.
 
 ## The part `picture`: the menu before the graphics driver is ready
 
@@ -73,7 +110,8 @@ Emulator, 4 clean starts, seconds since Linux started, all parts on, middle valu
 | A press at that moment shows on the screen | 3.55 (this emulator needs about 0.25 s for each new picture) |
 | Graphics driver ready (drawn without a graphics chip there, so no figure for the RG) | 5.0 |
 
-What it should save on the RG: most of the 1.84 s of opening the screen. That is an estimate; the RG has to show it.
+What it can save on the RG: 0.3 to 0.5 s, the time for opening the driver. That is an estimate from the RG's runs of version 1, and less than first thought.
+It is worth trying only together with `second`; without that the menu waits for the folders all the same.
 
 - **Black flash or mode change:** none in the emulator. The kernel's own log has one mode change per start, that of the logo. The logo
   stays until the first finished page; the empty screen in between is gone. The screen is taken over with the mode it has. The RG's own panel
@@ -90,13 +128,13 @@ once without the part, which stays off as `menu-picture.so.failed` until the nex
 goes on without it); two starts without a lasting menu (the whole package goes back to 27 Dec).
 It is used for the first menu of a start only.
 
-On the RG, please, after runs A to C: **run P**, `sh install.sh "clock ahead quiet picture"`, three restarts and one cold start. The lines to read are
+For run T: the lines to read are
 "picture: first picture of the menu", "driver: ready behind the menu" and "handed over" (that one comes with the next change on the screen). By eye: no flash when the
 logo goes and none within the next seconds; buttons at once; a game opened at once; sleep and wake; a start with the TV cable in.
 
 ## Install
 1. Copy `package/` to the handheld, `sh install.sh`, restart.
-2. Other parts: `sh install.sh "clock quiet"` (any of clock, ahead, quiet, picture).
+2. Other parts: `sh install.sh "clock quiet"` (any of clock, ahead, quiet, second, picture).
 3. Way back: `sh undo.sh`, from the next start on.
 
 It refuses if the faster start of 27 Dec is missing, or if `frontend-wrap` is another version than it knows.
@@ -134,7 +172,7 @@ Not checked there: sound, Wi-Fi, Bluetooth, lights, MENU held, TV, power use, re
 
 ## What is left to PaperPlane
 - The boot loader (0.2 to 0.3 s). Ours stays, as decided on 26 Dec.
-- The graphics driver (up to 1.84 s): that is what `picture` is for.
+- The graphics driver (about half a second): that is what `picture` is for.
 - Showing a stored picture of the last menu at about 1.5 s is possible too, but would only look quicker.
 
 ## Findings worth keeping

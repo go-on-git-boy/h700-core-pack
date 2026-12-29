@@ -9,10 +9,19 @@
  *   menu-warm card SD [SECS]  waits up to SECS (one digit, 9) for the card at SD, then reads what the
  *                             scripts and the menu will want from it, and from the second card
  *                             once that is there.
+ *   menu-warm second LIST          the folders of the second card, in a few big reads. Opening a folder makes the
+ *                             kernel read all of it, in pieces of 512 bytes, and the menu opens every
+ *                             folder there. LIST says where they are; it was made in the last start.
+ *                             Not before the card is mounted: mounting throws away what was read.
+ *   menu-warm note LIST       writes down which card LIST is about. LIST isn't used for another card.
  *
  * It only reads. If it fails, is stopped or is missing, the menu starts as it did before. */
 #define _GNU_SOURCE
 #include <dirent.h>
+#undef __GLIBC_USE_C2X_STRTOL /* the handheld's C library is older than its names for sscanf */
+#define __GLIBC_USE_C2X_STRTOL 0
+#undef __GLIBC_USE_C23_STRTOL
+#define __GLIBC_USE_C23_STRTOL 0
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -27,6 +36,7 @@
 #include <unistd.h>
 
 #define BUDGET (40l << 20) /* most that is ever read ahead */
+#define DONE "/run/second-card.ahead" /* the part "second" does it, frontend-wrap says */
 
 static void mark(const char *what)
 {
@@ -284,10 +294,71 @@ static int card(const char *sd, int secs)
 	walk(AT_FDCWD, "/data/mesa-shader-cache", 2);
 	mark("card's files in memory");
 	snprintf(second, sizeof second, "%s/Roms/.card2", sd);
-	if (wait_for(second, 4)) {
+	if (wait_for(second, 4) && access(DONE, F_OK)) {
 		blocks("/data/boot-speed/second-card-prefetch");
 		mark("second card's folders asked for");
 	}
+	return 0;
+}
+
+/* ---- second card ---- */
+
+/* Which card is in the slot: its own number, set by the maker. DEV is like /dev/mmcblk1p1. */
+static int card_id(const char *dev, char id[80])
+{
+	char path[128];
+	const char *name = strrchr(dev, '/');
+	int fd, n, len;
+
+	*id = 0;
+	if (!name || strncmp(++name, "mmcblk", 6))
+		return 0;
+	len = 6 + strspn(name + 6, "0123456789");
+	snprintf(path, sizeof path, "/sys/class/block/%.*s/device/cid", len, name);
+	fd = open(path, O_RDONLY | O_CLOEXEC);
+	if (fd < 0)
+		return 0;
+	n = read(fd, id, 79);
+	close(fd);
+	if (n < 8)
+		return 0;
+	id[n] = 0;
+	id[strcspn(id, "\n")] = 0;
+	return 1;
+}
+
+static int second(const char *list, int note)
+{
+	char dev[128], now[80], then[80] = "", idfile[256];
+	unsigned long long off, len;
+	int fd, n;
+	FILE *f = fopen(list, "re");
+
+	snprintf(idfile, sizeof idfile, "%s.card", list);
+	if (!f || fscanf(f, "%127s %llu %llu", dev, &off, &len) != 3 || !card_id(dev, now))
+		return 1;
+	if (note) {
+		fd = open(idfile, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+		return fd < 0 || write(fd, now, strlen(now)) < 0;
+	}
+	fd = open(idfile, O_RDONLY | O_CLOEXEC);
+	if (fd >= 0) {
+		n = read(fd, then, sizeof then - 1);
+		close(fd);
+		then[n > 0 ? n : 0] = 0;
+	}
+	if (strcmp(now, then)) {
+		mark("another second card, its folders are read as the menu asks");
+		return 1;
+	}
+	fd = open(dev, O_RDONLY | O_CLOEXEC);
+	if (fd < 0)
+		return 1;
+	do {
+		budget -= len; /* a list that has grown out of hand must not keep the card busy */
+		readahead(fd, off, len);
+	} while (budget > 16 << 20 && fscanf(f, "%127s %llu %llu", dev, &off, &len) == 3);
+	mark("second card's folders asked for");
 	return 0;
 }
 
@@ -299,6 +370,10 @@ int main(int argc, char **argv)
 		_exit(screen()); /* nothing to tidy up: leaving is faster */
 	if (argc >= 3 && !strcmp(argv[1], "card"))
 		return card(argv[2], argc > 3 ? (argv[3][0] - '0') : 9);
-	fprintf(stderr, "usage: menu-warm start | screen | card SD [SECS]\n");
+	if (argc >= 3 && !strcmp(argv[1], "second"))
+		return second(argv[2], 0);
+	if (argc >= 3 && !strcmp(argv[1], "note"))
+		return second(argv[2], 1);
+	fprintf(stderr, "usage: menu-warm start | screen | card SD [SECS] | second LIST | note LIST\n");
 	return 2;
 }

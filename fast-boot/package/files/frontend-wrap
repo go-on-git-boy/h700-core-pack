@@ -34,7 +34,10 @@ sum() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
 note() { echo "boot-speed: $1" >> "$RUN/boot-times"; }
 second_card_list() { # fast: which parts of the second card this start read, for the next one
 	card2=$(awk -v at="$SD/Roms/.card2" '$2 == at { print $1; exit }' /proc/mounts)
-	if [ -b "$card2" ]; then nice -n 19 /usr/sbin/baseos-prefetch record "$B/second-card-prefetch" "$card2"; else rm -f "$B/second-card-prefetch"; fi
+	if [ -b "$card2" ]; then
+		nice -n 19 /usr/sbin/baseos-prefetch record "$B/second-card-prefetch" "$card2"
+		"$B/menu-warm" note "$B/second-card-prefetch"
+	else rm -f "$B/second-card-prefetch" "$B/second-card-prefetch.card"; fi
 }
 keep_times() {
 	{ date '+== %Y-%m-%d %H:%M:%S'; cat "$RUN/boot-times"; dmesg | grep 'frontend frame at'; } >> "$SD/.userdata/h700/logs/boot-times.txt"
@@ -58,7 +61,12 @@ fast() {
 	note "mode fast"
 	# Two things the menu waits for, beside the launcher: the second card's games, and the newer menu program.
 	: > "$RUN/second-card.started"
-	( sh "$SD/.system/common/second-card.sh"; : > "$RUN/second-card.ready" ) </dev/null >/dev/null 2>&1 &
+	case " $(cat "$B/parts") " in *" second "*) : > "$RUN/second-card.ahead" ;; esac
+	(
+		sh "$SD/.system/common/second-card.sh"
+		: > "$RUN/second-card.ready"
+		[ ! -e "$RUN/second-card.ahead" ] || "$B/menu-warm" second "$B/second-card-prefetch"
+	) </dev/null >/dev/null 2>&1 &
 	if [ "$5" = 7388e7cb10b1b49148896c658a142e71d53c18dbf2d463f054367d6a8916b6fe ]; then # another version: the launcher runs it
 		: > "$RUN/newer-programs.started"
 		( sh "$B/hook.fast.zb"; : > "$RUN/newer-programs.ready" ) </dev/null >/dev/null 2>&1 &
