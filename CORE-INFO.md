@@ -12,6 +12,7 @@
 | **Game Boy Advance, mGBA**<br>source [0756cfb](https://github.com/libretro/mgba) | License: MPL-2.0<br>BIOS: not needed<br>Download: 0.5 MB |
 | **Game Boy Advance, gpSP**<br>source [b14830e](https://github.com/libretro/gpsp) | License: GPL-2.0<br>BIOS: not needed<br>Download: 0.3 MB |
 | **Dreamcast, Flycast**<br>source [6c97987](https://github.com/flyinghead/flycast) | License: GPL-2.0<br>BIOS: not needed<br>OpenGL ES 3<br>Download: 4.4 MB |
+| **GameCube, Dolphin**<br>source [28d9a23](https://github.com/libretro/dolphin) | License: GPL-2.0-or-later<br>BIOS: not needed<br>OpenGL ES 3, glibc 2.38<br>Download: 6.2 MB |
 | **Neo Geo CD, NeoCD**<br>source [b1e04c7](https://github.com/libretro/neocd_libretro) | License: LGPL-3.0, one part for noncommercial use only<br>BIOS: not needed<br>Download: 0.7 MB |
 | **3DO, Opera**<br>source [ad9d717](https://github.com/libretro/opera-libretro) | License: FreeDO license, no commercial use<br>BIOS: not needed for our benchmark<br>Download: 0.4 MB |
 | **Atari Jaguar, Virtual Jaguar**<br>source [972d654](https://github.com/libretro/virtualjaguar-libretro) | License: GPL-3.0<br>BIOS: inside<br>build it yourself |

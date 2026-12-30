@@ -3835,6 +3835,15 @@
     ]
    },
    "next": "Processor use. Other games not tested by us."
+  },
+  {
+   "core": "gamecube-dolphin",
+   "name": "GameCube, Dolphin",
+   "before": null,
+   "before_why": "not measured.",
+   "after": null,
+   "rg35xxsp": null,
+   "next": "Speed: about 42 of 60 pictures a second in our benchmark on the handheld. No bought game tried."
   }
  ],
  "original_on_handheld": [

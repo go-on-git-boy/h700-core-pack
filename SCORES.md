@@ -46,6 +46,7 @@ Points are only given for what was calculated, measured or tested.
 | [TIC-80](cores/tic80-tic80/README.md)<br>TIC-80 | 57 | **77** | **at least 69** |
 | [V.Smile](cores/v-smile-veesem/README.md)<br>veesem | 25 | **77** | not run yet |
 | [LaserActive](cores/laseractive-geargrafx/README.md)<br>Geargrafx | 35 | **70** | not run yet |
+| [GameCube](cores/gamecube-dolphin/README.md)<br>Dolphin | not measured | **not measured** | not run yet |
 
 ## Usual cores, not changed by us
 
@@ -244,6 +245,7 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 | LowRes NX, LowRes NX | – / – / 10 | – / – / 13 | – / – / 25 | – / – / – | – / – / 13 | – / – / 10 | Processor use. Other games not tested by us. |
 | CHIP-8 · S-CHIP and XO-CHIP, JAXE | – / – / 10 | – / – / 15 | – / – / 25 | – / – / – | – / – / 15 | – / – / 10 | Processor use. Other games not tested by us. |
 | Super A'can, Funacan | – / – / 10 | – / – / 13 | – / – / 25 | – / – / 11 | – / – / 10 | – / – / 10 | Processor use. Other games not tested by us. |
+| GameCube, Dolphin | – / – / – | – / – / – | – / – / – | – / – / – | – / – / – | – / – / – | Speed: about 42 of 60 pictures a second in our benchmark on the handheld. No bought game tried. |
 
 </details>
 
@@ -679,6 +681,12 @@ Each core's page has its own points too. In this order: before (PC) / after (PC)
 **Super A'can, Funacan**
 
 - RG35XX SP: Super A'can 42.2 s instead of 42.0. Faults: our benchmark is silent in it (2).
+
+**GameCube, Dolphin**
+
+- Before (PC): not measured.
+- After (PC): not run yet.
+- RG35XX SP: not run yet.
 
 </details>
 

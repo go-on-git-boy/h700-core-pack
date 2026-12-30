@@ -1,6 +1,6 @@
 # H700 core pack
 
-**Total: 92 cores** (91 tested on an RG35XX SP, 1 on a PC only). 32 are sped up or repaired by us, 60 are the usual cores.
+**Total: 93 cores** (92 tested on an RG35XX SP, 1 on a PC only). 33 are sped up or repaired by us, 60 are the usual cores.
 
 **Benchmarks run on the RG35XX SP: 194 of 295 (66 %)**, counting only those that reached their result page on the handheld ([list](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)).
 
@@ -32,6 +32,7 @@ Measured from start to end on the handheld.
 | **Super Nintendo**<br>[Snes9x](cores/snes-snes9x/README.md) | 79 / 83 / **82** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-snes-snes9x-1.zip)<br>no commercial use |
 | **Game Boy Advance**, also Game Boy and Game Boy Color<br>[mGBA](cores/gba-mgba/README.md) | 81 / 84 / **83°** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gba-mgba-4.zip) |
 | **Dreamcast**<br>[Flycast](cores/dreamcast-flycast/README.md) | 34ᴴ / 58 / **58°** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-dreamcast-flycast-3.zip) |
+| **GameCube, work in progress (about 42 of 60 pictures a second)**<br>[Dolphin](cores/gamecube-dolphin/README.md) | – / – / **–** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-gamecube-dolphin-1.zip) |
 | **Neo Geo CD**<br>[NeoCD](cores/neo-geo-cd-neocd/README.md) | 78 / 91 / **90** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-neo-geo-cd-neocd-1.zip)<br>no commercial use |
 | **3DO**<br>[Opera](cores/3do-opera/README.md) | 38 / 75 / **84** | [download](https://github.com/go-on-git-boy/h700-core-pack/raw/main/downloads/h700-3do-opera-2.zip)<br>no commercial use |
 | **Atari Jaguar**<br>[Virtual Jaguar](cores/jaguar-virtualjaguar/README.md) | 36 / 73 / **74** | [build it yourself](cores/jaguar-virtualjaguar/README.md) |
