@@ -66,6 +66,18 @@
      "size": 4402411
     },
     {
+     "id": "downloads/h700-gamecube-dolphin-1.zip",
+     "kind": "core",
+     "name": "GameCube, work in progress (about 42 of 60 pictures a second)",
+     "detail": "Dolphin",
+     "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gamecube-dolphin",
+     "paths": [
+      "downloads/h700-gamecube-dolphin-1.zip"
+     ],
+     "noSale": false,
+     "size": 6222417
+    },
+    {
      "id": "downloads/h700-neo-geo-cd-neocd-1.zip",
      "kind": "core",
      "name": "Neo Geo CD",
