@@ -21,6 +21,11 @@ T = {'GB':(['Nintendo - Game Boy'],['Nintendo Game Boy','Nintendo Game Boy Color
  'VB':(['Nintendo - Virtual Boy'],['Nintendo Virtual Boy']), 'PKM':(['Nintendo - Pokemon Mini'],['Nintendo Pokemon Mini']),
  'COLECO':(['Coleco - ColecoVision'],['ColecoVision']), 'INTV':(['Mattel - Intellivision'],['Mattel Intellivision']),
  'WS':(['Bandai - WonderSwan','Bandai - WonderSwan Color'],['WonderSwan','WonderSwan Color'])}
+# disc consoles: picture of the disc itself, no checksum names
+for t, plat in (('DC','Sega Dreamcast'), ('PS','Sony Playstation'), ('SEGACD','Sega CD'), ('SATURN','Sega Saturn'),
+                ('PCECD','NEC TurboGrafx-CD'), ('3DO','3DO Interactive Multiplayer'), ('GC','Nintendo GameCube')):
+    T[t] = ([], [plat])
+T['NDS'] = (['Nintendo - Nintendo DS'], ['Nintendo DS'])
 T['MGBA'] = T['GBA']; T['SGB'] = T['GB']; T['SUPA'] = T['SFC']
 
 def norm(n):  # the same rule as norm_title() in photo.c
@@ -40,6 +45,8 @@ for tag, (dats, _) in T.items():
             if m: seen.setdefault(m[2].upper(), re.sub(r'\.\w{1,7}$', '', m[1]))
     if seen: open(f'{OUT}/names/{tag}.tsv', 'w').write(''.join(f'{c}\t{n}\n' for c, n in sorted(seen.items())))
 
+# the scan of a real cartridge first; a fan's clean copy of the same label when there is no scan
+KIND = {'Cart - Front': 0, 'Fanart - Cart - Front': 1, 'Disc': 0, 'Fanart - Disc': 1}
 games = {}; alts = collections.defaultdict(list); imgs = collections.defaultdict(list)
 with zipfile.ZipFile(META) as z, z.open('Metadata.xml') as f:
     it = ET.iterparse(f, events=('start','end')); _, root = next(it)
@@ -48,7 +55,7 @@ with zipfile.ZipFile(META) as z, z.open('Metadata.xml') as f:
         g = lambda t: e.findtext(t) or ''
         if e.tag == 'Game': games[g('DatabaseID')] = (g('Platform'), g('Name'))
         elif e.tag == 'GameAlternateName': alts[g('DatabaseID')].append(g('AlternateName'))
-        elif g('Type') == 'Cart - Front': imgs[g('DatabaseID')].append((g('Region'), g('FileName')))
+        elif g('Type') in KIND: imgs[g('DatabaseID')].append((g('Type'), g('Region'), g('FileName')))
         e.clear(); root.clear()
 rank = ['North America','United States','World','Europe']
 place = lambda r: rank.index(r) if r in rank else 9
@@ -61,10 +68,13 @@ for tag, (_, plats) in T.items():
     best = {}
     for i, (p, n) in games.items():
         if p not in plats or i not in imgs: continue
-        region, f = min(imgs[i], key=lambda x: place(x[0]))
+        disc = tag in ('DC', 'PS', 'SEGACD', 'SATURN', 'PCECD', '3DO', 'GC')
+        fits = [x for x in imgs[i] if ('Disc' in x[0]) == disc]
+        if not fits: continue
+        kind, region, f = min(fits, key=lambda x: (x[1] == 'Japan', KIND[x[0]], place(x[1])))
         for k, alt in [(norm(n), 0)] + [(norm(a), 1) for a in alts.get(i, [])]:
             if not k or (alt and k in titles): continue
-            score = (alt, place(region), plats.index(p))
+            score = (alt, region == 'Japan', KIND[kind], place(region), plats.index(p))
             if region == 'Japan': f2 = 'J:' + f  # the app uses these for Japanese games only
             else: f2 = f
             if k not in best or score < best[k][0]: best[k] = (score, f2)
