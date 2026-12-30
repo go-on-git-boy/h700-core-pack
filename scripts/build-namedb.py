@@ -51,16 +51,19 @@ with zipfile.ZipFile(META) as z, z.open('Metadata.xml') as f:
         elif g('Type') == 'Cart - Front': imgs[g('DatabaseID')].append((g('Region'), g('FileName')))
         e.clear(); root.clear()
 rank = ['North America','United States','World','Europe']
-idx = collections.defaultdict(dict)
-for i, (p, n) in games.items():
-    if i not in imgs: continue
-    best = min(imgs[i], key=lambda x: rank.index(x[0]) if x[0] in rank else 9)[1]
-    idx[p].setdefault(norm(n), best)
-    for a in alts.get(i, []):
-        if norm(a): idx[p].setdefault(norm(a), best)
+place = lambda r: rank.index(r) if r in rank else 9
+# A game's own title beats another game's alternate title, even when the game has no picture:
+# a different game's cartridge is worse than none (Game Boy Gallery 2 is not Game & Watch Gallery 2).
+own = collections.defaultdict(set)
+for i, (p, n) in games.items(): own[p].add(norm(n))
 for tag, (_, plats) in T.items():
-    seen = {}
-    for p in plats:
-        for k, v in idx.get(p, {}).items():
-            if k: seen.setdefault(k, v)
-    if seen: open(f'{OUT}/art/{tag}.tsv', 'w').write(''.join(f'{k}\t{v}\n' for k, v in sorted(seen.items())))
+    titles = set().union(*(own[p] for p in plats))
+    best = {}
+    for i, (p, n) in games.items():
+        if p not in plats or i not in imgs: continue
+        region, f = min(imgs[i], key=lambda x: place(x[0]))
+        for k, alt in [(norm(n), 0)] + [(norm(a), 1) for a in alts.get(i, [])]:
+            if not k or (alt and k in titles): continue
+            score = (alt, place(region), plats.index(p))
+            if k not in best or score < best[k][0]: best[k] = (score, f)
+    if best: open(f'{OUT}/art/{tag}.tsv', 'w').write(''.join(f'{k}\t{v[1]}\n' for k, v in sorted(best.items())))
