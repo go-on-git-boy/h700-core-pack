@@ -285,10 +285,10 @@ index 1fa39d7..7aa803e 100644
    auto& power_pc = m_system.GetPowerPC();
 diff --git a/Source/Core/Core/H700.h b/Source/Core/Core/H700.h
 new file mode 100644
-index 0000000..7a5371b
+index 0000000..2f5eda3
 --- /dev/null
 +++ b/Source/Core/Core/H700.h
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,47 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// H700: running the game thread ahead of the picture being shown, and a log of what the two
 +// busy threads wait for.
@@ -307,6 +307,9 @@ index 0000000..7a5371b
 +// nanoseconds since the last log line
 +inline std::atomic<u64> g_cpu_paused{0};  // game thread stopped at a field's end
 +inline std::atomic<u64> g_cpu_drawing{0};  // game thread idle, waiting for the drawing thread
++// part of g_cpu_drawing: waited while the drawing loop was not running at all
++inline std::atomic<u64> g_cpu_away{0};
++inline std::atomic<u64> g_present{0};      // main thread handing a picture to the frontend
 +inline std::atomic<u64> g_cpu_time{0};     // processor time of the game thread
 +inline std::atomic<u32> g_fields{0};
 +
@@ -3264,7 +3267,7 @@ index a692c6f..3f5af52 100644
    constexpr const char NO_MIPMAPPING[] = "dolphin_no_mipmapping";
  #endif
 diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
-index 437c3c1..f5d25d7 100644
+index 437c3c1..35f9557 100644
 --- a/Source/Core/DolphinLibretro/Main.cpp
 +++ b/Source/Core/DolphinLibretro/Main.cpp
 @@ -1,8 +1,10 @@
@@ -3323,7 +3326,7 @@ index 437c3c1..f5d25d7 100644
  extern void reload_cheats_from_ini();
  extern unsigned msg_interface_version;
  
-@@ -235,14 +261,180 @@ void retro_get_system_av_info(retro_system_av_info* info)
+@@ -235,14 +261,182 @@ void retro_get_system_av_info(retro_system_av_info* info)
    if (fps <= 0.0)
      fps = (retro_get_region() == RETRO_REGION_NTSC) ? (60.0 / 1.001) : 50.0;
    info->timing.fps = fps;
@@ -3408,11 +3411,13 @@ index 437c3c1..f5d25d7 100644
 +  std::fprintf(stderr,
 +               "H700 waits: %.1f s, %u fields, %.1f pictures/s, run ahead %d | game thread: busy "
 +               "%.0f%%, stopped at field end %.0f%%, waiting for drawing %.0f%% | main thread: busy "
-+               "%.0f%%, in drawing loop %.0f%%, outside the core %.0f%%\n",
++               "%.0f%%, in drawing loop %.0f%%, outside the core %.0f%% | drawing wait with the loop away "
++               "%.0f%%, showing pictures %.0f%%\n",
 +               wall / 1e9, H700::g_fields.load(), runs / (wall / 1e9), H700::g_run_ahead.load(),
 +               part(H700::g_cpu_time.exchange(0)), part(H700::g_cpu_paused.exchange(0)),
 +               part(H700::g_cpu_drawing.exchange(0)), part(cpu - last_cpu), part(in_loop),
-+               part(outside));
++               part(outside), part(H700::g_cpu_away.exchange(0)),
++               part(H700::g_present.exchange(0)));
 +  H700::g_fields.store(0);
 +  since = now;
 +  last_cpu = cpu;
@@ -3504,7 +3509,7 @@ index 437c3c1..f5d25d7 100644
  void retro_run(void)
  {
    Libretro::Input::InitSensors();
-@@ -294,6 +486,14 @@ void retro_run(void)
+@@ -294,6 +488,14 @@ void retro_run(void)
        auto& cpu_manager = system.GetCPU();
        while (!cpu_manager.HasCPURunStateBeenReached())
          std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -3519,7 +3524,7 @@ index 437c3c1..f5d25d7 100644
      }
      else
        Core::EmuThread(system, std::move(Core::g_boot_params), wsi);
-@@ -352,6 +552,9 @@ void retro_run(void)
+@@ -352,6 +554,9 @@ void retro_run(void)
      return;
    }
  
@@ -3529,7 +3534,7 @@ index 437c3c1..f5d25d7 100644
    if (g_gfx && Config::Get(Config::MAIN_GFX_BACKEND) == "OGL")
    {
      static_cast<OGL::OGLGfx*>(g_gfx.get())
-@@ -427,7 +630,21 @@ void retro_run(void)
+@@ -427,7 +632,21 @@ void retro_run(void)
      Libretro::s_refresh_rate_settled = true;
  
      if (crosses_50_60)
@@ -3551,7 +3556,7 @@ index 437c3c1..f5d25d7 100644
      Libretro::environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
    }
  
-@@ -505,6 +722,12 @@ void retro_run(void)
+@@ -505,6 +724,12 @@ void retro_run(void)
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::VI_SKIP))
      Config::SetBase(Config::GFX_HACK_VI_SKIP, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::VI_SKIP, false));
  
@@ -3564,7 +3569,7 @@ index 437c3c1..f5d25d7 100644
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING))
      Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING, true));
  
-@@ -544,8 +767,22 @@ void retro_run(void)
+@@ -544,8 +769,22 @@ void retro_run(void)
  
    if (system.IsDualCoreMode())
    {
@@ -3588,7 +3593,7 @@ index 437c3c1..f5d25d7 100644
    }
    else
    {
-@@ -554,6 +791,26 @@ void retro_run(void)
+@@ -554,6 +793,26 @@ void retro_run(void)
  
    RETRO_PERFORMANCE_STOP(dolphin_main_func);
  
@@ -3615,7 +3620,7 @@ index 437c3c1..f5d25d7 100644
    if (Libretro::Input::g_has_microphone_support)
      poll_microphone();
  }
-@@ -563,8 +820,13 @@ size_t retro_serialize_size(void)
+@@ -563,8 +822,13 @@ size_t retro_serialize_size(void)
    size_t size = 0;
  
    Core::System& system = Core::System::GetInstance();
@@ -3629,7 +3634,7 @@ index 437c3c1..f5d25d7 100644
  
    AsyncRequests* ar = AsyncRequests::GetInstance();
  
-@@ -579,7 +841,7 @@ size_t retro_serialize_size(void)
+@@ -579,7 +843,7 @@ size_t retro_serialize_size(void)
    if (system.IsDualCoreMode())
      ar->SetPassthrough(false);
  
@@ -3638,7 +3643,7 @@ index 437c3c1..f5d25d7 100644
    Libretro::g_serialize_size = std::max(Libretro::g_serialize_size, size + SERIALIZE_HEADROOM);
    return Libretro::g_serialize_size;
  }
-@@ -589,6 +851,7 @@ bool retro_serialize(void* data, size_t size)
+@@ -589,6 +853,7 @@ bool retro_serialize(void* data, size_t size)
    Core::System& system = Core::System::GetInstance();
    if (!Core::IsRunning(system))
      return false;
@@ -3646,7 +3651,7 @@ index 437c3c1..f5d25d7 100644
  
    AsyncRequests* ar = AsyncRequests::GetInstance();
  
-@@ -620,8 +883,15 @@ bool retro_serialize(void* data, size_t size)
+@@ -620,8 +885,15 @@ bool retro_serialize(void* data, size_t size)
  bool retro_unserialize(const void* data, size_t size)
  {
    Core::System& system = Core::System::GetInstance();
@@ -4015,6 +4020,36 @@ index 0000000..b197164
 +  std::thread m_thread;
 +};
 +}  // namespace Libretro::Audio
+diff --git a/Source/Core/DolphinLibretro/Video.cpp b/Source/Core/DolphinLibretro/Video.cpp
+index 83d1810..638557c 100644
+--- a/Source/Core/DolphinLibretro/Video.cpp
++++ b/Source/Core/DolphinLibretro/Video.cpp
+@@ -2,6 +2,7 @@
+ #ifdef HAS_VULKAN
+ #include "VideoBackends/Vulkan/VulkanLoader.h"
+ #endif
++#include "Core/H700.h"
+ #include "DolphinLibretro/Video.h"
+ 
+ #include <cassert>
+@@ -772,7 +773,16 @@ bool CreateDevice2(retro_vulkan_context* context, VkInstance instance, VkPhysica
+ }  // namespace Video
+ }  // namespace Libretro
+ 
++// H700: how long the frontend takes with each picture, for the wait log.
++static retro_video_refresh_t s_frontend_video_cb;
++static void TimedVideoRefresh(const void* data, unsigned width, unsigned height, size_t pitch)
++{
++  H700::Timed timed{H700::g_present};
++  s_frontend_video_cb(data, width, height, pitch);
++}
++
+ void retro_set_video_refresh(retro_video_refresh_t cb)
+ {
+-  Libretro::Video::video_cb = cb;
++  s_frontend_video_cb = cb;
++  Libretro::Video::video_cb = cb ? TimedVideoRefresh : nullptr;
+ }
 diff --git a/Source/Core/VideoBackends/OGL/OGLConfig.cpp b/Source/Core/VideoBackends/OGL/OGLConfig.cpp
 index 986846c..453e711 100644
 --- a/Source/Core/VideoBackends/OGL/OGLConfig.cpp
@@ -4788,7 +4823,7 @@ index 976592c..a515dff 100644
    void UpdateInterruptsFromVideoBackend(u64 userdata);
  
 diff --git a/Source/Core/VideoCommon/Fifo.cpp b/Source/Core/VideoCommon/Fifo.cpp
-index c4bc594..a9171d5 100644
+index c4bc594..9103c56 100644
 --- a/Source/Core/VideoCommon/Fifo.cpp
 +++ b/Source/Core/VideoCommon/Fifo.cpp
 @@ -5,6 +5,7 @@
@@ -4890,7 +4925,7 @@ index c4bc594..a9171d5 100644
              if ((write_ptr - m_video_buffer_read_ptr) == 0)
              {
                fifo.SafeCPReadPointer.store(fifo.CPReadPointer.load(std::memory_order_relaxed),
-@@ -419,6 +436,20 @@ void FifoManager::FlushGpu()
+@@ -419,6 +436,22 @@ void FifoManager::FlushGpu()
    if (!m_system.IsDualCoreMode() || m_use_deterministic_gpu_thread)
      return;
  
@@ -4900,6 +4935,7 @@ index c4bc594..a9171d5 100644
 +  // at once. The game would see its drawing take a field longer, so wait for the frontend.
 +  auto& command_processor = m_system.GetCommandProcessor();
 +  const auto& fifo = command_processor.GetFifo();
++  const u64 away = H700::Now();
 +  while (H700::g_run_ahead.load() && !m_gpu_mainloop.IsRunning() &&
 +         fifo.bFF_GPReadEnable.load(std::memory_order_relaxed) &&
 +         fifo.CPReadWriteDistance.load(std::memory_order_relaxed) != 0 && !AtBreakpoint(m_system) &&
@@ -4907,6 +4943,7 @@ index c4bc594..a9171d5 100644
 +  {
 +    std::this_thread::sleep_for(std::chrono::microseconds(200));
 +  }
++  H700::g_cpu_away.fetch_add(H700::Now() - away, std::memory_order_relaxed);
 +#endif
    m_gpu_mainloop.Wait();
  }
