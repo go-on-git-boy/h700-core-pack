@@ -4183,6 +4183,23 @@ index cad88fc..4098365 100644
    void ClearRegion(const MathUtil::Rectangle<int>& target_rc, bool colorEnable, bool alphaEnable,
                     bool zEnable, u32 color, u32 z) override;
    void SetScissorRect(const MathUtil::Rectangle<int>& rc) override;
+diff --git a/Source/Core/VideoBackends/OGL/OGLMain.cpp b/Source/Core/VideoBackends/OGL/OGLMain.cpp
+index 0595afe..76a0d5c 100644
+--- a/Source/Core/VideoBackends/OGL/OGLMain.cpp
++++ b/Source/Core/VideoBackends/OGL/OGLMain.cpp
+@@ -206,9 +206,12 @@ bool VideoBackend::Initialize(const WindowSystemInfo& wsi)
+   if (!FillBackendInfo(main_gl_context.get()))
+     return false;
+ 
++#ifndef __LIBRETRO__
++  // H700: a yellow line across the top of every start. The log still has it.
+   OSD::AddMessage(fmt::format("Video Info: {}, {}, {}", g_ogl_config.gl_vendor,
+                               g_ogl_config.gl_renderer, g_ogl_config.gl_version),
+                   5000);
++#endif
+ 
+   if (!g_ogl_config.bSupportsGLBufferStorage && !g_ogl_config.bSupportsGLPinnedMemory)
+   {
 diff --git a/Source/Core/VideoBackends/OGL/OGLStreamBuffer.cpp b/Source/Core/VideoBackends/OGL/OGLStreamBuffer.cpp
 index 2eec584..72d1934 100644
 --- a/Source/Core/VideoBackends/OGL/OGLStreamBuffer.cpp
