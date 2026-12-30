@@ -1,5 +1,5 @@
 {
- "date": "2026-12-29",
+ "date": "2026-12-30",
  "groups": [
   {
    "kind": "core",
@@ -18,16 +18,16 @@
      "size": 8238815
     },
     {
-     "id": "downloads/h700-n64-mupen64plus-next-6.zip",
+     "id": "downloads/h700-n64-mupen64plus-next-8.zip",
      "kind": "core",
      "name": "Nintendo 64",
      "detail": "Mupen64Plus-Next",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/n64-mupen64plus-next",
      "paths": [
-      "downloads/h700-n64-mupen64plus-next-6.zip"
+      "downloads/h700-n64-mupen64plus-next-8.zip"
      ],
      "noSale": false,
-     "size": 1590582
+     "size": 1593733
     },
     {
      "id": "downloads/h700-snes-snes9x-1.zip",
@@ -42,28 +42,28 @@
      "size": 1222724
     },
     {
-     "id": "downloads/h700-gba-mgba-3.zip",
+     "id": "downloads/h700-gba-mgba-4.zip",
      "kind": "core",
      "name": "Game Boy Advance, also Game Boy and Game Boy Color",
      "detail": "mGBA",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gba-mgba",
      "paths": [
-      "downloads/h700-gba-mgba-3.zip"
+      "downloads/h700-gba-mgba-4.zip"
      ],
      "noSale": false,
-     "size": 542351
+     "size": 543893
     },
     {
-     "id": "downloads/h700-dreamcast-flycast-2.zip",
+     "id": "downloads/h700-dreamcast-flycast-3.zip",
      "kind": "core",
      "name": "Dreamcast",
      "detail": "Flycast",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/dreamcast-flycast",
      "paths": [
-      "downloads/h700-dreamcast-flycast-2.zip"
+      "downloads/h700-dreamcast-flycast-3.zip"
      ],
      "noSale": false,
-     "size": 4398714
+     "size": 4402411
     },
     {
      "id": "downloads/h700-neo-geo-cd-neocd-1.zip",
@@ -895,14 +895,14 @@
      "id": "consoles/sgb/Super Game Boy Benchmark.gb",
      "kind": "game",
      "name": "Super Game Boy",
-     "detail": "Tested on PC, RG35XX SP (version 1)",
+     "detail": "Tested on PC, RG35XX SP",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/sgb",
      "paths": [
       "consoles/sgb/Super Game Boy Benchmark.gb",
       "consoles/sgb/README.md"
      ],
      "noSale": false,
-     "size": 8391756
+     "size": 8391862
     },
     {
      "id": "consoles/n64/N64 Benchmark.z64",
@@ -1051,7 +1051,7 @@
       "consoles/sg1000/README.md"
      ],
      "noSale": false,
-     "size": 51862
+     "size": 1051803
     },
     {
      "id": "consoles/sms/Master System Benchmark.sms",
@@ -1331,27 +1331,27 @@
      "id": "consoles/amiga-cd32/Amiga CD32 Benchmark.zip",
      "kind": "game",
      "name": "Amiga CD32",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/amiga-cd32",
      "paths": [
       "consoles/amiga-cd32/Amiga CD32 Benchmark.zip",
       "consoles/amiga-cd32/README.md"
      ],
      "noSale": false,
-     "size": 2145554
+     "size": 9501557
     },
     {
      "id": "consoles/amiga-cdtv/Amiga CDTV Benchmark.zip",
      "kind": "game",
      "name": "Amiga CDTV",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/amiga-cdtv",
      "paths": [
       "consoles/amiga-cdtv/Amiga CDTV Benchmark.zip",
       "consoles/amiga-cdtv/README.md"
      ],
      "noSale": false,
-     "size": 25803
+     "size": 5102574
     },
     {
      "id": "consoles/pippin/pippin.zip",
@@ -1442,7 +1442,7 @@
       "consoles/arcadia2001/README.md"
      ],
      "noSale": false,
-     "size": 10442
+     "size": 31485
     },
     {
      "id": "consoles/astrocade/Bally Astrocade Benchmark.zip",
@@ -1455,7 +1455,7 @@
       "consoles/astrocade/README.md"
      ],
      "noSale": false,
-     "size": 14302
+     "size": 294463
     },
     {
      "id": "consoles/super-vision-8000/Super Vision 8000 Benchmark.bin",
@@ -1474,14 +1474,14 @@
      "id": "consoles/casio-loopy/Casio Loopy Benchmark.zip",
      "kind": "game",
      "name": "Casio Loopy",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/casio-loopy",
      "paths": [
       "consoles/casio-loopy/Casio Loopy Benchmark.zip",
       "consoles/casio-loopy/README.md"
      ],
      "noSale": false,
-     "size": 219890
+     "size": 7210621
     },
     {
      "id": "consoles/pv-1000/Casio PV-1000 Benchmark.bin",
@@ -1561,7 +1561,7 @@
       "consoles/cassette-vision/README.md"
      ],
      "noSale": false,
-     "size": 9579
+     "size": 9157
     },
     {
      "id": "consoles/super-cassette-vision/Super Cassette Vision Benchmark.zip",
@@ -1574,7 +1574,7 @@
       "consoles/super-cassette-vision/README.md"
      ],
      "noSale": false,
-     "size": 20316
+     "size": 39747
     },
     {
      "id": "consoles/gametank/GameTank Benchmark.gtr",
@@ -1613,7 +1613,7 @@
       "consoles/vc4000/README.md"
      ],
      "noSale": false,
-     "size": 7944
+     "size": 8673
     },
     {
      "id": "consoles/clickstart/ClickStart Benchmark.zip",
@@ -1684,14 +1684,14 @@
      "id": "consoles/videopac-plus/Videopac+ G7400 Benchmark.zip",
      "kind": "game",
      "name": "Philips Videopac+ G7400",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/videopac-plus",
      "paths": [
       "consoles/videopac-plus/Videopac+ G7400 Benchmark.zip",
       "consoles/videopac-plus/README.md"
      ],
      "noSale": false,
-     "size": 12139
+     "size": 23310
     },
     {
      "id": "consoles/studio2/Studio II Benchmark.zip",
