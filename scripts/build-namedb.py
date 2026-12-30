@@ -65,5 +65,7 @@ for tag, (_, plats) in T.items():
         for k, alt in [(norm(n), 0)] + [(norm(a), 1) for a in alts.get(i, [])]:
             if not k or (alt and k in titles): continue
             score = (alt, place(region), plats.index(p))
-            if k not in best or score < best[k][0]: best[k] = (score, f)
+            if region == 'Japan': f2 = 'J:' + f  # the app uses these for Japanese games only
+            else: f2 = f
+            if k not in best or score < best[k][0]: best[k] = (score, f2)
     if best: open(f'{OUT}/art/{tag}.tsv', 'w').write(''.join(f'{k}\t{v[1]}\n' for k, v in sorted(best.items())))
