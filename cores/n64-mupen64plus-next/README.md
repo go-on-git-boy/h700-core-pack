@@ -5,12 +5,12 @@
 [Mupen64Plus-Next](https://github.com/libretro/mupen64plus-libretro-nx) by m4xw, gonetz, the Mupen64Plus team and contributors, at commit
 `8623e490a8773fcb6c10f424cebbdb0ac44e88ea`, plus [h700.patch](h700.patch).
 
-**[Download](../../downloads/h700-n64-mupen64plus-next-6.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+**[Download](../../downloads/h700-n64-mupen64plus-next-8.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
 **Tested on: RG35XX SP**
 
 <!-- score -->
-**In short:** Score 556 of 1000 in version 5 of our benchmark (release 5: 499), so still only a bit over half speed there. In the easier version 3, release 5 scored 994. Uses two processor cores. Part of the speed needs our own player.
+**In short:** Release 8 scored 695 of 1000 in version 5 of our benchmark with Run Ahead on, 626 without (release 6: 556, the original core: 272). Still not full speed there. Uses several processor cores. Part of the speed needs our own player.
 
 ## Score
 
@@ -35,9 +35,18 @@ Everything here is for the [N64 Benchmark](https://github.com/go-on-git-boy/PurM
 
 ### This version, on an RG35XX SP
 
-In version 5 of the benchmark, the newest one, this release (6) scored **556 of 1000** (555, 556 and 556 in three runs, 2026-12-28), so a bit over half speed there. Release 5 scored **499**. The check number was right (`A92DDF01`).
+In version 5 of the benchmark, the newest one, release 8 scored **695 of 1000** with "Split Driver: Run Ahead" on and **626** with it off (2026-12-28), with the right check number (`A92DDF01`). The original core scored **272** the same night.
 
-**Release 7 is withdrawn.** It was up for a short time on 2026-12-28. With its "Split Driver: Run Ahead" option on, it can skip showing pictures. If you downloaded it, use this release, or leave that option off. A fixed one is being made.
+| Core | Score of 1000 on the handheld |
+|---|---|
+| Original core | 272 |
+| Release 6 | 556 |
+| **Release 8**, Run Ahead off | **626** |
+| **Release 8**, Run Ahead on | **695** |
+
+- **Run Ahead** (off by default) lets the console work one picture ahead of the drawing. It is faster and adds one picture of button delay.
+- Release 7 was withdrawn because it could skip showing pictures with that option on. Release 8 fixes that, and a black screen after closing the player's menu. The second fix was checked on a computer only.
+- It is still not full speed in this benchmark.
 
 The sections below are about release 5 and older, in version 3 of the benchmark. Its numbers can't be compared with version 5.
 
@@ -132,6 +141,7 @@ The handheld tests were made on an RG35XX SP with our own system. Other firmware
 - **Sound:** the common steps of the sound programs are calculated faster.
 - **Repair:** the core switches between two programs of its own. It keeps the processor's registers d8 to d15 when it does, as the rules for this processor want.
 - **Saved states:** the core waits until the console exists before it loads one, for programs that go on with a game where it was left.
+- **Run Ahead** (option "Split Driver: Run Ahead", off from the start): the console works on the next picture while the driver draws this one. It adds one picture of button delay.
 
 ## Install in RetroArch
 

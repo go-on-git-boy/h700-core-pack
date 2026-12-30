@@ -21,7 +21,7 @@ Points are only given for what was calculated, measured or tested.
 | [Philips P2000T](cores/p2000t-m2000/README.md)<br>M2000 | 80 | **85** | **84** |
 | [PICO-8](cores/pico8-fake08/README.md)<br>FAKE-08 | 56 | **82** | **84** |
 | [3DO](cores/3do-opera/README.md)<br>Opera | 38 | **75** | **84** |
-| [Game Boy Advance](cores/gba-mgba/README.md)<br>mGBA | 81 | **84** | **83** |
+| [Game Boy Advance](cores/gba-mgba/README.md)<br>mGBA | 81 | **84** | **83°** |
 | [Cassette Vision](cores/cassette-vision-pd777/README.md)<br>PD777 | 60 | **83** | **83** |
 | [P/ECE](cores/p-ece-piece-emu/README.md)<br>piece-emu | 34 | **81** | **83** |
 | [Super Nintendo](cores/snes-snes9x/README.md)<br>Snes9x | 79 | **83** | **82** |
@@ -38,7 +38,7 @@ Points are only given for what was calculated, measured or tested.
 | [Doom](cores/doom-prboom/README.md)<br>PrBoom | 31 | **58** | **65** |
 | [Quake](cores/quake-tyrquake/README.md)<br>TyrQuake | 40 | **67** | **62** |
 | [PlayStation Portable](cores/psp-ppsspp/README.md)<br>PPSSPP | not measured | **70** | **59** |
-| [Dreamcast](cores/dreamcast-flycast/README.md)<br>Flycast | 34ᴴ | **58** | **58** |
+| [Dreamcast](cores/dreamcast-flycast/README.md)<br>Flycast | 34ᴴ | **58** | **58°** |
 | [Quake II](cores/quake2-vitaquake2/README.md)<br>vitaQuakeII | 11 | **61** | **56** |
 | [Sega Saturn](cores/saturn-yabasanshiro/README.md)<br>YabaSanshiro | not measured | **not measured** | **40** |
 | [WASM-4](cores/wasm4-wasm4/README.md)<br>WASM-4 | 72 | **87** | **at least 73** |

@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 0115233..0b0354d 100644
+index 01152335f..0b0354de8 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -1218,7 +1218,7 @@ if("arm64" IN_LIST ARCHITECTURE)
@@ -12,33 +12,35 @@ index 0115233..0b0354d 100644
  if("x86" IN_LIST ARCHITECTURE OR "x86_64" IN_LIST ARCHITECTURE)
  	add_subdirectory(core/deps/xbyak EXCLUDE_FROM_ALL)
 diff --git a/core/cfg/option.cpp b/core/cfg/option.cpp
-index 575622c..0be7093 100644
+index 575622c99..a28a19d62 100644
 --- a/core/cfg/option.cpp
 +++ b/core/cfg/option.cpp
-@@ -111,6 +111,8 @@ Option<int> AnisotropicFiltering("rend.AnisotropicFiltering", 1);
+@@ -111,6 +111,9 @@ Option<int> AnisotropicFiltering("rend.AnisotropicFiltering", 1);
  Option<int> TextureFiltering("rend.TextureFiltering", 0); // Default
  Option<bool> ThreadedRendering("rend.ThreadedRendering", true);
  Option<bool> VblankPacing("");
 +Option<bool> AutoSh4Clock("");
++Option<bool> SplitPictures("");
 +Option<bool> SkipIdle("", true);
  Option<bool> DupeFrames("rend.DupeFrames", false);
  Option<int> PerPixelLayers("rend.PerPixelLayers", 32);
  #ifdef TARGET_UWP
 diff --git a/core/cfg/option.h b/core/cfg/option.h
-index 05f9489..3c98f38 100644
+index 05f948935..875fdc69e 100644
 --- a/core/cfg/option.h
 +++ b/core/cfg/option.h
-@@ -472,6 +472,8 @@ extern Option<int> AnisotropicFiltering;
+@@ -472,6 +472,9 @@ extern Option<int> AnisotropicFiltering;
  extern Option<int> TextureFiltering; // 0: default, 1: force nearest, 2: force linear
  extern Option<bool> ThreadedRendering;
  extern Option<bool> VblankPacing;
 +extern Option<bool> SkipIdle;		// let the time pass at once while a game only waits
++extern Option<bool> SplitPictures;	// sort the next picture while this one is drawn
 +extern Option<bool> AutoSh4Clock;	// slow the SH4 down when the host can't keep up (needs VblankPacing)
  extern Option<bool> DupeFrames;
  extern Option<bool> NativeDepthInterpolation;
  extern Option<bool> EmulateFramebuffer;
 diff --git a/core/emulator.cpp b/core/emulator.cpp
-index 67344ad..ee8f3d4 100644
+index 67344ad13..ee8f3d418 100644
 --- a/core/emulator.cpp
 +++ b/core/emulator.cpp
 @@ -44,6 +44,9 @@
@@ -80,7 +82,7 @@ index 67344ad..ee8f3d4 100644
  
  				try {
 diff --git a/core/hw/aica/aica_if.cpp b/core/hw/aica/aica_if.cpp
-index 92bfa83..a7cd179 100644
+index 92bfa83f5..a7cd1793a 100644
 --- a/core/hw/aica/aica_if.cpp
 +++ b/core/hw/aica/aica_if.cpp
 @@ -44,6 +44,10 @@ u32 GetRTC_now()
@@ -95,7 +97,7 @@ index 92bfa83..a7cd179 100644
  	struct tm localtm, gmtm;
  	localtm = *localtime(&rawtime);
 diff --git a/core/hw/aica/sgc_if.cpp b/core/hw/aica/sgc_if.cpp
-index f206767..5de36d7 100755
+index f20676747..5de36d7ec 100755
 --- a/core/hw/aica/sgc_if.cpp
 +++ b/core/hw/aica/sgc_if.cpp
 @@ -413,9 +413,16 @@ enum PCMSType
@@ -221,17 +223,20 @@ index f206767..5de36d7 100755
  	}
  	beep.deserialize(deser);
 diff --git a/core/hw/pvr/Renderer_if.cpp b/core/hw/pvr/Renderer_if.cpp
-index 09e5e24..cc0de04 100644
+index 09e5e24de..6d9e7a27c 100644
 --- a/core/hw/pvr/Renderer_if.cpp
 +++ b/core/hw/pvr/Renderer_if.cpp
-@@ -10,8 +10,20 @@
+@@ -10,8 +10,22 @@
  #include "hw/sh4/sh4_core.h"
  #include "hw/sh4/sh4_sched.h"
  #include "profiler/fc_profiler.h"
 +#include "hw/sh4/sh4_idle.h"
 +#include "hw/sh4/sh4_sched.h"
  #include "network/ggpo.h"
- 
+-
++#include "ta_ctx.h"
++#include "util/worker_thread.h"
++
 +#ifdef FC_TEST
 +namespace aica::sgc { extern u64 testSoundHash; extern u32 testSoundCount; }
 +#include "hw/sh4/sh4_mem.h"
@@ -245,7 +250,17 @@ index 09e5e24..cc0de04 100644
  #include <mutex>
  #include <deque>
  
-@@ -35,6 +47,147 @@ u32 fb_watch_addr_end;
+@@ -25,6 +39,9 @@ u32 FrameCount=1;
+ Renderer* renderer;
+ 
+ static cResetEvent renderEnd;
++#ifdef FC_TEST
++static cResetEvent testRead;
++#endif
+ u32 fb_w_cur = 1;
+ static cResetEvent vramRollback;
+ 
+@@ -35,12 +52,183 @@ u32 fb_watch_addr_end;
  bool fb_dirty;
  
  static bool pend_rend;
@@ -299,6 +314,9 @@ index 09e5e24..cc0de04 100644
 +#endif
 +		vramInUse = false;
 +		renderEnd.Set();
++#ifdef FC_TEST
++		testRead.Set();
++#endif
 +	}
 +}
 +
@@ -393,7 +411,40 @@ index 09e5e24..cc0de04 100644
  static bool rendererEnabled = true;
  
  static bool presented;
-@@ -87,7 +240,7 @@ public:
+ static bool vblankSeen;
+ static u32 fbAddrHistory[2] { 1, 1 };
+ 
++// Split Pictures: one picture is read from the console's memory, then sorted and grouped on a thread of its own
++// while the picture before it is drawn. It's shown one picture later.
++static struct {
++	TA_context *ctx;
++	PendingUploads *uploads;
++	std::future<void> sorted;
++	int vblanks;		// that passed without a new picture
++} held;
++static WorkerThread sorter("Flycast-sort");
++
++static void waitSorted()
++{
++	if (held.sorted.valid())
++		held.sorted.get();
++}
++
++// Without drawing it. Its texture changes stay in the list and are made with the next picture's.
++static void dropHeld()
++{
++	if (held.ctx == nullptr)
++		return;
++	waitSorted();
++	RecycleRender(held.ctx);
++	held.ctx = nullptr;
++	held.uploads = nullptr;
++}
++
+ class PvrMessageQueue
+ {
+ 	using lock_guard = std::lock_guard<std::mutex>;
+@@ -87,7 +275,7 @@ public:
  						// drift in long sessions: the SH4 keeps running ahead
  						// while pending Presents pile up. Drop the oldest
  						// pending Present to keep latency bounded.
@@ -402,7 +453,7 @@ index 09e5e24..cc0de04 100644
  						if (queue.size() >= MAX_QUEUE_DEPTH)
  						{
  							for (auto it = queue.begin(); it != queue.end(); ++it)
-@@ -123,6 +276,39 @@ public:
+@@ -123,6 +311,39 @@ public:
  		}
  	}
  
@@ -442,7 +493,7 @@ index 09e5e24..cc0de04 100644
  	bool waitAndExecute(int timeoutMs = -1)
  	{
  		return execute(dequeue(timeoutMs));
-@@ -146,6 +332,10 @@ public:
+@@ -146,6 +367,10 @@ public:
  		dequeueEvent.Set();
  	}
  private:
@@ -453,7 +504,7 @@ index 09e5e24..cc0de04 100644
  	Message dequeue(int timeoutMs = -1)
  	{
  		FC_PROFILE_SCOPE;
-@@ -159,15 +349,22 @@ private:
+@@ -159,15 +384,22 @@ private:
  				{
  					msg = queue.front();
  					queue.pop_front();
@@ -477,7 +528,98 @@ index 09e5e24..cc0de04 100644
  				break;
  		}
  		return msg;
-@@ -203,6 +400,9 @@ private:
+@@ -181,12 +413,19 @@ private:
+ 			render();
+ 			return true;
+ 		case RenderFramebuffer:
++			flushHeld();
+ 			renderFramebuffer(msg.config);
+ 			return true;
+ 		case Present:
+ 			present();
+ 			return true;
+ 		case VBlank:
++			// The console draws nothing new: don't keep the last picture back
++			if (held.ctx != nullptr && ++held.vblanks >= 4)
++			{
++				flushHeld();
++				present();
++			}
+ 			vblankSeen = true;
+ 			return true;
+ 		case Stop:
+@@ -196,6 +435,70 @@ private:
+ 		}
+ 	}
+ 
++	// Gives a picture that has been sorted to the graphics chip
++	void draw(TA_context *taContext, bool renderToScreen, bool held_ = false)
++	{
++		{
++			FC_PROFILE_SCOPE_NAMED("Renderer::Render");
++			try {
++				renderer->Render();
++#ifdef FC_TEST
++				if (renderToScreen)
++					testSlowDrawing();
++#endif
++			} catch (...) {
++				// The console has been told about a held one already
++				if (!renderToScreen && !held_)
++					renderEnd.Set();
++				// A picture that was held has left the queue already
++				if (!held_)
++					FinishRender(taContext);
++				throw;
++			}
++		}
++
++		if (!renderToScreen)
++		{
++			if (!held_)
++				renderEnd.Set();
++		}
++		else if (config::DelayFrameSwapping && fb_w_cur == FB_R_SOF1)
++			present();
++	}
++
++	void resize(TA_context *taContext)
++	{
++#ifdef LIBRETRO
++		retro_resize_renderer(taContext->rend.framebufferWidth, taContext->rend.framebufferHeight,
++				getOutputFramebufferAspectRatio());
++#endif
++	}
++
++	void flushHeld()
++	{
++		if (held.ctx == nullptr)
++			return;
++		const bool screen = !held.ctx->rend.isRTT;
++		if (screen)
++			resize(held.ctx);
++		const double cpu = threadCpuMs();
++		waitSorted();
++		renderer->BeginDraw(held.ctx, held.uploads);
++		held.uploads = nullptr;
++		TA_context *ctx = held.ctx;
++		held.ctx = nullptr;
++		renderer->Render();
++		drawStats.drawMs += threadCpuMs() - cpu;
++		if (screen)
++		{
++			logDrawStats(ctx->rend);
++			drawn = true;
++			if (config::DelayFrameSwapping && fb_w_cur == FB_R_SOF1)
++				present();
++		}
++		RecycleRender(ctx);
++	}
++
+ 	void render()
+ 	{
+ 		FC_PROFILE_SCOPE;
+@@ -203,6 +506,9 @@ private:
  		TA_context *taContext = DequeueRender();
  		if (taContext == nullptr)
  			return;
@@ -487,47 +629,101 @@ index 09e5e24..cc0de04 100644
  
  		// tile clipping is used to calculate framebuffer size in RTT below
  		setTileClipping(taContext->rend);
-@@ -218,24 +418,32 @@ private:
- #endif
+@@ -211,44 +517,82 @@ private:
+ 		taContext->rend.framebufferWidth = width;
+ 		taContext->rend.framebufferHeight = height;
+ 		bool renderToScreen = !taContext->rend.isRTT && !config::EmulateFramebuffer;
+-#ifdef LIBRETRO
+-		if (renderToScreen)
+-			retro_resize_renderer(taContext->rend.framebufferWidth, taContext->rend.framebufferHeight,
+-					getOutputFramebufferAspectRatio());
+-#endif
++		// A picture that is drawn into a texture can be held like any other, unless the console gets to read it.
++		// Games that draw a shadow this way do it before every picture, which would leave nothing to split.
++		const bool split = config::SplitPictures && config::ThreadedRendering
++				&& (renderToScreen || (taContext->rend.isRTT && !config::RenderToTextureBuffer && !config::EmulateFramebuffer))
++				&& !settings.platform.isNaomi2() && renderer->CanSplit();
++		if (!split)
++			// Keep the order of the console
++			flushHeld();
++		if (renderToScreen && !split)
++			resize(taContext);
  		{
  			FC_PROFILE_SCOPE_NAMED("Renderer::Process");
 +			// If rendering to texture or in full framebuffer emulation, continue locking until the frame is rendered
-+			vramInUse = renderToScreen;
++			vramInUse = renderToScreen || split;
++			ta_split = split;
  			try {
  				renderer->Process(taContext);
  			} catch (...) {
 -				renderEnd.Set();
-+				if (!renderToScreen)
++				ta_split = false;
++				if (!renderToScreen && !split)
 +					renderEnd.Set();
 +				rend_vram_done();
  				rend_allow_rollback();
  				FinishRender(taContext);
  				throw;
  			}
++			ta_split = false;
  		}
  
 -		if (renderToScreen)
 -			// If rendering to texture or in full framebuffer emulation, continue locking until the frame is rendered
 -			renderEnd.Set();
 +		rend_vram_done();
+ 		rend_allow_rollback();
++		if (split)
+ 		{
+-			FC_PROFILE_SCOPE_NAMED("Renderer::Render");
+-			try {
+-				renderer->Render();
+-			} catch (...) {
+-				if (!renderToScreen)
+-					renderEnd.Set();
+-				FinishRender(taContext);
+-				throw;
++			PendingUploads *uploads = renderer->TakeUploads();
++			drawStats.prepareMs += threadCpuMs() - cpu;
++			// The picture before is sorted by now, or nearly
++			waitSorted();
++			TA_context *previous = held.ctx;
++			PendingUploads *previousUploads = held.uploads;
++			held.ctx = taContext;
++			held.uploads = uploads;
++			held.vblanks = 0;
++			held.sorted = sorter.runFuture([taContext] { ta_parse_finish(taContext->rend); });
++			// The next picture may come in while the one before is drawn
++			ReleaseRender(taContext);
++			if (previous != nullptr)
++			{
++				const bool screen = !previous->rend.isRTT;
++				const double drawStart = threadCpuMs();
++				if (screen)
++					resize(previous);
++				renderer->BeginDraw(previous, previousUploads);
++				draw(previous, screen, true);
++				drawStats.drawMs += threadCpuMs() - drawStart;
++				if (screen)
++				{
++					drawingMs = nowMs() - start;
++					drawn = true;
++					logDrawStats(previous->rend);
++				}
++				RecycleRender(previous);
+ 			}
++			return;
+ 		}
 +		const double prepared = threadCpuMs();
 +		drawStats.prepareMs += prepared - cpu;
- 		rend_allow_rollback();
- 		{
- 			FC_PROFILE_SCOPE_NAMED("Renderer::Render");
- 			try {
- 				renderer->Render();
-+#ifdef FC_TEST
-+				if (renderToScreen)
-+					testSlowDrawing();
-+#endif
- 			} catch (...) {
- 				if (!renderToScreen)
- 					renderEnd.Set();
-@@ -249,6 +457,13 @@ private:
- 		else if (config::DelayFrameSwapping && fb_w_cur == FB_R_SOF1)
- 			present();
++		renderer->BeginDraw(taContext, nullptr);
++		draw(taContext, renderToScreen);
  
+-		if (!renderToScreen)
+-			renderEnd.Set();
+-		else if (config::DelayFrameSwapping && fb_w_cur == FB_R_SOF1)
+-			present();
+-
 +		if (renderToScreen)
 +		{
 +			drawingMs = nowMs() - start;
@@ -538,7 +734,7 @@ index 09e5e24..cc0de04 100644
  		//clear up & free data ..
  		FinishRender(taContext);
  	}
-@@ -284,10 +499,63 @@ private:
+@@ -284,10 +628,63 @@ private:
  	cResetEvent enqueueEvent;
  	cResetEvent dequeueEvent;
  	std::deque<Message> queue;
@@ -602,7 +798,7 @@ index 09e5e24..cc0de04 100644
  bool rend_single_frame(const bool& enabled)
  {
  	FC_PROFILE_SCOPE;
-@@ -298,6 +566,7 @@ bool rend_single_frame(const bool& enabled)
+@@ -298,6 +695,7 @@ bool rend_single_frame(const bool& enabled)
  	{
  		// One vblank per call, drawn or not
  		vblankSeen = false;
@@ -610,7 +806,39 @@ index 09e5e24..cc0de04 100644
  		while (enabled && !vblankSeen)
  			if (!pvrQueue.waitAndExecute(timeout))
  				break;
-@@ -616,11 +885,123 @@ int rend_end_render(int tag, int cycles, int jitter, void *arg)
+@@ -488,6 +886,7 @@ bool rend_init_renderer()
+ 
+ void rend_term_renderer()
+ {
++	dropHeld();
+ 	// Drain and stop the queue first so that any in-flight Render/Present
+ 	// messages cannot be dispatched against a renderer that is about to be
+ 	// destroyed. This is called from many libretro entry points (context
+@@ -508,6 +907,7 @@ void rend_term_renderer()
+ 
+ void rend_reset()
+ {
++	dropHeld();
+ 	FinishRender(DequeueRender());
+ 	render_called = false;
+ 	pend_rend = false;
+@@ -595,7 +995,15 @@ void rend_start_render()
+ 	{
+ 		palette_update();
+ 		pend_rend = true;
++#ifdef FC_TEST
++		testRead.Reset();
++#endif
+ 		pvrQueue.enqueue(PvrMessageQueue::Render);
++#ifdef FC_TEST
++		// FC_SYNCTA=1: the console stands still while its memory is read, so that runs can be compared
++		if (getenv("FC_SYNCTA") && !ctx->rend.isRTT)
++			testRead.Wait();
++#endif
+ 		if (!config::DelayFrameSwapping && !ctx->rend.isRTT && !config::EmulateFramebuffer)
+ 			pvrQueue.enqueue(PvrMessageQueue::Present);
+ 	}
+@@ -616,11 +1024,127 @@ int rend_end_render(int tag, int cycles, int jitter, void *arg)
  		asic_RaiseInterrupt(holly_RENDER_DONE_vd);
  	}
  	if (pend_rend && config::ThreadedRendering)
@@ -697,7 +925,11 @@ index 09e5e24..cc0de04 100644
 +		{
 +		// Use nearly all of the host's core, whatever the game does: going up as carefully as down would leave
 +		// a quarter of it unused in games that need more for some pictures than for others
-+		const double target = frontendLate ? 0.86 : 0.91;
++		// With Split Pictures the thread that draws is rarely what is late, and this one is a little busier for
++		// the same work (measured on the handheld: 81-88 % of a core against 77-82 %). Slowing the SH4 at 86 % then
++		// only makes the game drop pictures that it had time for.
++		const bool split = config::SplitPictures && config::ThreadedRendering;
++		const double target = frontendLate && !split ? 0.86 : 0.91;
 +		slowdown *= 1.0 + std::clamp((load / target - 1.0) * 0.08, -0.02, 0.03);
 +		slowdown = std::clamp(slowdown, 1.0, MaxSlowdown);
 +		}
@@ -734,7 +966,7 @@ index 09e5e24..cc0de04 100644
  void rend_vblank()
  {
  	if (config::EmulateFramebuffer
-@@ -642,8 +1023,16 @@ void rend_vblank()
+@@ -642,8 +1166,16 @@ void rend_vblank()
  	emu.vblank();
  	swapIntervalDetector.vblank();
  	if (config::VblankPacing && config::ThreadedRendering)
@@ -753,8 +985,17 @@ index 09e5e24..cc0de04 100644
  }
  
  void check_framebuffer_write()
+@@ -655,6 +1187,8 @@ void check_framebuffer_write()
+ 
+ void rend_cancel_emu_wait()
+ {
++	// The picture that waits to be drawn goes: loading a state or a new renderer takes its textures away
++	dropHeld();
+ 	if (config::ThreadedRendering)
+ 	{
+ 		FinishRender(NULL);
 diff --git a/core/hw/pvr/Renderer_if.h b/core/hw/pvr/Renderer_if.h
-index 5fdb5de..d263673 100644
+index 5fdb5dedc..b32edba52 100644
 --- a/core/hw/pvr/Renderer_if.h
 +++ b/core/hw/pvr/Renderer_if.h
 @@ -20,6 +20,10 @@ void rend_disable_rollback();
@@ -768,8 +1009,31 @@ index 5fdb5de..d263673 100644
  bool rend_is_enabled();
  void rend_serialize(Serializer& ser);
  void rend_deserialize(Deserializer& deser);
+@@ -50,6 +54,9 @@ struct FramebufferInfo
+ 	VO_BORDER_COL_type vo_border_col;
+ };
+ 
++// Texture and palette changes of one picture, not yet given to the graphics chip
++struct PendingUploads;
++
+ struct Renderer
+ {
+ 	Renderer() {
+@@ -66,6 +73,12 @@ struct Renderer
+ 
+ 	virtual void Process(TA_context *ctx) = 0;
+ 	virtual bool Render() = 0;
++
++	// Split Pictures. Process() while ta_split is set keeps the graphics chip as it is, TakeUploads() hands over what
++	// it wanted to change, and BeginDraw() makes those changes right before Render() of that picture.
++	virtual bool CanSplit() { return false; }
++	virtual PendingUploads *TakeUploads() { return nullptr; }
++	virtual void BeginDraw(TA_context *ctx, PendingUploads *uploads) {}
+ 	virtual void RenderFramebuffer(const FramebufferInfo& info) = 0;
+ 	virtual bool RenderLastFrame() { return false; }
+ 	// Get the last rendered frame pixel data in RGB format
 diff --git a/core/hw/pvr/ta_ctx.cpp b/core/hw/pvr/ta_ctx.cpp
-index 379dc38..2a38d7a 100644
+index 379dc382d..181840ae2 100644
 --- a/core/hw/pvr/ta_ctx.cpp
 +++ b/core/hw/pvr/ta_ctx.cpp
 @@ -56,6 +56,15 @@ bool QueueRender(TA_context* ctx)
@@ -788,8 +1052,27 @@ index 379dc38..2a38d7a 100644
  		else if (config::ThreadedRendering && rqueue != nullptr
  				&& (config::AutoSkipFrame == 0 || (config::AutoSkipFrame == 1 && SH4FastEnough)))
  			// The previous render hasn't completed yet so we wait.
+@@ -100,6 +109,18 @@ void FinishRender(TA_context* ctx)
+ 	frame_finished.Set();
+ }
+ 
++void ReleaseRender(TA_context* ctx)
++{
++	verify(rqueue == ctx);
++	rqueue = nullptr;
++	frame_finished.Set();
++}
++
++void RecycleRender(TA_context* ctx)
++{
++	tactx_Recycle(ctx);
++}
++
+ static std::mutex mtx_pool;
+ using Lock = std::lock_guard<std::mutex>;
+ 
 diff --git a/core/hw/pvr/ta_ctx.h b/core/hw/pvr/ta_ctx.h
-index ec69495..5fd7f2e 100644
+index ec69495cc..2d4812bf1 100644
 --- a/core/hw/pvr/ta_ctx.h
 +++ b/core/hw/pvr/ta_ctx.h
 @@ -56,6 +56,9 @@ struct PolyParam
@@ -820,7 +1103,33 @@ index ec69495..5fd7f2e 100644
  };
  
  struct Rect
-@@ -421,6 +428,23 @@ void sortTriangles(rend_context& ctx, RenderPass& pass, const RenderPass& previo
+@@ -263,6 +270,12 @@ struct rend_context
+ 	RGBAColor fog_clamp_min;
+ 	RGBAColor fog_clamp_max;
+ 
++	// Split Pictures: registers the drawing needs, as they were when the picture was read
++	struct {
++		u32 fogColVert, fogColRam, fogDensity, shadScale, ptAlpha, borderCol;
++	} draw;
++	bool primRestart;
++
+ 	std::vector<Vertex> verts;
+ 	std::vector<u32> idx;
+ 	std::vector<ModTriangle> modtrig;
+@@ -393,6 +406,12 @@ TA_context *tactx_Alloc();
+ 
+ void SetCurrentTARC(u32 addr);
+ bool QueueRender(TA_context* ctx);
++// Split Pictures: the next picture can be queued while this one still has to be drawn
++void ReleaseRender(TA_context* ctx);
++void RecycleRender(TA_context* ctx);
++// Split Pictures: set while ta_parse() only reads the console's memory; ta_parse_finish() does the rest later
++extern bool ta_split;
++void ta_parse_finish(rend_context& ctx);
+ TA_context* DequeueRender();
+ void FinishRender(TA_context* ctx);
+ 
+@@ -421,6 +440,23 @@ void sortTriangles(rend_context& ctx, RenderPass& pass, const RenderPass& previo
  void sortPolyParams(std::vector<PolyParam>& polys, int first, int end, rend_context& ctx);
  void fix_texture_bleeding(const std::vector<PolyParam>& polys, int first, int end, rend_context& ctx);
  void makeIndex(std::vector<PolyParam>& polys, int first, int end, bool merge, rend_context& ctx);
@@ -845,7 +1154,7 @@ index ec69495..5fd7f2e 100644
  
  class TAParserException : public FlycastException
 diff --git a/core/hw/pvr/ta_util.cpp b/core/hw/pvr/ta_util.cpp
-index d9ed2b4..4ef184e 100644
+index d9ed2b4e5..4ef184ead 100644
 --- a/core/hw/pvr/ta_util.cpp
 +++ b/core/hw/pvr/ta_util.cpp
 @@ -18,10 +18,14 @@
@@ -1444,7 +1753,7 @@ index d9ed2b4..4ef184e 100644
  		int last_good_vtx = -1;
  		for (u32 i = 0; i < poly->count; i++)
 diff --git a/core/hw/pvr/ta_vtx.cpp b/core/hw/pvr/ta_vtx.cpp
-index 22fca39..786bfbc 100644
+index 22fca3953..1c7c36045 100644
 --- a/core/hw/pvr/ta_vtx.cpp
 +++ b/core/hw/pvr/ta_vtx.cpp
 @@ -8,6 +8,7 @@
@@ -1486,7 +1795,30 @@ index 22fca39..786bfbc 100644
  	// sortTriangles already created the index
  	if (!pass.autosort || perPixel || config::PerStripSorting)
  	{
-@@ -1224,6 +1224,7 @@ static void ta_parse_vdrc(TA_context* ctx, bool primRestart)
+@@ -1218,12 +1218,30 @@ void setTileClipping(rend_context& ctx)
+ 	ctx.tileClip.size.y = ymax - ctx.tileClip.origin.y;
+ }
+ 
++bool ta_split;
++
++static void parseRenderPasses(rend_context& ctx, bool primRestart)
++{
++	RenderPass previousPass{};
++	for (RenderPass& render_pass : ctx.render_passes)
++	{
++		parseRenderPass(render_pass, previousPass, ctx, primRestart);
++		previousPass = render_pass;
++	}
++}
++
++void ta_parse_finish(rend_context& ctx)
++{
++	parseRenderPasses(ctx, ctx.primRestart);
++}
++
+ static void ta_parse_vdrc(TA_context* ctx, bool primRestart)
+ {
+ 	verify(vd_ctx == nullptr);
  	vd_ctx = ctx;
  
  	ta_parse_reset();
@@ -1494,7 +1826,15 @@ index 22fca39..786bfbc 100644
  
  	PolyParam *bgpp = &vd_rc.global_param_op.front();
  	if (bgpp->pcw.Texture)
-@@ -1269,13 +1270,17 @@ static void ta_parse_vdrc(TA_context* ctx, bool primRestart)
+@@ -1231,7 +1249,6 @@ static void ta_parse_vdrc(TA_context* ctx, bool primRestart)
+ 
+ 	TA_context *childCtx = ctx;
+ 	int pass = 0;
+-	RenderPass previousPass{};
+ 
+ 	while (childCtx != nullptr)
+ 	{
+@@ -1269,13 +1286,15 @@ static void ta_parse_vdrc(TA_context* ctx, bool primRestart)
  			render_pass.sorted_tr_count = 0;
  			render_pass.mvo_count = vd_rc.global_param_mvo.size();
  			render_pass.mvo_tr_count = vd_rc.global_param_mvo_tr.size();
@@ -1507,16 +1847,14 @@ index 22fca39..786bfbc 100644
  	}
 +	// The rest works with what has been read
 +	rend_vram_done();
-+	for (RenderPass& render_pass : vd_rc.render_passes)
-+	{
-+		parseRenderPass(render_pass, previousPass, vd_rc, primRestart);
-+		previousPass = render_pass;
-+	}
++	vd_rc.primRestart = primRestart;
++	if (!ta_split)
++		parseRenderPasses(vd_rc, primRestart);
  
  	vd_ctx = nullptr;
  }
 diff --git a/core/hw/sh4/CMakeLists.txt b/core/hw/sh4/CMakeLists.txt
-index e112588..01319d2 100644
+index e1125886e..01319d267 100644
 --- a/core/hw/sh4/CMakeLists.txt
 +++ b/core/hw/sh4/CMakeLists.txt
 @@ -15,6 +15,8 @@ target_sources(${PROJECT_NAME} PRIVATE
@@ -1529,7 +1867,7 @@ index e112588..01319d2 100644
          interpr/sh4_opcodes.h
          modules/bsc.cpp
 diff --git a/core/hw/sh4/dyna/driver.cpp b/core/hw/sh4/dyna/driver.cpp
-index 2c41f45..467a75c 100644
+index 2c41f45ca..467a75c06 100644
 --- a/core/hw/sh4/dyna/driver.cpp
 +++ b/core/hw/sh4/dyna/driver.cpp
 @@ -18,7 +18,12 @@
@@ -1576,7 +1914,7 @@ index 2c41f45..467a75c 100644
  #endif
  	CodeCache = nullptr;
 diff --git a/core/hw/sh4/interpr/sh4_interpreter.cpp b/core/hw/sh4/interpr/sh4_interpreter.cpp
-index b6660e4..8aadb3d 100644
+index b6660e416..8aadb3dc9 100644
 --- a/core/hw/sh4/interpr/sh4_interpreter.cpp
 +++ b/core/hw/sh4/interpr/sh4_interpreter.cpp
 @@ -2,6 +2,8 @@
@@ -1636,7 +1974,7 @@ index b6660e4..8aadb3d 100644
  	else
  		return 0;
 diff --git a/core/hw/sh4/sh4_core.h b/core/hw/sh4/sh4_core.h
-index 868616d..e6a8df7 100644
+index 868616dc3..e6a8df7dd 100644
 --- a/core/hw/sh4/sh4_core.h
 +++ b/core/hw/sh4/sh4_core.h
 @@ -4,6 +4,7 @@
@@ -1649,7 +1987,7 @@ index 868616d..e6a8df7 100644
  
 diff --git a/core/hw/sh4/sh4_idle.cpp b/core/hw/sh4/sh4_idle.cpp
 new file mode 100644
-index 0000000..9831710
+index 000000000..983171074
 --- /dev/null
 +++ b/core/hw/sh4/sh4_idle.cpp
 @@ -0,0 +1,588 @@
@@ -2243,7 +2581,7 @@ index 0000000..9831710
 +}
 diff --git a/core/hw/sh4/sh4_idle.h b/core/hw/sh4/sh4_idle.h
 new file mode 100644
-index 0000000..871e6bc
+index 000000000..871e6bcc8
 --- /dev/null
 +++ b/core/hw/sh4/sh4_idle.h
 @@ -0,0 +1,8 @@
@@ -2256,7 +2594,7 @@ index 0000000..871e6bc
 +// How many cycles have been skipped since the start
 +u64 sh4_idle_skipped_cycles();
 diff --git a/core/linux/context.cpp b/core/linux/context.cpp
-index 461ff26..cb8150c 100644
+index 461ff2681..cb8150c3d 100644
 --- a/core/linux/context.cpp
 +++ b/core/linux/context.cpp
 @@ -63,19 +63,24 @@ static void context_segfault(host_context_t* hostctx, void* segfault_ctx)
@@ -2290,7 +2628,7 @@ index 461ff26..cb8150c 100644
  #elif HOST_CPU == CPU_X86
  	#if defined(__FreeBSD__)
 diff --git a/core/linux/posix_vmem.cpp b/core/linux/posix_vmem.cpp
-index dfec4c8..9e79b07 100644
+index dfec4c8a8..9e79b0792 100644
 --- a/core/linux/posix_vmem.cpp
 +++ b/core/linux/posix_vmem.cpp
 @@ -86,6 +86,15 @@ bool region_set_exec(void *start, size_t len)
@@ -2362,7 +2700,7 @@ index dfec4c8..9e79b07 100644
  	}
  }
 diff --git a/core/oslib/host_context.h b/core/oslib/host_context.h
-index 535207f..d50ed54 100644
+index 535207f4a..d50ed5416 100644
 --- a/core/oslib/host_context.h
 +++ b/core/oslib/host_context.h
 @@ -19,6 +19,6 @@ struct host_context_t {
@@ -2374,7 +2712,7 @@ index 535207f..d50ed54 100644
  #endif
  };
 diff --git a/core/oslib/virtmem.h b/core/oslib/virtmem.h
-index a5fc72c..644dfdc 100644
+index a5fc72cb4..644dfdc3b 100644
 --- a/core/oslib/virtmem.h
 +++ b/core/oslib/virtmem.h
 @@ -16,6 +16,9 @@
@@ -2389,7 +2727,7 @@ index a5fc72c..644dfdc 100644
  	u64 memoffset, memsize;
 diff --git a/core/rec-ARM64/arm64_sched.h b/core/rec-ARM64/arm64_sched.h
 new file mode 100644
-index 0000000..10ead97
+index 000000000..10ead9730
 --- /dev/null
 +++ b/core/rec-ARM64/arm64_sched.h
 @@ -0,0 +1,558 @@
@@ -2952,7 +3290,7 @@ index 0000000..10ead97
 +	std::array<std::vector<u16>, 64> regUses;
 +};
 diff --git a/core/rec-ARM64/rec_arm64.cpp b/core/rec-ARM64/rec_arm64.cpp
-index 426ddb4..695debb 100644
+index 426ddb471..695debb82 100644
 --- a/core/rec-ARM64/rec_arm64.cpp
 +++ b/core/rec-ARM64/rec_arm64.cpp
 @@ -35,6 +35,7 @@ using namespace vixl::aarch64;
@@ -3889,7 +4227,7 @@ index 426ddb4..695debb 100644
  }
  void Arm64RegAlloc::Preload_FPU(u32 reg, eFReg nreg)
 diff --git a/core/rend/TexCache.cpp b/core/rend/TexCache.cpp
-index 6d45ead..135e0e4 100644
+index 6d45ead3f..135e0e4c4 100644
 --- a/core/rend/TexCache.cpp
 +++ b/core/rend/TexCache.cpp
 @@ -15,6 +15,7 @@
@@ -4117,7 +4455,7 @@ index 6d45ead..135e0e4 100644
  	destPadding += deltaPix * 2;
  	srcPadding += deltaPix * 4;
 diff --git a/core/rend/TexCache.h b/core/rend/TexCache.h
-index 65f5ed9..cb7c661 100644
+index 65f5ed9d1..cb7c66116 100644
 --- a/core/rend/TexCache.h
 +++ b/core/rend/TexCache.h
 @@ -78,6 +78,17 @@ public:
@@ -4187,7 +4525,7 @@ index 65f5ed9..cb7c661 100644
  
  			if (list.size() > 5)
 diff --git a/core/rend/gles/CMakeLists.txt b/core/rend/gles/CMakeLists.txt
-index 2eb5d7a..2af3acc 100644
+index 2eb5d7ac4..2af3acc9d 100644
 --- a/core/rend/gles/CMakeLists.txt
 +++ b/core/rend/gles/CMakeLists.txt
 @@ -4,6 +4,7 @@ target_sources(${PROJECT_NAME} PRIVATE
@@ -4199,7 +4537,7 @@ index 2eb5d7a..2af3acc 100644
          postprocess.cpp
          postprocess.h
 diff --git a/core/rend/gles/gldraw.cpp b/core/rend/gles/gldraw.cpp
-index 76bb580..75ccaa7 100644
+index 76bb5800d..75ccaa757 100644
 --- a/core/rend/gles/gldraw.cpp
 +++ b/core/rend/gles/gldraw.cpp
 @@ -302,8 +302,7 @@ void DrawList(const std::vector<PolyParam>& gply, int first, int count)
@@ -4224,7 +4562,7 @@ index 76bb580..75ccaa7 100644
  
  	if (multipass && config::TranslucentPolygonDepthMask)
 diff --git a/core/rend/gles/gles.cpp b/core/rend/gles/gles.cpp
-index 945ecf7..718d8e8 100644
+index 945ecf73b..24e59a239 100644
 --- a/core/rend/gles/gles.cpp
 +++ b/core/rend/gles/gles.cpp
 @@ -119,7 +119,11 @@ void main()
@@ -4278,7 +4616,29 @@ index 945ecf7..718d8e8 100644
  
  	gl.ofbo.framebuffer.reset();
  	glcache.DeleteTextures(1, &gl.dcfb.tex);
-@@ -620,6 +629,93 @@ void findGLVersion()
+@@ -485,11 +494,16 @@ void termGLCommon()
+ 
+ static void gles_term()
+ {
+-	gl.vbo.mainVAO.term();
+-	gl.vbo.modvolVAO.term();
+-	gl.vbo.geometry.reset();
+-	gl.vbo.modvols.reset();
+-	gl.vbo.idxs.reset();
++	auto termSet = [](gl_ctx::VboSet& set) {
++		set.mainVAO.term();
++		set.modvolVAO.term();
++		set.geometry.reset();
++		set.modvols.reset();
++		set.idxs.reset();
++	};
++	termSet(gl.vbo);
++	for (auto& set : gl.spareVbo)
++		termSet(set);
+ 	termGLCommon();
+ 
+ 	gl_delete_shaders();
+@@ -620,6 +634,93 @@ void findGLVersion()
  #endif
  }
  
@@ -4372,7 +4732,7 @@ index 945ecf7..718d8e8 100644
  struct ShaderUniforms_t ShaderUniforms;
  
  GLuint gl_CompileShader(const char* shader,GLuint type)
-@@ -765,6 +861,7 @@ public:
+@@ -765,6 +866,7 @@ public:
  	VertexSource(bool gouraud, bool divPosZ) : OpenGlSource() {
  		addConstant("pp_Gouraud", gouraud);
  		addConstant("DIV_POS_Z", divPosZ);
@@ -4380,7 +4740,7 @@ index 945ecf7..718d8e8 100644
  
  		addSource(VertexCompatShader);
  		addSource(GouraudSource);
-@@ -791,6 +888,7 @@ public:
+@@ -791,6 +893,7 @@ public:
  		addConstant("pp_TriLinear", s->trilinear);
  		addConstant("pp_Palette", s->palette);
  		addConstant("DIV_POS_Z", s->divPosZ);
@@ -4388,7 +4748,7 @@ index 945ecf7..718d8e8 100644
  		addConstant("DITHERING", s->dithering);
  
  		addSource(PixelCompatShader);
-@@ -880,6 +978,7 @@ static void create_modvol_shader()
+@@ -880,6 +983,7 @@ static void create_modvol_shader()
  	OpenGlSource fragmentShader;
  	fragmentShader.addConstant("pp_Gouraud", 0)
  			.addConstant("DIV_POS_Z", config::NativeDepthInterpolation)
@@ -4396,7 +4756,7 @@ index 945ecf7..718d8e8 100644
  			.addSource(PixelCompatShader)
  			.addSource(GouraudSource)
  			.addSource(ModifierVolumeShader);
-@@ -893,6 +992,7 @@ static void create_modvol_shader()
+@@ -893,6 +997,7 @@ static void create_modvol_shader()
  	{
  		N2VertexSource n2vertexShader(false, true, false);
  		fragmentShader.setConstant("DIV_POS_Z", false);
@@ -4404,7 +4764,7 @@ index 945ecf7..718d8e8 100644
  		gl.n2ModVolShader.program = gl_CompileAndLink(n2vertexShader.generate().c_str(), fragmentShader.generate().c_str());
  		gl.n2ModVolShader.ndcMat = glGetUniformLocation(gl.n2ModVolShader.program, "ndcMat");
  		gl.n2ModVolShader.sp_ShaderColor = glGetUniformLocation(gl.n2ModVolShader.program, "sp_ShaderColor");
-@@ -909,6 +1009,7 @@ static void gl_create_resources()
+@@ -909,6 +1014,7 @@ static void gl_create_resources()
  		return;
  
  	findGLVersion();
@@ -4412,7 +4772,155 @@ index 945ecf7..718d8e8 100644
  
  #ifndef LIBRETRO
  	if (gl.gl_major >= 3)
-@@ -1101,6 +1202,7 @@ static void upload_vertex_indices()
+@@ -921,9 +1027,14 @@ static void gl_create_resources()
+ #endif
+ 
+ 	//create vbos
+-	gl.vbo.geometry = std::make_unique<GlBuffer>(GL_ARRAY_BUFFER);
+-	gl.vbo.modvols = std::make_unique<GlBuffer>(GL_ARRAY_BUFFER);
+-	gl.vbo.idxs = std::make_unique<GlBuffer>(GL_ELEMENT_ARRAY_BUFFER);
++	auto makeSet = [](gl_ctx::VboSet& set) {
++		set.geometry = std::make_unique<GlBuffer>(GL_ARRAY_BUFFER);
++		set.modvols = std::make_unique<GlBuffer>(GL_ARRAY_BUFFER);
++		set.idxs = std::make_unique<GlBuffer>(GL_ELEMENT_ARRAY_BUFFER);
++	};
++	makeSet(gl.vbo);
++	for (auto& set : gl.spareVbo)
++		makeSet(set);
+ 
+ 	gl.quadDrawer = std::make_unique<GlQuadDrawer>();
+ }
+@@ -997,7 +1108,7 @@ bool OpenGLRenderer::Init()
+ 	return true;
+ }
+ 
+-static void updateFogTexture(u8 *fog_table, GLenum texture_slot, GLint fog_image_format)
++static void updateFogTexture(u8 *fog_table, GLenum texture_slot, GLint fog_image_format, const u8 *made = nullptr)
+ {
+ 	glActiveTexture(texture_slot);
+ 	if (fogTextureId == 0)
+@@ -1014,7 +1125,10 @@ static void updateFogTexture(u8 *fog_table, GLenum texture_slot, GLint fog_image
+ 	}
+ 
+ 	u8 temp_tex_buffer[256];
+-	MakeFogTexture(temp_tex_buffer);
++	if (made != nullptr)
++		memcpy(temp_tex_buffer, made, sizeof(temp_tex_buffer));
++	else
++		MakeFogTexture(temp_tex_buffer);
+ 
+ 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+ 	GLint internalformat;
+@@ -1028,7 +1142,7 @@ static void updateFogTexture(u8 *fog_table, GLenum texture_slot, GLint fog_image
+ 	glActiveTexture(GL_TEXTURE0);
+ }
+ 
+-static void updatePaletteTexture(GLenum texture_slot)
++static void updatePaletteTexture(GLenum texture_slot, const u32 *palette = palette32_ram)
+ {
+ 	glActiveTexture(texture_slot);
+ 	if (paletteTextureId == 0)
+@@ -1045,7 +1159,7 @@ static void updatePaletteTexture(GLenum texture_slot)
+ 	}
+ 
+     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, palette32_ram);
++	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, palette);
+ 	glCheck();
+ 
+ 	glActiveTexture(GL_TEXTURE0);
+@@ -1059,6 +1173,56 @@ void OpenGLRenderer::drawOSD()
+ #endif
+ }
+ 
++static bool listClosed = true;
++
++PendingUploads *openPendingUploads()
++{
++	if (listClosed)
++		allPendingUploads.push_back(new PendingUploads());
++	listClosed = false;
++	return allPendingUploads.back();
++}
++
++PendingUploads *OpenGLRenderer::TakeUploads()
++{
++	// The next picture's changes go into a new list
++	PendingUploads *uploads = listClosed ? nullptr : allPendingUploads.back();
++	listClosed = true;
++	return uploads;
++}
++
++static void applyUploads(PendingUploads *uploads, GLenum fogSlot, GLenum paletteSlot)
++{
++	if (!uploads->fog.empty())
++		updateFogTexture(nullptr, fogSlot, gl.single_channel_format, uploads->fog.data());
++	if (!uploads->palette.empty())
++		updatePaletteTexture(paletteSlot, uploads->palette.data());
++	glActiveTexture(GL_TEXTURE0);
++	for (auto& t : uploads->textures)
++		if (t.texture != nullptr)
++			t.texture->uploadNow(t.width, t.height, t.pixels.data(), t.mipmapped, t.mipmapsIncluded);
++}
++
++// All lists up to and including this one, in their order. A list of a picture that was dropped goes with the next one.
++void OpenGLRenderer::BeginDraw(TA_context* ctx, PendingUploads *uploads)
++{
++	if (ctx != nullptr)
++		gl.rendContext = &ctx->rend;
++	if (uploads == nullptr)
++		return;
++	while (!allPendingUploads.empty())
++	{
++		PendingUploads *first = allPendingUploads.front();
++		applyUploads(first, getFogTextureSlot(), getPaletteTextureSlot());
++		allPendingUploads.erase(allPendingUploads.begin());
++		delete first;
++		if (first == uploads)
++			break;
++	}
++	if (allPendingUploads.empty())
++		listClosed = true;
++}
++
+ void OpenGLRenderer::Process(TA_context* ctx)
+ {
+ 	if (gl.gl_major < 3 && settings.platform.isNaomi2())
+@@ -1070,12 +1234,31 @@ void OpenGLRenderer::Process(TA_context* ctx)
+ 	}
+ 	TexCache.Cleanup();
+ 
++	auto& regs = ctx->rend.draw;
++	regs.fogColVert = FOG_COL_VERT.full;
++	regs.fogColRam = FOG_COL_RAM.full;
++	regs.fogDensity = FOG_DENSITY.full;
++	regs.shadScale = FPU_SHAD_SCALE.full;
++	regs.ptAlpha = PT_ALPHA_REF;
++	regs.borderCol = VO_BORDER_COL.full;
++	// Changes left over from a dropped picture go first
++	if (!ta_split && !allPendingUploads.empty())
++		BeginDraw(nullptr, allPendingUploads.back());
+ 	if (updateFogTable && config::Fog) {
+ 		updateFogTable = false;
+-		updateFogTexture((u8 *)FOG_TABLE, getFogTextureSlot(), gl.single_channel_format);
++		if (ta_split)
++		{
++			openPendingUploads()->fog.resize(256);
++			MakeFogTexture(openPendingUploads()->fog.data());
++		}
++		else
++			updateFogTexture((u8 *)FOG_TABLE, getFogTextureSlot(), gl.single_channel_format);
+ 	}
+ 	if (updatePalette) {
+-		updatePaletteTexture(getPaletteTextureSlot());
++		if (ta_split)
++			openPendingUploads()->palette.assign(palette32_ram, palette32_ram + 1024);
++		else
++			updatePaletteTexture(getPaletteTextureSlot());
+ 		updatePalette = false;
+ 	}
+ 	if (!ctx->rend.isRTT && ctx->rend.swapInterval > 0)
+@@ -1101,6 +1284,7 @@ static void upload_vertex_indices()
  
  bool OpenGLRenderer::renderFrame(int width, int height)
  {
@@ -4420,7 +4928,7 @@ index 945ecf7..718d8e8 100644
  	if (!config::EmulateFramebuffer)
  		initVideoRoutingFrameBuffer();
  	
-@@ -1121,7 +1223,7 @@ bool OpenGLRenderer::renderFrame(int width, int height)
+@@ -1121,15 +1305,25 @@ bool OpenGLRenderer::renderFrame(int width, int height)
  
  	ShaderUniforms.depth_coefs[0] = 2.f / vtx_max_fZ;
  	ShaderUniforms.depth_coefs[1] = -1.f;
@@ -4429,7 +4937,66 @@ index 945ecf7..718d8e8 100644
  	ShaderUniforms.depth_coefs[3] = 0;
  
  	//VERT and RAM fog color constants
-@@ -1273,7 +1375,30 @@ bool OpenGLRenderer::renderFrame(int width, int height)
+-	FOG_COL_VERT.getRGBColor(ShaderUniforms.ps_FOG_COL_VERT);
+-	FOG_COL_RAM.getRGBColor(ShaderUniforms.ps_FOG_COL_RAM);
++	const auto& regs = gl.rendContext->draw;
++	RGBColor fogColor;
++	fogColor.full = regs.fogColVert;
++	fogColor.getRGBColor(ShaderUniforms.ps_FOG_COL_VERT);
++	fogColor.full = regs.fogColRam;
++	fogColor.getRGBColor(ShaderUniforms.ps_FOG_COL_RAM);
++	FOG_DENSITY_type fogDensity;
++	fogDensity.full = regs.fogDensity;
++	FPU_SHAD_SCALE_type shadScale;
++	shadScale.full = regs.shadScale;
++	VO_BORDER_COL_type borderCol;
++	borderCol.full = regs.borderCol;
+ 
+ 	//Fog density constant
+-	ShaderUniforms.fog_den_float = FOG_DENSITY.get() * config::ExtraDepthScale;
++	ShaderUniforms.fog_den_float = fogDensity.get() * config::ExtraDepthScale;
+ 
+ 	gl.rendContext->fog_clamp_min.getRGBAColor(ShaderUniforms.fog_clamp_min);
+ 	gl.rendContext->fog_clamp_max.getRGBAColor(ShaderUniforms.fog_clamp_max);
+@@ -1141,16 +1335,16 @@ bool OpenGLRenderer::renderFrame(int width, int height)
+ 		if (gl.modvol_shader.depth_scale != -1)
+ 			glUniform4fv(gl.modvol_shader.depth_scale, 1, ShaderUniforms.depth_coefs);
+ 		glUniformMatrix4fv(gl.modvol_shader.ndcMat, 1, GL_FALSE, &ShaderUniforms.ndcMat[0][0]);
+-		glUniform1f(gl.modvol_shader.sp_ShaderColor, 1 - FPU_SHAD_SCALE.scale_factor / 256.f);
++		glUniform1f(gl.modvol_shader.sp_ShaderColor, 1 - shadScale.scale_factor / 256.f);
+ 
+ 		glcache.UseProgram(gl.n2ModVolShader.program);
+ 		if (gl.n2ModVolShader.depth_scale != -1)
+ 			glUniform4fv(gl.n2ModVolShader.depth_scale, 1, ShaderUniforms.depth_coefs);
+ 		glUniformMatrix4fv(gl.n2ModVolShader.ndcMat, 1, GL_FALSE, &ShaderUniforms.ndcMat[0][0]);
+-		glUniform1f(gl.n2ModVolShader.sp_ShaderColor, 1 - FPU_SHAD_SCALE.scale_factor / 256.f);
++		glUniform1f(gl.n2ModVolShader.sp_ShaderColor, 1 - shadScale.scale_factor / 256.f);
+ 	}
+ 
+-	ShaderUniforms.PT_ALPHA=(PT_ALPHA_REF&0xFF)/255.0f;
++	ShaderUniforms.PT_ALPHA=(regs.ptAlpha&0xFF)/255.0f;
+ 
+ 	if (config::EmulateFramebuffer && gl.rendContext->fb_W_CTRL.fb_dither && gl.rendContext->fb_W_CTRL.fb_packmode <= 3)
+ 	{
+@@ -1232,13 +1426,16 @@ bool OpenGLRenderer::renderFrame(int width, int height)
+     glClearStencil(0);
+ 	glClear(GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); glCheck();
+ 	if (!is_rtt)
+-		glcache.ClearColor(VO_BORDER_COL.red(), VO_BORDER_COL.green(), VO_BORDER_COL.blue(), 1.f);
++		glcache.ClearColor(borderCol.red(), borderCol.green(), borderCol.blue(), 1.f);
+ 	else
+ 		glcache.ClearColor(0.f, 0.f, 0.f, 0.f);
+ 
+ 	if (is_rtt || gl.rendContext->clearFramebuffer)
+ 		glClear(GL_COLOR_BUFFER_BIT);
+ 	//move vertex to gpu
++	// Take the set that was written longest ago
++	std::swap(gl.vbo, gl.spareVbo[gl.nextVbo]);
++	gl.nextVbo = (gl.nextVbo + 1) % gl_ctx::SpareVboSets;
+ 	//Main VBO
+ 	gl.vbo.geometry->update(&gl.rendContext->verts[0], gl.rendContext->verts.size() * sizeof(decltype(gl.rendContext->verts[0])));
+ 
+@@ -1273,7 +1470,30 @@ bool OpenGLRenderer::renderFrame(int width, int height)
  		glcache.Enable(GL_SCISSOR_TEST);
  	}
  
@@ -4461,10 +5028,31 @@ index 945ecf7..718d8e8 100644
  	if (!is_rtt && !config::EmulateFramebuffer)
  		postProcessor.render(glsm_get_current_framebuffer());
 diff --git a/core/rend/gles/gles.h b/core/rend/gles/gles.h
-index cae5ec4..7c38477 100755
+index cae5ec41b..0df0bf7a8 100755
 --- a/core/rend/gles/gles.h
 +++ b/core/rend/gles/gles.h
-@@ -312,6 +312,8 @@ struct gl_ctx
+@@ -249,7 +249,7 @@ struct gl_ctx
+ 
+ 	std::unordered_map<u32, PipelineShader> shaders;
+ 
+-	struct
++	struct VboSet
+ 	{
+ 		MainVertexArray mainVAO;
+ 		ModvolVertexArray modvolVAO;
+@@ -257,6 +257,11 @@ struct gl_ctx
+ 		std::unique_ptr<GlBuffer> modvols;
+ 		std::unique_ptr<GlBuffer> idxs;
+ 	} vbo;
++	// The sets that wait their turn: one the graphics chip may still be reading must not be written again,
++	// or the driver copies all of it first
++	static constexpr int SpareVboSets = 3;
++	VboSet spareVbo[SpareVboSets];
++	int nextVbo = 0;
+ 
+ 	struct
+ 	{
+@@ -312,6 +317,8 @@ struct gl_ctx
  	bool prim_restart_supported;
  	bool prim_restart_fixed_supported;
  	bool bogusBlitFramebuffer;
@@ -4473,7 +5061,7 @@ index cae5ec4..7c38477 100755
  	rend_context *rendContext = nullptr;
  	TransformMatrix matrices;
  
-@@ -320,6 +322,10 @@ struct gl_ctx
+@@ -320,6 +327,10 @@ struct gl_ctx
  
  extern gl_ctx gl;
  
@@ -4484,7 +5072,7 @@ index cae5ec4..7c38477 100755
  inline void GlVertexArray::bindVertexArray(GLuint vao)
  {
  #ifndef GLES2
-@@ -381,6 +387,13 @@ void SetMVS_Mode(ModifierVolumeMode mv_mode, ISP_Modvol ispc);
+@@ -381,6 +392,13 @@ void SetMVS_Mode(ModifierVolumeMode mv_mode, ISP_Modvol ispc);
  
  GLuint BindRTT(bool withDepthBuffer = true);
  void ReadRTTBuffer();
@@ -4498,11 +5086,107 @@ index cae5ec4..7c38477 100755
  void glReadFramebuffer(const FramebufferInfo& info);
  GLuint init_output_framebuffer(int width, int height);
  void writeFramebufferToVRAM();
+@@ -446,6 +464,22 @@ extern struct ShaderUniforms_t
+ 
+ } ShaderUniforms;
+ 
++class TextureCacheData;
++struct PendingUploads
++{
++	struct Texture {
++		TextureCacheData *texture;
++		int width, height;
++		bool mipmapped, mipmapsIncluded;
++		std::vector<u8> pixels;
++	};
++	std::vector<Texture> textures;
++	std::vector<u8> fog;		// empty: unchanged
++	std::vector<u32> palette;	// empty: unchanged
++};
++extern std::vector<PendingUploads *> allPendingUploads;
++PendingUploads *openPendingUploads();	// the list of the picture being read
++
+ class TextureCacheData final : public BaseTextureCacheData
+ {
+ public:
+@@ -464,6 +498,9 @@ public:
+ 	bool Delete() override;
+ 
+ 	static void setUploadToGPUFlavor();
++	// Split Pictures: the queued uploads of a texture that goes away are dropped
++	static void forgetUploads(TextureCacheData *texture);
++	void uploadNow(int width, int height, const u8 *temp_tex_buffer, bool mipmapped, bool mipmapsIncluded);
+ 
+ private:
+ 	void UploadToGPUGl2(int width, int height, const u8 *temp_tex_buffer, bool mipmapped, bool mipmapsIncluded);
+@@ -503,6 +540,10 @@ struct OpenGLRenderer : Renderer
+ 
+ 	bool Render() override;
+ 
++	bool CanSplit() override { return true; }
++	PendingUploads *TakeUploads() override;
++	void BeginDraw(TA_context *ctx, PendingUploads *uploads) override;
++
+ 	void RenderFramebuffer(const FramebufferInfo& info) override;
+ 
+ 	bool RenderLastFrame() override
 diff --git a/core/rend/gles/gltex.cpp b/core/rend/gles/gltex.cpp
-index 075b8eb..c60ece1 100644
+index 075b8ebeb..365eca7b8 100644
 --- a/core/rend/gles/gltex.cpp
 +++ b/core/rend/gles/gltex.cpp
-@@ -245,14 +245,26 @@ void ReadRTTBuffer()
+@@ -128,11 +128,42 @@ void TextureCacheData::UploadToGPUGl4(int width, int height, const u8 *temp_tex_
+ #endif
+ }
+ 
+-void TextureCacheData::UploadToGPU(int width, int height, const u8 *temp_tex_buffer, bool mipmapped, bool mipmapsIncluded)
++std::vector<PendingUploads *> allPendingUploads;
++
++void TextureCacheData::uploadNow(int width, int height, const u8 *temp_tex_buffer, bool mipmapped, bool mipmapsIncluded)
+ {
+ 	((*this).*uploadToGpu)(width, height, temp_tex_buffer, mipmapped, mipmapsIncluded);
+ 	glCheck();
+ }
++
++void TextureCacheData::UploadToGPU(int width, int height, const u8 *temp_tex_buffer, bool mipmapped, bool mipmapsIncluded)
++{
++	if (!ta_split)
++	{
++		uploadNow(width, height, temp_tex_buffer, mipmapped, mipmapsIncluded);
++		return;
++	}
++	GLuint comps, gltype, internalFormat;
++	u32 bytesPerPixel;
++	getOpenGLTexParams(tex_type, bytesPerPixel, gltype, comps, internalFormat);
++	size_t pixels = (size_t)width * height;
++	if (mipmapsIncluded)
++	{
++		pixels = 0;
++		for (int dim = width; dim != 0; dim >>= 1)
++			pixels += (size_t)dim * dim;
++	}
++	openPendingUploads()->textures.push_back({ this, width, height, mipmapped, mipmapsIncluded,
++			std::vector<u8>(temp_tex_buffer, temp_tex_buffer + pixels * bytesPerPixel) });
++}
++
++void TextureCacheData::forgetUploads(TextureCacheData *texture)
++{
++	for (PendingUploads *uploads : allPendingUploads)
++			for (auto& t : uploads->textures)
++				if (t.texture == texture)
++					t.texture = nullptr;
++}
+ 	
+ void TextureCacheData::setUploadToGPUFlavor()
+ {
+@@ -148,6 +179,7 @@ bool TextureCacheData::Delete()
+ {
+ 	if (!BaseTextureCacheData::Delete())
+ 		return false;
++	forgetUploads(this);
+ 
+ 	if (texID != 0) {
+ 		glcache.DeleteTextures(1, &texID);
+@@ -245,14 +277,26 @@ void ReadRTTBuffer()
  		glGetIntegerv(GL_IMPLEMENTATION_COLOR_READ_FORMAT, &color_fmt);
  		glGetIntegerv(GL_IMPLEMENTATION_COLOR_READ_TYPE, &color_type);
  
@@ -4533,7 +5217,7 @@ index 075b8eb..c60ece1 100644
  		{
  			glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, dst);
  		}
-@@ -262,7 +274,8 @@ void ReadRTTBuffer()
+@@ -262,7 +306,8 @@ void ReadRTTBuffer()
  			tmp_buf.init(w, h);
  
  			u8 *p = (u8 *)tmp_buf.data();
@@ -4543,7 +5227,14 @@ index 075b8eb..c60ece1 100644
  
  			WriteTextureToVRam(w, h, p, dst, gl.rendContext->fb_W_CTRL, linestride, gl.rendContext->fbClip);
  		}
-@@ -281,6 +294,7 @@ void ReadRTTBuffer()
+@@ -276,11 +321,14 @@ void ReadRTTBuffer()
+ 		if (wpo2 <= 1024 && hpo2 <= 1024)
+ 		{
+ 			TextureCacheData *texture_data = TexCache.getRTTexture(tex_addr, fb_packmode, wpo2, hpo2);
++			// A held picture read this texture before there was anything in it: don't write that over the result
++			TextureCacheData::forgetUploads(texture_data);
+ 			glcache.DeleteTextures(1, &texture_data->texID);
+ 			texture_data->texID = gl.rtt.framebuffer->detachTexture();
  			// not allocated by glTexStorage2D
  			texture_data->storage = {};
  			texture_data->dirty = 0;
@@ -4551,7 +5242,7 @@ index 075b8eb..c60ece1 100644
  			texture_data->unprotectVRam();
  		}
  	}
-@@ -406,7 +420,9 @@ void GlFramebuffer::makeFramebuffer(bool withDepth)
+@@ -406,7 +454,9 @@ void GlFramebuffer::makeFramebuffer(bool withDepth)
  		if (gl.is_gles)
  		{
  #if defined(GL_DEPTH24_STENCIL8)
@@ -4564,7 +5255,7 @@ index 075b8eb..c60ece1 100644
  #endif
 diff --git a/core/rend/gles/rttcopy.cpp b/core/rend/gles/rttcopy.cpp
 new file mode 100644
-index 0000000..fa94710
+index 000000000..fa947102c
 --- /dev/null
 +++ b/core/rend/gles/rttcopy.cpp
 @@ -0,0 +1,379 @@
@@ -4948,7 +5639,7 @@ index 0000000..fa94710
 +
 +#endif
 diff --git a/core/rend/transform_matrix.cpp b/core/rend/transform_matrix.cpp
-index 847cbd3..4472d32 100644
+index 847cbd3f9..4472d3288 100644
 --- a/core/rend/transform_matrix.cpp
 +++ b/core/rend/transform_matrix.cpp
 @@ -64,8 +64,11 @@ void getPvrFramebufferSize(const rend_context& rendCtx, int& width, int& height)
@@ -4966,7 +5657,7 @@ index 847cbd3..4472d32 100644
  		else {
  			Rect clip = intersect(rendCtx.tileClip, rendCtx.fbClip);
 diff --git a/core/windows/fault_handler.cpp b/core/windows/fault_handler.cpp
-index ceed7f0..3735c3b 100644
+index ceed7f005..3735c3bb9 100644
 --- a/core/windows/fault_handler.cpp
 +++ b/core/windows/fault_handler.cpp
 @@ -59,7 +59,8 @@ static void readContext(const EXCEPTION_POINTERS *ep, host_context_t &context)
@@ -4990,7 +5681,7 @@ index ceed7f0..3735c3b 100644
  	ep->ContextRecord->Eip = context.pc;
  	ep->ContextRecord->Esp = context.esp;
 diff --git a/shell/libretro/libretro.cpp b/shell/libretro/libretro.cpp
-index 1117ca1..9e27601 100644
+index 1117ca143..9e2760152 100644
 --- a/shell/libretro/libretro.cpp
 +++ b/shell/libretro/libretro.cpp
 @@ -463,6 +463,12 @@ void retro_deinit()
@@ -5041,7 +5732,7 @@ index 1117ca1..9e27601 100644
  }
  
 diff --git a/shell/libretro/libretro_core_options.h b/shell/libretro/libretro_core_options.h
-index a1806db..79362d6 100644
+index a1806db94..06380d397 100644
 --- a/shell/libretro/libretro_core_options.h
 +++ b/shell/libretro/libretro_core_options.h
 @@ -172,7 +172,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
@@ -5094,20 +5785,34 @@ index a1806db..79362d6 100644
        NULL,
        "performance",
        {
-@@ -656,7 +656,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+@@ -656,7 +656,21 @@ struct retro_core_option_v2_definition option_defs_us[] = {
           { "enabled",  NULL },
           { NULL, NULL },
        },
 -      "disabled",
 +      "enabled",
++   },
++   {
++      CORE_OPTION_NAME "_split_pictures",
++      "Split Pictures",
++      NULL,
++      "Prepares the next picture on another processor core while this one is drawn. More pictures in heavy scenes, shown one picture later. Needs 'Threaded Rendering'.",
++      NULL,
++      "performance",
++      {
++         { "disabled", NULL },
++         { "enabled",  NULL },
++         { NULL, NULL },
++      },
++      "enabled",
     },
     {
        CORE_OPTION_NAME "_auto_skip_frame",
 diff --git a/shell/libretro/option.cpp b/shell/libretro/option.cpp
-index ee041d7..7fdee60 100644
+index ee041d7fb..e87d69c47 100644
 --- a/shell/libretro/option.cpp
 +++ b/shell/libretro/option.cpp
-@@ -89,7 +89,10 @@ Option<bool> IntegerScale("");
+@@ -89,7 +89,11 @@ Option<bool> IntegerScale("");
  Option<bool> LinearInterpolation("", true);
  Option<bool> VSync("", true);
  Option<bool> ThreadedRendering(CORE_OPTION_NAME "_threaded_rendering", true);
@@ -5115,6 +5820,7 @@ index ee041d7..7fdee60 100644
 +// Not an option of its own any more: the frontend this is built for always runs one vblank per call
 +Option<bool> VblankPacing(CORE_OPTION_NAME "_frontend_pacing", true);
 +Option<bool> AutoSh4Clock(CORE_OPTION_NAME "_auto_sh4clock", true);
++Option<bool> SplitPictures(CORE_OPTION_NAME "_split_pictures", true);
 +Option<bool> SkipIdle("", true);
  Option<int> AnisotropicFiltering(CORE_OPTION_NAME "_anisotropic_filtering");
  Option<int> TextureFiltering(CORE_OPTION_NAME "_texture_filtering");

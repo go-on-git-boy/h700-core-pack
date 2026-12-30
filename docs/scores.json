@@ -74,7 +74,8 @@
      0,
      0,
      0
-    ]
+    ],
+    "older": true
    },
    "next": "Processor use: one and a half cores. Slowest scene 96 %. Same picture as the original not proven."
   },
@@ -393,7 +394,8 @@
      3,
      0,
      0
-    ]
+    ],
+    "older": true
    },
    "next": "Processor use. Saved states not tried on the handheld, and no bought game."
   },

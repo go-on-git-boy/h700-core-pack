@@ -5,18 +5,18 @@
 [Flycast](https://github.com/flyinghead/flycast) by flyinghead and contributors, at commit
 `6c97987589022eb883dcdc02c02ed69f1c44d247` (21 December 2026), plus [h700.patch](h700.patch).
 
-**[Download](../../downloads/h700-dreamcast-flycast-2.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
+**[Download](../../downloads/h700-dreamcast-flycast-3.zip)** (choose "Download raw file" on that page). No games and no BIOS files are included.
 
-**Tested on: RG35XX SP.**
+**Tested on: RG35XX SP.** The download is release 3. It ran a game there; our benchmark and the score below are from release 2.
 
 <!-- score -->
-**In short:** Score 993 of 1000 in version 3 of our benchmark (the original core 806). With the version before, no slowdown was seen in Tony Hawk 2 and Marvel vs. Capcom 2, but a heavier game (Mat Hoffman's Pro BMX) slowed down.
+**In short:** Release 3 makes heavy scenes smoother: a heavy spot of Mat Hoffman's Pro BMX went to 29.8 new pictures a second on the handheld (25.6 before the last change). Release 2 scored 993 of 1000 in version 3 of our benchmark (the original core 806).
 
 ## Score
 
 | Points | Before (PC) | After (PC) | RG35XX SP |
 |---|---|---|---|
-| **Out of 100** | 34ᴴ | **58** | **58** |
+| **Out of 100** | 34ᴴ | **58** | **58°** |
 | Runs, up to 10 | 7 | 7 | 7 |
 | Faults, up to 15 | 15 | 15 | 15 |
 | Speed, up to 25 | 0 | 24 | 24 |
@@ -24,12 +24,23 @@
 | Battery, up to 15 | 2 | 2 | 0 |
 | Accuracy, up to 20 | 10 | 9 | 9 |
 
-"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. ᴴ: the original was only measured on the handheld.
+"Before" is the original core and "After" is this one, from tests on a computer. "RG35XX SP" is this core tested on the handheld. °: measured with the version before. ᴴ: the original was only measured on the handheld.
 
 Still to gain: Processor use: one and a half cores. Slowest scene 96 %. Same picture as the original not proven. [How the points are given](../../SCORES.md).
 <!-- /score -->
 
-## Results on an RG35XX SP
+## Release 3 (2026-12-29)
+
+New since release 2, for heavy scenes such as Mat Hoffman's Pro BMX:
+
+- **Split Pictures** (option `reicast_split_pictures`, on from the start): the next picture is sorted on another processor core while the one before is drawn. It adds one picture of delay. With an earlier build of it, heavy scenes of our benchmark went from 36 to 43-44 pictures a second on the handheld.
+- **Four sets of drawing buffers** are used in turn, so the graphics driver no longer copies them while the chip still reads them.
+
+**On an RG35XX SP:** at a paused heavy spot of Mat Hoffman's Pro BMX this file showed **29.8 new pictures a second**, the build before the buffer change 25.6. That is still below full speed. Riding through the level and our benchmark haven't been measured with this file.
+
+On a computer: saving, loading and quitting worked, and the pictures with Split Pictures were the same as without it.
+
+## Results on an RG35XX SP (release 2)
 
 [Dreamcast Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/dreamcast), version 2, which is much harder than version 1: **score 989 of 1000**, and 988 in a second
 run. The check number was right (`AD7C3860`).
@@ -46,7 +57,7 @@ run. The check number was right (`AD7C3860`).
 - **The original Flycast scored 738 there,** in our own player and with our settings: 66, 68, 84 and 78 % speed, with 19.8 to 25.2 pictures a second.
 - The sound output was running, but nobody has listened to it yet.
 
-The file that ran on the handheld was our own earlier build of the same changes. The file in the download itself ran on the handheld in the night of 2026-12-27 to 28.
+The file in the download (release 3) is the one that ran on the handheld on 2026-12-29. Building the same source again gives a file that differs in a few bytes of parts we didn't change, so a build of your own won't match it byte for byte.
 
 ### Arcade: Naomi and Atomiswave
 
@@ -93,12 +104,12 @@ Measured on a computer that was slowed down to about the speed of the handheld. 
 | First scene of the [Dreamcast Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/dreamcast), version 2 | 57 %, 4.4 | 69 %, 9.9 |
 | Fight Test | 93 %, 29 | 95 %, 32 |
 
-The whole Dreamcast Benchmark, version 2, ran right on a computer (check number `AD7C3860`). The file in the download also ran it from start to
+The whole Dreamcast Benchmark, version 2, ran right on a computer with release 2 (check number `AD7C3860`). That file also ran it from start to
 end as ARM code in a simulated processor (qemu), without the drawing, and had the same number in its memory.
 
 ## Install in RetroArch (Knulli, muOS, ROCKNIX and others)
 
-1. Download [h700-dreamcast-flycast-2.zip](../../downloads/h700-dreamcast-flycast-2.zip) ("Download raw file" on that page) and
+1. Download [h700-dreamcast-flycast-3.zip](../../downloads/h700-dreamcast-flycast-3.zip) ("Download raw file" on that page) and
    unpack it.
 2. Copy `flycast_h700_libretro.so` to the folder of your firmware's RetroArch cores, and `flycast_h700_libretro.info` to its
    core info folder. The firmware's own Flycast stays as it is.

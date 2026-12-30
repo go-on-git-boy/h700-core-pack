@@ -1,0 +1,148 @@
+diff --git a/include/mgba/internal/gba/renderers/video-software.h b/include/mgba/internal/gba/renderers/video-software.h
+index 48baedcf9..4d8efa895 100644
+--- a/include/mgba/internal/gba/renderers/video-software.h
++++ b/include/mgba/internal/gba/renderers/video-software.h
+@@ -64,6 +64,7 @@ enum {
+ #define FLAG_TARGET_2       0x01000000
+ #define FLAG_OBJWIN         0x01000000
+ #define FLAG_ORDER_MASK     0xF8000000
++#define FLAG_STASH_SHIFT    11 // where the order bits go when a pixel loses them: bits 16-20
+ 
+ #define IS_WRITABLE(PIXEL) ((PIXEL) & 0xFE000000)
+ 
+diff --git a/src/gba/renderers/software-private.h b/src/gba/renderers/software-private.h
+index aa33de0b1..4ee26a62e 100644
+--- a/src/gba/renderers/software-private.h
++++ b/src/gba/renderers/software-private.h
+@@ -38,12 +38,25 @@ static inline unsigned _darken(unsigned color, int y);
+ // The lower the number, the higher the priority, and sprites take precedence over backgrounds
+ // We want to do special processing if the color pixel is target 1, however
+ 
++// A pixel loses its order bits once another layer has been laid under it. H700
++// pictures need to know what was on top, so the bits move down next to the color
++// (in a 32-bit color build there is no room for them there).
++#ifdef COLOR_16_BIT
++#define STASH_ORDER(C) (((C) & FLAG_ORDER_MASK) >> FLAG_STASH_SHIFT)
++#else
++#define STASH_ORDER(C) 0
++#endif
++
++static inline uint32_t _keepUnder(uint32_t current) {
++	return (current & (0x00FFFFFF | FLAG_REBLEND | FLAG_OBJWIN)) | STASH_ORDER(current);
++}
++
+ static inline void _compositeBlendObjwin(struct GBAVideoSoftwareRenderer* renderer, uint32_t* pixel, uint32_t color, uint32_t current) {
+ 	if (color >= current) {
+ 		if (current & FLAG_TARGET_1 && color & FLAG_TARGET_2) {
+-			color = mColorMix5Bit(renderer->blda, current, renderer->bldb, color);
++			color = mColorMix5Bit(renderer->blda, current, renderer->bldb, color) | STASH_ORDER(current);
+ 		} else {
+-			color = current & (0x00FFFFFF | FLAG_REBLEND | FLAG_OBJWIN);
++			color = _keepUnder(current);
+ 		}
+ 	} else {
+ 		color = (color & ~FLAG_TARGET_2) | (current & FLAG_OBJWIN);
+@@ -54,9 +67,9 @@ static inline void _compositeBlendObjwin(struct GBAVideoSoftwareRenderer* render
+ static inline void _compositeBlendNoObjwin(struct GBAVideoSoftwareRenderer* renderer, uint32_t* pixel, uint32_t color, uint32_t current) {
+ 	if (color >= current) {
+ 		if (current & FLAG_TARGET_1 && color & FLAG_TARGET_2) {
+-			color = mColorMix5Bit(renderer->blda, current, renderer->bldb, color);
++			color = mColorMix5Bit(renderer->blda, current, renderer->bldb, color) | STASH_ORDER(current);
+ 		} else {
+-			color = current & (0x00FFFFFF | FLAG_REBLEND | FLAG_OBJWIN);
++			color = _keepUnder(current);
+ 		}
+ 	} else {
+ 		color = color & ~FLAG_TARGET_2;
+@@ -70,7 +83,7 @@ static inline void _compositeNoBlendObjwin(struct GBAVideoSoftwareRenderer* rend
+ 	if (color < current) {
+ 		color |= (current & FLAG_OBJWIN);
+ 	} else {
+-		color = current & (0x00FFFFFF | FLAG_REBLEND | FLAG_OBJWIN);
++		color = _keepUnder(current);
+ 	}
+ 	*pixel = color;
+ }
+@@ -79,7 +92,7 @@ static inline void _compositeNoBlendNoObjwin(struct GBAVideoSoftwareRenderer* re
+                                              uint32_t current) {
+ 	UNUSED(renderer);
+ 	if (color >= current) {
+-		color = current & (0x00FFFFFF | FLAG_REBLEND | FLAG_OBJWIN);
++		color = _keepUnder(current);
+ 	}
+ 	*pixel = color;
+ }
+@@ -105,21 +118,29 @@ static inline uint32x4_t _mix5BitNeon(int weightA, int weightB, uint32x4_t curre
+ 	return vorrq_u32(vandq_u32(c, rb), vandq_u32(vshrq_n_u32(c, 16), vdupq_n_u32(0x07C0)));
+ }
+ 
++static inline uint32x4_t _stashOrderNeon(uint32x4_t current) {
++	return vshrq_n_u32(vandq_u32(current, vdupq_n_u32(FLAG_ORDER_MASK)), FLAG_STASH_SHIFT);
++}
++
++static inline uint32x4_t _keepUnderNeon(uint32x4_t current) {
++	return vorrq_u32(vandq_u32(current, vdupq_n_u32(0x00FFFFFF | FLAG_REBLEND | FLAG_OBJWIN)), _stashOrderNeon(current));
++}
++
+ static inline uint32x4_t _compositeNoBlendNoObjwinNeon(const struct GBAVideoSoftwareRenderer* renderer, uint32x4_t color, uint32x4_t current, uint32x4_t mask) {
+ 	UNUSED(renderer);
+-	uint32x4_t kept = vandq_u32(current, vdupq_n_u32(0x00FFFFFF | FLAG_REBLEND | FLAG_OBJWIN));
++	uint32x4_t kept = _keepUnderNeon(current);
+ 	color = vbslq_u32(vcltq_u32(color, current), color, kept);
+ 	return vbslq_u32(mask, color, current);
+ }
+ 
+ static inline uint32x4_t _compositeBlendNoObjwinNeon(const struct GBAVideoSoftwareRenderer* renderer, uint32x4_t color, uint32x4_t current, uint32x4_t mask) {
+-	uint32x4_t kept = vandq_u32(current, vdupq_n_u32(0x00FFFFFF | FLAG_REBLEND | FLAG_OBJWIN));
++	uint32x4_t kept = _keepUnderNeon(current);
+ 	uint32x4_t above = vcltq_u32(color, current);
+ 	uint32x4_t mix = vandq_u32(vtstq_u32(current, vdupq_n_u32(FLAG_TARGET_1)), vtstq_u32(color, vdupq_n_u32(FLAG_TARGET_2)));
+ 	mix = vandq_u32(vbicq_u32(mix, above), mask);
+ 	uint32x4_t out = vbslq_u32(above, vbicq_u32(color, vdupq_n_u32(FLAG_TARGET_2)), kept);
+ 	if (vmaxvq_u32(mix)) {
+-		out = vbslq_u32(mix, _mix5BitNeon(renderer->blda, renderer->bldb, current, color), out);
++		out = vbslq_u32(mix, vorrq_u32(_mix5BitNeon(renderer->blda, renderer->bldb, current, color), _stashOrderNeon(current)), out);
+ 	}
+ 	return vbslq_u32(mask, out, current);
+ }
+diff --git a/src/gba/renderers/video-software.c b/src/gba/renderers/video-software.c
+index ddf98a438..8069d8278 100644
+--- a/src/gba/renderers/video-software.c
++++ b/src/gba/renderers/video-software.c
+@@ -563,6 +563,12 @@ static void GBAVideoSoftwareRendererPrepareWindow(struct GBAVideoSoftwareRendere
+ // the chosen background wherever that background is what shows.
+ int GBAArtHeight = 427, GBAArtNum = 8, GBAArtDen = 3;
+ 
++// The order bits of what is on top, also when something was drawn under it
++static inline uint32_t _topOrder(uint32_t pixel) {
++	uint32_t order = pixel & FLAG_ORDER_MASK;
++	return order ? order : (pixel << FLAG_STASH_SHIFT) & FLAG_ORDER_MASK;
++}
++
+ static void _drawArtLine(struct GBAVideoSoftwareRenderer* r, int y, bool blank) {
+ 	int first = GBAArtRow(y);
+ 	int end = GBAArtRow(y + 1);
+@@ -591,12 +597,12 @@ static void _drawArtLine(struct GBAVideoSoftwareRenderer* r, int y, bool blank)
+ 		faded[x] = 0;
+ 		if (n >= 4 && !blank) {
+ 			// Under sprites: n - 4 is their priority. Where the top pixel is one of them
+-			order[x] = (r->row[x] & FLAG_ORDER_MASK) == (uint32_t) (n - 4) << OFFSET_PRIORITY;
++			order[x] = _topOrder(r->row[x]) == (uint32_t) (n - 4) << OFFSET_PRIORITY;
+ 			faded[x] = r->target1Obj && (r->blendEffect == BLEND_DARKEN || r->blendEffect == BLEND_BRIGHTEN) &&
+ 			    GBAWindowControlIsBlendEnable(r->windows[w].control.packed);
+ 		} else if (n >= 0 && !blank && r->bg[n].enabled == ENABLED_MAX) {
+ 			// The background itself, or a hole in it with nothing but the backdrop behind
+-			uint32_t top = r->row[x] & FLAG_ORDER_MASK;
++			uint32_t top = _topOrder(r->row[x]);
+ 			order[x] = top == match[n] || top == FLAG_ORDER_MASK;
+ 			faded[x] = fade[n] && GBAWindowControlIsBlendEnable(r->windows[w].control.packed);
+ 		}
+@@ -745,7 +751,7 @@ static void _boardLine(struct GBAVideoSoftwareRenderer* r, int y, bool blank) {
+ 			++w;
+ 		}
+ 		line->row[x] = blank ? M_COLOR_WHITE : r->row[x];
+-		uint32_t top = blank ? 0 : r->row[x] & FLAG_ORDER_MASK;
++		uint32_t top = blank ? 0 : _topOrder(r->row[x]);
+ 		uint8_t flags = 0;
+ 		if (line->affine && (top == match || top == FLAG_ORDER_MASK)) {
+ 			flags = GBA_BOARD_PLANE;
