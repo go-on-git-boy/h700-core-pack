@@ -1,0 +1,8 @@
+# Game name and cartridge picture lists
+
+Used by the Game Names and Game Pictures tools on the RG35XX SP. The handheld downloads only the list for a system you have games for.
+
+- `names/<TAG>.tsv`: CRC32 of a game file, then its catalogue name. From the No-Intro lists in [libretro-database](https://github.com/libretro/libretro-database) (CC BY-SA 4.0).
+- `art/<TAG>.tsv`: a shortened title, then the file name of its cartridge picture on the [LaunchBox Games Database](https://gamesdb.launchbox-app.com). This repository holds no pictures.
+
+Rebuild with `scripts/build-namedb.py`.
