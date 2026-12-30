@@ -27,7 +27,7 @@ New in version 4, with the same picture:
 With another picture, **off** by default:
 
 - `dolphin_rough_pixel_math`: no rounding between the steps. 1.7 cycles instead of 4.0. Most colors are off by a little, mostly less than 10 of 255 steps.
-- `dolphin_reduced_resolution`: 75 % (480x396) or 50 % (320x264) of the original resolution.
+- `dolphin_reduced_resolution` ("Internal Resolution"): 100 % down to 50 % of the original resolution in steps of 5. The old choices above 1x are gone. Faster only when the graphics chip is the limit.
 
 ## Tests on a computer
 

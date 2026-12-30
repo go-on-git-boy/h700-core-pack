@@ -285,10 +285,10 @@ index 1fa39d7..7aa803e 100644
    auto& power_pc = m_system.GetPowerPC();
 diff --git a/Source/Core/Core/H700.h b/Source/Core/Core/H700.h
 new file mode 100644
-index 0000000..2f5eda3
+index 0000000..f32cfd7
 --- /dev/null
 +++ b/Source/Core/Core/H700.h
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,48 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// H700: running the game thread ahead of the picture being shown, and a log of what the two
 +// busy threads wait for.
@@ -304,6 +304,7 @@ index 0000000..2f5eda3
 +{
 +inline std::atomic<bool> g_run_ahead{false};
 +inline std::atomic<bool> g_log{false};
++inline std::atomic<bool> g_sample{false};  // the measuring tool is on (dolphin_sample_log)
 +// nanoseconds since the last log line
 +inline std::atomic<u64> g_cpu_paused{0};  // game thread stopped at a field's end
 +inline std::atomic<u64> g_cpu_drawing{0};  // game thread idle, waiting for the drawing thread
@@ -2453,7 +2454,7 @@ index 0000000..0e5093a
 +             const std::vector<std::pair<size_t, size_t>>& fixed);
 +}  // namespace H700Reorder
 diff --git a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
-index ed56afb..28d043c 100644
+index ed56afb..abde892 100644
 --- a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
 +++ b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
 @@ -3,6 +3,9 @@
@@ -2466,15 +2467,28 @@ index ed56afb..28d043c 100644
  #include <cstdio>
  #include <optional>
  #include <span>
-@@ -24,6 +27,7 @@
+@@ -24,6 +27,8 @@
  #include "Core/ConfigManager.h"
  #include "Core/Core.h"
  #include "Core/CoreTiming.h"
++#include "Core/H700.h"
 +#include "Core/H700Routines.h"
  #include "Core/HLE/HLE.h"
  #include "Core/HW/CPU.h"
  #include "Core/HW/GPFifo.h"
-@@ -352,7 +356,7 @@ void JitArm64::Cleanup()
+@@ -261,6 +266,11 @@ void JitArm64::Shutdown()
+ 
+ void JitArm64::FallBackToInterpreter(UGeckoInstruction inst)
+ {
++  if (H700::g_sample.load(std::memory_order_relaxed))
++  {
++    std::fprintf(stderr, "H700 fallback %08x %s\n", js.compilerPC & 0x3fffffff,
++                 PPCTables::GetInstructionName(inst, js.compilerPC));
++  }
+   FlushCarry();
+   gpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG, IgnoreDiscardedRegisters::Yes);
+   fpr.Flush(FlushMode::Full, ARM64Reg::INVALID_REG, IgnoreDiscardedRegisters::Yes);
+@@ -352,7 +362,7 @@ void JitArm64::Cleanup()
      static_assert(PPCSTATE_OFF(gather_pipe_ptr) + 8 == PPCSTATE_OFF(gather_pipe_base_ptr));
      LDP(IndexType::Signed, ARM64Reg::X0, ARM64Reg::X1, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
      SUB(ARM64Reg::X0, ARM64Reg::X0, ARM64Reg::X1);
@@ -2483,7 +2497,7 @@ index ed56afb..28d043c 100644
      FixupBranch exit = B(CC_LT);
      ABI_CallFunction(&GPFifo::UpdateGatherPipe, &m_system.GetGPFifo());
      SetJumpTarget(exit);
-@@ -916,7 +920,11 @@ bool JitArm64::HandleFunctionHooking(u32 address)
+@@ -916,7 +926,11 @@ bool JitArm64::HandleFunctionHooking(u32 address)
  
    LDR(IndexType::Unsigned, DISPATCHER_PC, PPC_REG, PPCSTATE_OFF(npc));
    js.downcountAmount += js.st.numCycles;
@@ -2496,7 +2510,55 @@ index ed56afb..28d043c 100644
    return true;
  }
  
-@@ -1069,6 +1077,30 @@ void JitArm64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
+@@ -1031,6 +1045,47 @@ void JitArm64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
+     return;
+   }
+ 
++  if (H700::g_sample.load(std::memory_order_relaxed))
++  {
++    // What the block is made of, by kind of instruction; no game code goes into the log.
++    u32 kinds[6] = {};  // whole numbers, loads and stores, floating point, paired, branches, other
++    for (u32 i = 0; i < code_block.m_num_instructions; i++)
++    {
++      int k = 5;
++      switch (m_code_buffer[i].opinfo->type)
++      {
++      case OpType::Integer:
++      case OpType::CR:
++        k = 0;
++        break;
++      case OpType::Load:
++      case OpType::Store:
++      case OpType::LoadFP:
++      case OpType::StoreFP:
++      case OpType::LoadPS:
++      case OpType::StorePS:
++        k = 1;
++        break;
++      case OpType::SingleFP:
++      case OpType::DoubleFP:
++      case OpType::SystemFP:
++        k = 2;
++        break;
++      case OpType::PS:
++        k = 3;
++        break;
++      case OpType::Branch:
++        k = 4;
++        break;
++      default:
++        break;
++      }
++      kinds[k]++;
++    }
++    std::fprintf(stderr, "H700 mix %08x %u %u %u %u %u %u\n", em_address & 0x3fffffff, kinds[0],
++                 kinds[1], kinds[2], kinds[3], kinds[4], kinds[5]);
++  }
++
+   if (std::optional<size_t> code_region_index = SetEmitterStateToFreeCodeRegion())
+   {
+     u8* near_start = GetWritableCodePtr();
+@@ -1069,6 +1124,30 @@ void JitArm64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
          m_fault_to_handler.emplace(near_start, m_fault_to_handler_temp);
        }
  
@@ -2527,7 +2589,7 @@ index ed56afb..28d043c 100644
        blocks.FinalizeBlock(*b, jo.enableBlocklink, code_block, m_code_buffer);
  
  #ifdef JIT_LOG_GENERATED_CODE
-@@ -1211,6 +1243,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+@@ -1211,6 +1290,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
      }
    }
  
@@ -2537,7 +2599,7 @@ index ed56afb..28d043c 100644
    gpr.Start(js.gpa);
    fpr.Start(js.fpa);
  
-@@ -1251,7 +1286,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+@@ -1251,7 +1333,9 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
            js.fifoWriteAddresses.TestBit(prev_address / sizeof(UGeckoInstruction));
  
        if (jo.optimizeGatherPipe &&
@@ -2811,10 +2873,18 @@ index 4aa4f14..0f78d3c 100644
  
  }  // namespace Audio
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 1940d4a..b773938 100644
+index 1940d4a..08db996 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
-@@ -46,6 +46,8 @@
+@@ -18,6 +18,7 @@
+ #include "Core/Config/UISettings.h"
+ #include "Core/ConfigManager.h"
+ #include "Core/Core.h"
++#include "Core/H700.h"
+ #include "Core/GeckoCodeConfig.h"
+ #include "Core/HW/DVD/DVDInterface.h"
+ #include "Core/HW/EXI/EXI_Device.h"
+@@ -46,6 +47,8 @@
  #include "VideoCommon/Fifo.h"
  #include "VideoCommon/OnScreenDisplay.h"
  
@@ -2823,7 +2893,7 @@ index 1940d4a..b773938 100644
  namespace fs = std::filesystem;
  
  namespace Libretro
-@@ -405,6 +407,26 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -405,6 +408,26 @@ bool retro_load_game(const struct retro_game_info* game)
    Config::SetBase(Config::MAIN_CPU_THREAD,
      Libretro::GetOption<bool>(core::MAIN_CPU_THREAD, /*def=*/true));
  
@@ -2850,7 +2920,16 @@ index 1940d4a..b773938 100644
    // Dual core's GPU thread kept in step with the CPU thread (Dolphin's "Synchronize GPU Thread").
    Config::SetBase(Config::MAIN_SYNC_GPU,
      Libretro::GetOption<bool>(core::MAIN_SYNC_GPU, /*def=*/false));
-@@ -619,6 +641,14 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -527,7 +550,7 @@ bool retro_load_game(const struct retro_game_info* game)
+   Config::SetBase(Config::GFX_DISABLE_FOG,
+                   Libretro::GetOption<bool>(gfx_settings::DISABLE_FOG, /*def=*/false));
+   Config::SetBase(Config::GFX_EFB_SCALE,
+-                 Libretro::GetOption<int>(gfx_settings::EFB_SCALE, /*def=*/1));
++                 1);
+   Config::SetBase(Config::GFX_BACKEND_MULTITHREADING, false);
+   Config::SetBase(Config::GFX_SHADER_COMPILATION_MODE,
+                   static_cast<ShaderCompilationMode>(
+@@ -619,6 +642,14 @@ bool retro_load_game(const struct retro_game_info* game)
                         Config::GetBase(Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM));
      Config::SetCurrent(Config::GFX_HACK_VI_SKIP, Config::GetBase(Config::GFX_HACK_VI_SKIP));
    }
@@ -2865,7 +2944,22 @@ index 1940d4a..b773938 100644
    Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING,
                   Libretro::GetOption<bool>(gfx_hacks::FAST_TEXTURE_SAMPLING, /*def=*/true));
    #ifdef __APPLE__
-@@ -829,6 +859,10 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -736,6 +767,14 @@ bool retro_load_game(const struct retro_game_info* game)
+     ERROR_LOG_FMT(VIDEO, "No hardware render context was granted; refusing to load");
+     return false;
+   }
++  // H700: measuring. No memory card, so a measuring run can't write to the player's saves.
++  H700::g_sample.store(Libretro::GetOption<bool>(core::SAMPLE_LOG, /*def=*/false));
++  if (H700::g_sample.load())
++  {
++    Config::SetCurrent(Config::MAIN_SLOT_A, ExpansionInterface::EXIDeviceType::None);
++    Config::SetCurrent(Config::MAIN_SLOT_B, ExpansionInterface::EXIDeviceType::None);
++  }
++
+   WindowSystemInfo wsi(WindowSystemType::Libretro, nullptr, nullptr, nullptr);
+   VideoBackendBase::PopulateBackendInfo(wsi);
+   NOTICE_LOG_FMT(VIDEO, "Using GFX backend: {}", Config::Get(Config::MAIN_GFX_BACKEND));
+@@ -829,6 +868,10 @@ bool retro_load_game(const struct retro_game_info* game)
  
    Libretro::Input::InitStage2();
  
@@ -2876,7 +2970,7 @@ index 1940d4a..b773938 100644
    const bool importCheats = Libretro::GetOption<bool>(retroarch_core::CHEATS_IMPORT, true);
  
    if (importCheats)
-@@ -880,10 +914,25 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+@@ -880,10 +923,25 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
    return retro_load_game(gc_slot);
  }
  
@@ -2966,7 +3060,7 @@ index 355e18c..d4a2f70 100644
  extern std::vector<ActionReplay::ARCode> g_ar_codes;
  inline constexpr unsigned g_gbplayer_subsystem_id = 0x101;
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index c15a862..f948dd4 100644
+index c15a862..5fc947e 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
 @@ -147,6 +147,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
@@ -2990,7 +3084,7 @@ index c15a862..f948dd4 100644
    {
      Libretro::Options::core::EMULATION_SPEED,
      "Core > Emulation Speed",
-@@ -175,6 +189,147 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -175,6 +189,161 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -3055,6 +3149,20 @@ index c15a862..f948dd4 100644
 +    "Core > Log What the Threads Wait For",
 +    "Log What the Threads Wait For",
 +    "Writes a line every 150 pictures. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "disabled"
++  },
++  {
++    Libretro::Options::core::SAMPLE_LOG,
++    "Core > Measure Where The Time Goes (Test)",
++    "Measure Where The Time Goes (Test)",
++    "Notes where each thread is, 200 times a processor second, and what the translated code is made of, in the log. No memory card is put in, so nothing is saved to it. Takes effect after a restart.",
 +    nullptr,
 +    CATEGORY_CORE,
 +    {
@@ -3138,7 +3246,7 @@ index c15a862..f948dd4 100644
    {
      Libretro::Options::core::MAIN_SYNC_GPU,
      "Core > Synchronize GPU Thread",
-@@ -604,6 +759,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -604,6 +773,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "enabled"
    },
@@ -3159,7 +3267,38 @@ index c15a862..f948dd4 100644
    {
      Libretro::Options::audio::CALL_BACK_AUDIO,
      "Audio / DSP > Async Audio Callback",
-@@ -1480,6 +1649,63 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -926,30 +1109,6 @@ static struct retro_core_option_v2_definition option_defs[] = {
+     },
+     "disabled"
+   },
+-  {
+-    Libretro::Options::gfx_settings::EFB_SCALE,
+-    "Graphics > Settings > Internal Resolution",
+-    "Internal Resolution",
+-    "Multiply native resolution.",
+-    nullptr,
+-    CATEGORY_GFX_SETTINGS,
+-    {
+-      { "1", "1x Native (640x528)" },
+-      { "2", "2x Native (1280x1056) for 720p" },
+-      { "3", "3x Native (1920x1584) for 1080p" },
+-      { "4", "4x Native (2560x2112) for 1440p" },
+-      { "5", "5x Native (3200x2640)" },
+-      { "6", "6x Native (3840x3168) for 4K" },
+-      { "7", "7x Native (4480x3696)" },
+-      { "8", "8x Native (5120x4224) for 5K" },
+-      { "9", "9x Native (5760x4752)" },
+-      { "10", "10x Native (6400x5280)" },
+-      { "11", "11x Native (7040x5808)" },
+-      { "12", "12x Native (7680x6336) for 8K" },
+-      { nullptr, nullptr }
+-    },
+-    "1"
+-  },
+   {
+     Libretro::Options::gfx_settings::SHADER_COMPILATION_MODE,
+     "Graphics > Settings > Shader Compilation",
+@@ -1480,6 +1639,71 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "disabled"
    },
@@ -3193,14 +3332,22 @@ index c15a862..f948dd4 100644
 +  },
 +  {
 +    Libretro::Options::gfx_hacks::REDUCED_RESOLUTION,
-+    "Graphics > Hacks > Reduced Resolution",
-+    "Reduced Resolution",
-+    "Draw fewer pixels than the original console. Faster on weak graphics chips, but the picture gets softer. Only with an internal resolution of 1x. Takes effect after a restart.",
++    "Graphics > Hacks > Internal Resolution",
++    "Internal Resolution",
++    "100% is the original console. Lower is faster when the graphics chip is the limit, but the picture gets softer. Takes effect after a restart.",
 +    nullptr,
 +    CATEGORY_GFX_HACKS,
 +    {
-+      { "100", "Off (640x528)" },
++      { "100", "100% (640x528)" },
++      { "95", "95% (608x502)" },
++      { "90", "90% (576x476)" },
++      { "85", "85% (544x449)" },
++      { "80", "80% (512x423)" },
 +      { "75", "75% (480x396)" },
++      { "70", "70% (448x370)" },
++      { "65", "65% (416x344)" },
++      { "60", "60% (384x317)" },
++      { "55", "55% (352x291)" },
 +      { "50", "50% (320x264)" },
 +      { nullptr, nullptr }
 +    },
@@ -3224,10 +3371,10 @@ index c15a862..f948dd4 100644
      Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING,
      "Graphics > Hacks > Fast Texture Sampling",
 diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
-index a692c6f..3f5af52 100644
+index a692c6f..ad7a257 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.h
 +++ b/Source/Core/DolphinLibretro/Common/Options.h
-@@ -162,8 +162,19 @@ inline std::string CPUCoreToString(PowerPC::CPUCore core)
+@@ -162,8 +162,20 @@ inline std::string CPUCoreToString(PowerPC::CPUCore core)
  namespace core {
    constexpr const char CPU_CORE[] = "dolphin_cpu_core";
    constexpr const char CPU_CLOCK_RATE[] = "dolphin_cpu_clock_rate";
@@ -3239,6 +3386,7 @@ index a692c6f..3f5af52 100644
 +  constexpr const char THREAD_PLACES[] = "dolphin_thread_places";
 +  constexpr const char RUN_AHEAD[] = "dolphin_run_ahead";
 +  constexpr const char WAIT_LOG[] = "dolphin_wait_log";
++  constexpr const char SAMPLE_LOG[] = "dolphin_sample_log";
 +  constexpr const char KNOWN_COPY_HASH[] = "dolphin_known_copy_hash";
 +  constexpr const char FAST_ROUTINES[] = "dolphin_fast_routines";
 +  constexpr const char SKIP_DRAW_WAIT[] = "dolphin_skip_draw_wait";
@@ -3247,7 +3395,7 @@ index a692c6f..3f5af52 100644
    constexpr const char MAIN_SYNC_GPU[] = "dolphin_sync_gpu";
    constexpr const char MAIN_LOAD_GAME_INTO_MEMORY[] = "dolphin_main_load_game_into_memory";
    constexpr const char MAIN_PRECISION_FRAME_TIMING[] = "dolphin_precision_frame_timing";
-@@ -187,6 +198,7 @@ namespace core {
+@@ -187,6 +199,7 @@ namespace core {
    constexpr const char DSP_HLE[] = "dolphin_dsp_hle";
    constexpr const char DSP_JIT[] = "dolphin_dsp_jit";
    constexpr const char CALL_BACK_AUDIO[] = "dolphin_call_back_audio_method";
@@ -3255,7 +3403,7 @@ index a692c6f..3f5af52 100644
  }  // namespace audio
  
  // ======================================================
-@@ -305,6 +317,10 @@ namespace gfx_hacks {
+@@ -305,6 +318,10 @@ namespace gfx_hacks {
    constexpr const char VI_SKIP[] = "dolphin_vi_skip";
    constexpr const char OVERRIDE_GAME_HACKS[] = "dolphin_override_game_hacks";
    constexpr const char FAST_TEXTURE_SAMPLING[] = "dolphin_fast_texture_sampling";
@@ -3266,8 +3414,124 @@ index a692c6f..3f5af52 100644
  #ifdef __APPLE__
    constexpr const char NO_MIPMAPPING[] = "dolphin_no_mipmapping";
  #endif
+diff --git a/Source/Core/DolphinLibretro/H700Sampler.h b/Source/Core/DolphinLibretro/H700Sampler.h
+new file mode 100644
+index 0000000..da12539
+--- /dev/null
++++ b/Source/Core/DolphinLibretro/H700Sampler.h
+@@ -0,0 +1,110 @@
++// H700 measuring tool (off by default): where the processor time goes, on the real chip.
++// 200 times a second of processor time it notes where the running thread is. The notes, the names
++// of the translated code and the loaded libraries are written to the log as text.
++#pragma once
++#include <atomic>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <dirent.h>
++#include <signal.h>
++#include <sys/syscall.h>
++#include <sys/time.h>
++#include <ucontext.h>
++#include <unistd.h>
++
++namespace H700Sampler
++{
++#if defined(__aarch64__) && defined(__linux__)
++constexpr unsigned SIZE = 1 << 18;
++struct Sample
++{
++  int tid;
++  unsigned long pc;
++};
++inline Sample s_samples[SIZE];
++inline std::atomic<unsigned> s_count{0};
++
++inline void Handler(int, siginfo_t*, void* context)
++{
++  const unsigned i = s_count.fetch_add(1, std::memory_order_relaxed);
++  s_samples[i % SIZE] = {int(syscall(SYS_gettid)),
++                         static_cast<ucontext_t*>(context)->uc_mcontext.pc};
++}
++
++inline void Start()
++{
++  static bool started = false;
++  if (started)
++    return;
++  started = true;
++  setenv("PERF_BUILDID_DIR", "/tmp", 1);  // the translator then lists its blocks
++  struct sigaction action = {};
++  action.sa_sigaction = Handler;
++  action.sa_flags = SA_SIGINFO | SA_RESTART;
++  sigaction(SIGPROF, &action, nullptr);
++  itimerval timer = {{0, 5000}, {0, 5000}};
++  setitimer(ITIMER_PROF, &timer, nullptr);
++}
++
++// Call once a picture; writes every 300th time.
++inline void Write()
++{
++  static unsigned calls = 0, written = 0;
++  static long map_at = 0;
++  if (++calls % 300 != 0)
++    return;
++  char line[512];
++  if (DIR* tasks = opendir("/proc/self/task"))
++  {
++    while (dirent* e = readdir(tasks))
++    {
++      char path[300], name[64] = "";
++      std::snprintf(path, sizeof(path), "/proc/self/task/%s/comm", e->d_name);
++      if (FILE* f = std::fopen(path, "r"))
++      {
++        if (std::fgets(name, sizeof(name), f))
++          std::fprintf(stderr, "H700 thread %s %s", e->d_name, name);
++        std::fclose(f);
++      }
++    }
++    closedir(tasks);
++  }
++  if (FILE* f = std::fopen("/proc/self/maps", "r"))
++  {
++    while (std::fgets(line, sizeof(line), f))
++      if (std::strstr(line, "r-xp") && std::strchr(line, '/'))
++        std::fprintf(stderr, "H700 lib %s", line);
++    std::fclose(f);
++  }
++  std::snprintf(line, sizeof(line), "/tmp/perf-%d.map", int(getpid()));
++  if (FILE* f = std::fopen(line, "r"))
++  {
++    std::fseek(f, map_at, SEEK_SET);
++    while (std::fgets(line, sizeof(line), f) && std::strchr(line, '\n'))
++    {
++      std::fprintf(stderr, "H700 map %s", line);
++      map_at = std::ftell(f);
++    }
++    std::fclose(f);
++  }
++  const unsigned end = s_count.load();
++  if (end - written > SIZE)
++    written = end - SIZE;
++  for (unsigned n = 0; written < end; ++written, ++n)
++  {
++    const Sample& s = s_samples[written % SIZE];
++    std::fprintf(stderr, "%s %d:%lx%s", n % 8 == 0 ? "H700 pc" : "", s.tid, s.pc,
++                 n % 8 == 7 || written + 1 == end ? "\n" : "");
++  }
++  std::fflush(stderr);
++}
++#else
++inline void Start()
++{
++}
++inline void Write()
++{
++}
++#endif
++}  // namespace H700Sampler
 diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
-index 437c3c1..35f9557 100644
+index 437c3c1..146c0dd 100644
 --- a/Source/Core/DolphinLibretro/Main.cpp
 +++ b/Source/Core/DolphinLibretro/Main.cpp
 @@ -1,8 +1,10 @@
@@ -3281,17 +3545,18 @@ index 437c3c1..35f9557 100644
  #include <string>
  #include <thread>
  
-@@ -26,6 +28,9 @@
+@@ -26,6 +28,10 @@
  #include "Core/Config/SYSCONFSettings.h"
  #include "Core/ConfigManager.h"
  #include "Core/Core.h"
 +#include "Core/CoreTiming.h"
 +#include "Core/HW/SystemTimers.h"
 +#include "Core/H700.h"
++#include "DolphinLibretro/H700Sampler.h"
  #include "Core/GeckoCode.h"
  #include "Core/GeckoCodeConfig.h"
  #include "Core/HW/CPU.h"
-@@ -53,6 +58,25 @@
+@@ -53,6 +59,25 @@
  #include "VideoCommon/Widescreen.h"
  #include "Core/Boot/Boot.h"
  
@@ -3317,7 +3582,7 @@ index 437c3c1..35f9557 100644
  #ifdef PERF_TEST
  static struct retro_perf_callback perf_cb;
  
-@@ -85,6 +109,8 @@ double g_core_refresh_rate{0};
+@@ -85,6 +110,8 @@ double g_core_refresh_rate{0};
  // Reset per game (see retro_run): the first refresh-rate settle after boot must not
  // trigger a mode-family reinit, only a real in-game 50<->60 switch should.
  static bool s_refresh_rate_settled = false;
@@ -3326,7 +3591,17 @@ index 437c3c1..35f9557 100644
  extern void reload_cheats_from_ini();
  extern unsigned msg_interface_version;
  
-@@ -235,14 +261,182 @@ void retro_get_system_av_info(retro_system_av_info* info)
+@@ -204,8 +231,7 @@ void retro_get_system_info(retro_system_info* info)
+ 
+ void retro_get_system_av_info(retro_system_av_info* info)
+ {
+-  int efbScale = Libretro::Options::GetCached<int>(
+-    Libretro::Options::gfx_settings::EFB_SCALE);
++  int efbScale = 1;
+ 
+   int base_height = Libretro::Video::GetAdjustedBaseHeight();
+ 
+@@ -235,18 +261,191 @@ void retro_get_system_av_info(retro_system_av_info* info)
    if (fps <= 0.0)
      fps = (retro_get_region() == RETRO_REGION_NTSC) ? (60.0 / 1.001) : 50.0;
    info->timing.fps = fps;
@@ -3509,7 +3784,16 @@ index 437c3c1..35f9557 100644
  void retro_run(void)
  {
    Libretro::Input::InitSensors();
-@@ -294,6 +488,14 @@ void retro_run(void)
+   Libretro::Options::CheckForUpdatedVariables();
++  if (H700::g_sample.load())
++  {
++    H700Sampler::Start();
++    H700Sampler::Write();
++  }
+   Libretro::FrameTiming::CheckForFastForwarding();
+   if (Libretro::Options::IsUpdated(Libretro::Options::main_interface::LOG_LEVEL))
+   {
+@@ -294,6 +493,14 @@ void retro_run(void)
        auto& cpu_manager = system.GetCPU();
        while (!cpu_manager.HasCPURunStateBeenReached())
          std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -3524,7 +3808,7 @@ index 437c3c1..35f9557 100644
      }
      else
        Core::EmuThread(system, std::move(Core::g_boot_params), wsi);
-@@ -352,6 +554,9 @@ void retro_run(void)
+@@ -352,6 +559,9 @@ void retro_run(void)
      return;
    }
  
@@ -3534,7 +3818,20 @@ index 437c3c1..35f9557 100644
    if (g_gfx && Config::Get(Config::MAIN_GFX_BACKEND) == "OGL")
    {
      static_cast<OGL::OGLGfx*>(g_gfx.get())
-@@ -427,7 +632,21 @@ void retro_run(void)
+@@ -368,10 +578,9 @@ void retro_run(void)
+     vr_resized = vr_enabled != Libretro::vr_frame;
+   }
+ 
+-  if (Libretro::Options::IsUpdated(Libretro::Options::gfx_settings::EFB_SCALE) || vr_resized)
++  if (vr_resized)
+   {
+-    g_Config.iEFBScale = Libretro::Options::GetCached<int>(
+-      Libretro::Options::gfx_settings::EFB_SCALE);
++    g_Config.iEFBScale = 1;
+ 
+     unsigned cmd = RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO;
+     if (Libretro::Video::hw_render.context_type == RETRO_HW_CONTEXT_D3D11 ||
+@@ -427,7 +636,21 @@ void retro_run(void)
      Libretro::s_refresh_rate_settled = true;
  
      if (crosses_50_60)
@@ -3556,7 +3853,7 @@ index 437c3c1..35f9557 100644
      Libretro::environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
    }
  
-@@ -505,6 +724,12 @@ void retro_run(void)
+@@ -505,6 +728,12 @@ void retro_run(void)
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::VI_SKIP))
      Config::SetBase(Config::GFX_HACK_VI_SKIP, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::VI_SKIP, false));
  
@@ -3569,7 +3866,7 @@ index 437c3c1..35f9557 100644
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING))
      Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING, true));
  
-@@ -544,8 +769,22 @@ void retro_run(void)
+@@ -544,8 +773,22 @@ void retro_run(void)
  
    if (system.IsDualCoreMode())
    {
@@ -3593,7 +3890,7 @@ index 437c3c1..35f9557 100644
    }
    else
    {
-@@ -554,6 +793,26 @@ void retro_run(void)
+@@ -554,6 +797,26 @@ void retro_run(void)
  
    RETRO_PERFORMANCE_STOP(dolphin_main_func);
  
@@ -3620,7 +3917,7 @@ index 437c3c1..35f9557 100644
    if (Libretro::Input::g_has_microphone_support)
      poll_microphone();
  }
-@@ -563,8 +822,13 @@ size_t retro_serialize_size(void)
+@@ -563,8 +826,13 @@ size_t retro_serialize_size(void)
    size_t size = 0;
  
    Core::System& system = Core::System::GetInstance();
@@ -3634,7 +3931,7 @@ index 437c3c1..35f9557 100644
  
    AsyncRequests* ar = AsyncRequests::GetInstance();
  
-@@ -579,7 +843,7 @@ size_t retro_serialize_size(void)
+@@ -579,7 +847,7 @@ size_t retro_serialize_size(void)
    if (system.IsDualCoreMode())
      ar->SetPassthrough(false);
  
@@ -3643,7 +3940,7 @@ index 437c3c1..35f9557 100644
    Libretro::g_serialize_size = std::max(Libretro::g_serialize_size, size + SERIALIZE_HEADROOM);
    return Libretro::g_serialize_size;
  }
-@@ -589,6 +853,7 @@ bool retro_serialize(void* data, size_t size)
+@@ -589,6 +857,7 @@ bool retro_serialize(void* data, size_t size)
    Core::System& system = Core::System::GetInstance();
    if (!Core::IsRunning(system))
      return false;
@@ -3651,7 +3948,7 @@ index 437c3c1..35f9557 100644
  
    AsyncRequests* ar = AsyncRequests::GetInstance();
  
-@@ -620,8 +885,15 @@ bool retro_serialize(void* data, size_t size)
+@@ -620,8 +889,15 @@ bool retro_serialize(void* data, size_t size)
  bool retro_unserialize(const void* data, size_t size)
  {
    Core::System& system = Core::System::GetInstance();
@@ -4021,7 +4318,7 @@ index 0000000..b197164
 +};
 +}  // namespace Libretro::Audio
 diff --git a/Source/Core/DolphinLibretro/Video.cpp b/Source/Core/DolphinLibretro/Video.cpp
-index 83d1810..638557c 100644
+index 83d1810..4f97a3e 100644
 --- a/Source/Core/DolphinLibretro/Video.cpp
 +++ b/Source/Core/DolphinLibretro/Video.cpp
 @@ -2,6 +2,7 @@
@@ -4032,7 +4329,47 @@ index 83d1810..638557c 100644
  #include "DolphinLibretro/Video.h"
  
  #include <cassert>
-@@ -772,7 +773,16 @@ bool CreateDevice2(retro_vulkan_context* context, VkInstance instance, VkPhysica
+@@ -295,8 +296,7 @@ void ContextReset(void)
+ 
+     Vk::SetHWRenderInterface(vulkan);
+ 
+-    int efbScale = Libretro::Options::GetCached<int>(
+-      Libretro::Options::gfx_settings::EFB_SCALE, 1);
++    int efbScale = 1;
+     Vk::SetSurfaceSize(GetAdjustedBaseWidth() * efbScale,
+                        GetAdjustedBaseHeight() * efbScale);
+   }
+@@ -306,8 +306,7 @@ void ContextReset(void)
+   if (hw_render.context_type == RETRO_HW_CONTEXT_D3D11)
+   {
+     WindowSystemInfo wsi(WindowSystemType::Libretro, nullptr, nullptr, nullptr);
+-    int efbScale = Libretro::Options::GetCached<int>(
+-      Libretro::Options::gfx_settings::EFB_SCALE, 1);
++    int efbScale = 1;
+     wsi.render_surface_scale = efbScale;
+     g_video_backend->PrepareWindow(wsi);
+ 
+@@ -387,8 +386,7 @@ void ContextReset(void)
+   if (hw_render.context_type == RETRO_HW_CONTEXT_D3D12)
+   {
+     WindowSystemInfo wsi(WindowSystemType::Libretro, nullptr, nullptr, nullptr);
+-    int efbScale = Libretro::Options::GetCached<int>(
+-      Libretro::Options::gfx_settings::EFB_SCALE, 1);
++    int efbScale = 1;
+     wsi.render_surface_scale = efbScale;
+ 
+     retro_hw_render_interface_d3d12* d3d12;
+@@ -484,8 +482,7 @@ bool Video_InitializeBackend()
+   // If we don't do this, the ImGui overlay will be
+   // really small at high internal resolutions
+   // (at least in Vulkan and OpenGL).
+-  int efbScale = Libretro::Options::GetCached<int>(
+-    Libretro::Options::gfx_settings::EFB_SCALE, 1);
++  int efbScale = 1;
+   wsi.render_surface_scale = efbScale;
+ 
+   g_video_backend->PrepareWindow(wsi);
+@@ -772,7 +769,16 @@ bool CreateDevice2(retro_vulkan_context* context, VkInstance instance, VkPhysica
  }  // namespace Video
  }  // namespace Libretro
  
@@ -4050,6 +4387,19 @@ index 83d1810..638557c 100644
 +  s_frontend_video_cb = cb;
 +  Libretro::Video::video_cb = cb ? TimedVideoRefresh : nullptr;
  }
+diff --git a/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp b/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp
+index a3f108e..e31f667 100644
+--- a/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp
++++ b/Source/Core/DolphinLibretro/VideoContexts/GLContextLR.cpp
+@@ -317,7 +317,7 @@ void* GLContextLR::GetFuncAddress(const std::string& name)
+ 
+ bool GLContextLR::Initialize(const WindowSystemInfo& wsi, bool stereo, bool core)
+ {
+-  const int efbScale = Libretro::Options::GetCached<int>(Libretro::Options::gfx_settings::EFB_SCALE, 1);
++  const int efbScale = 1;
+   m_backbuffer_width = Libretro::Video::GetAdjustedBaseWidth() * efbScale;
+   m_backbuffer_height = Libretro::Video::GetAdjustedBaseHeight() * efbScale;
+ 
 diff --git a/Source/Core/VideoBackends/OGL/OGLConfig.cpp b/Source/Core/VideoBackends/OGL/OGLConfig.cpp
 index 986846c..453e711 100644
 --- a/Source/Core/VideoBackends/OGL/OGLConfig.cpp
