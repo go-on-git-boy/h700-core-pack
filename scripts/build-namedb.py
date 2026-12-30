@@ -29,10 +29,18 @@ T['NDS'] = (['Nintendo - Nintendo DS'], ['Nintendo DS'])
 T['MGBA'] = T['GBA']; T['SGB'] = T['GB']; T['SUPA'] = T['SFC']
 
 def norm(n):  # the same rule as norm_title() in photo.c
+    # a middle dot or other sign between words still separates them
+    n = ''.join(c if ord(c) < 128 or unicodedata.category(c)[0] in 'LMN' else ' ' for c in n)
     n = unicodedata.normalize('NFKD', n).encode('ascii','ignore').decode().lower()
     n = re.sub(r'\([^)]*\)|\[[^\]]*\]', '', n)
     n = re.sub(r'^(.*?), (the|a|an)\b', r'\2 \1', n.strip()).replace('&', ' and ')
-    return ''.join(w for w in re.findall(r'[a-z0-9]+', n) if w not in ('the','and','a','an'))
+    out, number = '', False
+    for x in re.findall(r'[a-z0-9]+', n):
+        if x in ('the','and','a','an'): continue
+        is_number = bool(re.fullmatch(r'\d+|[ivx]+', x))
+        if number and is_number: out += 'and'  # "I & II" is not "III"
+        out += x; number = is_number
+    return out
 
 os.makedirs(OUT+'/names', exist_ok=True); os.makedirs(OUT+'/art', exist_ok=True)
 for tag, (dats, _) in T.items():
@@ -65,7 +73,7 @@ own = collections.defaultdict(set)
 for i, (p, n) in games.items(): own[p].add(norm(n))
 for tag, (_, plats) in T.items():
     titles = set().union(*(own[p] for p in plats))
-    best = {}
+    best, japan = {}, {}  # japan: the Japanese cartridge, kept beside the other one
     for i, (p, n) in games.items():
         if p not in plats or i not in imgs: continue
         disc = tag in ('DC', 'PS', 'SEGACD', 'SATURN', 'PCECD', '3DO', 'GC')
@@ -78,4 +86,12 @@ for tag, (_, plats) in T.items():
             if region == 'Japan': f2 = 'J:' + f  # the app uses these for Japanese games only
             else: f2 = f
             if k not in best or score < best[k][0]: best[k] = (score, f2)
-    if best: open(f'{OUT}/art/{tag}.tsv', 'w').write(''.join(f'{k}\t{v[1]}\n' for k, v in sorted(best.items())))
+            jp = [x for x in fits if x[1] == 'Japan']
+            if jp:
+                jkind, _, jf = min(jp, key=lambda x: KIND[x[0]])
+                jscore = (alt, KIND[jkind], plats.index(p))
+                if k not in japan or jscore < japan[k][0]: japan[k] = (jscore, jf, i)
+    def value(k, v):  # "picture", "J:japanese" or "picture|J:japanese"
+        if k in japan and not v[1].startswith('J:') and japan[k][0][0] <= v[0][0]: return f'{v[1]}|J:{japan[k][1]}'
+        return v[1]
+    if best: open(f'{OUT}/art/{tag}.tsv', 'w').write(''.join(f'{k}\t{value(k, v)}\n' for k, v in sorted(best.items())))
