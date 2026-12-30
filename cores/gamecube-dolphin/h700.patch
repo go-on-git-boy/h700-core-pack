@@ -2808,7 +2808,7 @@ index 4aa4f14..0f78d3c 100644
  
  }  // namespace Audio
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index 1940d4a..6372aad 100644
+index 1940d4a..bde732a 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
 @@ -46,6 +46,8 @@
@@ -2862,7 +2862,18 @@ index 1940d4a..6372aad 100644
    Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING,
                   Libretro::GetOption<bool>(gfx_hacks::FAST_TEXTURE_SAMPLING, /*def=*/true));
    #ifdef __APPLE__
-@@ -880,8 +910,20 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
+@@ -829,6 +859,10 @@ bool retro_load_game(const struct retro_game_info* game)
+ 
+   Libretro::Input::InitStage2();
+ 
++  // H700: for Restart, see retro_reset.
++  Libretro::s_boot_state.clear();
++  Libretro::s_keep_boot_state = extension == ".dol" || extension == ".elf";
++
+   const bool importCheats = Libretro::GetOption<bool>(retroarch_core::CHEATS_IMPORT, true);
+ 
+   if (importCheats)
+@@ -880,10 +914,24 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info* i
    return retro_load_game(gc_slot);
  }
  
@@ -2882,9 +2893,13 @@ index 1940d4a..6372aad 100644
 +  Libretro::RestoreThreadPlace();
    auto& system = Core::System::GetInstance();
    Libretro::g_serialize_size = 0;
++  Libretro::s_keep_boot_state = false;
++  Libretro::s_boot_state = {};
  
+   if (Core::IsRunning(system))
+   {
 diff --git a/Source/Core/DolphinLibretro/CMakeLists.txt b/Source/Core/DolphinLibretro/CMakeLists.txt
-index 2ef2c9d..5eead02 100644
+index 2ef2c9d..adf05c8 100644
 --- a/Source/Core/DolphinLibretro/CMakeLists.txt
 +++ b/Source/Core/DolphinLibretro/CMakeLists.txt
 @@ -1,6 +1,7 @@
@@ -2895,7 +2910,15 @@ index 2ef2c9d..5eead02 100644
    Boot.cpp
    Host.cpp
    Input.cpp
-@@ -87,7 +88,7 @@ if(MINGW)
+@@ -78,6 +79,7 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/VideoContexts)
+ target_link_libraries(dolphin_libretro PRIVATE
+   dolphin_libretro_common
+   dolphin_libretro_videocontexts
++  LZ4::LZ4
+ )
+ 
+ if(MINGW)
+@@ -87,7 +89,7 @@ if(MINGW)
    )
  endif()
  
@@ -2904,6 +2927,35 @@ index 2ef2c9d..5eead02 100644
  	target_link_options(dolphin_libretro PRIVATE -static-libgcc -static-libstdc++)
  endif()
  
+diff --git a/Source/Core/DolphinLibretro/Common/Globals.cpp b/Source/Core/DolphinLibretro/Common/Globals.cpp
+index cc2d246..3c4f131 100644
+--- a/Source/Core/DolphinLibretro/Common/Globals.cpp
++++ b/Source/Core/DolphinLibretro/Common/Globals.cpp
+@@ -5,6 +5,9 @@ namespace Libretro
+ retro_environment_t environ_cb = nullptr;
+ bool g_emuthread_launched = false;
+ std::size_t g_serialize_size = 0;
++bool s_keep_boot_state = false;
++std::vector<u8> s_boot_state;
++std::size_t s_boot_state_size = 0;
+ std::vector<Gecko::GeckoCode> g_gecko_codes;
+ std::vector<ActionReplay::ARCode> g_ar_codes;
+ 
+diff --git a/Source/Core/DolphinLibretro/Common/Globals.h b/Source/Core/DolphinLibretro/Common/Globals.h
+index 355e18c..c95902a 100644
+--- a/Source/Core/DolphinLibretro/Common/Globals.h
++++ b/Source/Core/DolphinLibretro/Common/Globals.h
+@@ -17,6 +17,10 @@ namespace Libretro
+ extern retro_environment_t environ_cb;
+ extern bool g_emuthread_launched;
+ extern std::size_t g_serialize_size;
++// H700: the state kept right after a homebrew program started, for Restart.
++extern bool s_keep_boot_state;
++extern std::vector<u8> s_boot_state;  // packed with LZ4: a state is near 100 MB, mostly empty
++extern std::size_t s_boot_state_size;
+ extern std::vector<Gecko::GeckoCode> g_gecko_codes;
+ extern std::vector<ActionReplay::ARCode> g_ar_codes;
+ inline constexpr unsigned g_gbplayer_subsystem_id = 0x101;
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
 index c15a862..f948dd4 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
@@ -3206,17 +3258,21 @@ index a692c6f..3f5af52 100644
    constexpr const char NO_MIPMAPPING[] = "dolphin_no_mipmapping";
  #endif
 diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
-index 437c3c1..8e92fee 100644
+index 437c3c1..3e630cb 100644
 --- a/Source/Core/DolphinLibretro/Main.cpp
 +++ b/Source/Core/DolphinLibretro/Main.cpp
-@@ -1,5 +1,6 @@
+@@ -1,8 +1,10 @@
  
  #include <algorithm>
 +#include <chrono>
  #include <cmath>
  #include <cstdint>
  #include <libretro.h>
-@@ -26,6 +27,9 @@
++#include <lz4.h>
+ #include <string>
+ #include <thread>
+ 
+@@ -26,6 +28,9 @@
  #include "Core/Config/SYSCONFSettings.h"
  #include "Core/ConfigManager.h"
  #include "Core/Core.h"
@@ -3226,7 +3282,7 @@ index 437c3c1..8e92fee 100644
  #include "Core/GeckoCode.h"
  #include "Core/GeckoCodeConfig.h"
  #include "Core/HW/CPU.h"
-@@ -53,6 +57,25 @@
+@@ -53,6 +58,25 @@
  #include "VideoCommon/Widescreen.h"
  #include "Core/Boot/Boot.h"
  
@@ -3252,7 +3308,7 @@ index 437c3c1..8e92fee 100644
  #ifdef PERF_TEST
  static struct retro_perf_callback perf_cb;
  
-@@ -85,6 +108,8 @@ double g_core_refresh_rate{0};
+@@ -85,6 +109,8 @@ double g_core_refresh_rate{0};
  // Reset per game (see retro_run): the first refresh-rate settle after boot must not
  // trigger a mode-family reinit, only a real in-game 50<->60 switch should.
  static bool s_refresh_rate_settled = false;
@@ -3261,7 +3317,7 @@ index 437c3c1..8e92fee 100644
  extern void reload_cheats_from_ini();
  extern unsigned msg_interface_version;
  
-@@ -235,14 +260,142 @@ void retro_get_system_av_info(retro_system_av_info* info)
+@@ -235,14 +261,156 @@ void retro_get_system_av_info(retro_system_av_info* info)
    if (fps <= 0.0)
      fps = (retro_get_region() == RETRO_REGION_NTSC) ? (60.0 / 1.001) : 50.0;
    info->timing.fps = fps;
@@ -3278,6 +3334,20 @@ index 437c3c1..8e92fee 100644
  void retro_reset(void)
  {
 +  Libretro::StopRunningAhead();
++  // H700: homebrew programs do not watch the console's reset button, so Restart did nothing for them.
++  // Go back to the state kept right after they started. Memory cards are not part of a state.
++  if (!Libretro::s_boot_state.empty())
++  {
++    std::vector<u8> state(Libretro::s_boot_state_size);
++    if (LZ4_decompress_safe(reinterpret_cast<const char*>(Libretro::s_boot_state.data()),
++                            reinterpret_cast<char*>(state.data()),
++                            static_cast<int>(Libretro::s_boot_state.size()),
++                            static_cast<int>(state.size())) == static_cast<int>(state.size()))
++    {
++      retro_unserialize(state.data(), state.size());
++      return;
++    }
++  }
    Core::System::GetInstance().GetProcessorInterface().ResetButton_Tap();
  }
  
@@ -3404,7 +3474,7 @@ index 437c3c1..8e92fee 100644
  void retro_run(void)
  {
    Libretro::Input::InitSensors();
-@@ -294,6 +447,14 @@ void retro_run(void)
+@@ -294,6 +462,14 @@ void retro_run(void)
        auto& cpu_manager = system.GetCPU();
        while (!cpu_manager.HasCPURunStateBeenReached())
          std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -3419,7 +3489,7 @@ index 437c3c1..8e92fee 100644
      }
      else
        Core::EmuThread(system, std::move(Core::g_boot_params), wsi);
-@@ -352,6 +513,9 @@ void retro_run(void)
+@@ -352,6 +528,9 @@ void retro_run(void)
      return;
    }
  
@@ -3429,7 +3499,7 @@ index 437c3c1..8e92fee 100644
    if (g_gfx && Config::Get(Config::MAIN_GFX_BACKEND) == "OGL")
    {
      static_cast<OGL::OGLGfx*>(g_gfx.get())
-@@ -427,7 +591,21 @@ void retro_run(void)
+@@ -427,7 +606,21 @@ void retro_run(void)
      Libretro::s_refresh_rate_settled = true;
  
      if (crosses_50_60)
@@ -3451,7 +3521,7 @@ index 437c3c1..8e92fee 100644
      Libretro::environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
    }
  
-@@ -505,6 +683,12 @@ void retro_run(void)
+@@ -505,6 +698,12 @@ void retro_run(void)
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::VI_SKIP))
      Config::SetBase(Config::GFX_HACK_VI_SKIP, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::VI_SKIP, false));
  
@@ -3464,7 +3534,7 @@ index 437c3c1..8e92fee 100644
    if (Libretro::Options::IsUpdated(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING))
      Config::SetBase(Config::GFX_HACK_FAST_TEXTURE_SAMPLING, Libretro::Options::GetCached<bool>(Libretro::Options::gfx_hacks::FAST_TEXTURE_SAMPLING, true));
  
-@@ -544,8 +728,22 @@ void retro_run(void)
+@@ -544,8 +743,22 @@ void retro_run(void)
  
    if (system.IsDualCoreMode())
    {
@@ -3488,7 +3558,33 @@ index 437c3c1..8e92fee 100644
    }
    else
    {
-@@ -565,6 +763,7 @@ size_t retro_serialize_size(void)
+@@ -554,6 +767,25 @@ void retro_run(void)
+ 
+   RETRO_PERFORMANCE_STOP(dolphin_main_func);
+ 
++  if (Libretro::s_keep_boot_state)
++  {
++    Libretro::s_keep_boot_state = false;
++    std::vector<u8> state(retro_serialize_size());
++    if (!state.empty() && retro_serialize(state.data(), state.size()))
++    {
++      const int size = static_cast<int>(state.size());
++      std::vector<u8> packed(LZ4_compressBound(size));
++      const int used = LZ4_compress_default(reinterpret_cast<const char*>(state.data()),
++                                            reinterpret_cast<char*>(packed.data()), size,
++                                            static_cast<int>(packed.size()));
++      packed.resize(std::max(used, 0));
++      packed.shrink_to_fit();
++      Libretro::s_boot_state = std::move(packed);
++      Libretro::s_boot_state_size = state.size();
++      INFO_LOG_FMT(BOOT, "Kept the start state for Restart: {} bytes", Libretro::s_boot_state.size());
++    }
++  }
++
+   if (Libretro::Input::g_has_microphone_support)
+     poll_microphone();
+ }
+@@ -565,6 +797,7 @@ size_t retro_serialize_size(void)
    Core::System& system = Core::System::GetInstance();
    if (!Core::IsRunning(system))
      return 0;
@@ -3496,7 +3592,7 @@ index 437c3c1..8e92fee 100644
  
    AsyncRequests* ar = AsyncRequests::GetInstance();
  
-@@ -579,7 +778,7 @@ size_t retro_serialize_size(void)
+@@ -579,7 +812,7 @@ size_t retro_serialize_size(void)
    if (system.IsDualCoreMode())
      ar->SetPassthrough(false);
  
@@ -3505,7 +3601,7 @@ index 437c3c1..8e92fee 100644
    Libretro::g_serialize_size = std::max(Libretro::g_serialize_size, size + SERIALIZE_HEADROOM);
    return Libretro::g_serialize_size;
  }
-@@ -589,6 +788,7 @@ bool retro_serialize(void* data, size_t size)
+@@ -589,6 +822,7 @@ bool retro_serialize(void* data, size_t size)
    Core::System& system = Core::System::GetInstance();
    if (!Core::IsRunning(system))
      return false;
@@ -3513,7 +3609,7 @@ index 437c3c1..8e92fee 100644
  
    AsyncRequests* ar = AsyncRequests::GetInstance();
  
-@@ -622,6 +822,7 @@ bool retro_unserialize(const void* data, size_t size)
+@@ -622,6 +856,7 @@ bool retro_unserialize(const void* data, size_t size)
    Core::System& system = Core::System::GetInstance();
    if (!Core::IsRunning(system))
      return false;
