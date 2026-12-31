@@ -11,7 +11,7 @@ Each core is the original emulator plus our changes, with a script that builds i
 
 **More:** [results](RESULTS.md) · [scores](SCORES.md) · [license, BIOS and size of every core](CORE-INFO.md) · [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks)
 
-**PurCore** is the name of our builds. "mGBA, PurCore build" is the one from this pack; the mGBA that comes with your firmware is the standard one. The emulators and their credits are those of their makers. Each has a [short name](PURCORE.md), such as PGBA.
+**PurCore** is the name of our builds. "mGBA, PurCore build" is the one from this pack; the mGBA that comes with your firmware is the standard one. The emulators and their credits are those of their makers. Each has a [short name](PURCORE.md), such as PGBA. [All downloads by short name](downloads/README.md).
 
 ## Cores
 

@@ -39,7 +39,7 @@ change('README.md', rows)
 
 NOTE = ('**PurCore** is the name of our builds. "mGBA, PurCore build" is the one from this pack; the mGBA that comes '
         'with your firmware is the standard one. The emulators and their credits are those of their makers. Each has a '
-        '[short name](PURCORE.md), such as PGBA.\n\n')
+        '[short name](PURCORE.md), such as PGBA. [All downloads by short name](downloads/README.md).\n\n')
 
 def main_page(s):
     s = s.replace('# H700 core pack\n', '# PurCore: the H700 core pack\n', 1)
@@ -51,3 +51,18 @@ change('README.md', main_page)
 for p, after in (('RESULTS.md', '# Results of every core'), ('SCORES.md', '# Scores'), ('CORE-INFO.md', '# License, BIOS and size of every core')):
     change(p, lambda s: s.replace(after + '\n', '# %s (PurCore)\n' % after[2:], 1) if '(PurCore)' not in s.split('\n')[0] else s)
 change('docs/index.html', lambda s: s.replace('H700 cores and PurMark', 'PurCore builds and PurMark'))
+
+# downloads/README.md: what each zip is, by short name (GitHub shows it on the downloads folder)
+main = open('README.md').read()
+got = {}
+for line in main.split('\n'):
+    m = re.search(r'\(cores/([^/)]+)/README\.md\) \|', line)
+    z = re.search(r'/downloads/(h700-[^)]+\.zip)\)', line)
+    if m and z: got[m[1]] = z[1]
+lines = ['# Downloads by short name', '', '[Back to the main page](../README.md)', '',
+         '| Short name | System | Download |', '|---|---|---|']
+for d, n in sorted(SHORT.items(), key=lambda x: x[1][1:].lower()):
+    system = open('cores/%s/README.md' % d).readline()[2:].split(': ')[0]
+    link = '[%s](%s)' % (got[d], got[d]) if d in got else '[build it yourself](../cores/%s/README.md)' % d
+    lines.append('| **%s** | %s | %s |' % (n, system, link))
+open('downloads/README.md', 'w').write('\n'.join(lines) + '\n')
