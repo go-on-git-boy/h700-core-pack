@@ -1,4 +1,4 @@
-# Dreamcast VMU: VeMUlator, PurCore build of the usual core
+# Dreamcast VMU: VeMUlator, PurCore build of the usual core (PVMU)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

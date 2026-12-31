@@ -16,11 +16,34 @@ def title(s):
 
 for p in glob.glob('cores/*/README.md'): change(p, title)
 
+# the short names, from the table in PURCORE.md
+SHORT = {d: n for n, d in re.findall(r'(?m)^\| \*\*(P[^*]+)\*\* .*\(cores/([^/]+)/README\.md\) \|$', open('PURCORE.md').read())}
+
+def short_title(d):
+    def f(s):
+        head, rest = s.split('\n', 1)
+        tag = ' (%s)' % SHORT[d]
+        return (head if head.endswith(tag) else head + tag) + '\n' + rest
+    return f
+
+def rows(s):
+    def row(m):
+        label, d = m[1], m[2]
+        if d not in SHORT or label.startswith(SHORT[d]): return m[0]
+        new = SHORT[d] if SHORT[d].endswith(' ' + label) else SHORT[d] + ' · ' + label
+        return '<br>[%s](cores/%s/README.md)' % (new, d)
+    return re.sub(r'<br>\[([^\]]+)\]\(cores/([^/)]+)/README\.md\)', row, s)
+
+for d in SHORT: change('cores/%s/README.md' % d, short_title(d))
+change('README.md', rows)
+
 NOTE = ('**PurCore** is the name of our builds. "mGBA, PurCore build" is the one from this pack; the mGBA that comes '
-        'with your firmware is the standard one. The emulators and their credits are those of their makers.\n\n')
+        'with your firmware is the standard one. The emulators and their credits are those of their makers. Each has a '
+        '[short name](PURCORE.md), such as PGBA.\n\n')
 
 def main_page(s):
     s = s.replace('# H700 core pack\n', '# PurCore: the H700 core pack\n', 1)
+    s = re.sub(r'(?m)^\*\*PurCore\*\* is the name of our builds\..*\n\n', '', s)
     if NOTE not in s: s = s.replace('## Cores\n', NOTE + '## Cores\n', 1)
     return s
 change('README.md', main_page)

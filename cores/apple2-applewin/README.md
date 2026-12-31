@@ -1,4 +1,4 @@
-# Apple II: AppleWin, PurCore build
+# Apple II: AppleWin, PurCore build (PA2)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

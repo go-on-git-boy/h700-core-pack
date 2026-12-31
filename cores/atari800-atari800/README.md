@@ -1,4 +1,4 @@
-# Atari 8-bit computers: Atari800, PurCore build of the usual core
+# Atari 8-bit computers: Atari800, PurCore build of the usual core (PA800)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

@@ -1,4 +1,4 @@
-# Atari 5200: a5200, PurCore build of the usual core
+# Atari 5200: a5200, PurCore build of the usual core (PA5200)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

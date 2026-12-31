@@ -1,4 +1,4 @@
-# CreatiVision and My Vision: JollyCV, PurCore build
+# CreatiVision and My Vision: JollyCV, PurCore build (PCREATIVISION)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

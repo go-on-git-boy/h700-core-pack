@@ -1,4 +1,4 @@
-# 3DO: Opera, PurCore build
+# 3DO: Opera, PurCore build (P3DO)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

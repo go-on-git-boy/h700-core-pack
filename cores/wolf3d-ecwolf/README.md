@@ -1,4 +1,4 @@
-# Wolfenstein 3D: ECWolf, PurCore build of the usual core
+# Wolfenstein 3D: ECWolf, PurCore build of the usual core (PWOLF3D)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

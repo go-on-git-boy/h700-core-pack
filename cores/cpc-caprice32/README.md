@@ -1,4 +1,4 @@
-# Amstrad CPC: Caprice32, PurCore build of the usual core
+# Amstrad CPC: Caprice32, PurCore build of the usual core (PCPC)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

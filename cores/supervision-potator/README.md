@@ -1,4 +1,4 @@
-# Watara Supervision: Potator, PurCore build of the usual core
+# Watara Supervision: Potator, PurCore build of the usual core (PSV)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

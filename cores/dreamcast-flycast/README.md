@@ -1,4 +1,4 @@
-# Dreamcast: Flycast, PurCore build
+# Dreamcast: Flycast, PurCore build (PDC)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

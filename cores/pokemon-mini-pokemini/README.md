@@ -1,4 +1,4 @@
-# Pokemon mini: PokeMini, PurCore build of the usual core
+# Pokemon mini: PokeMini, PurCore build of the usual core (PPKM)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

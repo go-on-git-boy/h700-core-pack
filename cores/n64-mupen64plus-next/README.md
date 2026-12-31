@@ -1,4 +1,4 @@
-# Nintendo 64: Mupen64Plus-Next, PurCore build
+# Nintendo 64: Mupen64Plus-Next, PurCore build (PN64)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

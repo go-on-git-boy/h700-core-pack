@@ -1,4 +1,4 @@
-# Tamagotchi: TamaLIBretro, PurCore build of the usual core
+# Tamagotchi: TamaLIBretro, PurCore build of the usual core (PTAMA)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

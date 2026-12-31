@@ -1,4 +1,4 @@
-# Sega Saturn: YabaSanshiro, PurCore build
+# Sega Saturn: YabaSanshiro, PurCore build (PSATURN)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

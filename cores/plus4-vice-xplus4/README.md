@@ -1,4 +1,4 @@
-# Commodore Plus/4: VICE xplus4, PurCore build of the usual core
+# Commodore Plus/4: VICE xplus4, PurCore build of the usual core (PPLUS4)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

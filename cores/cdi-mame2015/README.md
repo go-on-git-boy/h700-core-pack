@@ -1,4 +1,4 @@
-# Philips CD-i: CDi 2015, PurCore build
+# Philips CD-i: CDi 2015, PurCore build (PCDI)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

@@ -1,4 +1,4 @@
-# Uzebox: Uzem, PurCore build
+# Uzebox: Uzem, PurCore build (PUZEBOX)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

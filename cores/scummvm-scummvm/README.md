@@ -1,4 +1,4 @@
-# ScummVM adventure games: ScummVM, PurCore build of the usual core
+# ScummVM adventure games: ScummVM, PurCore build of the usual core (PSCUMMVM)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

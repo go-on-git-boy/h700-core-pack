@@ -1,4 +1,4 @@
-# Game Boy Advance: gpSP, PurCore build
+# Game Boy Advance: gpSP, PurCore build (PGBA gpSP)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

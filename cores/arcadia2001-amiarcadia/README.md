@@ -1,4 +1,4 @@
-# Arcadia 2001: AmiArcadia, PurCore build of the usual core
+# Arcadia 2001: AmiArcadia, PurCore build of the usual core (PARCADIA)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

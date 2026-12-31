@@ -1,4 +1,4 @@
-# WonderSwan and WonderSwan Color: Beetle WonderSwan, PurCore build of the usual core
+# WonderSwan and WonderSwan Color: Beetle WonderSwan, PurCore build of the usual core (PWS)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

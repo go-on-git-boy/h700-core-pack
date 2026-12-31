@@ -1,4 +1,4 @@
-# MicroW8: uw8, PurCore build
+# MicroW8: uw8, PurCore build (PUW8)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

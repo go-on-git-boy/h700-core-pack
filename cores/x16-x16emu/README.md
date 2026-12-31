@@ -1,4 +1,4 @@
-# Commander X16: x16emu, PurCore build
+# Commander X16: x16emu, PurCore build (PX16)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

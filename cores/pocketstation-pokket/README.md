@@ -1,4 +1,4 @@
-# PocketStation: Pokket, PurCore build of the usual core
+# PocketStation: Pokket, PurCore build of the usual core (PPOCKSTN)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

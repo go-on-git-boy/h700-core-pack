@@ -1,4 +1,4 @@
-# Genesis, Sega CD, 32X, Master System, Game Gear, SG-1000 and Sega Pico: PicoDrive, PurCore build of the usual core
+# Genesis, Sega CD, 32X, Master System, Game Gear, SG-1000 and Sega Pico: PicoDrive, PurCore build of the usual core (PMD)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

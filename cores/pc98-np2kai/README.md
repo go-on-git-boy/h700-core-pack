@@ -1,4 +1,4 @@
-# NEC PC-98: Neko Project II kai, PurCore build of the usual core
+# NEC PC-98: Neko Project II kai, PurCore build of the usual core (PPC98)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

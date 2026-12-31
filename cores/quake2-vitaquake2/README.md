@@ -1,4 +1,4 @@
-# Quake II: vitaQuakeII, PurCore build
+# Quake II: vitaQuakeII, PurCore build (PQUAKE2)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

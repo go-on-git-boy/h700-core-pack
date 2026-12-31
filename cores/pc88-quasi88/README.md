@@ -1,4 +1,4 @@
-# NEC PC-88: QUASI88, PurCore build of the usual core
+# NEC PC-88: QUASI88, PurCore build of the usual core (PPC88)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

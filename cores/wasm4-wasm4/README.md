@@ -1,4 +1,4 @@
-# WASM-4: WASM-4, PurCore build
+# WASM-4: WASM-4, PurCore build (PWASM4)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

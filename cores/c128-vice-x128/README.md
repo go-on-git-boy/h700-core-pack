@@ -1,4 +1,4 @@
-# Commodore 128: VICE x128, PurCore build
+# Commodore 128: VICE x128, PurCore build (PC128)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

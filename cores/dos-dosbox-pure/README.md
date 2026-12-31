@@ -1,4 +1,4 @@
-# DOS: DOSBox Pure, PurCore build of the usual core
+# DOS: DOSBox Pure, PurCore build of the usual core (PDOS)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

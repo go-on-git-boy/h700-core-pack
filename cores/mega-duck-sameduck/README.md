@@ -1,4 +1,4 @@
-# Mega Duck: SameDuck, PurCore build of the usual core
+# Mega Duck: SameDuck, PurCore build of the usual core (PMDUCK)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

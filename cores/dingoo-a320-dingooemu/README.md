@@ -1,4 +1,4 @@
-# Dingoo A320: DingooEmu, PurCore build
+# Dingoo A320: DingooEmu, PurCore build (PDINGOO)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

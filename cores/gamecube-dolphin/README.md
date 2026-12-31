@@ -1,4 +1,4 @@
-# GameCube: Dolphin, PurCore build
+# GameCube: Dolphin, PurCore build (PNGC)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

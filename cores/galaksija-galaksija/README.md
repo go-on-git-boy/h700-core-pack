@@ -1,4 +1,4 @@
-# Galaksija: Galaksija, PurCore build of the usual core
+# Galaksija: Galaksija, PurCore build of the usual core (PGALAKSIJA)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

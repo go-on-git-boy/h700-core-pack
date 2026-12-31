@@ -1,4 +1,4 @@
-# Neo Geo AES: Geolith, PurCore build of the usual core
+# Neo Geo AES: Geolith, PurCore build of the usual core (PAES)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

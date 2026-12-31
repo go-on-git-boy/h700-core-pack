@@ -1,4 +1,4 @@
-# SuperGrafx: Beetle SuperGrafx, PurCore build of the usual core
+# SuperGrafx: Beetle SuperGrafx, PurCore build of the usual core (PSGFX)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

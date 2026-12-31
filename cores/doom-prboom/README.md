@@ -1,4 +1,4 @@
-# Doom: PrBoom, PurCore build
+# Doom: PrBoom, PurCore build (PPRBOOM)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

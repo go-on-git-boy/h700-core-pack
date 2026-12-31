@@ -1,4 +1,4 @@
-# MSX: blueMSX, PurCore build of the usual core
+# MSX: blueMSX, PurCore build of the usual core (PMSX)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

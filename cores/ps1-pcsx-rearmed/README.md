@@ -1,4 +1,4 @@
-# PlayStation: PCSX ReARMed, PurCore build of the usual core
+# PlayStation: PCSX ReARMed, PurCore build of the usual core (PPS)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

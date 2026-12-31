@@ -1,4 +1,4 @@
-# Game Boy Advance: mGBA, PurCore build
+# Game Boy Advance: mGBA, PurCore build (PGBA)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

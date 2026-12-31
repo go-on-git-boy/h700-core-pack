@@ -1,4 +1,4 @@
-# Super Nintendo: Snes9x, PurCore build
+# Super Nintendo: Snes9x, PurCore build (PSFC)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

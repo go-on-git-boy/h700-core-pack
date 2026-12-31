@@ -1,4 +1,4 @@
-# NEC PC-FX: Beetle PC-FX, PurCore build
+# NEC PC-FX: Beetle PC-FX, PurCore build (PPCFX)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

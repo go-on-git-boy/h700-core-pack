@@ -1,4 +1,4 @@
-# V.Smile: veesem, PurCore build
+# V.Smile: veesem, PurCore build (PVSMILE)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

@@ -1,4 +1,4 @@
-# Quake: TyrQuake, PurCore build
+# Quake: TyrQuake, PurCore build (PQUAKE)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

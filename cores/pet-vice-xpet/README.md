@@ -1,4 +1,4 @@
-# Commodore PET: VICE xpet, PurCore build of the usual core
+# Commodore PET: VICE xpet, PurCore build of the usual core (PPET)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

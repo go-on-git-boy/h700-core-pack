@@ -1,4 +1,4 @@
-# Arduboy: Arduous, PurCore build
+# Arduboy: Arduous, PurCore build (PARDUBOY)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

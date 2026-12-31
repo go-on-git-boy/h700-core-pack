@@ -1,4 +1,4 @@
-# Atari Lynx: Handy, PurCore build of the usual core
+# Atari Lynx: Handy, PurCore build of the usual core (PLYNX)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

@@ -1,4 +1,4 @@
-# BBC Micro: b2, PurCore build
+# BBC Micro: b2, PurCore build (PBBC)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

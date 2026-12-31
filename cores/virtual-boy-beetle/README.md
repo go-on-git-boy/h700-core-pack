@@ -1,4 +1,4 @@
-# Virtual Boy: Beetle VB, PurCore build of the usual core
+# Virtual Boy: Beetle VB, PurCore build of the usual core (PVB)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

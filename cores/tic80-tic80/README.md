@@ -1,4 +1,4 @@
-# TIC-80: TIC-80, PurCore build
+# TIC-80: TIC-80, PurCore build (PTIC80)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

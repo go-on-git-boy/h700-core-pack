@@ -1,4 +1,4 @@
-# Neo Geo CD: NeoCD, PurCore build
+# Neo Geo CD: NeoCD, PurCore build (PNEOCD)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

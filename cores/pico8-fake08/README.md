@@ -1,4 +1,4 @@
-# PICO-8: FAKE-08, PurCore build
+# PICO-8: FAKE-08, PurCore build (PP8)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

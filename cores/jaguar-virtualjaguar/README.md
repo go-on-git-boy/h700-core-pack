@@ -1,4 +1,4 @@
-# Atari Jaguar: Virtual Jaguar, PurCore build
+# Atari Jaguar: Virtual Jaguar, PurCore build (PJAGUAR)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

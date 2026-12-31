@@ -1,4 +1,4 @@
-# Thomson MO and TO: Theodore, PurCore build of the usual core
+# Thomson MO and TO: Theodore, PurCore build of the usual core (PTHOMSON)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

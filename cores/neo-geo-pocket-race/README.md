@@ -1,4 +1,4 @@
-# Neo Geo Pocket and Neo Geo Pocket Color: RACE, PurCore build of the usual core
+# Neo Geo Pocket and Neo Geo Pocket Color: RACE, PurCore build of the usual core (PNGP)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

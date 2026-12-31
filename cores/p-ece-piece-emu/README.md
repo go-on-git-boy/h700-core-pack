@@ -1,4 +1,4 @@
-# P/ECE: piece-emu, PurCore build
+# P/ECE: piece-emu, PurCore build (PPIECE)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

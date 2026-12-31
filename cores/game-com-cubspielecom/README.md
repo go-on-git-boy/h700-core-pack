@@ -1,4 +1,4 @@
-# Game.com: Cub Spiele.Com, PurCore build of the usual core
+# Game.com: Cub Spiele.Com, PurCore build of the usual core (PGAMECOM)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

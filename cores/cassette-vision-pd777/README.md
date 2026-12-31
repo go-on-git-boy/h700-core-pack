@@ -1,4 +1,4 @@
-# Cassette Vision: PD777, PurCore build
+# Cassette Vision: PD777, PurCore build (PCASSETTEVISION)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

@@ -1,4 +1,4 @@
-# Philips P2000T: M2000, PurCore build
+# Philips P2000T: M2000, PurCore build (PP2000T)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

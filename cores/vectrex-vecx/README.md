@@ -1,4 +1,4 @@
-# Vectrex: VecX, PurCore build of the usual core
+# Vectrex: VecX, PurCore build of the usual core (PVEC)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

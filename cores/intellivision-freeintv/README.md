@@ -1,4 +1,4 @@
-# Intellivision: FreeIntv, PurCore build of the usual core
+# Intellivision: FreeIntv, PurCore build of the usual core (PINTV)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

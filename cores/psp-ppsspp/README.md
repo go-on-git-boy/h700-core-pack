@@ -1,4 +1,4 @@
-# PlayStation Portable: PPSSPP, PurCore build
+# PlayStation Portable: PPSSPP, PurCore build (PPSP)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

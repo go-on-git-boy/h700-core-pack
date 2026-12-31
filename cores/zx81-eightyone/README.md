@@ -1,4 +1,4 @@
-# ZX81: EightyOne, PurCore build of the usual core
+# ZX81: EightyOne, PurCore build of the usual core (PZX81)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

@@ -1,4 +1,4 @@
-# Channel F: FreeChaF, PurCore build of the usual core
+# Channel F: FreeChaF, PurCore build of the usual core (PCHANF)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

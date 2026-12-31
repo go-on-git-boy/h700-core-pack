@@ -1,4 +1,4 @@
-# LowRes NX: LowRes NX, PurCore build of the usual core
+# LowRes NX: LowRes NX, PurCore build of the usual core (PLOWRESNX)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

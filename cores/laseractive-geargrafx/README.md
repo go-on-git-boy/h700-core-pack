@@ -1,4 +1,4 @@
-# Pioneer LaserActive: Geargrafx, PurCore build
+# Pioneer LaserActive: Geargrafx, PurCore build (PLASER)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

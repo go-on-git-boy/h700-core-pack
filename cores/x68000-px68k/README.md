@@ -1,4 +1,4 @@
-# Sharp X68000: PX68k, PurCore build of the usual core
+# Sharp X68000: PX68k, PurCore build of the usual core (PX68000)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

@@ -1,4 +1,4 @@
-# Super Cassette Vision: EmuSCV, PurCore build of the usual core
+# Super Cassette Vision: EmuSCV, PurCore build of the usual core (PSCV)
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 
