@@ -1,5 +1,5 @@
 {
- "date": "2026-12-30",
+ "date": "2026-12-31",
  "groups": [
   {
    "kind": "core",
@@ -927,7 +927,7 @@
       "consoles/n64/README.md"
      ],
      "noSale": false,
-     "size": 3149003
+     "size": 3149067
     },
     {
      "id": "consoles/gamecube/GameCube Benchmark.zip",
@@ -941,7 +941,7 @@
       "consoles/gamecube/README.md"
      ],
      "noSale": false,
-     "size": 1874764
+     "size": 1874955
     },
     {
      "id": "consoles/wii/Wii Benchmark.zip",
@@ -1395,14 +1395,14 @@
      "id": "consoles/playdia/Playdia Benchmark.zip",
      "kind": "game",
      "name": "Playdia",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/playdia",
      "paths": [
       "consoles/playdia/Playdia Benchmark.zip",
       "consoles/playdia/README.md"
      ],
      "noSale": false,
-     "size": 7160789
+     "size": 6783396
     },
     {
      "id": "consoles/tandy-vis/Tandy VIS Benchmark.zip",
@@ -1434,14 +1434,14 @@
      "id": "consoles/apf-mp1000/APF MP1000 Benchmark.zip",
      "kind": "game",
      "name": "APF MP1000",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/apf-mp1000",
      "paths": [
       "consoles/apf-mp1000/APF MP1000 Benchmark.zip",
       "consoles/apf-mp1000/README.md"
      ],
      "noSale": false,
-     "size": 10232
+     "size": 19533
     },
     {
      "id": "consoles/arcadia2001/Arcadia 2001 Benchmark.bin",
@@ -1499,27 +1499,27 @@
      "id": "consoles/pv-1000/Casio PV-1000 Benchmark.bin",
      "kind": "game",
      "name": "Casio PV-1000",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/pv-1000",
      "paths": [
       "consoles/pv-1000/Casio PV-1000 Benchmark.bin",
       "consoles/pv-1000/README.md"
      ],
      "noSale": false,
-     "size": 35460
+     "size": 35601
     },
     {
      "id": "consoles/channelf/Channel F Benchmark.chf",
      "kind": "game",
      "name": "Channel F",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/channelf",
      "paths": [
       "consoles/channelf/Channel F Benchmark.chf",
       "consoles/channelf/README.md"
      ],
      "noSale": false,
-     "size": 17705
+     "size": 58660
     },
     {
      "id": "consoles/colecovision/ColecoVision Benchmark.col",
@@ -1709,14 +1709,14 @@
      "id": "consoles/studio2/Studio II Benchmark.zip",
      "kind": "game",
      "name": "RCA Studio II",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/studio2",
      "paths": [
       "consoles/studio2/Studio II Benchmark.zip",
       "consoles/studio2/README.md"
      ],
      "noSale": false,
-     "size": 7209
+     "size": 7825
     },
     {
      "id": "consoles/roku/Roku Benchmark.zip",
@@ -1788,14 +1788,14 @@
      "id": "consoles/vectrex/Vectrex Benchmark.vec",
      "kind": "game",
      "name": "Vectrex",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/vectrex",
      "paths": [
       "consoles/vectrex/Vectrex Benchmark.vec",
       "consoles/vectrex/README.md"
      ],
      "noSale": false,
-     "size": 35317
+     "size": 35490
     },
     {
      "id": "consoles/videobrain/VideoBrain Benchmark.zip",
@@ -1814,14 +1814,14 @@
      "id": "consoles/socrates/Socrates Benchmark.zip",
      "kind": "game",
      "name": "VTech Socrates",
-     "detail": "Tested on PC, RG35XX SP",
+     "detail": "Tested on PC, RG35XX SP (version 1)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/socrates",
      "paths": [
       "consoles/socrates/Socrates Benchmark.zip",
       "consoles/socrates/README.md"
      ],
      "noSale": false,
-     "size": 24754
+     "size": 1323347
     },
     {
      "id": "consoles/v-smile/V.Smile Benchmark.zip",
@@ -4406,14 +4406,14 @@
      "id": "arcade/naomi2/Naomi 2 Benchmark.zip",
      "kind": "game",
      "name": "Naomi 2",
-     "detail": "Tested on PC",
+     "detail": "Tested on PC (version 3)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/arcade/naomi2",
      "paths": [
       "arcade/naomi2/Naomi 2 Benchmark.zip",
       "arcade/naomi2/README.md"
      ],
      "noSale": false,
-     "size": 33594
+     "size": 1688631
     },
     {
      "id": "arcade/atomiswave/Atomiswave Benchmark.zip",
@@ -4750,18 +4750,18 @@
      "size": 50277
     },
     {
-     "id": "engines/vircon32/Vircon32 Benchmark.v32",
+     "id": "engines/vircon32/Vircon32 Benchmark.zip",
      "kind": "game",
      "name": "Vircon32",
-     "detail": "Tested on PC, RG35XX SP (version 1)",
+     "detail": "Tested on PC (version 2)",
      "page": "https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/engines/vircon32",
      "paths": [
-      "engines/vircon32/Vircon32 Benchmark.v32",
+      "engines/vircon32/Vircon32 Benchmark.zip",
       "engines/vircon32/README.md",
       "engines/vircon32/vircon32-LICENSE.txt"
      ],
      "noSale": false,
-     "size": 22271059
+     "size": 40567794
     },
     {
      "id": "engines/chip8/CHIP-8 Engine Benchmark.xo8",
