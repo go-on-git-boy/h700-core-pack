@@ -9,7 +9,7 @@
      "id": "downloads/h700-psp-ppsspp-3.zip",
      "kind": "core",
      "name": "PlayStation Portable",
-     "detail": "PPSSPP",
+     "detail": "PPSP · PPSSPP",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/psp-ppsspp",
      "paths": [
       "downloads/h700-psp-ppsspp-3.zip"
@@ -21,7 +21,7 @@
      "id": "downloads/h700-n64-mupen64plus-next-8.zip",
      "kind": "core",
      "name": "Nintendo 64",
-     "detail": "Mupen64Plus-Next",
+     "detail": "PN64 · Mupen64Plus-Next",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/n64-mupen64plus-next",
      "paths": [
       "downloads/h700-n64-mupen64plus-next-8.zip"
@@ -33,7 +33,7 @@
      "id": "downloads/h700-snes-snes9x-1.zip",
      "kind": "core",
      "name": "Super Nintendo",
-     "detail": "Snes9x",
+     "detail": "PSFC · Snes9x",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/snes-snes9x",
      "paths": [
       "downloads/h700-snes-snes9x-1.zip"
@@ -45,7 +45,7 @@
      "id": "downloads/h700-gba-mgba-4.zip",
      "kind": "core",
      "name": "Game Boy Advance, also Game Boy and Game Boy Color",
-     "detail": "mGBA",
+     "detail": "PGBA · mGBA",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gba-mgba",
      "paths": [
       "downloads/h700-gba-mgba-4.zip"
@@ -57,7 +57,7 @@
      "id": "downloads/h700-dreamcast-flycast-3.zip",
      "kind": "core",
      "name": "Dreamcast",
-     "detail": "Flycast",
+     "detail": "PDC · Flycast",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/dreamcast-flycast",
      "paths": [
       "downloads/h700-dreamcast-flycast-3.zip"
@@ -69,7 +69,7 @@
      "id": "downloads/h700-gamecube-dolphin-1.zip",
      "kind": "core",
      "name": "GameCube, work in progress (about 42 of 60 pictures a second)",
-     "detail": "Dolphin",
+     "detail": "PNGC · Dolphin",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gamecube-dolphin",
      "paths": [
       "downloads/h700-gamecube-dolphin-1.zip"
@@ -81,7 +81,7 @@
      "id": "downloads/h700-neo-geo-cd-neocd-1.zip",
      "kind": "core",
      "name": "Neo Geo CD",
-     "detail": "NeoCD",
+     "detail": "PNEOCD · NeoCD",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/neo-geo-cd-neocd",
      "paths": [
       "downloads/h700-neo-geo-cd-neocd-1.zip"
@@ -93,7 +93,7 @@
      "id": "downloads/h700-3do-opera-2.zip",
      "kind": "core",
      "name": "3DO",
-     "detail": "Opera",
+     "detail": "P3DO · Opera",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/3do-opera",
      "paths": [
       "downloads/h700-3do-opera-2.zip"
@@ -105,7 +105,7 @@
      "id": "downloads/h700-pcfx-beetle-2.zip",
      "kind": "core",
      "name": "NEC PC-FX",
-     "detail": "Beetle PC-FX",
+     "detail": "PPCFX · Beetle PC-FX",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pcfx-beetle",
      "paths": [
       "downloads/h700-pcfx-beetle-2.zip"
@@ -117,7 +117,7 @@
      "id": "downloads/h700-saturn-yabasanshiro-1.zip",
      "kind": "core",
      "name": "Sega Saturn, still too slow (67 % speed in version 1 of the benchmark)",
-     "detail": "YabaSanshiro",
+     "detail": "PSATURN · YabaSanshiro",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/saturn-yabasanshiro",
      "paths": [
       "downloads/h700-saturn-yabasanshiro-1.zip"
@@ -129,7 +129,7 @@
      "id": "downloads/h700-cdi-mame2015-1.zip",
      "kind": "core",
      "name": "Philips CD-i",
-     "detail": "CDi 2015",
+     "detail": "PCDI · CDi 2015",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/cdi-mame2015",
      "paths": [
       "downloads/h700-cdi-mame2015-1.zip",
@@ -142,7 +142,7 @@
      "id": "downloads/h700-cassette-vision-pd777-1.zip",
      "kind": "core",
      "name": "Cassette Vision",
-     "detail": "PD777",
+     "detail": "PCASSETTEVISION · PD777",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/cassette-vision-pd777",
      "paths": [
       "downloads/h700-cassette-vision-pd777-1.zip"
@@ -154,7 +154,7 @@
      "id": "downloads/h700-arduboy-arduous-1.zip",
      "kind": "core",
      "name": "Arduboy",
-     "detail": "Arduous",
+     "detail": "PARDUBOY · Arduous",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/arduboy-arduous",
      "paths": [
       "downloads/h700-arduboy-arduous-1.zip"
@@ -166,7 +166,7 @@
      "id": "downloads/h700-uzebox-uzem-1.zip",
      "kind": "core",
      "name": "Uzebox",
-     "detail": "Uzem",
+     "detail": "PUZEBOX · Uzem",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/uzebox-uzem",
      "paths": [
       "downloads/h700-uzebox-uzem-1.zip"
@@ -178,7 +178,7 @@
      "id": "downloads/h700-p-ece-piece-emu-1.zip",
      "kind": "core",
      "name": "P/ECE",
-     "detail": "piece-emu",
+     "detail": "PPIECE · piece-emu",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/p-ece-piece-emu",
      "paths": [
       "downloads/h700-p-ece-piece-emu-1.zip"
@@ -190,7 +190,7 @@
      "id": "downloads/h700-dingoo-a320-dingooemu-1.zip",
      "kind": "core",
      "name": "Dingoo A320",
-     "detail": "DingooEmu",
+     "detail": "PDINGOO · DingooEmu",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/dingoo-a320-dingooemu",
      "paths": [
       "downloads/h700-dingoo-a320-dingooemu-1.zip"
@@ -202,7 +202,7 @@
      "id": "downloads/h700-x16-x16emu-2.zip",
      "kind": "core",
      "name": "Commander X16",
-     "detail": "x16emu",
+     "detail": "PX16 · x16emu",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/x16-x16emu",
      "paths": [
       "downloads/h700-x16-x16emu-2.zip"
@@ -214,7 +214,7 @@
      "id": "downloads/h700-pico8-fake08-2.zip",
      "kind": "core",
      "name": "PICO-8",
-     "detail": "FAKE-08",
+     "detail": "PP8 · FAKE-08",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pico8-fake08",
      "paths": [
       "downloads/h700-pico8-fake08-2.zip"
@@ -226,7 +226,7 @@
      "id": "downloads/h700-microw8-uw8-1.zip",
      "kind": "core",
      "name": "MicroW8",
-     "detail": "uw8",
+     "detail": "PUW8 · uw8",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/microw8-uw8",
      "paths": [
       "downloads/h700-microw8-uw8-1.zip"
@@ -238,7 +238,7 @@
      "id": "downloads/h700-quake-tyrquake-2.zip",
      "kind": "core",
      "name": "Quake",
-     "detail": "TyrQuake",
+     "detail": "PQUAKE · TyrQuake",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/quake-tyrquake",
      "paths": [
       "downloads/h700-quake-tyrquake-2.zip"
@@ -250,7 +250,7 @@
      "id": "downloads/h700-quake2-vitaquake2-3.zip",
      "kind": "core",
      "name": "Quake II",
-     "detail": "vitaQuakeII",
+     "detail": "PQUAKE2 · vitaQuakeII",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/quake2-vitaquake2",
      "paths": [
       "downloads/h700-quake2-vitaquake2-3.zip"
@@ -262,7 +262,7 @@
      "id": "downloads/h700-doom-prboom-2.zip",
      "kind": "core",
      "name": "Doom",
-     "detail": "PrBoom",
+     "detail": "PPRBOOM · PrBoom",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/doom-prboom",
      "paths": [
       "downloads/h700-doom-prboom-2.zip"
@@ -274,7 +274,7 @@
      "id": "downloads/h700-tic80-tic80-1.zip",
      "kind": "core",
      "name": "TIC-80",
-     "detail": "TIC-80",
+     "detail": "PTIC80 · TIC-80",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/tic80-tic80",
      "paths": [
       "downloads/h700-tic80-tic80-1.zip"
@@ -286,7 +286,7 @@
      "id": "downloads/h700-wasm4-wasm4-1.zip",
      "kind": "core",
      "name": "WASM-4",
-     "detail": "WASM-4",
+     "detail": "PWASM4 · WASM-4",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/wasm4-wasm4",
      "paths": [
       "downloads/h700-wasm4-wasm4-1.zip"
@@ -298,7 +298,7 @@
      "id": "downloads/h700-laseractive-geargrafx-1.zip",
      "kind": "core",
      "name": "Pioneer LaserActive",
-     "detail": "Geargrafx",
+     "detail": "PLASER · Geargrafx",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/laseractive-geargrafx",
      "paths": [
       "downloads/h700-laseractive-geargrafx-1.zip"
@@ -310,7 +310,7 @@
      "id": "downloads/h700-v-smile-veesem-1.zip",
      "kind": "core",
      "name": "V.Smile",
-     "detail": "veesem",
+     "detail": "PVSMILE · veesem",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/v-smile-veesem",
      "paths": [
       "downloads/h700-v-smile-veesem-1.zip"
@@ -328,7 +328,7 @@
      "id": "downloads/h700-ps1-pcsx-rearmed-1.zip",
      "kind": "core",
      "name": "PlayStation",
-     "detail": "PCSX ReARMed",
+     "detail": "PPS · PCSX ReARMed",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/ps1-pcsx-rearmed",
      "paths": [
       "downloads/h700-ps1-pcsx-rearmed-1.zip"
@@ -340,7 +340,7 @@
      "id": "downloads/h700-nes-fceumm-1.zip",
      "kind": "core",
      "name": "Nintendo (NES)",
-     "detail": "FCEUmm",
+     "detail": "PFC · FCEUmm",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/nes-fceumm",
      "paths": [
       "downloads/h700-nes-fceumm-1.zip"
@@ -352,7 +352,7 @@
      "id": "downloads/h700-gb-gambatte-1.zip",
      "kind": "core",
      "name": "Game Boy and Game Boy Color",
-     "detail": "Gambatte",
+     "detail": "PGB · Gambatte",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gb-gambatte",
      "paths": [
       "downloads/h700-gb-gambatte-1.zip"
@@ -364,7 +364,7 @@
      "id": "downloads/h700-sega-picodrive-1.zip",
      "kind": "core",
      "name": "Genesis, Sega CD, 32X, Master System, Game Gear, SG-1000 and Sega Pico",
-     "detail": "PicoDrive",
+     "detail": "PMD · PicoDrive",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/sega-picodrive",
      "paths": [
       "downloads/h700-sega-picodrive-1.zip",
@@ -377,7 +377,7 @@
      "id": "downloads/h700-arcade-fbneo-1.zip",
      "kind": "core",
      "name": "Arcade",
-     "detail": "FBNeo",
+     "detail": "PFBN · FBNeo",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/arcade-fbneo",
      "paths": [
       "downloads/h700-arcade-fbneo-1.zip"
@@ -389,7 +389,7 @@
      "id": "downloads/h700-neo-geo-geolith-1.zip",
      "kind": "core",
      "name": "Neo Geo AES",
-     "detail": "Geolith",
+     "detail": "PAES · Geolith",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/neo-geo-geolith",
      "paths": [
       "downloads/h700-neo-geo-geolith-1.zip"
@@ -401,7 +401,7 @@
      "id": "downloads/h700-atari2600-stella2014-1.zip",
      "kind": "core",
      "name": "Atari 2600",
-     "detail": "Stella 2014",
+     "detail": "PA2600 · Stella 2014",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/atari2600-stella2014",
      "paths": [
       "downloads/h700-atari2600-stella2014-1.zip"
@@ -413,7 +413,7 @@
      "id": "downloads/h700-atari7800-prosystem-1.zip",
      "kind": "core",
      "name": "Atari 7800",
-     "detail": "ProSystem",
+     "detail": "PA7800 · ProSystem",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/atari7800-prosystem",
      "paths": [
       "downloads/h700-atari7800-prosystem-1.zip"
@@ -425,7 +425,7 @@
      "id": "downloads/h700-turbografx-16-beetle-pce-fast-1.zip",
      "kind": "core",
      "name": "TurboGrafx-16 and TurboGrafx-CD",
-     "detail": "Beetle PCE Fast",
+     "detail": "PPCE · Beetle PCE Fast",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/turbografx-16-beetle-pce-fast",
      "paths": [
       "downloads/h700-turbografx-16-beetle-pce-fast-1.zip"
@@ -437,7 +437,7 @@
      "id": "downloads/h700-colecovision-gearcoleco-1.zip",
      "kind": "core",
      "name": "ColecoVision",
-     "detail": "Gearcoleco",
+     "detail": "PCOLECO · Gearcoleco",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/colecovision-gearcoleco",
      "paths": [
       "downloads/h700-colecovision-gearcoleco-1.zip"
@@ -449,7 +449,7 @@
      "id": "downloads/h700-intellivision-freeintv-1.zip",
      "kind": "core",
      "name": "Intellivision",
-     "detail": "FreeIntv",
+     "detail": "PINTV · FreeIntv",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/intellivision-freeintv",
      "paths": [
       "downloads/h700-intellivision-freeintv-1.zip"
@@ -461,7 +461,7 @@
      "id": "downloads/h700-atari5200-a5200-1.zip",
      "kind": "core",
      "name": "Atari 5200",
-     "detail": "a5200",
+     "detail": "PA5200 · a5200",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/atari5200-a5200",
      "paths": [
       "downloads/h700-atari5200-a5200-1.zip"
@@ -473,7 +473,7 @@
      "id": "downloads/h700-odyssey2-o2em-1.zip",
      "kind": "core",
      "name": "Odyssey 2 and Videopac+",
-     "detail": "O2EM",
+     "detail": "PODYSSEY · O2EM",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/odyssey2-o2em",
      "paths": [
       "downloads/h700-odyssey2-o2em-1.zip"
@@ -485,7 +485,7 @@
      "id": "downloads/h700-channelf-freechaf-1.zip",
      "kind": "core",
      "name": "Channel F",
-     "detail": "FreeChaF",
+     "detail": "PCHANF · FreeChaF",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/channelf-freechaf",
      "paths": [
       "downloads/h700-channelf-freechaf-1.zip"
@@ -497,7 +497,7 @@
      "id": "downloads/h700-atari-lynx-handy-1.zip",
      "kind": "core",
      "name": "Atari Lynx",
-     "detail": "Handy",
+     "detail": "PLYNX · Handy",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/atari-lynx-handy",
      "paths": [
       "downloads/h700-atari-lynx-handy-1.zip"
@@ -509,7 +509,7 @@
      "id": "downloads/h700-wonderswan-beetle-1.zip",
      "kind": "core",
      "name": "WonderSwan and WonderSwan Color",
-     "detail": "Beetle WonderSwan",
+     "detail": "PWS · Beetle WonderSwan",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/wonderswan-beetle",
      "paths": [
       "downloads/h700-wonderswan-beetle-1.zip"
@@ -521,7 +521,7 @@
      "id": "downloads/h700-virtual-boy-beetle-1.zip",
      "kind": "core",
      "name": "Virtual Boy",
-     "detail": "Beetle VB",
+     "detail": "PVB · Beetle VB",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/virtual-boy-beetle",
      "paths": [
       "downloads/h700-virtual-boy-beetle-1.zip"
@@ -533,7 +533,7 @@
      "id": "downloads/h700-pokemon-mini-pokemini-1.zip",
      "kind": "core",
      "name": "Pokemon mini",
-     "detail": "PokeMini",
+     "detail": "PPKM · PokeMini",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pokemon-mini-pokemini",
      "paths": [
       "downloads/h700-pokemon-mini-pokemini-1.zip"
@@ -545,7 +545,7 @@
      "id": "downloads/h700-supergrafx-beetle-1.zip",
      "kind": "core",
      "name": "SuperGrafx",
-     "detail": "Beetle SuperGrafx",
+     "detail": "PSGFX · Beetle SuperGrafx",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/supergrafx-beetle",
      "paths": [
       "downloads/h700-supergrafx-beetle-1.zip"
@@ -557,7 +557,7 @@
      "id": "downloads/h700-casio-loopy-gloopy-1.zip",
      "kind": "core",
      "name": "Casio Loopy",
-     "detail": "Gloopy",
+     "detail": "PLOOPY · Gloopy",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/casio-loopy-gloopy",
      "paths": [
       "downloads/h700-casio-loopy-gloopy-1.zip"
@@ -569,7 +569,7 @@
      "id": "downloads/h700-super-cassette-vision-emuscv-1.zip",
      "kind": "core",
      "name": "Super Cassette Vision",
-     "detail": "EmuSCV",
+     "detail": "PSCV · EmuSCV",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/super-cassette-vision-emuscv",
      "paths": [
       "downloads/h700-super-cassette-vision-emuscv-1.zip"
@@ -581,7 +581,7 @@
      "id": "downloads/h700-playdia-playdiaemu-1.zip",
      "kind": "core",
      "name": "Playdia",
-     "detail": "PlaydiaEmu",
+     "detail": "PPLAYDIA · PlaydiaEmu",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/playdia-playdiaemu",
      "paths": [
       "downloads/h700-playdia-playdiaemu-1.zip"
@@ -593,7 +593,7 @@
      "id": "downloads/h700-gametank-gametank-1.zip",
      "kind": "core",
      "name": "GameTank",
-     "detail": "GameTank",
+     "detail": "PGTANK · GameTank",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gametank-gametank",
      "paths": [
       "downloads/h700-gametank-gametank-1.zip"
@@ -605,7 +605,7 @@
      "id": "downloads/h700-creativision-jollycv-1.zip",
      "kind": "core",
      "name": "CreatiVision and My Vision",
-     "detail": "JollyCV",
+     "detail": "PCREATIVISION · JollyCV",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/creativision-jollycv",
      "paths": [
       "downloads/h700-creativision-jollycv-1.zip"
@@ -617,7 +617,7 @@
      "id": "downloads/h700-dos-dosbox-pure-1.zip",
      "kind": "core",
      "name": "DOS, too slow (84 % speed)",
-     "detail": "DOSBox Pure",
+     "detail": "PDOS · DOSBox Pure",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/dos-dosbox-pure",
      "paths": [
       "downloads/h700-dos-dosbox-pure-1.zip"
@@ -629,7 +629,7 @@
      "id": "downloads/h700-atari800-atari800-1.zip",
      "kind": "core",
      "name": "Atari 8-bit computers",
-     "detail": "Atari800",
+     "detail": "PA800 · Atari800",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/atari800-atari800",
      "paths": [
       "downloads/h700-atari800-atari800-1.zip"
@@ -641,7 +641,7 @@
      "id": "downloads/h700-atari-st-hatarib-1.zip",
      "kind": "core",
      "name": "Atari ST",
-     "detail": "hatariB",
+     "detail": "PST · hatariB",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/atari-st-hatarib",
      "paths": [
       "downloads/h700-atari-st-hatarib-1.zip"
@@ -653,7 +653,7 @@
      "id": "downloads/h700-macintosh-minivmac-1.zip",
      "kind": "core",
      "name": "Macintosh",
-     "detail": "Mini vMac",
+     "detail": "PMAC · Mini vMac",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/macintosh-minivmac",
      "paths": [
       "downloads/h700-macintosh-minivmac-1.zip"
@@ -665,7 +665,7 @@
      "id": "downloads/h700-pc88-quasi88-1.zip",
      "kind": "core",
      "name": "NEC PC-88",
-     "detail": "QUASI88",
+     "detail": "PPC88 · QUASI88",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pc88-quasi88",
      "paths": [
       "downloads/h700-pc88-quasi88-1.zip"
@@ -677,7 +677,7 @@
      "id": "downloads/h700-x1-xmil-1.zip",
      "kind": "core",
      "name": "Sharp X1",
-     "detail": "X Millennium",
+     "detail": "PX1 · X Millennium",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/x1-xmil",
      "paths": [
       "downloads/h700-x1-xmil-1.zip"
@@ -689,7 +689,7 @@
      "id": "downloads/h700-bk0010-bk-1.zip",
      "kind": "core",
      "name": "Elektronika BK-0010 and BK-0011M",
-     "detail": "bk",
+     "detail": "PBK · bk",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/bk0010-bk",
      "paths": [
       "downloads/h700-bk0010-bk-1.zip"
@@ -701,7 +701,7 @@
      "id": "downloads/h700-game-and-watch-gw-1.zip",
      "kind": "core",
      "name": "Game & Watch",
-     "detail": "gw-libretro",
+     "detail": "PGW · gw-libretro",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/game-and-watch-gw",
      "paths": [
       "downloads/h700-game-and-watch-gw-1.zip"
@@ -713,7 +713,7 @@
      "id": "downloads/h700-palm-mu-1.zip",
      "kind": "core",
      "name": "Palm",
-     "detail": "Mu",
+     "detail": "PPALM · Mu",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/palm-mu",
      "paths": [
       "downloads/h700-palm-mu-1.zip"
@@ -725,7 +725,7 @@
      "id": "downloads/h700-pocketstation-pokket-1.zip",
      "kind": "core",
      "name": "PocketStation",
-     "detail": "Pokket",
+     "detail": "PPOCKSTN · Pokket",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pocketstation-pokket",
      "paths": [
       "downloads/h700-pocketstation-pokket-1.zip"
@@ -737,7 +737,7 @@
      "id": "downloads/h700-dreamcast-vmu-vemulator-1.zip",
      "kind": "core",
      "name": "Dreamcast VMU",
-     "detail": "VeMUlator",
+     "detail": "PVMU · VeMUlator",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/dreamcast-vmu-vemulator",
      "paths": [
       "downloads/h700-dreamcast-vmu-vemulator-1.zip"
@@ -749,7 +749,7 @@
      "id": "downloads/h700-tamagotchi-tamalibretro-1.zip",
      "kind": "core",
      "name": "Tamagotchi",
-     "detail": "TamaLIBretro",
+     "detail": "PTAMA · TamaLIBretro",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/tamagotchi-tamalibretro",
      "paths": [
       "downloads/h700-tamagotchi-tamalibretro-1.zip"
@@ -761,7 +761,7 @@
      "id": "downloads/h700-game-com-cubspielecom-1.zip",
      "kind": "core",
      "name": "Game.com",
-     "detail": "Cub Spiele.Com",
+     "detail": "PGAMECOM · Cub Spiele.Com",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/game-com-cubspielecom",
      "paths": [
       "downloads/h700-game-com-cubspielecom-1.zip"
@@ -773,7 +773,7 @@
      "id": "downloads/h700-supervision-potator-1.zip",
      "kind": "core",
      "name": "Watara Supervision",
-     "detail": "Potator",
+     "detail": "PSV · Potator",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/supervision-potator",
      "paths": [
       "downloads/h700-supervision-potator-1.zip"
@@ -785,7 +785,7 @@
      "id": "downloads/h700-mega-duck-sameduck-1.zip",
      "kind": "core",
      "name": "Mega Duck",
-     "detail": "SameDuck",
+     "detail": "PMDUCK · SameDuck",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/mega-duck-sameduck",
      "paths": [
       "downloads/h700-mega-duck-sameduck-1.zip"
@@ -797,7 +797,7 @@
      "id": "downloads/h700-scummvm-scummvm-1.zip",
      "kind": "core",
      "name": "ScummVM adventure games",
-     "detail": "ScummVM",
+     "detail": "PSCUMMVM · ScummVM",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/scummvm-scummvm",
      "paths": [
       "downloads/h700-scummvm-scummvm-1.zip"
@@ -809,7 +809,7 @@
      "id": "downloads/h700-wolf3d-ecwolf-1.zip",
      "kind": "core",
      "name": "Wolfenstein 3D",
-     "detail": "ECWolf",
+     "detail": "PWOLF3D · ECWolf",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/wolf3d-ecwolf",
      "paths": [
       "downloads/h700-wolf3d-ecwolf-1.zip"
@@ -821,7 +821,7 @@
      "id": "downloads/h700-lowresnx-lowresnx-1.zip",
      "kind": "core",
      "name": "LowRes NX",
-     "detail": "LowRes NX",
+     "detail": "PLOWRESNX · LowRes NX",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/lowresnx-lowresnx",
      "paths": [
       "downloads/h700-lowresnx-lowresnx-1.zip"
@@ -833,7 +833,7 @@
      "id": "downloads/h700-chip8-jaxe-1.zip",
      "kind": "core",
      "name": "CHIP-8, S-CHIP and XO-CHIP",
-     "detail": "JAXE",
+     "detail": "PCHIP8 · JAXE",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/chip8-jaxe",
      "paths": [
       "downloads/h700-chip8-jaxe-1.zip"
@@ -845,7 +845,7 @@
      "id": "downloads/h700-super-acan-funacan-1.zip",
      "kind": "core",
      "name": "Super A'can",
-     "detail": "Funacan",
+     "detail": "PACAN · Funacan",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/super-acan-funacan",
      "paths": [
       "downloads/h700-super-acan-funacan-1.zip"
@@ -863,7 +863,7 @@
      "id": "downloads/h700-gba-gpsp-1.zip",
      "kind": "core",
      "name": "Game Boy Advance",
-     "detail": "gpSP",
+     "detail": "PGBA gpSP",
      "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/gba-gpsp",
      "paths": [
       "downloads/h700-gba-gpsp-1.zip"
@@ -4822,112 +4822,112 @@
  "build": [
   {
    "system": "Atari Jaguar",
-   "core": "Virtual Jaguar",
+   "core": "PJAGUAR · Virtual Jaguar",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/jaguar-virtualjaguar"
   },
   {
    "system": "Commodore 128",
-   "core": "VICE x128",
+   "core": "PC128 · VICE x128",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/c128-vice-x128"
   },
   {
    "system": "Apple II",
-   "core": "AppleWin",
+   "core": "PA2 · AppleWin",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/apple2-applewin"
   },
   {
    "system": "BBC Micro",
-   "core": "b2",
+   "core": "PBBC · b2",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/bbc-b2"
   },
   {
    "system": "Philips P2000T",
-   "core": "M2000",
+   "core": "PP2000T · M2000",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/p2000t-m2000"
   },
   {
    "system": "Commodore Amiga, CD32 and CDTV",
-   "core": "PUAE 2021",
+   "core": "PPUAE · PUAE 2021",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/amiga-puae2021"
   },
   {
    "system": "Commodore 64",
-   "core": "VICE x64",
+   "core": "PC64 · VICE x64",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/c64-vice-x64"
   },
   {
    "system": "MSX",
-   "core": "blueMSX",
+   "core": "PMSX · blueMSX",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/msx-bluemsx"
   },
   {
    "system": "Vectrex",
-   "core": "VecX",
+   "core": "PVEC · VecX",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/vectrex-vecx"
   },
   {
    "system": "Neo Geo Pocket and Neo Geo Pocket Color",
-   "core": "RACE",
+   "core": "PNGP · RACE",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/neo-geo-pocket-race"
   },
   {
    "system": "Amstrad CPC",
-   "core": "Caprice32",
+   "core": "PCPC · Caprice32",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/cpc-caprice32"
   },
   {
    "system": "Commodore VIC-20",
-   "core": "VICE xvic",
+   "core": "PVIC · VICE xvic",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/vic20-vice-xvic"
   },
   {
    "system": "Commodore Plus/4",
-   "core": "VICE xplus4",
+   "core": "PPLUS4 · VICE xplus4",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/plus4-vice-xplus4"
   },
   {
    "system": "Commodore PET",
-   "core": "VICE xpet",
+   "core": "PPET · VICE xpet",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pet-vice-xpet"
   },
   {
    "system": "Arcadia 2001",
-   "core": "AmiArcadia",
+   "core": "PARCADIA · AmiArcadia",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/arcadia2001-amiarcadia"
   },
   {
    "system": "ZX Spectrum",
-   "core": "Fuse",
+   "core": "PZX · Fuse",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/spectrum-fuse"
   },
   {
    "system": "ZX81",
-   "core": "EightyOne",
+   "core": "PZX81 · EightyOne",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/zx81-eightyone"
   },
   {
    "system": "NEC PC-98",
-   "core": "Neko Project II kai",
+   "core": "PPC98 · Neko Project II kai",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/pc98-np2kai"
   },
   {
    "system": "Sharp X68000, 6 % too fast",
-   "core": "PX68k",
+   "core": "PX68000 · PX68k",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/x68000-px68k"
   },
   {
    "system": "Thomson MO and TO",
-   "core": "Theodore",
+   "core": "PTHOMSON · Theodore",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/thomson-theodore"
   },
   {
    "system": "Galaksija",
-   "core": "Galaksija",
+   "core": "PGALAKSIJA · Galaksija",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/galaksija-galaksija"
   },
   {
    "system": "Flashback",
-   "core": "REminiscence",
+   "core": "PFLASHBACK · REminiscence",
    "page": "https://github.com/go-on-git-boy/h700-core-pack/tree/main/cores/flashback-reminiscence"
   }
  ]
