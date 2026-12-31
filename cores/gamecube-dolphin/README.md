@@ -1,4 +1,4 @@
-# GameCube: Dolphin for the H700
+# GameCube: Dolphin, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

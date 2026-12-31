@@ -1,4 +1,4 @@
-# Atari Jaguar: Virtual Jaguar for the H700
+# Atari Jaguar: Virtual Jaguar, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

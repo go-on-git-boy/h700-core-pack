@@ -1,4 +1,4 @@
-# CHIP-8, S-CHIP and XO-CHIP: JAXE, the usual core
+# CHIP-8, S-CHIP and XO-CHIP: JAXE, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

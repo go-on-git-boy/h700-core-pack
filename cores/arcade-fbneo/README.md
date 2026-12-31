@@ -1,4 +1,4 @@
-# Arcade: FBNeo, the usual core
+# Arcade: FBNeo, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

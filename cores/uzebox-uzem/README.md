@@ -1,4 +1,4 @@
-# Uzebox: Uzem for the H700
+# Uzebox: Uzem, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

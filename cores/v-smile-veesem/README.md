@@ -1,4 +1,4 @@
-# V.Smile: veesem for the H700
+# V.Smile: veesem, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

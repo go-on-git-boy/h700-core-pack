@@ -1,4 +1,4 @@
-# Sega Saturn: YabaSanshiro for the H700
+# Sega Saturn: YabaSanshiro, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

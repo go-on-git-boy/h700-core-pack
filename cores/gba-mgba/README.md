@@ -1,4 +1,4 @@
-# Game Boy Advance: mGBA for the H700
+# Game Boy Advance: mGBA, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

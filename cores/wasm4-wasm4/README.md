@@ -1,4 +1,4 @@
-# WASM-4: WASM-4 for the H700
+# WASM-4: WASM-4, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

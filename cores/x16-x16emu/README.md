@@ -1,4 +1,4 @@
-# Commander X16: x16emu for the H700
+# Commander X16: x16emu, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

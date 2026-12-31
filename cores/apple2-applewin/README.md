@@ -1,4 +1,4 @@
-# Apple II: AppleWin for the H700
+# Apple II: AppleWin, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

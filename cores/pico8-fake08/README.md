@@ -1,4 +1,4 @@
-# PICO-8: FAKE-08 for the H700
+# PICO-8: FAKE-08, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

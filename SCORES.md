@@ -1,4 +1,4 @@
-# Scores
+# Scores (PurCore)
 
 [Back to the main page](README.md) · [Results](RESULTS.md)
 

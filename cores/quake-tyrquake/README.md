@@ -1,4 +1,4 @@
-# Quake: TyrQuake for the H700
+# Quake: TyrQuake, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

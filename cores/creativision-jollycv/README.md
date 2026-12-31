@@ -1,4 +1,4 @@
-# CreatiVision and My Vision: JollyCV for the H700
+# CreatiVision and My Vision: JollyCV, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

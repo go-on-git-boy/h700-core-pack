@@ -1,4 +1,4 @@
-# Game Boy and Game Boy Color: Gambatte, the usual core
+# Game Boy and Game Boy Color: Gambatte, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

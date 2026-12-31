@@ -1,4 +1,4 @@
-# Elektronika BK-0010 and BK-0011M: bk, the usual core
+# Elektronika BK-0010 and BK-0011M: bk, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

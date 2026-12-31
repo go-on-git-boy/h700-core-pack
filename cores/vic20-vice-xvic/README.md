@@ -1,4 +1,4 @@
-# Commodore VIC-20: VICE xvic, the usual core
+# Commodore VIC-20: VICE xvic, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

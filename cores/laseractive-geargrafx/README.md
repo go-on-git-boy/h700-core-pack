@@ -1,4 +1,4 @@
-# Pioneer LaserActive: Geargrafx for the H700
+# Pioneer LaserActive: Geargrafx, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

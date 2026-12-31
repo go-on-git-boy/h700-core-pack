@@ -1,4 +1,4 @@
-# Sharp X1: X Millennium, the usual core
+# Sharp X1: X Millennium, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

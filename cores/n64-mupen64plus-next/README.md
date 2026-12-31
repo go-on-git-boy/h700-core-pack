@@ -1,4 +1,4 @@
-# Nintendo 64: Mupen64Plus-Next for the H700
+# Nintendo 64: Mupen64Plus-Next, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

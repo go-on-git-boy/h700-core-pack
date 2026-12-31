@@ -1,4 +1,4 @@
-# Playdia: PlaydiaEmu, the usual core
+# Playdia: PlaydiaEmu, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

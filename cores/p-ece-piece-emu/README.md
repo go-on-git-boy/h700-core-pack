@@ -1,4 +1,4 @@
-# P/ECE: piece-emu for the H700
+# P/ECE: piece-emu, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

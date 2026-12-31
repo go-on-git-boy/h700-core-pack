@@ -1,4 +1,4 @@
-# Atari 7800: ProSystem, the usual core
+# Atari 7800: ProSystem, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

@@ -1,4 +1,4 @@
-# Dreamcast: Flycast for the H700
+# Dreamcast: Flycast, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

@@ -1,4 +1,4 @@
-# Neo Geo CD: NeoCD for the H700
+# Neo Geo CD: NeoCD, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

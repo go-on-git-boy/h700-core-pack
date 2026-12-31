@@ -1,4 +1,4 @@
-# Philips CD-i: CDi 2015 for the H700
+# Philips CD-i: CDi 2015, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

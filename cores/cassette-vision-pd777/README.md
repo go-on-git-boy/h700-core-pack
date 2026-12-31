@@ -1,4 +1,4 @@
-# Cassette Vision: PD777 for the H700
+# Cassette Vision: PD777, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

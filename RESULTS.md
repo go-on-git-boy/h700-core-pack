@@ -1,4 +1,4 @@
-# Results of every core
+# Results of every core (PurCore)
 
 [Back to the main page](README.md) · [Scores out of 100](SCORES.md) · [All games on the RG35XX SP](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/blob/main/RG35XXSP.md)
 

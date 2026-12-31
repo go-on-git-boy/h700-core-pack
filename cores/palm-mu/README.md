@@ -1,4 +1,4 @@
-# Palm: Mu, the usual core
+# Palm: Mu, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

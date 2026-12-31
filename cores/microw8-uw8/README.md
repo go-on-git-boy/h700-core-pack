@@ -1,4 +1,4 @@
-# MicroW8: uw8 for the H700
+# MicroW8: uw8, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

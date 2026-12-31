@@ -1,4 +1,4 @@
-# Commodore 128: VICE x128 for the H700
+# Commodore 128: VICE x128, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

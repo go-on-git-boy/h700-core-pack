@@ -1,4 +1,4 @@
-# Commodore 64: VICE x64, the usual core
+# Commodore 64: VICE x64, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

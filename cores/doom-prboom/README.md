@@ -1,4 +1,4 @@
-# Doom: PrBoom for the H700
+# Doom: PrBoom, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

@@ -1,4 +1,4 @@
-# Super Nintendo: Snes9x for the H700
+# Super Nintendo: Snes9x, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

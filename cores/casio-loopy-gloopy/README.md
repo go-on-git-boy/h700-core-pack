@@ -1,4 +1,4 @@
-# Casio Loopy: Gloopy, the usual core
+# Casio Loopy: Gloopy, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

@@ -1,4 +1,4 @@
-# Dingoo A320: DingooEmu for the H700
+# Dingoo A320: DingooEmu, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

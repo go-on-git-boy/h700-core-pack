@@ -1,4 +1,4 @@
-# ZX Spectrum: Fuse, the usual core
+# ZX Spectrum: Fuse, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

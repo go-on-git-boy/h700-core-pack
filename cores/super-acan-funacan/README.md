@@ -1,4 +1,4 @@
-# Super A'can: Funacan, the usual core
+# Super A'can: Funacan, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

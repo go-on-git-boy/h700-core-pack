@@ -1,4 +1,4 @@
-# BBC Micro: b2 for the H700
+# BBC Micro: b2, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

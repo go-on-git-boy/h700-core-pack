@@ -1,4 +1,4 @@
-# Philips P2000T: M2000 for the H700
+# Philips P2000T: M2000, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

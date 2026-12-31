@@ -1,4 +1,4 @@
-# Intellivision: FreeIntv, the usual core
+# Intellivision: FreeIntv, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

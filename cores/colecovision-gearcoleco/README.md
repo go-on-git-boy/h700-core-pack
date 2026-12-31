@@ -1,4 +1,4 @@
-# ColecoVision: Gearcoleco, the usual core
+# ColecoVision: Gearcoleco, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

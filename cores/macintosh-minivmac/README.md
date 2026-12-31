@@ -1,4 +1,4 @@
-# Macintosh: Mini vMac, the usual core
+# Macintosh: Mini vMac, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

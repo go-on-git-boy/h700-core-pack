@@ -1,4 +1,4 @@
-# NEC PC-FX: Beetle PC-FX for the H700
+# NEC PC-FX: Beetle PC-FX, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

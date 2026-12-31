@@ -1,4 +1,4 @@
-# Odyssey 2 and Videopac+: O2EM, the usual core
+# Odyssey 2 and Videopac+: O2EM, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

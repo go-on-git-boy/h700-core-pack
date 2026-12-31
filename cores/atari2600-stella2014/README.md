@@ -1,4 +1,4 @@
-# Atari 2600: Stella 2014, the usual core
+# Atari 2600: Stella 2014, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

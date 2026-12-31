@@ -1,4 +1,4 @@
-# Game & Watch: gw-libretro, the usual core
+# Game & Watch: gw-libretro, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

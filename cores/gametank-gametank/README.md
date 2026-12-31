@@ -1,4 +1,4 @@
-# GameTank: GameTank, the usual core
+# GameTank: GameTank, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

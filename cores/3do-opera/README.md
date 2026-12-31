@@ -1,4 +1,4 @@
-# 3DO: Opera for the H700
+# 3DO: Opera, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

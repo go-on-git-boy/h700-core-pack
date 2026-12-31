@@ -1,4 +1,4 @@
-# Quake II: vitaQuakeII for the H700
+# Quake II: vitaQuakeII, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

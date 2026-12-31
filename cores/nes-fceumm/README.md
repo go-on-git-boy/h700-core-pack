@@ -1,4 +1,4 @@
-# Nintendo (NES): FCEUmm, the usual core
+# Nintendo (NES): FCEUmm, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

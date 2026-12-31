@@ -1,4 +1,4 @@
-# Flashback: REminiscence, the usual core
+# Flashback: REminiscence, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

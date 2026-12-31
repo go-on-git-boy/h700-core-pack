@@ -1,4 +1,4 @@
-# PlayStation Portable: PPSSPP for the H700
+# PlayStation Portable: PPSSPP, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

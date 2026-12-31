@@ -1,4 +1,4 @@
-# Arduboy: Arduous for the H700
+# Arduboy: Arduous, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

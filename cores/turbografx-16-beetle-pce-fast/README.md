@@ -1,4 +1,4 @@
-# TurboGrafx-16 and TurboGrafx-CD: Beetle PCE Fast, the usual core
+# TurboGrafx-16 and TurboGrafx-CD: Beetle PCE Fast, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

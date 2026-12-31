@@ -1,4 +1,4 @@
-# TIC-80: TIC-80 for the H700
+# TIC-80: TIC-80, PurCore build
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

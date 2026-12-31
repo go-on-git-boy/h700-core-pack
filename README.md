@@ -1,4 +1,4 @@
-# H700 core pack
+# PurCore: the H700 core pack
 
 **Total: 93 cores** (92 tested on an RG35XX SP, 1 on a PC only). 33 are sped up or repaired by us, 60 are the usual cores.
 
@@ -10,6 +10,8 @@ Emulator cores made faster for handhelds with the **Allwinner H700** chip, such 
 Each core is the original emulator plus our changes, with a script that builds it.
 
 **More:** [results](RESULTS.md) · [scores](SCORES.md) · [license, BIOS and size of every core](CORE-INFO.md) · [PurMark Emulation Benchmarks](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks)
+
+**PurCore** is the name of our builds. "mGBA, PurCore build" is the one from this pack; the mGBA that comes with your firmware is the standard one. The emulators and their credits are those of their makers.
 
 ## Cores
 

@@ -1,4 +1,4 @@
-# Atari ST: hatariB, the usual core
+# Atari ST: hatariB, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

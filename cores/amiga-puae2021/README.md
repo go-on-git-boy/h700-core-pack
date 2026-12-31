@@ -1,4 +1,4 @@
-# Commodore Amiga, CD32 and CDTV: PUAE 2021, the usual core
+# Commodore Amiga, CD32 and CDTV: PUAE 2021, PurCore build of the usual core
 
 [All cores](../../README.md) · [Results](../../RESULTS.md)
 

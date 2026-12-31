@@ -1,4 +1,4 @@
-# License, BIOS and size of every core
+# License, BIOS and size of every core (PurCore)
 
 [Back to the main page](README.md)
 
