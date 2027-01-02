@@ -63,6 +63,41 @@ def read_text(path: Path):
         return None
 
 
+def read_proc_stat() -> dict:
+    """Per-CPU counters from /proc/stat. Missing stays unavailable."""
+    path = Path("/proc/stat")
+    text = read_text(path)
+    if not text:
+        return {"status": "unavailable"}
+    cpus = {}
+    for line in text.splitlines():
+        if not line.startswith("cpu"):
+            break
+        parts = line.split()
+        name = parts[0]
+        nums = [int(x) for x in parts[1:] if x.isdigit()]
+        if len(nums) < 4:
+            continue
+        idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
+        total = sum(nums)
+        cpus[name] = {"total": total, "idle": idle, "busy": total - idle}
+    return cpus or {"status": "unavailable"}
+
+
+def cpu_busy_delta(before: dict, after: dict) -> dict:
+    if before.get("status") == "unavailable" or after.get("status") == "unavailable":
+        return {"status": "unavailable"}
+    out = {}
+    for name, start in before.items():
+        end = after.get(name)
+        if not isinstance(start, dict) or not isinstance(end, dict):
+            continue
+        dt = end["total"] - start["total"]
+        db = end["busy"] - start["busy"]
+        out[name] = round(100.0 * db / dt, 2) if dt > 0 else "unavailable"
+    return out or {"status": "unavailable"}
+
+
 def read_sysfs():
     """CPU freq, temperature, power source. Missing nodes stay 'unavailable'."""
     freq = None
@@ -101,6 +136,7 @@ def read_sysfs():
         "cpu_freq_khz": unavailable(freq),
         "temperatures": temps if temps else "unavailable",
         "power_source": unavailable(power),
+        "proc_stat": read_proc_stat(),
     }
 
 
@@ -415,6 +451,123 @@ def write_core_options(path: Path, extra_opts: dict):
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
 
+def write_override_file(path: Path, extra_opts: dict, checksum_out: Path, bench_out: Path):
+    lines = [
+        "# PNGC override file. Frontend-independent.",
+        "dolphin_bench=enabled",
+        "PNGC_AUTO_EXIT=1",
+        f"PNGC_CHECKSUM_OUT={checksum_out}",
+        f"PNGC_BENCH_OUT={bench_out}",
+        "dolphin_reorder_code=disabled",
+        "dolphin_thread_places=disabled",
+        "dolphin_known_copy_hash=disabled",
+        "dolphin_fast_routines=disabled",
+        "dolphin_translate_loops=disabled",
+        "dolphin_fast_float_moves=enabled",
+        "dolphin_fifo_batches=enabled",
+        "dolphin_run_ahead=disabled",
+        "dolphin_skip_draw_wait=disabled",
+    ]
+    for key, value in sorted(extra_opts.items()):
+        lines.append(f"{key}={value}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def thermal_gate(max_mc: int = 70000, wait_s: int = 90) -> dict:
+    """Wait until every readable thermal zone is at or below max_mc. Missing stays unavailable."""
+    thermal = Path("/sys/class/thermal")
+    if not thermal.is_dir():
+        return {"status": "unavailable", "temp_mc": "unavailable", "waited_s": 0}
+    waited = 0
+    last = None
+    while waited <= wait_s:
+        temps = []
+        for zone in sorted(thermal.glob("thermal_zone*")):
+            raw = read_text(zone / "temp")
+            if raw and raw.lstrip("-").isdigit():
+                temps.append(int(raw))
+        if not temps:
+            return {"status": "unavailable", "temp_mc": "unavailable", "waited_s": waited}
+        last = max(temps)
+        if last <= max_mc:
+            return {"status": "ok", "temp_mc": last, "waited_s": waited}
+        time.sleep(2)
+        waited += 2
+    return {"status": "timeout", "temp_mc": last if last is not None else "unavailable", "waited_s": waited}
+
+
+def read_checksum_file(path: Path) -> str:
+    text = read_text(path)
+    return (text or "").strip().upper()
+
+
+OPT_MATRIX = [
+    ("baseline", {}),
+    ("reorder", {"dolphin_reorder_code": "enabled"}),
+    ("thread_game", {"dolphin_thread_places": "game"}),
+    ("thread_all", {"dolphin_thread_places": "all"}),
+    ("thread_cpu3", {"dolphin_thread_places": "cpu3"}),
+    ("thread_split", {"dolphin_thread_places": "split"}),
+    ("thread_audio0", {"dolphin_thread_places": "audio0"}),
+    ("known_copy", {"dolphin_known_copy_hash": "enabled"}),
+    ("fast_routines", {"dolphin_fast_routines": "enabled"}),
+    ("translate_loops", {"dolphin_translate_loops": "enabled"}),
+    ("fast_float_off", {"dolphin_fast_float_moves": "disabled"}),
+    ("fifo_off", {"dolphin_fifo_batches": "disabled"}),
+    ("run_ahead", {"dolphin_run_ahead": "enabled"}),
+    ("skip_draw_wait", {"dolphin_skip_draw_wait": "enabled"}),
+    (
+        "handheld-three",
+        {
+            "dolphin_run_ahead": "enabled",
+            "dolphin_reorder_code": "enabled",
+            "dolphin_known_copy_hash": "enabled",
+        },
+    ),
+]
+
+
+def sd_root() -> Path | None:
+    env = os.environ.get("SDCARD_PATH")
+    candidates = []
+    if env:
+        candidates.append(Path(env))
+    candidates.extend([Path("/mnt/SDCARD"), Path("/mnt/sdcard")])
+    for root in candidates:
+        loader = root / ".userdata/shared/runtime/glibc-2.39/ld-linux-aarch64.so.1"
+        if loader.is_file():
+            return root
+    for root in candidates:
+        if root.is_dir():
+            return root
+    return None
+
+
+def minarch_command(args, dol: Path) -> list[str]:
+    """Launch minarch the way the handheld firmware does."""
+    root = sd_root()
+    if root is not None:
+        loader = root / ".userdata/shared/runtime/glibc-2.39/ld-linux-aarch64.so.1"
+        minarch = root / ".system/h700/bin/minarch.elf"
+        if loader.is_file() and minarch.is_file():
+            libpath = (
+                f"{root}/.userdata/shared/runtime/glibc-2.39:"
+                f"{root}/.system/h700/lib:"
+                "/usr/lib:/usr/lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu"
+            )
+            return [
+                str(loader),
+                "--argv0",
+                "minarch.elf",
+                "--library-path",
+                libpath,
+                str(minarch),
+                str(args.core),
+                str(dol),
+            ]
+    return [getattr(args, "minarch", "minarch.elf"), str(args.core), str(dol)]
+
+
 def run_retroarch(args, dol: Path, bench_out: Path, extra_opts: dict) -> dict:
     env = os.environ.copy()
     if getattr(args, "deep", False):
@@ -423,23 +576,40 @@ def run_retroarch(args, dol: Path, bench_out: Path, extra_opts: dict) -> dict:
         env["PNGC_BENCH"] = "1" if args.instrumentation else "0"
     env["PNGC_BENCH_OUT"] = str(bench_out)
     env["PNGC_BENCH_TRACE"] = str(bench_out.with_suffix(".trace.json"))
-    cmd = [
-        args.retroarch,
-        "-L",
-        str(args.core),
-        str(dol),
-    ]
-    if args.retroarch_config:
-        cmd.extend(["-c", args.retroarch_config])
-    if extra_opts:
-        opt_path = bench_out.with_suffix(".opts.cfg")
-        write_core_options(opt_path, extra_opts)
-        cmd.extend(["--appendconfig", str(opt_path)])
+    checksum_path = bench_out.with_suffix(".checksum")
+    override_path = bench_out.with_suffix(".override.cfg")
+    write_override_file(override_path, extra_opts, checksum_path, bench_out)
+    env["PNGC_OVERRIDE_FILE"] = str(override_path)
+    env["PNGC_CHECKSUM_OUT"] = str(checksum_path)
+    env["PNGC_AUTO_EXIT"] = "1"
+    env["PNGC_FRAME_HASH_OUT"] = str(bench_out) + ".frame-hash.txt"
+    if getattr(args, "window_seconds", 0):
+        env["PNGC_WINDOW_SECONDS"] = str(args.window_seconds)
+    frontend = getattr(args, "frontend", "retroarch") or "retroarch"
+    cmd = []
+    if frontend == "retroarch":
+        cmd = [args.retroarch, "-L", str(args.core), str(dol)]
+        if args.retroarch_config:
+            cmd.extend(["-c", args.retroarch_config])
+        if extra_opts:
+            opt_path = bench_out.with_suffix(".opts.cfg")
+            write_core_options(opt_path, extra_opts)
+            cmd.extend(["--appendconfig", str(opt_path)])
+    elif frontend == "minarch":
+        cmd = minarch_command(args, dol)
+    elif frontend == "host":
+        host = getattr(args, "host", "") or "pngc_host"
+        cmd = [host, str(args.core), str(dol), str(bench_out.with_suffix("")), "240"]
+    else:
+        raise ValueError(f"unknown frontend {frontend}")
+    gate = thermal_gate()
+    before = read_sysfs()
     t0 = time.monotonic()
     proc = subprocess.run(cmd, env=env, capture_output=True, text=True)
     wall = time.monotonic() - t0
+    after = read_sysfs()
     log = (proc.stdout or "") + "\n" + (proc.stderr or "")
-    checksum = args.checksum
+    checksum = args.checksum or read_checksum_file(checksum_path)
     if not checksum and EXPECTED_CHECKSUM in log.upper():
         checksum = EXPECTED_CHECKSUM
     bench = load_bench_json(bench_out)
@@ -447,14 +617,28 @@ def run_retroarch(args, dol: Path, bench_out: Path, extra_opts: dict) -> dict:
     pics = None
     if frames:
         pics = len(frames) / wall if wall > 0 else None
+    sidecar = None
+    side_path = Path(str(bench_out) + ".opt.json")
+    env_side = os.environ.get("PNGC_OPT_OUT")
+    if env_side and Path(env_side).is_file():
+        sidecar = load_bench_json(Path(env_side))
+    elif side_path.is_file():
+        sidecar = load_bench_json(side_path)
     return {
         "returncode": proc.returncode,
         "checksum": checksum,
         "wall_seconds": wall,
         "pictures_per_sec": pics,
         "bench": bench,
+        "opt": sidecar,
+        "thermal_gate": gate,
+        "frontend": frontend,
         "log_tail": log[-4000:],
         "options": extra_opts,
+        "sysfs_before": before,
+        "sysfs_after": after,
+        "cpu_busy_percent": cpu_busy_delta(before.get("proc_stat") or {}, after.get("proc_stat") or {}),
+        "frame_hash_file": str(Path(str(bench_out) + ".frame-hash.txt")),
     }
 
 
@@ -478,6 +662,9 @@ def one_summary(run: dict) -> dict:
         "audio_underruns": sum(
             int(s.get("audio_underruns") or 0) for s in ((run.get("bench") or {}).get("samples") or [])
         ),
+        "input_to_present_frames": (run.get("opt") or {}).get("input_to_present_frames"),
+        "thermal_gate": run.get("thermal_gate"),
+        "frontend": run.get("frontend"),
     }
 
 
@@ -683,6 +870,27 @@ def render_report(payload: dict) -> str:
         lines.append(
             f"FIFO stalls: {fifo.get('stalls')} producer_wait_median_ns={fifo.get('producer_wait_ns_median')}"
         )
+        gfx = dm.get("gfx_stages") or {}
+        if gfx:
+            lines.append("Graphics stages (CPU timers, no renderer change):")
+            for name in (
+                "vertex_load",
+                "gx_decode",
+                "texture_decode",
+                "efb_copy",
+                "xfb_copy",
+                "submit",
+            ):
+                stage = gfx.get(name) or {}
+                lines.append(f"- {name}: count={stage.get('count')} ns={stage.get('ns')}")
+    if payload.get("opt_matrix"):
+        lines.append("")
+        lines.append("## Opt matrix")
+        for row in payload["opt_matrix"]:
+            lines.append(
+                f"- {row.get('label')}: valid={row.get('aggregate', {}).get('all_valid')} "
+                f"wall_median={row.get('aggregate', {}).get('wall_seconds_median')}"
+            )
     if payload.get("compare"):
         lines.append("")
         lines.append("## Compare")
@@ -773,6 +981,18 @@ def collect_meta(args, dol_info: dict) -> dict:
         "deep": bool(getattr(args, "deep", False)),
         "warmup": args.warmup,
         "repetitions": args.reps,
+        "window_seconds": getattr(args, "window_seconds", 0),
+        "shipped_option_defaults": {
+            "dolphin_reorder_code": "disabled",
+            "dolphin_thread_places": "disabled",
+            "dolphin_known_copy_hash": "disabled",
+            "dolphin_fast_routines": "disabled",
+            "dolphin_translate_loops": "disabled",
+            "dolphin_fast_float_moves": "enabled",
+            "dolphin_fifo_batches": "enabled",
+            "dolphin_run_ahead": "disabled",
+            "dolphin_skip_draw_wait": "disabled",
+        },
         "note": "No handheld measurement is claimed by this runner output unless the run was actually done on the device.",
     }
 
@@ -896,6 +1116,39 @@ def combo_configs():
     return configs
 
 
+def cmd_opt_matrix(args, mock=False):
+    dol = Path(args.dol)
+    dol_info = inspect_dol(dol) if dol.is_file() else {"path": str(dol)}
+    rows = []
+    base_agg = None
+    for label, opts in OPT_MATRIX:
+        summaries, _ = run_series(args, dol, opts, mock)
+        agg = aggregate(summaries)
+        if label == "baseline":
+            base_agg = agg
+        row = {
+            "label": label,
+            "options": opts,
+            "runs": summaries,
+            "aggregate": agg,
+        }
+        if base_agg and label != "baseline":
+            row["noise"] = compare_row(label, "on", summaries, base_agg).get("noise")
+        rows.append(row)
+    payload = {
+        "mode": "opt-matrix",
+        "meta": collect_meta(args, dol_info),
+        "runs": rows[0]["runs"] if rows else [],
+        "aggregate": rows[0]["aggregate"] if rows else aggregate([]),
+        "opt_matrix": rows,
+        "priority": [label for label, _ in OPT_MATRIX],
+    }
+    paths = write_outputs(Path(args.out), payload)
+    print(paths[1].read_text(encoding="utf-8"))
+    ok = all(r["aggregate"]["all_valid"] for r in rows)
+    return 0 if ok else 2
+
+
 def cmd_combo(args, mock=False):
     dol = Path(args.dol)
     dol_info = inspect_dol(dol) if dol.is_file() else {"path": str(dol)}
@@ -1016,12 +1269,16 @@ def build_parser():
     p = argparse.ArgumentParser(description="PNGC PurMark benchmark runner")
     p.add_argument(
         "mode",
-        choices=["standard", "compare", "combo", "diagnostic", "report", "mock"],
+        choices=["standard", "compare", "combo", "opt-matrix", "diagnostic", "report", "mock"],
     )
     p.add_argument("--dol", default="", help="Path to GameCube Benchmark.dol")
     p.add_argument("--core", default="", help="Path to dolphin_libretro.so")
     p.add_argument("--retroarch", default="retroarch")
     p.add_argument("--retroarch-config", default="")
+    p.add_argument("--frontend", default="retroarch", choices=["retroarch", "minarch", "host"])
+    p.add_argument("--minarch", default="minarch.elf")
+    p.add_argument("--host", default="pngc_host")
+    p.add_argument("--window-seconds", type=int, default=0)
     p.add_argument("--out", default="pngc-bench-out")
     p.add_argument("--repo", default="")
     p.add_argument("--checksum", default="", help="SAME RUN CHECK read from the result page")
@@ -1071,10 +1328,12 @@ def main(argv=None):
             print("DOL path required", file=sys.stderr)
             return 2
         return cmd_diagnostic(args, mock=False)
-    if args.mode in ("compare", "combo") and (args.mock_dol or not args.core):
+    if args.mode in ("compare", "combo", "opt-matrix") and (args.mock_dol or not args.core):
         ensure_mock_dol(args)
         if args.mode == "compare":
             return cmd_compare(args, mock=True)
+        if args.mode == "opt-matrix":
+            return cmd_opt_matrix(args, mock=True)
         return cmd_combo(args, mock=True)
     if not args.dol or not Path(args.dol).is_file():
         print("DOL path required", file=sys.stderr)
@@ -1094,6 +1353,11 @@ def main(argv=None):
             print("core path required for a live run", file=sys.stderr)
             return 2
         return cmd_combo(args, mock=False)
+    if args.mode == "opt-matrix":
+        if not args.core:
+            print("core path required for a live run", file=sys.stderr)
+            return 2
+        return cmd_opt_matrix(args, mock=False)
     return 2
 
 
