@@ -10,6 +10,10 @@ DOL internal score is ignored. See `../PURMARK.md`.
 
 ```
 python3 pngc_bench.py mock --out /tmp/pngc-mock --reps 5 --warmup 1
+python3 pngc_bench.py diagnostic --mock-dol --out /tmp/pngc-diag --reps 5
+python3 pngc_bench.py compare --mock-dol --out /tmp/pngc-compare --reps 5
+python3 pngc_bench.py combo --mock-dol --out /tmp/pngc-combo --reps 5
+python3 pngc_bench.py report --input /tmp/pngc-mock/pngc-benchmark.json --out /tmp/pngc-mock
 python3 test_runner.py
 ```
 
@@ -30,12 +34,25 @@ python3 pngc_bench.py standard \
 `--checksum` is required for a valid live run unless the frontend log contains
 `DF72F8B4`. A wrong or missing checksum invalidates the run.
 
-Comparison mode toggles one core option at a time against a baseline:
+Comparison mode toggles every PNGC option listed in `AUDIT.md`, one at a time,
+with at least 5 repetitions after warm-up. It reports median and p95/p99
+deltas and a Mann-Whitney / bootstrap noise check.
 
 ```
-python3 pngc_bench.py compare --option dolphin_run_ahead ...same paths...
+python3 pngc_bench.py compare --dol DOL --core CORE --checksum DF72F8B4 --out ./out-compare
 ```
 
-`diagnostic` writes a TODO and does not collect extra traces.
+`combo` tests pairwise and chosen combinations, including FIFO batching,
+`skip_draw_wait` and `run_ahead`.
+
+`diagnostic` runs with `PNGC_BENCH=deep`, or ingests a deep JSON with
+`--bench-json`, and writes a bottleneck map: time share, hot JIT blocks, FIFO
+stalls, and translate vs execute.
+
+`report` turns a results JSON into Markdown for Runs, Faults, Speed, Stutter,
+Battery and Accuracy, plus a gaming-readiness label.
+
+`pngc_device.sh` is the RG35XX SP launcher. It is POSIX sh.
 
 Sysfs values that cannot be read are reported as `unavailable`.
+No handheld measurement is claimed by mock output.

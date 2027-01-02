@@ -3,7 +3,8 @@
 This note records where the H700 Dolphin core spends time and where lightweight
 counters can sit. It does not change emulation. Instrumentation lives in
 `benchmark.patch`, applied after `h700.patch`. Counters stay off unless
-`dolphin_bench=enabled` or `PNGC_BENCH=1`.
+`dolphin_bench=enabled` or `PNGC_BENCH=1`. Deep mode is separate:
+`dolphin_bench=deep` or `PNGC_BENCH=deep`.
 
 Pinned Dolphin: `28d9a231d98ebafd5f75bb5c5842bc2ac1796f55` from
 `https://github.com/libretro/dolphin`, plus `h700.patch`.
@@ -112,11 +113,35 @@ export labels whichever path ran.
 | `dolphin_fifo_batches` | **on** | `Boot.cpp` → `MAIN_FIFO_BATCHES`; `GPFifo.cpp` `Init`; `Fifo.cpp` consume size; JIT gather-pipe checks |
 | `dolphin_wait_log` | off | `Boot.cpp` → `MAIN_WAIT_LOG`; `Main.cpp` `LogWaits` |
 | `dolphin_thread_places` | disabled | `Boot.cpp` → `MAIN_THREAD_PLACES` |
-| `dolphin_bench` | off | `Boot.cpp` → `MAIN_BENCH`; `H700Bench::Start`. `PNGC_BENCH=1` also enables. `PNGC_BENCH_OUT` sets the JSON path |
+| `dolphin_bench` | off | `Boot.cpp` reads `disabled` / `enabled` / `deep`. `PNGC_BENCH=1` enables light mode. `PNGC_BENCH=deep` enables deep mode. `PNGC_BENCH_OUT` sets the JSON path. Deep mode also writes a Chrome trace. |
 
 README "three options" for a handheld run: `dolphin_run_ahead`,
 `dolphin_reorder_code`, `dolphin_known_copy_hash`. Leave the test options off
 for a baseline.
+
+## Deep diagnostic mode
+
+Deep mode is off unless requested. Light mode stays the Phase 1 counters.
+Deep hooks return immediately when `H700Bench::Deep()` is false. Blocks
+compiled while deep is off keep the original helper calls.
+
+| Area | Insertion | What is recorded |
+|---|---|---|
+| JIT blocks | `OnJitBlock` | per-block exec count, guest instructions, host bytes; host time sampled every 64 blocks, not a timer around every block |
+| Translate | `Jit()` after `DoJit` | translate time and count per block |
+| Cache | `JitTrampoline`, `InvalidateICacheInternal`, `ClearCache` | misses, invalidations, flushes; hits are later executions of an address already seen |
+| Helpers | `ReadFromJit` / `WriteFromJit`, interpreter fallback, exception check | time and count. `cdts` is assembly and is not timed |
+| FIFO | gather pipe, `FlushGpu`, GPU loop idle | bounded ring of batch, wait and stall events |
+| Graphics | vertex load, GX decode, texture decode, EFB/XFB copy, submit | stage timers. GPU time is a timer query when present, otherwise the GPU-thread CPU proxy |
+| Threads | `SampleThread` | `CLOCK_THREAD_CPUTIME_ID` vs wall, wait = wall minus CPU, context switches from `getrusage(RUSAGE_THREAD)` |
+| Memory | `CopyToEmu` / `CopyFromEmu`, texture temp growth | copy bytes and allocation bytes |
+
+Export is JSON plus a Chrome trace-event file after the run. Hot paths do not
+write files. Deep JSON includes counter increments, increments per field, and
+a start-of-run calibration of increment cost.
+
+This milestone did not run deep mode on the handheld. The insertion points
+above are where the profiler records; they are not device findings.
 
 ## What instrumentation does not do
 
@@ -124,7 +149,8 @@ for a baseline.
 - No file I/O on the hot path. Samples go into a 16384-slot ring; JSON is
   written at `retro_unload_game` / `retro_deinit`.
 - Off path: `H700Bench::g_on` stays false, JIT blocks are compiled without the
-  extra call, and hooks return immediately.
+  extra call, and hooks return immediately. Deep-only helper wrappers are not
+  emitted unless deep mode is on at compile time.
 - Instrumentation on has a cost (one call per JIT block). Speed baselines that
   must match the historical pictures/s should run with counters off. Attribution
   runs turn counters on and say so in the JSON.

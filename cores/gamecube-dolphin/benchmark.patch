@@ -78,15 +78,16 @@ index 73b3685..d7f9126 100644
    {
 diff --git a/Source/Core/Core/H700Bench.cpp b/Source/Core/Core/H700Bench.cpp
 new file mode 100644
-index 0000000..07a27a0
+index 0000000..3cdd3bf
 --- /dev/null
 +++ b/Source/Core/Core/H700Bench.cpp
-@@ -0,0 +1,463 @@
+@@ -0,0 +1,1156 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
 +#include "Core/H700Bench.h"
 +
 +#include <algorithm>
++#include <atomic>
 +#include <chrono>
 +#include <cstdio>
 +#include <cstdlib>
@@ -94,7 +95,13 @@ index 0000000..07a27a0
 +#include <ctime>
 +#include <mutex>
 +#include <string>
++#include <unordered_map>
++#include <unordered_set>
 +#include <vector>
++
++#ifdef __linux__
++#include <sys/resource.h>
++#endif
 +
 +#include "Common/CommonTypes.h"
 +#include "Core/PowerPC/JitCommon/JitCache.h"
@@ -104,6 +111,11 @@ index 0000000..07a27a0
 +namespace
 +{
 +constexpr u32 RING = 16384;
++constexpr u32 FIFO_RING = 8192;
++constexpr u32 GFX_RING = 4096;
++constexpr u32 TOP_BLOCKS = 16;
++constexpr u32 SAMPLE_EVERY = 64;
++constexpr u32 MAX_BLOCKS = 65536;
 +constexpr u64 LATE_NS = 25000000;  // 25 ms: a 60 Hz field is 16.7 ms
 +
 +struct Sample
@@ -139,6 +151,42 @@ index 0000000..07a27a0
 +  u8 late = 0;
 +};
 +
++struct BlockStat
++{
++  u32 addr = 0;
++  u64 execs = 0;
++  u64 sampled_ns = 0;
++  u64 samples = 0;
++  u64 translate_ns = 0;
++  u32 translate_count = 0;
++  u32 guest_insts = 0;
++  u32 host_bytes = 0;
++};
++
++struct FifoEvent
++{
++  u64 wall_ns = 0;
++  u32 bytes = 0;
++  u64 dur_ns = 0;
++  u8 kind = 0;
++};
++
++struct GfxEvent
++{
++  u64 wall_ns = 0;
++  u64 dur_ns = 0;
++  u8 stage = 0;
++};
++
++struct ThreadSched
++{
++  u64 cpu_ns = 0;
++  u64 wall_ns = 0;
++  u64 wait_ns = 0;
++  u64 nvcsw = 0;
++  u64 nivcsw = 0;
++};
++
 +std::mutex g_lock;
 +bool g_started = false;
 +std::vector<Sample> g_ring;
@@ -148,13 +196,12 @@ index 0000000..07a27a0
 +u64 g_start_wall = 0;
 +u64 g_last_field_wall = 0;
 +u64 g_last_thread[static_cast<u8>(Thread::Count)]{};
++u64 g_last_thread_wall[static_cast<u8>(Thread::Count)]{};
 +u32 g_fields = 0;
 +u32 g_late_fields = 0;
 +GpuTimeKind g_gpu_kind = GpuTimeKind::Unavailable;
 +bool g_gpu_timer_supported = false;
 +
-+// Accumulators since the previous field. JIT and FIFO producer run on the CPU thread.
-+// GPU, audio and the libretro thread use atomics.
 +u64 g_jit_blocks = 0;
 +u64 g_jit_guest = 0;
 +u64 g_jit_host_insts = 0;
@@ -176,12 +223,86 @@ index 0000000..07a27a0
 +std::atomic<u32> g_presents{0};
 +std::atomic<u32> g_dup_presents{0};
 +std::atomic<u64> g_thread_cpu[static_cast<u8>(Thread::Count)]{};
++std::atomic<u64> g_thread_wall[static_cast<u8>(Thread::Count)]{};
++std::atomic<u64> g_thread_wait[static_cast<u8>(Thread::Count)]{};
++std::atomic<u64> g_deep_cpu[static_cast<u8>(Thread::Count)]{};
++std::atomic<u64> g_deep_wall[static_cast<u8>(Thread::Count)]{};
++std::atomic<u64> g_deep_wait[static_cast<u8>(Thread::Count)]{};
++
++std::unordered_map<u32, BlockStat> g_blocks;
++std::unordered_set<u32> g_seen_blocks;
++u32 g_block_overflow = 0;
++u32 g_sample_tick = 0;
++u32 g_sample_addr = 0;
++u64 g_sample_wall = 0;
++u64 g_cache_hits = 0;
++u64 g_cache_misses = 0;
++u64 g_cache_invalidations = 0;
++u64 g_cache_flushes = 0;
++
++u64 g_helper_ns[static_cast<u8>(Helper::Count)]{};
++u64 g_helper_count[static_cast<u8>(Helper::Count)]{};
++thread_local u64 t_helper_start[static_cast<u8>(Helper::Count)]{};
++thread_local u32 t_helper_depth[static_cast<u8>(Helper::Count)]{};
++
++std::vector<FifoEvent> g_fifo_ring;
++u32 g_fifo_used = 0;
++u32 g_fifo_next = 0;
++u32 g_fifo_overflow = 0;
++std::atomic<u64> g_fifo_stalls{0};
++
++std::atomic<u64> g_gfx_ns[static_cast<u8>(GfxStage::Count)]{};
++std::atomic<u64> g_gfx_count[static_cast<u8>(GfxStage::Count)]{};
++std::vector<GfxEvent> g_gfx_ring;
++std::atomic<u32> g_gfx_used{0};
++std::atomic<u32> g_gfx_next{0};
++std::atomic<u32> g_gfx_overflow{0};
++
++std::atomic<u64> g_copy_bytes{0};
++std::atomic<u64> g_copy_calls{0};
++std::atomic<u64> g_alloc_bytes{0};
++std::atomic<u64> g_alloc_calls{0};
++std::atomic<u64> g_increments{0};
++u64 g_calib_ns_per_inc = 0;
++u64 g_csw_nv[static_cast<u8>(Thread::Count)]{};
++u64 g_csw_niv[static_cast<u8>(Thread::Count)]{};
++u64 g_csw_last[static_cast<u8>(Thread::Count)][2]{};
 +
 +u64 Exchange0(u64& v)
 +{
 +  const u64 x = v;
 +  v = 0;
 +  return x;
++}
++
++void CountInc()
++{
++  g_increments.fetch_add(1, std::memory_order_relaxed);
++}
++
++u32 HostBytes(const JitBlock* block)
++{
++  u32 bytes = 0;
++  if (block->near_end && block->near_begin && block->near_end >= block->near_begin)
++    bytes += static_cast<u32>(block->near_end - block->near_begin);
++  if (block->far_end && block->far_begin && block->far_end >= block->far_begin)
++    bytes += static_cast<u32>(block->far_end - block->far_begin);
++  return bytes;
++}
++
++BlockStat* FindBlock(u32 addr)
++{
++  auto it = g_blocks.find(addr);
++  if (it != g_blocks.end())
++    return &it->second;
++  if (g_blocks.size() >= MAX_BLOCKS)
++  {
++    ++g_block_overflow;
++    return nullptr;
++  }
++  BlockStat& b = g_blocks[addr];
++  b.addr = addr;
++  return &b;
 +}
 +
 +void ResetAccumulators()
@@ -204,6 +325,16 @@ index 0000000..07a27a0
 +  g_dup_presents.store(0, std::memory_order_relaxed);
 +  for (auto& t : g_thread_cpu)
 +    t.store(0, std::memory_order_relaxed);
++  for (auto& t : g_thread_wall)
++    t.store(0, std::memory_order_relaxed);
++  for (auto& t : g_thread_wait)
++    t.store(0, std::memory_order_relaxed);
++  for (u8 i = 0; i < static_cast<u8>(Thread::Count); ++i)
++  {
++    g_deep_cpu[i].store(0, std::memory_order_relaxed);
++    g_deep_wall[i].store(0, std::memory_order_relaxed);
++    g_deep_wait[i].store(0, std::memory_order_relaxed);
++  }
 +}
 +
 +void PushSample(const Sample& s)
@@ -216,6 +347,31 @@ index 0000000..07a27a0
 +    ++g_ring_used;
 +  else
 +    ++g_overflow;
++}
++
++void PushFifo(const FifoEvent& e)
++{
++  if (g_fifo_ring.size() != FIFO_RING)
++    g_fifo_ring.assign(FIFO_RING, FifoEvent{});
++  g_fifo_ring[g_fifo_next] = e;
++  g_fifo_next = (g_fifo_next + 1) % FIFO_RING;
++  if (g_fifo_used < FIFO_RING)
++    ++g_fifo_used;
++  else
++    ++g_fifo_overflow;
++}
++
++void PushGfx(const GfxEvent& e)
++{
++  if (g_gfx_ring.size() != GFX_RING)
++    g_gfx_ring.assign(GFX_RING, GfxEvent{});
++  const u32 i = g_gfx_next.fetch_add(1, std::memory_order_relaxed) % GFX_RING;
++  g_gfx_ring[i] = e;
++  u32 used = g_gfx_used.load(std::memory_order_relaxed);
++  if (used < GFX_RING)
++    g_gfx_used.store(used + 1, std::memory_order_relaxed);
++  else
++    g_gfx_overflow.fetch_add(1, std::memory_order_relaxed);
 +}
 +
 +const char* KindName(GpuTimeKind k)
@@ -231,6 +387,105 @@ index 0000000..07a27a0
 +  }
 +}
 +
++const char* HelperName(Helper h)
++{
++  switch (h)
++  {
++  case Helper::SlowRead:
++    return "slow_read";
++  case Helper::SlowWrite:
++    return "slow_write";
++  case Helper::InterpFallback:
++    return "interp_fallback";
++  case Helper::ExceptionCheck:
++    return "exception_check";
++  case Helper::FloatConvert:
++    return "float_convert";
++  default:
++    return "unknown";
++  }
++}
++
++const char* StageName(GfxStage s)
++{
++  switch (s)
++  {
++  case GfxStage::VertexLoad:
++    return "vertex_load";
++  case GfxStage::Decode:
++    return "gx_decode";
++  case GfxStage::TextureDecode:
++    return "texture_decode";
++  case GfxStage::EfbCopy:
++    return "efb_copy";
++  case GfxStage::XfbCopy:
++    return "xfb_copy";
++  case GfxStage::Submit:
++    return "submit";
++  default:
++    return "unknown";
++  }
++}
++
++const char* FifoKindName(FifoEventKind k)
++{
++  switch (k)
++  {
++  case FifoEventKind::Batch:
++    return "batch";
++  case FifoEventKind::ProducerWait:
++    return "producer_wait";
++  case FifoEventKind::ConsumerWait:
++    return "consumer_wait";
++  case FifoEventKind::Stall:
++    return "stall";
++  default:
++    return "unknown";
++  }
++}
++
++const char* ThreadName(u8 i)
++{
++  switch (static_cast<Thread>(i))
++  {
++  case Thread::Cpu:
++    return "cpu";
++  case Thread::Gpu:
++    return "gpu";
++  case Thread::Audio:
++    return "audio";
++  case Thread::Main:
++    return "main";
++  default:
++    return "unknown";
++  }
++}
++
++void ReadCsw(u64* nvcsw, u64* nivcsw)
++{
++  *nvcsw = 0;
++  *nivcsw = 0;
++#ifdef __linux__
++  rusage ru{};
++  if (getrusage(RUSAGE_THREAD, &ru) == 0)
++  {
++    *nvcsw = static_cast<u64>(ru.ru_nvcsw);
++    *nivcsw = static_cast<u64>(ru.ru_nivcsw);
++  }
++#endif
++}
++
++void Calibrate()
++{
++  volatile u64 sink = 0;
++  const u64 t0 = NowNs();
++  for (int i = 0; i < 100000; ++i)
++    sink += 1;
++  const u64 dt = NowNs() - t0;
++  g_calib_ns_per_inc = dt / 100000;
++  (void)sink;
++}
++
 +void WriteJson(const char* path)
 +{
 +  std::FILE* f = std::fopen(path, "w");
@@ -243,6 +498,7 @@ index 0000000..07a27a0
 +  const u64 wall = NowNs() - g_start_wall;
 +  std::fprintf(f, "{\n");
 +  std::fprintf(f, "  \"format\": \"pngc-bench-v1\",\n");
++  std::fprintf(f, "  \"mode\": \"%s\",\n", g_deep ? "deep" : "light");
 +  std::fprintf(f, "  \"instrumentation\": true,\n");
 +  std::fprintf(f, "  \"fields\": %u,\n", g_fields);
 +  std::fprintf(f, "  \"late_fields\": %u,\n", g_late_fields);
@@ -258,7 +514,9 @@ index 0000000..07a27a0
 +  std::fprintf(f, "    \"jit_host_bytes\": \"host code bytes of executed blocks\",\n");
 +  std::fprintf(f, "    \"gx_submit_ns\": \"CPU time submitting GX work, not GPU time\",\n");
 +  std::fprintf(f, "    \"gpu_timer_ns\": \"GL_TIME_ELAPSED when timer queries work\",\n");
-+  std::fprintf(f, "    \"gpu_proxy_ns\": \"GPU-thread CPU time; not GPU hardware time\"\n");
++  std::fprintf(f, "    \"gpu_proxy_ns\": \"GPU-thread CPU time; not GPU hardware time\",\n");
++  std::fprintf(f, "    \"jit_sampled_ns\": \"host time attributed by sampling every 64 blocks, not a timer around every block\",\n");
++  std::fprintf(f, "    \"float_convert\": \"cdts is an assembly helper; runtime float-convert hooks are not installed\"\n");
 +  std::fprintf(f, "  },\n");
 +  std::fprintf(f, "  \"samples\": [\n");
 +
@@ -299,10 +557,194 @@ index 0000000..07a27a0
 +                 static_cast<unsigned long long>(s.audio_mix_ns), s.audio_underruns, s.presents,
 +                 s.duplicate_presents, s.late, (i + 1 == g_ring_used) ? "" : ",");
 +  }
-+  std::fprintf(f, "  ]\n}\n");
++  std::fprintf(f, "  ]");
++
++  if (g_deep)
++  {
++    std::vector<BlockStat> ranked;
++    ranked.reserve(g_blocks.size());
++    for (const auto& kv : g_blocks)
++      ranked.push_back(kv.second);
++    std::sort(ranked.begin(), ranked.end(),
++              [](const BlockStat& a, const BlockStat& b) { return a.execs > b.execs; });
++    if (ranked.size() > TOP_BLOCKS)
++      ranked.resize(TOP_BLOCKS);
++
++    std::fprintf(f, ",\n  \"deep\": {\n");
++    std::fprintf(f, "    \"jit_cache_hits\": %llu,\n", static_cast<unsigned long long>(g_cache_hits));
++    std::fprintf(f, "    \"jit_cache_misses\": %llu,\n",
++                 static_cast<unsigned long long>(g_cache_misses));
++    std::fprintf(f, "    \"jit_invalidations\": %llu,\n",
++                 static_cast<unsigned long long>(g_cache_invalidations));
++    std::fprintf(f, "    \"jit_flushes\": %llu,\n", static_cast<unsigned long long>(g_cache_flushes));
++    std::fprintf(f, "    \"jit_unique_blocks\": %zu,\n", g_blocks.size());
++    std::fprintf(f, "    \"jit_block_overflow\": %u,\n", g_block_overflow);
++    std::fprintf(f, "    \"sample_every_blocks\": %u,\n", SAMPLE_EVERY);
++    std::fprintf(f, "    \"hottest_blocks\": [\n");
++    for (size_t i = 0; i < ranked.size(); ++i)
++    {
++      const BlockStat& b = ranked[i];
++      std::fprintf(f,
++                   "      {\"addr\":\"0x%08x\",\"execs\":%llu,\"sampled_ns\":%llu,\"samples\":%llu,"
++                   "\"translate_ns\":%llu,\"translate_count\":%u,\"guest_insts\":%u,"
++                   "\"host_bytes\":%u}%s\n",
++                   b.addr, static_cast<unsigned long long>(b.execs),
++                   static_cast<unsigned long long>(b.sampled_ns),
++                   static_cast<unsigned long long>(b.samples),
++                   static_cast<unsigned long long>(b.translate_ns), b.translate_count, b.guest_insts,
++                   b.host_bytes, (i + 1 == ranked.size()) ? "" : ",");
++    }
++    std::fprintf(f, "    ],\n    \"helpers\": {\n");
++    for (u8 i = 0; i < static_cast<u8>(Helper::Count); ++i)
++    {
++      std::fprintf(f, "      \"%s\": {\"count\":%llu,\"ns\":%llu}%s\n",
++                   HelperName(static_cast<Helper>(i)),
++                   static_cast<unsigned long long>(g_helper_count[i]),
++                   static_cast<unsigned long long>(g_helper_ns[i]),
++                   (i + 1 == static_cast<u8>(Helper::Count)) ? "" : ",");
++    }
++    std::fprintf(f, "    },\n    \"gfx_stages\": {\n");
++    for (u8 i = 0; i < static_cast<u8>(GfxStage::Count); ++i)
++    {
++      std::fprintf(f, "      \"%s\": {\"count\":%llu,\"ns\":%llu}%s\n",
++                   StageName(static_cast<GfxStage>(i)),
++                   static_cast<unsigned long long>(g_gfx_count[i].load()),
++                   static_cast<unsigned long long>(g_gfx_ns[i].load()),
++                   (i + 1 == static_cast<u8>(GfxStage::Count)) ? "" : ",");
++    }
++    std::fprintf(f, "    },\n    \"fifo_events\": {\"capacity\":%u,\"used\":%u,\"overflow\":%u,"
++                    "\"stalls\":%llu},\n",
++                 FIFO_RING, g_fifo_used, g_fifo_overflow,
++                 static_cast<unsigned long long>(g_fifo_stalls.load()));
++    std::fprintf(f, "    \"memory\": {\"copy_bytes\":%llu,\"copy_calls\":%llu,"
++                    "\"alloc_bytes\":%llu,\"alloc_calls\":%llu},\n",
++                 static_cast<unsigned long long>(g_copy_bytes.load()),
++                 static_cast<unsigned long long>(g_copy_calls.load()),
++                 static_cast<unsigned long long>(g_alloc_bytes.load()),
++                 static_cast<unsigned long long>(g_alloc_calls.load()));
++    std::fprintf(f, "    \"threads\": {\n");
++    for (u8 i = 0; i < static_cast<u8>(Thread::Count); ++i)
++    {
++      std::fprintf(f,
++                   "      \"%s\": {\"cpu_ns\":%llu,\"wall_ns\":%llu,\"wait_ns\":%llu,"
++                   "\"voluntary_csw\":%llu,\"involuntary_csw\":%llu}%s\n",
++                   ThreadName(i), static_cast<unsigned long long>(g_deep_cpu[i].load()),
++                   static_cast<unsigned long long>(g_deep_wall[i].load()),
++                   static_cast<unsigned long long>(g_deep_wait[i].load()),
++                   static_cast<unsigned long long>(g_csw_nv[i]),
++                   static_cast<unsigned long long>(g_csw_niv[i]),
++                   (i + 1 == static_cast<u8>(Thread::Count)) ? "" : ",");
++    }
++    std::fprintf(f, "    },\n");
++    std::fprintf(f, "    \"overhead\": {\"counter_increments\":%llu,\"increments_per_field\":%.2f,"
++                    "\"calib_ns_per_increment\":%llu}\n",
++                 static_cast<unsigned long long>(g_increments.load()),
++                 g_fields ? static_cast<double>(g_increments.load()) / g_fields : 0.0,
++                 static_cast<unsigned long long>(g_calib_ns_per_inc));
++    std::fprintf(f, "  }\n");
++  }
++  else
++  {
++    std::fprintf(f, "\n");
++  }
++  std::fprintf(f, "}\n");
 +  std::fclose(f);
-+  std::fprintf(stderr, "PNGC bench: wrote %u samples to %s (late %u, overflow %u, gpu %s)\n",
-+               g_ring_used, path, g_late_fields, g_overflow, KindName(g_gpu_kind));
++  std::fprintf(stderr, "PNGC bench: wrote %u samples to %s (late %u, overflow %u, gpu %s, mode %s)\n",
++               g_ring_used, path, g_late_fields, g_overflow, KindName(g_gpu_kind),
++               g_deep ? "deep" : "light");
++}
++
++void WriteTrace(const char* path)
++{
++  std::FILE* f = std::fopen(path, "w");
++  if (!f)
++  {
++    std::fprintf(stderr, "PNGC bench: could not write trace %s\n", path);
++    return;
++  }
++  std::fprintf(f, "{\"displayTimeUnit\":\"ns\",\"traceEvents\":[\n");
++  bool first = true;
++  auto comma = [&]() {
++    if (!first)
++      std::fprintf(f, ",\n");
++    first = false;
++  };
++
++  const u32 start = (g_ring_used < RING) ? 0 : g_ring_next;
++  for (u32 i = 0; i < g_ring_used; ++i)
++  {
++    const Sample& s = g_ring[(start + i) % RING];
++    const u64 ts_us = (s.wall_ns > s.frame_ns ? s.wall_ns - s.frame_ns : 0) / 1000;
++    comma();
++    std::fprintf(f,
++                 "{\"name\":\"field\",\"ph\":\"X\",\"ts\":%llu,\"dur\":%llu,\"pid\":1,\"tid\":1,"
++                 "\"args\":{\"late\":%u,\"cpu_ns\":%llu,\"gpu_ns\":%llu}}",
++                 static_cast<unsigned long long>(ts_us),
++                 static_cast<unsigned long long>(s.frame_ns / 1000), s.late,
++                 static_cast<unsigned long long>(s.cpu_ns),
++                 static_cast<unsigned long long>(s.gpu_ns));
++    if (s.gpu_timer_ns)
++    {
++      comma();
++      std::fprintf(f,
++                   "{\"name\":\"gpu_timer_query\",\"ph\":\"X\",\"ts\":%llu,\"dur\":%llu,\"pid\":1,"
++                   "\"tid\":2}",
++                   static_cast<unsigned long long>(ts_us),
++                   static_cast<unsigned long long>(s.gpu_timer_ns / 1000));
++    }
++    else if (s.gpu_proxy_ns)
++    {
++      comma();
++      std::fprintf(f,
++                   "{\"name\":\"gpu_proxy_gpu_thread_cpu\",\"ph\":\"X\",\"ts\":%llu,\"dur\":%llu,"
++                   "\"pid\":1,\"tid\":2,\"args\":{\"proxy\":true}}",
++                   static_cast<unsigned long long>(ts_us),
++                   static_cast<unsigned long long>(s.gpu_proxy_ns / 1000));
++    }
++  }
++
++  const u32 fstart = (g_fifo_used < FIFO_RING) ? 0 : g_fifo_next;
++  for (u32 i = 0; i < g_fifo_used; ++i)
++  {
++    const FifoEvent& e = g_fifo_ring[(fstart + i) % FIFO_RING];
++    comma();
++    const u64 ts_us = (e.wall_ns > g_start_wall ? e.wall_ns - g_start_wall : 0) / 1000;
++    if (e.dur_ns)
++    {
++      std::fprintf(f,
++                   "{\"name\":\"fifo_%s\",\"ph\":\"X\",\"ts\":%llu,\"dur\":%llu,\"pid\":1,\"tid\":3,"
++                   "\"args\":{\"bytes\":%u}}",
++                   FifoKindName(static_cast<FifoEventKind>(e.kind)),
++                   static_cast<unsigned long long>(ts_us),
++                   static_cast<unsigned long long>(e.dur_ns / 1000), e.bytes);
++    }
++    else
++    {
++      std::fprintf(f,
++                   "{\"name\":\"fifo_%s\",\"ph\":\"i\",\"s\":\"t\",\"ts\":%llu,\"pid\":1,\"tid\":3,"
++                   "\"args\":{\"bytes\":%u}}",
++                   FifoKindName(static_cast<FifoEventKind>(e.kind)),
++                   static_cast<unsigned long long>(ts_us), e.bytes);
++    }
++  }
++
++  const u32 gused = g_gfx_used.load();
++  const u32 gnext = g_gfx_next.load();
++  const u32 gstart = (gused < GFX_RING) ? 0 : (gnext % GFX_RING);
++  for (u32 i = 0; i < gused; ++i)
++  {
++    const GfxEvent& e = g_gfx_ring[(gstart + i) % GFX_RING];
++    comma();
++    const u64 ts_us = (e.wall_ns > g_start_wall ? e.wall_ns - g_start_wall : 0) / 1000;
++    std::fprintf(f,
++                 "{\"name\":\"gfx_%s\",\"ph\":\"X\",\"ts\":%llu,\"dur\":%llu,\"pid\":1,\"tid\":2}",
++                 StageName(static_cast<GfxStage>(e.stage)), static_cast<unsigned long long>(ts_us),
++                 static_cast<unsigned long long>(e.dur_ns / 1000));
++  }
++
++  std::fprintf(f, "\n]}\n");
++  std::fclose(f);
++  std::fprintf(stderr, "PNGC bench: wrote Chrome trace to %s\n", path);
 +}
 +}  // namespace
 +
@@ -324,11 +766,13 @@ index 0000000..07a27a0
 +#endif
 +}
 +
-+void Start(bool option_enabled)
++void Start(bool option_enabled, bool option_deep)
 +{
 +  const char* env = std::getenv("PNGC_BENCH");
++  const bool env_deep = env && std::strcmp(env, "deep") == 0;
 +  const bool env_on = env && env[0] && std::strcmp(env, "0") != 0;
-+  g_on = option_enabled || env_on;
++  g_deep = option_deep || env_deep;
++  g_on = option_enabled || option_deep || env_on || g_deep;
 +  if (!g_on)
 +    return;
 +
@@ -340,10 +784,47 @@ index 0000000..07a27a0
 +  g_start_wall = NowNs();
 +  g_last_field_wall = g_start_wall;
 +  for (u8 i = 0; i < static_cast<u8>(Thread::Count); ++i)
++  {
 +    g_last_thread[i] = 0;
++    g_last_thread_wall[i] = 0;
++  }
 +  g_gpu_kind = g_gpu_timer_supported ? GpuTimeKind::TimerQuery : GpuTimeKind::Proxy;
 +  ResetAccumulators();
-+  std::fprintf(stderr, "PNGC bench: on (%s)\n", env_on ? "PNGC_BENCH" : "dolphin_bench");
++  g_blocks.clear();
++  g_seen_blocks.clear();
++  g_block_overflow = 0;
++  g_sample_tick = 0;
++  g_sample_addr = 0;
++  g_sample_wall = 0;
++  g_cache_hits = g_cache_misses = g_cache_invalidations = g_cache_flushes = 0;
++  for (u8 i = 0; i < static_cast<u8>(Thread::Count); ++i)
++  {
++    g_csw_nv[i] = g_csw_niv[i] = 0;
++    g_csw_last[i][0] = g_csw_last[i][1] = 0;
++  }
++  for (u8 i = 0; i < static_cast<u8>(Helper::Count); ++i)
++    g_helper_ns[i] = g_helper_count[i] = 0;
++  g_fifo_ring.assign(FIFO_RING, FifoEvent{});
++  g_fifo_used = g_fifo_next = g_fifo_overflow = 0;
++  g_fifo_stalls.store(0);
++  for (u8 i = 0; i < static_cast<u8>(GfxStage::Count); ++i)
++  {
++    g_gfx_ns[i].store(0);
++    g_gfx_count[i].store(0);
++  }
++  g_gfx_ring.assign(GFX_RING, GfxEvent{});
++  g_gfx_used.store(0);
++  g_gfx_next.store(0);
++  g_gfx_overflow.store(0);
++  g_copy_bytes.store(0);
++  g_copy_calls.store(0);
++  g_alloc_bytes.store(0);
++  g_alloc_calls.store(0);
++  g_increments.store(0);
++  if (g_deep)
++    Calibrate();
++  std::fprintf(stderr, "PNGC bench: on (%s, %s)\n", env_on ? "PNGC_BENCH" : "dolphin_bench",
++               g_deep ? "deep" : "light");
 +}
 +
 +void StopAndExport()
@@ -357,8 +838,25 @@ index 0000000..07a27a0
 +  if (!path || !path[0])
 +    path = "pngc-bench.json";
 +  WriteJson(path);
++  if (g_deep)
++  {
++    const char* trace = std::getenv("PNGC_BENCH_TRACE");
++    std::string derived;
++    if (!trace || !trace[0])
++    {
++      derived = std::string(path);
++      const auto dot = derived.rfind('.');
++      if (dot != std::string::npos)
++        derived.replace(dot, std::string::npos, ".trace.json");
++      else
++        derived += ".trace.json";
++      trace = derived.c_str();
++    }
++    WriteTrace(trace);
++  }
 +  g_started = false;
 +  g_on = false;
++  g_deep = false;
 +}
 +
 +void SampleThread(Thread thread)
@@ -366,10 +864,44 @@ index 0000000..07a27a0
 +  if (!g_on)
 +    return;
 +  const u8 i = static_cast<u8>(thread);
-+  const u64 now = ThreadCpuNs();
-+  if (g_last_thread[i] != 0)
-+    g_thread_cpu[i].fetch_add(now - g_last_thread[i], std::memory_order_relaxed);
-+  g_last_thread[i] = now;
++  const u64 cpu_now = ThreadCpuNs();
++  const u64 cpu_prev = g_last_thread[i];
++  if (cpu_prev != 0)
++  {
++    g_thread_cpu[i].fetch_add(cpu_now - cpu_prev, std::memory_order_relaxed);
++    if (g_deep)
++      g_deep_cpu[i].fetch_add(cpu_now - cpu_prev, std::memory_order_relaxed);
++  }
++  g_last_thread[i] = cpu_now;
++  if (g_deep)
++  {
++    const u64 wall = NowNs();
++    if (g_last_thread_wall[i] != 0 && cpu_prev != 0)
++    {
++      const u64 dwall = wall - g_last_thread_wall[i];
++      const u64 dcpu = cpu_now - cpu_prev;
++      g_thread_wall[i].fetch_add(dwall, std::memory_order_relaxed);
++      g_deep_wall[i].fetch_add(dwall, std::memory_order_relaxed);
++      if (dwall > dcpu)
++      {
++        g_thread_wait[i].fetch_add(dwall - dcpu, std::memory_order_relaxed);
++        g_deep_wait[i].fetch_add(dwall - dcpu, std::memory_order_relaxed);
++      }
++    }
++    g_last_thread_wall[i] = wall;
++    u64 nvcsw = 0, nivcsw = 0;
++    ReadCsw(&nvcsw, &nivcsw);
++    if (g_csw_last[i][0] || g_csw_last[i][1])
++    {
++      if (nvcsw >= g_csw_last[i][0])
++        g_csw_nv[i] += nvcsw - g_csw_last[i][0];
++      if (nivcsw >= g_csw_last[i][1])
++        g_csw_niv[i] += nivcsw - g_csw_last[i][1];
++    }
++    g_csw_last[i][0] = nvcsw;
++    g_csw_last[i][1] = nivcsw;
++    CountInc();
++  }
 +}
 +
 +void OnField()
@@ -446,15 +978,40 @@ index 0000000..07a27a0
 +    return;
 +  ++g_jit_blocks;
 +  g_jit_guest += block->originalSize;
-+  u64 bytes = 0;
-+  if (block->near_end && block->near_begin && block->near_end >= block->near_begin)
-+    bytes += static_cast<u64>(block->near_end - block->near_begin);
-+  if (block->far_end && block->far_begin && block->far_end >= block->far_begin)
-+    bytes += static_cast<u64>(block->far_end - block->far_begin);
++  const u32 bytes = HostBytes(block);
 +  g_jit_host_bytes += bytes;
 +#if defined(__aarch64__) || defined(_M_ARM64)
 +  g_jit_host_insts += bytes / 4;
 +#endif
++  if (!g_deep)
++    return;
++  CountInc();
++  const u32 addr = block->effectiveAddress;
++  if (g_seen_blocks.count(addr))
++    ++g_cache_hits;
++  else
++    g_seen_blocks.insert(addr);
++  if (BlockStat* st = FindBlock(addr))
++  {
++    ++st->execs;
++    st->guest_insts = block->originalSize;
++    st->host_bytes = bytes;
++  }
++  ++g_sample_tick;
++  if ((g_sample_tick % SAMPLE_EVERY) == 0)
++  {
++    const u64 now = NowNs();
++    if (g_sample_addr)
++    {
++      if (BlockStat* prev = FindBlock(g_sample_addr))
++      {
++        prev->sampled_ns += now - g_sample_wall;
++        ++prev->samples;
++      }
++    }
++    g_sample_addr = addr;
++    g_sample_wall = now;
++  }
 +}
 +
 +void AddTranslateNs(u64 ns)
@@ -475,25 +1032,128 @@ index 0000000..07a27a0
 +    ++g_jit_translated;
 +}
 +
++void OnJitTranslated(const JitBlock* block, u64 translate_ns)
++{
++  if (!g_deep || !block)
++    return;
++  CountInc();
++  if (BlockStat* st = FindBlock(block->effectiveAddress))
++  {
++    st->translate_ns += translate_ns;
++    ++st->translate_count;
++    st->guest_insts = block->originalSize;
++    st->host_bytes = HostBytes(block);
++  }
++}
++
++void OnJitCacheHit()
++{
++  if (g_deep)
++  {
++    ++g_cache_hits;
++    CountInc();
++  }
++}
++
++void OnJitCacheMiss()
++{
++  if (g_deep)
++  {
++    ++g_cache_misses;
++    CountInc();
++  }
++}
++
++void OnJitInvalidate()
++{
++  if (g_deep)
++  {
++    ++g_cache_invalidations;
++    CountInc();
++  }
++}
++
++void OnJitFlush()
++{
++  if (g_deep)
++  {
++    ++g_cache_flushes;
++    CountInc();
++  }
++}
++
++void HelperEnter(Helper helper)
++{
++  if (!g_deep)
++    return;
++  const u8 i = static_cast<u8>(helper);
++  if (t_helper_depth[i]++ == 0)
++    t_helper_start[i] = NowNs();
++}
++
++void HelperLeave(Helper helper)
++{
++  if (!g_deep)
++    return;
++  const u8 i = static_cast<u8>(helper);
++  if (t_helper_depth[i] == 0)
++    return;
++  if (--t_helper_depth[i] == 0)
++  {
++    g_helper_ns[i] += NowNs() - t_helper_start[i];
++    ++g_helper_count[i];
++    CountInc();
++  }
++}
++
 +void AddFifoBytes(u32 bytes, bool batched)
 +{
 +  if (!g_on)
 +    return;
 +  g_fifo_bytes += bytes;
 +  ++g_fifo_batches;
++  if (g_deep)
++    AddFifoEvent(FifoEventKind::Batch, bytes, 0);
 +  (void)batched;
 +}
 +
 +void AddFifoProducerWaitNs(u64 ns)
 +{
-+  if (g_on)
-+    g_fifo_producer_wait += ns;
++  if (!g_on)
++    return;
++  g_fifo_producer_wait += ns;
++  if (g_deep)
++  {
++    AddFifoEvent(FifoEventKind::ProducerWait, 0, ns);
++    if (ns > LATE_NS)
++    {
++      AddFifoEvent(FifoEventKind::Stall, 0, ns);
++      g_fifo_stalls.fetch_add(1, std::memory_order_relaxed);
++    }
++  }
 +}
 +
 +void AddFifoConsumerWaitNs(u64 ns)
 +{
-+  if (g_on)
-+    g_fifo_consumer_wait.fetch_add(ns, std::memory_order_relaxed);
++  if (!g_on)
++    return;
++  g_fifo_consumer_wait.fetch_add(ns, std::memory_order_relaxed);
++  if (g_deep)
++    AddFifoEvent(FifoEventKind::ConsumerWait, 0, ns);
++}
++
++void AddFifoEvent(FifoEventKind kind, u32 bytes, u64 ns)
++{
++  if (!g_deep)
++    return;
++  FifoEvent e;
++  e.wall_ns = NowNs();
++  e.bytes = bytes;
++  e.dur_ns = ns;
++  e.kind = static_cast<u8>(kind);
++  std::lock_guard lock(g_lock);
++  PushFifo(e);
++  CountInc();
 +}
 +
 +void AddGxDraw()
@@ -512,6 +1172,31 @@ index 0000000..07a27a0
 +{
 +  if (g_on)
 +    g_gx_submit.fetch_add(ns, std::memory_order_relaxed);
++  if (g_deep)
++    AddGfxStageNs(GfxStage::Submit, ns);
++}
++
++void AddGfxStageNs(GfxStage stage, u64 ns)
++{
++  if (!g_deep)
++    return;
++  const u8 i = static_cast<u8>(stage);
++  g_gfx_ns[i].fetch_add(ns, std::memory_order_relaxed);
++  g_gfx_count[i].fetch_add(1, std::memory_order_relaxed);
++  GfxEvent e;
++  e.wall_ns = NowNs();
++  e.dur_ns = ns;
++  e.stage = i;
++  PushGfx(e);
++  CountInc();
++}
++
++void AddCopyBytes(u64 bytes)
++{
++  if (!g_deep)
++    return;
++  g_copy_bytes.fetch_add(bytes, std::memory_order_relaxed);
++  g_copy_calls.fetch_add(1, std::memory_order_relaxed);
 +}
 +
 +void SetGpuTimerSupported(bool supported)
@@ -544,19 +1229,27 @@ index 0000000..07a27a0
 +  if (g_on)
 +    g_audio_underruns.fetch_add(1, std::memory_order_relaxed);
 +}
++
++void NoteAlloc(u64 bytes)
++{
++  if (!g_deep)
++    return;
++  g_alloc_bytes.fetch_add(bytes, std::memory_order_relaxed);
++  g_alloc_calls.fetch_add(1, std::memory_order_relaxed);
++}
 +}  // namespace H700Bench
 diff --git a/Source/Core/Core/H700Bench.h b/Source/Core/Core/H700Bench.h
 new file mode 100644
-index 0000000..0384225
+index 0000000..1dccfe4
 --- /dev/null
 +++ b/Source/Core/Core/H700Bench.h
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,159 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
-+// PNGC measurement counters. Off unless dolphin_bench is enabled or PNGC_BENCH is set.
-+// Hot paths only bump in-memory counters. The JSON dump happens at unload, never per event.
++// PNGC measurement. Off unless dolphin_bench is enabled/deep or PNGC_BENCH is set.
++// Light mode: per-field aggregates. Deep mode: sampled JIT blocks, helpers, FIFO events,
++// graphics stages, thread scheduling, and copy volumes. No hot-path file I/O.
 +#pragma once
 +
-+#include <atomic>
 +#include <cstdint>
 +
 +#include "Common/CommonTypes.h"
@@ -581,16 +1274,48 @@ index 0000000..0384225
 +  Proxy = 2
 +};
 +
-+// Plain bool, written once at boot. A load is cheaper than an atomic on the hot path,
-+// and the option takes effect after a restart.
++enum class Helper : u8
++{
++  SlowRead = 0,
++  SlowWrite,
++  InterpFallback,
++  ExceptionCheck,
++  FloatConvert,
++  Count
++};
++
++enum class GfxStage : u8
++{
++  VertexLoad = 0,
++  Decode,
++  TextureDecode,
++  EfbCopy,
++  XfbCopy,
++  Submit,
++  Count
++};
++
++enum class FifoEventKind : u8
++{
++  Batch = 0,
++  ProducerWait,
++  ConsumerWait,
++  Stall
++};
++
 +inline bool g_on = false;
++inline bool g_deep = false;
 +
 +inline bool Enabled()
 +{
 +  return g_on;
 +}
++inline bool Deep()
++{
++  return g_deep;
++}
 +
-+void Start(bool option_enabled);
++void Start(bool option_enabled, bool option_deep);
 +void StopAndExport();
 +
 +void OnField();
@@ -602,14 +1327,25 @@ index 0000000..0384225
 +void AddTranslateNs(u64 ns);
 +void AddExecuteNs(u64 ns);
 +void AddTranslatedBlock(u32 guest_insts, u32 host_bytes);
++void OnJitTranslated(const JitBlock* block, u64 translate_ns);
++void OnJitCacheHit();
++void OnJitCacheMiss();
++void OnJitInvalidate();
++void OnJitFlush();
++
++void HelperEnter(Helper helper);
++void HelperLeave(Helper helper);
 +
 +void AddFifoBytes(u32 bytes, bool batched);
 +void AddFifoProducerWaitNs(u64 ns);
 +void AddFifoConsumerWaitNs(u64 ns);
++void AddFifoEvent(FifoEventKind kind, u32 bytes, u64 ns);
 +
 +void AddGxDraw();
 +void AddGxTextureUpload();
 +void AddGxSubmitNs(u64 ns);
++void AddGfxStageNs(GfxStage stage, u64 ns);
++void AddCopyBytes(u64 bytes);
 +
 +void SetGpuTimerSupported(bool supported);
 +void AddGpuTimerNs(u64 ns);
@@ -619,6 +1355,7 @@ index 0000000..0384225
 +void AddAudioUnderrun();
 +
 +void SampleThread(Thread thread);
++void NoteAlloc(u64 bytes);
 +
 +u64 NowNs();
 +u64 ThreadCpuNs();
@@ -632,6 +1369,37 @@ index 0000000..0384225
 +  {
 +    if (start)
 +      add(NowNs() - start);
++  }
++};
++
++struct TimedStage
++{
++  GfxStage stage;
++  u64 start;
++  explicit TimedStage(GfxStage s)
++      : stage(s), start((Deep() && s != GfxStage::Count) ? NowNs() : 0)
++  {
++  }
++  ~TimedStage()
++  {
++    if (start)
++      AddGfxStageNs(stage, NowNs() - start);
++  }
++};
++
++struct TimedHelper
++{
++  Helper helper;
++  bool on;
++  explicit TimedHelper(Helper h) : helper(h), on(Deep())
++  {
++    if (on)
++      HelperEnter(helper);
++  }
++  ~TimedHelper()
++  {
++    if (on)
++      HelperLeave(helper);
 +  }
 +};
 +}  // namespace H700Bench
@@ -663,8 +1431,36 @@ index cc15e30..6b3bcf1 100644
      pipe_count -= GATHER_PIPE_SIZE;
  
      // increase the CPUWritePointer
+diff --git a/Source/Core/Core/HW/Memmap.cpp b/Source/Core/Core/HW/Memmap.cpp
+index 0605539..90cc6ac 100644
+--- a/Source/Core/Core/HW/Memmap.cpp
++++ b/Source/Core/Core/HW/Memmap.cpp
+@@ -27,6 +27,7 @@
+ #include "Core/Config/MainSettings.h"
+ #include "Core/ConfigManager.h"
+ #include "Core/Core.h"
++#include "Core/H700Bench.h"
+ #include "Core/HW/AudioInterface.h"
+ #include "Core/HW/DSP.h"
+ #include "Core/HW/DVD/DVDInterface.h"
+@@ -654,6 +655,7 @@ void MemoryManager::CopyFromEmu(void* data, u32 address, size_t size) const
+     return;
+   }
+   memcpy(data, pointer, size);
++  H700Bench::AddCopyBytes(size);
+ }
+ 
+ void MemoryManager::CopyToEmu(u32 address, const void* data, size_t size)
+@@ -668,6 +670,7 @@ void MemoryManager::CopyToEmu(u32 address, const void* data, size_t size)
+     return;
+   }
+   memcpy(pointer, data, size);
++  H700Bench::AddCopyBytes(size);
+ }
+ 
+ void MemoryManager::Memset(u32 address, u8 value, size_t size)
 diff --git a/Source/Core/Core/PowerPC/Jit64/Jit.cpp b/Source/Core/Core/PowerPC/Jit64/Jit.cpp
-index 5f3237f..a6d5af4 100644
+index 5f3237f..3e4a6d8 100644
 --- a/Source/Core/Core/PowerPC/Jit64/Jit.cpp
 +++ b/Source/Core/Core/PowerPC/Jit64/Jit.cpp
 @@ -2,6 +2,7 @@
@@ -675,7 +1471,47 @@ index 5f3237f..a6d5af4 100644
  
  #include <map>
  #include <span>
-@@ -751,8 +752,11 @@ void Jit64::Run()
+@@ -313,6 +314,7 @@ bool Jit64::Init()
+ 
+ void Jit64::ClearCache()
+ {
++  H700Bench::OnJitFlush();
+   blocks.Clear();
+   blocks.ClearRangesToFree();
+   trampolines.ClearCodeSpace();
+@@ -363,6 +365,19 @@ void Jit64::Shutdown()
+   m_const_pool.Shutdown();
+ }
+ 
++static void H700BenchInterpFallback64(Interpreter::Instruction fn, Interpreter* interp, u32 hex)
++{
++  H700Bench::TimedHelper bench_interp{H700Bench::Helper::InterpFallback};
++  fn(*interp, UGeckoInstruction(hex));
++}
++
++static void H700BenchExceptionCheck64(JitInterface& jit_interface, u32 type)
++{
++  H700Bench::TimedHelper bench_exc{H700Bench::Helper::ExceptionCheck};
++  JitInterface::CompileExceptionCheckFromJIT(jit_interface,
++                                             static_cast<JitInterface::ExceptionType>(type));
++}
++
+ void Jit64::FallBackToInterpreter(UGeckoInstruction inst)
+ {
+   FlushCarry();
+@@ -379,7 +394,10 @@ void Jit64::FallBackToInterpreter(UGeckoInstruction inst)
+ 
+   Interpreter::Instruction instr = Interpreter::GetInterpreterOp(inst);
+   ABI_PushRegistersAndAdjustStack({}, 0);
+-  ABI_CallFunctionPC(instr, &m_system.GetInterpreter(), inst.hex);
++  if (H700Bench::Deep())
++    ABI_CallFunctionPC(&H700BenchInterpFallback64, instr, &m_system.GetInterpreter(), inst.hex);
++  else
++    ABI_CallFunctionPC(instr, &m_system.GetInterpreter(), inst.hex);
+   ABI_PopRegistersAndAdjustStack({}, 0);
+ 
+   // If the instruction wrote to any registers which were marked as discarded,
+@@ -751,8 +769,11 @@ void Jit64::Run()
    ProtectStack();
    m_system.GetJitInterface().UpdateMembase();
  
@@ -687,7 +1523,7 @@ index 5f3237f..a6d5af4 100644
  
    UnprotectStack();
  }
-@@ -861,8 +865,14 @@ void Jit64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
+@@ -861,8 +882,16 @@ void Jit64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
      u8* far_start = m_far_code.GetWritableCodePtr();
  
      JitBlock* b = blocks.AllocateBlock(em_address);
@@ -696,13 +1532,15 @@ index 5f3237f..a6d5af4 100644
      {
 +      if (bench_jit)
 +      {
-+        H700Bench::AddTranslateNs(H700Bench::NowNs() - bench_jit);
++        const u64 bench_dt = H700Bench::NowNs() - bench_jit;
++        H700Bench::AddTranslateNs(bench_dt);
 +        H700Bench::AddTranslatedBlock(b->originalSize, 0);
++        H700Bench::OnJitTranslated(b, bench_dt);
 +      }
        // Code generation succeeded.
  
        // Mark the memory regions that this code block uses as used in the local rangesets.
-@@ -961,6 +971,9 @@ bool Jit64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+@@ -961,6 +990,9 @@ bool Jit64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
    if (IsProfilingEnabled())
      ABI_CallFunctionP(&JitBlock::ProfileData::BeginProfiling, b->profile_data.get());
  
@@ -712,8 +1550,38 @@ index 5f3237f..a6d5af4 100644
  #if defined(_DEBUG) || defined(DEBUGFAST) || defined(NAN_CHECK)
    // should help logged stack-traces become more accurate
    MOV(32, PPCSTATE(pc), Imm32(js.blockStart));
+@@ -991,8 +1023,12 @@ bool Jit64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+       const u8* target = GetCodePtr();
+       MOV(32, PPCSTATE(pc), Imm32(js.blockStart));
+       ABI_PushRegistersAndAdjustStack({}, 0);
+-      ABI_CallFunctionPC(JitInterface::CompileExceptionCheckFromJIT, &m_system.GetJitInterface(),
+-                         static_cast<u32>(JitInterface::ExceptionType::PairedQuantize));
++      if (H700Bench::Deep())
++        ABI_CallFunctionPC(H700BenchExceptionCheck64, &m_system.GetJitInterface(),
++                           static_cast<u32>(JitInterface::ExceptionType::PairedQuantize));
++      else
++        ABI_CallFunctionPC(JitInterface::CompileExceptionCheckFromJIT, &m_system.GetJitInterface(),
++                           static_cast<u32>(JitInterface::ExceptionType::PairedQuantize));
+       ABI_PopRegistersAndAdjustStack({}, 0);
+       JMP(asm_routines.dispatcher_no_check);
+       SwitchToNearCode();
+@@ -1378,8 +1414,12 @@ void Jit64::IntializeSpeculativeConstants()
+         target = GetCodePtr();
+         MOV(32, PPCSTATE(pc), Imm32(js.blockStart));
+         ABI_PushRegistersAndAdjustStack({}, 0);
+-        ABI_CallFunctionPC(JitInterface::CompileExceptionCheckFromJIT, &m_system.GetJitInterface(),
+-                           static_cast<u32>(JitInterface::ExceptionType::SpeculativeConstants));
++        if (H700Bench::Deep())
++          ABI_CallFunctionPC(H700BenchExceptionCheck64, &m_system.GetJitInterface(),
++                             static_cast<u32>(JitInterface::ExceptionType::SpeculativeConstants));
++        else
++          ABI_CallFunctionPC(JitInterface::CompileExceptionCheckFromJIT, &m_system.GetJitInterface(),
++                             static_cast<u32>(JitInterface::ExceptionType::SpeculativeConstants));
+         ABI_PopRegistersAndAdjustStack({}, 0);
+         JMP(asm_routines.dispatcher_no_check);
+         SwitchToNearCode();
 diff --git a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
-index 28d043c..51319d4 100644
+index 28d043c..98fa83f 100644
 --- a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
 +++ b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
 @@ -27,6 +27,7 @@
@@ -724,7 +1592,62 @@ index 28d043c..51319d4 100644
  #include "Core/H700Routines.h"
  #include "Core/HLE/HLE.h"
  #include "Core/HW/CPU.h"
-@@ -941,8 +942,11 @@ void JitArm64::Run()
+@@ -180,6 +181,7 @@ bool JitArm64::HandleFault(uintptr_t access_address, SContext* ctx)
+ 
+ void JitArm64::ClearCache()
+ {
++  H700Bench::OnJitFlush();
+   m_fault_to_handler.clear();
+ 
+   blocks.Clear();
+@@ -263,6 +265,19 @@ void JitArm64::Shutdown()
+   blocks.Shutdown();
+ }
+ 
++static void H700BenchInterpFallback(Interpreter::Instruction fn, Interpreter* interp, u32 hex)
++{
++  H700Bench::TimedHelper bench_interp{H700Bench::Helper::InterpFallback};
++  fn(*interp, UGeckoInstruction(hex));
++}
++
++static void H700BenchExceptionCheck(JitInterface& jit_interface, u32 type)
++{
++  H700Bench::TimedHelper bench_exc{H700Bench::Helper::ExceptionCheck};
++  JitInterface::CompileExceptionCheckFromJIT(jit_interface,
++                                             static_cast<JitInterface::ExceptionType>(type));
++}
++
+ void JitArm64::FallBackToInterpreter(UGeckoInstruction inst)
+ {
+   FlushCarry();
+@@ -280,7 +295,10 @@ void JitArm64::FallBackToInterpreter(UGeckoInstruction inst)
+   }
+ 
+   Interpreter::Instruction instr = Interpreter::GetInterpreterOp(inst);
+-  ABI_CallFunction(instr, &m_system.GetInterpreter(), inst.hex);
++  if (H700Bench::Deep())
++    ABI_CallFunction(&H700BenchInterpFallback, instr, &m_system.GetInterpreter(), inst.hex);
++  else
++    ABI_CallFunction(instr, &m_system.GetInterpreter(), inst.hex);
+ 
+   // If the instruction wrote to any registers which were marked as discarded,
+   // we must mark them as no longer discarded
+@@ -407,8 +425,12 @@ void JitArm64::IntializeSpeculativeConstants()
+         fail = GetCodePtr();
+         MOVI2R(DISPATCHER_PC, js.blockStart);
+         STR(IndexType::Unsigned, DISPATCHER_PC, PPC_REG, PPCSTATE_OFF(pc));
+-        ABI_CallFunction(&JitInterface::CompileExceptionCheckFromJIT, &m_system.GetJitInterface(),
+-                         static_cast<u32>(JitInterface::ExceptionType::SpeculativeConstants));
++        if (H700Bench::Deep())
++          ABI_CallFunction(&H700BenchExceptionCheck, &m_system.GetJitInterface(),
++                           static_cast<u32>(JitInterface::ExceptionType::SpeculativeConstants));
++        else
++          ABI_CallFunction(&JitInterface::CompileExceptionCheckFromJIT, &m_system.GetJitInterface(),
++                           static_cast<u32>(JitInterface::ExceptionType::SpeculativeConstants));
+         B(dispatcher_no_check);
+         SwitchToNearCode();
+       }
+@@ -941,8 +963,11 @@ void JitArm64::Run()
    ProtectStack();
    m_system.GetJitInterface().UpdateMembase();
  
@@ -736,7 +1659,7 @@ index 28d043c..51319d4 100644
  
    UnprotectStack();
  }
-@@ -1045,8 +1049,14 @@ void JitArm64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
+@@ -1045,8 +1070,16 @@ void JitArm64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
      u8* far_start = m_far_code.GetWritableCodePtr();
  
      JitBlock* b = blocks.AllocateBlock(em_address);
@@ -745,13 +1668,15 @@ index 28d043c..51319d4 100644
      {
 +      if (bench_jit)
 +      {
-+        H700Bench::AddTranslateNs(H700Bench::NowNs() - bench_jit);
++        const u64 bench_dt = H700Bench::NowNs() - bench_jit;
++        H700Bench::AddTranslateNs(bench_dt);
 +        H700Bench::AddTranslatedBlock(b->originalSize, 0);
++        H700Bench::OnJitTranslated(b, bench_dt);
 +      }
        // Code generation succeeded.
  
        // Mark the memory regions that this code block uses as used in the local rangesets.
-@@ -1221,6 +1231,10 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+@@ -1221,6 +1254,10 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
    if (IsProfilingEnabled())
      ABI_CallFunction(&JitBlock::ProfileData::BeginProfiling, b->profile_data.get());
  
@@ -762,8 +1687,109 @@ index 28d043c..51319d4 100644
    if (code_block.m_gqr_used.Count() == 1 &&
        !js.pairedQuantizeAddresses.TestBit(js.blockStart / sizeof(UGeckoInstruction)))
    {
+@@ -1234,8 +1271,12 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+       SetJumpTarget(fail);
+       MOVI2R(DISPATCHER_PC, js.blockStart);
+       STR(IndexType::Unsigned, DISPATCHER_PC, PPC_REG, PPCSTATE_OFF(pc));
+-      ABI_CallFunction(&JitInterface::CompileExceptionCheckFromJIT, &m_system.GetJitInterface(),
+-                       static_cast<u32>(JitInterface::ExceptionType::PairedQuantize));
++      if (H700Bench::Deep())
++        ABI_CallFunction(&H700BenchExceptionCheck, &m_system.GetJitInterface(),
++                         static_cast<u32>(JitInterface::ExceptionType::PairedQuantize));
++      else
++        ABI_CallFunction(&JitInterface::CompileExceptionCheckFromJIT, &m_system.GetJitInterface(),
++                         static_cast<u32>(JitInterface::ExceptionType::PairedQuantize));
+       B(dispatcher_no_check);
+       SwitchToNearCode();
+       SetJumpTarget(no_fail);
+diff --git a/Source/Core/Core/PowerPC/JitCommon/JitBase.cpp b/Source/Core/Core/PowerPC/JitCommon/JitBase.cpp
+index 946a35d..5c0d34b 100644
+--- a/Source/Core/Core/PowerPC/JitCommon/JitBase.cpp
++++ b/Source/Core/Core/PowerPC/JitCommon/JitBase.cpp
+@@ -13,6 +13,7 @@
+ #include "Common/Thread.h"
+ 
+ #include "Core/CPUThreadConfigCallback.h"
++#include "Core/H700Bench.h"
+ #include "Core/Config/MainSettings.h"
+ #include "Core/ConfigManager.h"
+ #include "Core/Core.h"
+@@ -95,6 +96,7 @@ const u8* JitBase::Dispatch(JitBase& jit)
+ 
+ void JitTrampoline(JitBase& jit, u32 em_address)
+ {
++  H700Bench::OnJitCacheMiss();
+   jit.Jit(em_address);
+ }
+ 
+diff --git a/Source/Core/Core/PowerPC/JitCommon/JitCache.cpp b/Source/Core/Core/PowerPC/JitCommon/JitCache.cpp
+index dd9cdfe..6c50695 100644
+--- a/Source/Core/Core/PowerPC/JitCommon/JitCache.cpp
++++ b/Source/Core/Core/PowerPC/JitCommon/JitCache.cpp
+@@ -17,6 +17,7 @@
+ #include "Common/CommonTypes.h"
+ #include "Common/JitRegister.h"
+ #include "Core/Config/MainSettings.h"
++#include "Core/H700Bench.h"
+ #include "Core/Core.h"
+ #include "Core/Host.h"
+ #include "Core/PowerPC/Gekko.h"
+@@ -338,6 +339,7 @@ void JitBaseBlockCache::InvalidateICacheInternal(u32 physical_address, u32 addre
+ 
+   if (destroy_block)
+   {
++    H700Bench::OnJitInvalidate();
+     // destroy JIT blocks
+     ErasePhysicalRange(physical_address, length);
+ 
+diff --git a/Source/Core/Core/PowerPC/MMU.cpp b/Source/Core/Core/PowerPC/MMU.cpp
+index d57e5f2..a5629c6 100644
+--- a/Source/Core/Core/PowerPC/MMU.cpp
++++ b/Source/Core/Core/PowerPC/MMU.cpp
+@@ -45,6 +45,7 @@
+ #include "Common/Logging/Log.h"
+ 
+ #include "Core/Core.h"
++#include "Core/H700Bench.h"
+ #include "Core/HW/CPU.h"
+ #include "Core/HW/GPFifo.h"
+ #include "Core/HW/MMIO.h"
+@@ -2084,6 +2085,7 @@ void ClearDCacheLineFromJit(MMU& mmu, u32 address)
+ template <std::unsigned_integral T>
+ Common::MakeAtLeastU32<T> ReadFromJit(MMU& mmu, u32 address)
+ {
++  H700Bench::TimedHelper bench_slow{H700Bench::Helper::SlowRead};
+   return mmu.Read<T>(address);
+ }
+ template u32 ReadFromJit<u8>(MMU& mmu, u32 address);
+@@ -2094,6 +2096,7 @@ template u64 ReadFromJit<u64>(MMU& mmu, u32 address);
+ template <std::unsigned_integral T>
+ void WriteFromJit(MMU& mmu, Common::MakeAtLeastU32<T> var, u32 address)
+ {
++  H700Bench::TimedHelper bench_slow{H700Bench::Helper::SlowWrite};
+   mmu.Write<T>(var, address);
+ }
+ template void WriteFromJit<u8>(MMU& mmu, u32 var, u32 address);
+@@ -2102,14 +2105,17 @@ template void WriteFromJit<u32>(MMU& mmu, u32 var, u32 address);
+ template void WriteFromJit<u64>(MMU& mmu, u64 var, u32 address);
+ void WriteU16SwapFromJit(MMU& mmu, u32 var, u32 address)
+ {
++  H700Bench::TimedHelper bench_slow{H700Bench::Helper::SlowWrite};
+   mmu.Write_U16_Swap(var, address);
+ }
+ void WriteU32SwapFromJit(MMU& mmu, u32 var, u32 address)
+ {
++  H700Bench::TimedHelper bench_slow{H700Bench::Helper::SlowWrite};
+   mmu.Write_U32_Swap(var, address);
+ }
+ void WriteU64SwapFromJit(MMU& mmu, u64 var, u32 address)
+ {
++  H700Bench::TimedHelper bench_slow{H700Bench::Helper::SlowWrite};
+   mmu.Write_U64_Swap(var, address);
+ }
+ }  // namespace PowerPC
 diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
-index b773938..7834d2e 100644
+index b773938..7ad28ab 100644
 --- a/Source/Core/DolphinLibretro/Boot.cpp
 +++ b/Source/Core/DolphinLibretro/Boot.cpp
 @@ -14,6 +14,7 @@
@@ -774,16 +1800,19 @@ index b773938..7834d2e 100644
  #include "Core/Config/SYSCONFSettings.h"
  #include "Core/Config/UISettings.h"
  #include "Core/ConfigManager.h"
-@@ -424,6 +425,8 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -424,6 +425,11 @@ bool retro_load_game(const struct retro_game_info* game)
                    Libretro::GetOption<bool>(core::FAST_ROUTINES, /*def=*/false));
    Config::SetBase(Config::MAIN_WAIT_LOG,
                    Libretro::GetOption<bool>(core::WAIT_LOG, /*def=*/false));
-+  Config::SetBase(Config::MAIN_BENCH, Libretro::GetOption<bool>(core::BENCH, /*def=*/false));
-+  H700Bench::Start(Config::Get(Config::MAIN_BENCH));
++  const std::string bench_opt = Libretro::GetOption<std::string>(core::BENCH, "disabled");
++  const bool bench_deep = bench_opt == "deep";
++  const bool bench_on = bench_deep || bench_opt == "enabled" || bench_opt == "true" || bench_opt == "1";
++  Config::SetBase(Config::MAIN_BENCH, bench_on);
++  H700Bench::Start(bench_on, bench_deep);
    g_h700_known_copy_hash = Libretro::GetOption<bool>(core::KNOWN_COPY_HASH, /*def=*/false);
    const std::string places = Libretro::GetOption<std::string>(core::THREAD_PLACES, "disabled");
    Config::SetBase(Config::MAIN_THREAD_PLACES, places == "game" ? 1 : places == "all" ? 2 : 0);
-@@ -926,6 +929,7 @@ extern "C" void StopRunningAhead();
+@@ -926,6 +932,7 @@ extern "C" void StopRunningAhead();
  
  void retro_unload_game(void)
  {
@@ -792,10 +1821,10 @@ index b773938..7834d2e 100644
    Libretro::RestoreThreadPlace();
    auto& system = Core::System::GetInstance();
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index f948dd4..8058548 100644
+index f948dd4..5facddc 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
-@@ -245,6 +245,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -245,6 +245,21 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "disabled"
    },
@@ -803,12 +1832,13 @@ index f948dd4..8058548 100644
 +    Libretro::Options::core::BENCH,
 +    "Core > Benchmark Counters",
 +    "Benchmark Counters",
-+    "Collects per-picture timings and counters in memory and writes pngc-bench.json at the end. Off by default. PNGC_BENCH=1 also turns it on. Takes effect after a restart.",
++    "Collects per-picture timings and counters in memory and writes pngc-bench.json at the end. Off by default. enabled is lightweight. deep is the diagnostic profiler (also PNGC_BENCH=deep). PNGC_BENCH=1 turns lightweight on. Takes effect after a restart.",
 +    nullptr,
 +    CATEGORY_CORE,
 +    {
 +      { "disabled", nullptr },
 +      { "enabled", nullptr },
++      { "deep", nullptr },
 +      { nullptr, nullptr }
 +    },
 +    "disabled"
@@ -1047,6 +2077,27 @@ index a9171d5..cd8a85e 100644
  #ifdef __LIBRETRO__
    // H700, running ahead: while the frontend shows a picture, nothing draws and Wait() would return
    // at once. The game would see its drawing take a field longer, so wait for the frontend.
+diff --git a/Source/Core/VideoCommon/OpcodeDecoding.cpp b/Source/Core/VideoCommon/OpcodeDecoding.cpp
+index fc6f896..0303464 100644
+--- a/Source/Core/VideoCommon/OpcodeDecoding.cpp
++++ b/Source/Core/VideoCommon/OpcodeDecoding.cpp
+@@ -17,6 +17,7 @@
+ #include "Common/Assert.h"
+ #include "Common/Logging/Log.h"
+ #include "Core/FifoPlayer/FifoRecorder.h"
++#include "Core/H700Bench.h"
+ #include "Core/HW/Memmap.h"
+ #include "Core/System.h"
+ #include "VideoCommon/BPMemory.h"
+@@ -261,6 +262,8 @@ u8* RunFifo(DataReader src, u32* cycles)
+ {
+   using CallbackT = RunCallback<is_preprocess>;
+   auto callback = CallbackT{};
++  H700Bench::TimedStage bench_decode{is_preprocess ? H700Bench::GfxStage::Count :
++                                                    H700Bench::GfxStage::Decode};
+   u32 size = Run(src.GetPointer(), static_cast<u32>(src.size()), callback);
+ 
+   if (cycles != nullptr)
 diff --git a/Source/Core/VideoCommon/Present.cpp b/Source/Core/VideoCommon/Present.cpp
 index 88318cf..6a60c66 100644
 --- a/Source/Core/VideoCommon/Present.cpp
@@ -1068,7 +2119,7 @@ index 88318cf..6a60c66 100644
    PresentInfo present_info{
        .present_count = m_present_count++,
 diff --git a/Source/Core/VideoCommon/TextureCacheBase.cpp b/Source/Core/VideoCommon/TextureCacheBase.cpp
-index deb0ebf..906bc67 100644
+index deb0ebf..6818fa8 100644
 --- a/Source/Core/VideoCommon/TextureCacheBase.cpp
 +++ b/Source/Core/VideoCommon/TextureCacheBase.cpp
 @@ -26,6 +26,7 @@
@@ -1079,7 +2130,15 @@ index deb0ebf..906bc67 100644
  #include "Core/ConfigManager.h"
  #include "Core/FifoPlayer/FifoPlayer.h"
  #include "Core/FifoPlayer/FifoRecorder.h"
-@@ -1826,6 +1827,7 @@ RcTcacheEntry TextureCacheBase::CreateTextureEntry(
+@@ -111,6 +112,7 @@ void TextureCacheBase::CheckTempSize(size_t required_size)
+   m_temp_size = required_size;
+   Common::FreeAlignedMemory(m_temp);
+   m_temp = static_cast<u8*>(Common::AllocateAlignedMemory(m_temp_size, 16));
++  H700Bench::NoteAlloc(m_temp_size);
+ }
+ 
+ TextureCacheBase::TextureCacheBase()
+@@ -1826,6 +1828,7 @@ RcTcacheEntry TextureCacheBase::CreateTextureEntry(
  #endif
  
    RcTcacheEntry entry;
@@ -1087,6 +2146,67 @@ index deb0ebf..906bc67 100644
    if (custom_texture_data)
    {
      const u32 texLevels = no_mips ? 1 : (u32)custom_texture_data->m_slices[0].m_levels.size();
+@@ -1903,17 +1906,20 @@ RcTcacheEntry TextureCacheBase::CreateTextureEntry(
+ 
+       CheckTempSize(total_texture_size);
+       dst_buffer = m_temp;
+-      if (!(texture_info.GetTextureFormat() == TextureFormat::RGBA8 && texture_info.IsFromTmem()))
+       {
+-        TexDecoder_Decode(dst_buffer, texture_info.GetData(), expanded_width, expanded_height,
+-                          texture_info.GetTextureFormat(), texture_info.GetTlutAddress(),
+-                          texture_info.GetTlutFormat());
+-      }
+-      else
+-      {
+-        TexDecoder_DecodeRGBA8FromTmem(dst_buffer, texture_info.GetData(),
+-                                       texture_info.GetTmemOddAddress(), expanded_width,
+-                                       expanded_height);
++        H700Bench::TimedStage bench_tex{H700Bench::GfxStage::TextureDecode};
++        if (!(texture_info.GetTextureFormat() == TextureFormat::RGBA8 && texture_info.IsFromTmem()))
++        {
++          TexDecoder_Decode(dst_buffer, texture_info.GetData(), expanded_width, expanded_height,
++                            texture_info.GetTextureFormat(), texture_info.GetTlutAddress(),
++                            texture_info.GetTlutFormat());
++        }
++        else
++        {
++          TexDecoder_DecodeRGBA8FromTmem(dst_buffer, texture_info.GetData(),
++                                         texture_info.GetTmemOddAddress(), expanded_width,
++                                         expanded_height);
++        }
+       }
+ 
+       entry->texture->Load(0, width, height, expanded_width, dst_buffer, decoded_texture_size);
+@@ -2335,6 +2341,8 @@ bool TextureCacheBase::CopyFilterCanOverflow(const std::array<u32, 3>& coefficie
+ 
+ void TextureCacheBase::CopyRenderTargetToTexture(FramebufferCopyResolvedData& resolved_data)
+ {
++  H700Bench::TimedStage bench_copy{resolved_data.is_xfb ? H700Bench::GfxStage::XfbCopy :
++                                                          H700Bench::GfxStage::EfbCopy};
+   ++TMEM::g_texture_epoch;
+   // Emulation methods:
+   //
+diff --git a/Source/Core/VideoCommon/VertexLoaderManager.cpp b/Source/Core/VideoCommon/VertexLoaderManager.cpp
+index 809b69a..595337c 100644
+--- a/Source/Core/VideoCommon/VertexLoaderManager.cpp
++++ b/Source/Core/VideoCommon/VertexLoaderManager.cpp
+@@ -18,6 +18,7 @@
+ #include "Common/Logging/Log.h"
+ 
+ #include "Core/DolphinAnalytics.h"
++#include "Core/H700Bench.h"
+ #include "Core/HW/Memmap.h"
+ #include "Core/System.h"
+ 
+@@ -406,6 +407,8 @@ int RunVertices(int vtx_attr_group, OpcodeDecoder::Primitive primitive, int coun
+ 
+   int size = count * loader->m_vertex_size;
+ 
++  H700Bench::TimedStage bench_vtx{IsPreprocess ? H700Bench::GfxStage::Count :
++                                                 H700Bench::GfxStage::VertexLoad};
+   if constexpr (!IsPreprocess)
+   {
+     // Doing early return for the opposite case would be cleaner
 diff --git a/Source/Core/VideoCommon/VertexManagerBase.cpp b/Source/Core/VideoCommon/VertexManagerBase.cpp
 index 30e15b8..6fbd2b4 100644
 --- a/Source/Core/VideoCommon/VertexManagerBase.cpp
