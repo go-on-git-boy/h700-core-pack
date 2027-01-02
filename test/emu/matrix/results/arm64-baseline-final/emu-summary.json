@@ -1,0 +1,8 @@
+{
+  "core": "/tmp/pngc-gles-out/dolphin_libretro.so",
+  "core_sha256": "9a321af3d0aeb1cf7152b56e6ced5dd5702acfcbf2a6b215517025935cc4d374",
+  "frames": 2819,
+  "last_hash": "a85d4696fd53aba4",
+  "checksum": "DF72F8B4",
+  "hw_context": true
+}

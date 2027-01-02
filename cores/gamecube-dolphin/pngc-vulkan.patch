@@ -12,10 +12,10 @@ index adf05c8..490f00c 100644
  endif()
  
 diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
-index aa4b70d..8db2420 100644
+index 526bea3..7b9957c 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
-@@ -1066,6 +1066,23 @@ static struct retro_core_option_v2_definition option_defs[] = {
+@@ -1081,6 +1081,23 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "Hardware"
    },
@@ -40,10 +40,10 @@ index aa4b70d..8db2420 100644
      Libretro::Options::gfx_settings::WIDESCREEN_HACK,
      "Graphics > Settings > Widescreen Hack",
 diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
-index f8599fc..1634064 100644
+index 888a96c..06aa606 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.h
 +++ b/Source/Core/DolphinLibretro/Common/Options.h
-@@ -265,6 +265,7 @@ namespace gfx_hardware {
+@@ -266,6 +266,7 @@ namespace gfx_hardware {
  // ======================================================
  namespace gfx_settings {
    constexpr const char RENDERER[] = "dolphin_renderer";

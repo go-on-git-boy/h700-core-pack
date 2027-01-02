@@ -26,8 +26,8 @@ else
   note "host tests: FAIL"
   fail=1
 fi
-if grep -q 'fast-float cases 264 divergences 62' "$OUT/host-tests.txt"; then
-  note "fast-float: 264 cases, 62 divergences"
+if grep -q 'safe-fast cases 264 divergences 0' "$OUT/host-tests.txt"; then
+  note "fast-float: safe-fast 264 cases, 0 divergences"
 elif grep -q 'fast-float ARM64 harness skipped' "$OUT/host-tests.txt"; then
   note "fast-float: skipped"
 else

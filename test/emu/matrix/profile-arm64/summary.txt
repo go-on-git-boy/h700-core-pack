@@ -1,0 +1,68 @@
+/tmp/pngc-emu-profile-arm/part0/pngc-bench.json
+  fields 901 samples 901 unique_blocks 1344
+  draws_per_field mean 84.10 min 0 max 105
+  jit_blocks_total 222461027
+  slowmem_calls 323729 interp_fallback_calls 8896
+  slowmem_per_block 0.001455 interp_per_block 0.000040
+  fifo_batch_hist {'32': 23450, '64': 28959, '65_128': 34192, '129_256': 2561181, '257_512': 217, 'other': 0}
+  fifo_batch_share {'32': 0.0089, '64': 0.0109, '65_128': 0.0129, '129_256': 0.9672, '257_512': 0.0001, 'other': 0.0}
+  hottest:
+    0x800057b8 execs 26692456 guest_insts 55
+    0x800057c8 execs 26692456 guest_insts 51
+    0x8000bfa4 execs 14916818 guest_insts 165
+    0x8000be14 execs 12932122 guest_insts 61
+    0x8000bc04 execs 12932122 guest_insts 193
+    0x80005244 execs 12242944 guest_insts 131
+    0x80004de4 execs 5505024 guest_insts 43
+    0x800067a4 execs 4385840 guest_insts 62
+/tmp/pngc-emu-profile-arm/part1/pngc-bench.json
+  fields 901 samples 901 unique_blocks 1337
+  draws_per_field mean 80.66 min 0 max 99
+  jit_blocks_total 228779946
+  slowmem_calls 323729 interp_fallback_calls 8896
+  slowmem_per_block 0.001415 interp_per_block 0.000039
+  fifo_batch_hist {'32': 18887, '64': 27291, '65_128': 42137, '129_256': 2451958, '257_512': 209, 'other': 0}
+  fifo_batch_share {'32': 0.0074, '64': 0.0107, '65_128': 0.0166, '129_256': 0.9652, '257_512': 0.0001, 'other': 0.0}
+  hottest:
+    0x80005478 execs 24812041 guest_insts 55
+    0x80005488 execs 24812041 guest_insts 51
+    0x8000b55c execs 19004888 guest_insts 165
+    0x8000b1bc execs 15086708 guest_insts 193
+    0x8000b3cc execs 15086708 guest_insts 61
+    0x80004f04 execs 12242944 guest_insts 131
+    0x80004aa4 execs 5505024 guest_insts 43
+    0x80005408 execs 4321130 guest_insts 15
+/tmp/pngc-emu-profile-arm/part2/pngc-bench.json
+  fields 901 samples 901 unique_blocks 1289
+  draws_per_field mean 106.30 min 0 max 180
+  jit_blocks_total 212859262
+  slowmem_calls 323729 interp_fallback_calls 8896
+  slowmem_per_block 0.001521 interp_per_block 0.000042
+  fifo_batch_hist {'32': 17521, '64': 13998, '65_128': 26213, '129_256': 2124878, '257_512': 208, 'other': 0}
+  fifo_batch_share {'32': 0.008, '64': 0.0064, '65_128': 0.012, '129_256': 0.9735, '257_512': 0.0001, 'other': 0.0}
+  hottest:
+    0x80005be4 execs 21578412 guest_insts 55
+    0x80005bf4 execs 21578412 guest_insts 51
+    0x8000aee0 execs 18713780 guest_insts 165
+    0x8000ad50 execs 15019058 guest_insts 61
+    0x8000ab40 execs 15019058 guest_insts 193
+    0x80005680 execs 12242944 guest_insts 131
+    0x80005220 execs 5505024 guest_insts 43
+    0x80005b84 execs 3828661 guest_insts 57
+/tmp/pngc-emu-profile-arm/part3/pngc-bench.json
+  fields 901 samples 901 unique_blocks 1397
+  draws_per_field mean 90.76 min 0 max 126
+  jit_blocks_total 205075083
+  slowmem_calls 323746 interp_fallback_calls 8050
+  slowmem_per_block 0.001579 interp_per_block 0.000039
+  fifo_batch_hist {'32': 20507, '64': 14937, '65_128': 31741, '129_256': 2431993, '257_512': 196, 'other': 0}
+  fifo_batch_share {'32': 0.0082, '64': 0.006, '65_128': 0.0127, '129_256': 0.973, '257_512': 0.0001, 'other': 0.0}
+  hottest:
+    0x80005960 execs 23910014 guest_insts 55
+    0x80005970 execs 23910014 guest_insts 51
+    0x8000cae8 execs 15626742 guest_insts 165
+    0x8000c958 execs 12899469 guest_insts 61
+    0x8000c748 execs 12899469 guest_insts 193
+    0x80005d1c execs 4008378 guest_insts 137
+    0x80005900 execs 3523714 guest_insts 57
+    0x800058f0 execs 3523714 guest_insts 15

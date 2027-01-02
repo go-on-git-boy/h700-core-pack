@@ -1,0 +1,10 @@
+PNGC ARM64 qemu samples. 400 frames. Not a device result.
+option	frames	match	match_pct
+default-recheck	400	399/400	99.8
+reorder	400	399/400	99.8
+known-copy	400	399/400	99.8
+fast-routines	400	396/400	99.0
+translate-loops	400	399/400	99.8
+translate-loops-verify	400	399/400	99.8
+float-unsafe	400	397/400	99.2
+float-off	400	387/400	96.8
