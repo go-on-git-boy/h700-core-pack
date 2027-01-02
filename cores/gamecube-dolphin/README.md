@@ -50,7 +50,23 @@ All three are off from the start:
 
 `dolphin_auto_cpu_clock`, `dolphin_skip_draw_wait`, `dolphin_translate_loops`, `dolphin_fast_routines` and `dolphin_wait_log` are tests. Leave them off.
 
-`dolphin_bench` is the measurement option. It is off from the start. Turn it on, or set `PNGC_BENCH=1`, only for an attribution run. `PNGC_BENCH_OUT` is the JSON path. A speed baseline that should match the historical pictures a second keeps counters off.
+`dolphin_bench` is the measurement option. It is off from the start. `enabled` or `PNGC_BENCH=1` turns on the lightweight counters. `deep` or `PNGC_BENCH=deep` turns on the diagnostic profiler. `PNGC_BENCH_OUT` is the JSON path. Deep mode also writes a Chrome trace next to that JSON, or to `PNGC_BENCH_TRACE`. A speed baseline that should match the historical pictures a second keeps counters off.
+
+## How to run the measurements
+
+Build the core with `build.sh`. That applies `h700.patch` and then `benchmark.patch`.
+
+```
+python3 benchmark-runner/pngc_bench.py mock --out /tmp/pngc-mock --reps 5 --warmup 1
+python3 benchmark-runner/test_runner.py
+python3 benchmark-runner/pngc_bench.py standard --dol DOL --core dolphin_libretro.so --checksum DF72F8B4 --out ./out --reps 5 --warmup 1
+python3 benchmark-runner/pngc_bench.py compare --dol DOL --core dolphin_libretro.so --checksum DF72F8B4 --out ./out-compare --reps 5
+python3 benchmark-runner/pngc_bench.py combo --dol DOL --core dolphin_libretro.so --checksum DF72F8B4 --out ./out-combo --reps 5
+PNGC_BENCH=deep python3 benchmark-runner/pngc_bench.py diagnostic --dol DOL --core dolphin_libretro.so --checksum DF72F8B4 --out ./out-deep --reps 5
+python3 benchmark-runner/pngc_bench.py report --input ./out/pngc-benchmark.json --out ./out
+```
+
+On the RG35XX SP, `benchmark-runner/pngc_device.sh` launches RetroArch for each config and records sysfs clock, thermal and power when those nodes exist. This pack does not claim a new handheld measurement.
 
 ## How a baseline feeds the score
 

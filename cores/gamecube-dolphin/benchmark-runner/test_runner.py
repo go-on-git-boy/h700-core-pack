@@ -48,6 +48,8 @@ class RunnerTests(unittest.TestCase):
     def test_dol_shipped_if_present(self):
         dol = Path("/tmp/purmark-dol/GameCube Benchmark.dol")
         if not dol.is_file():
+            dol = Path("/tmp/purmark-default.dol")
+        if not dol.is_file():
             self.skipTest("PurMark DOL not extracted")
         info = bench.inspect_dol(dol)
         self.assertEqual(info["sha256"], bench.EXPECTED_DOL_SHA256)
@@ -85,17 +87,53 @@ class RunnerTests(unittest.TestCase):
         self.assertTrue(summary["checksum"]["invalidates_run"])
         self.assertEqual(frames["count"], 3)
 
-    def test_diagnostic_todo(self):
+    def test_diagnostic_mock(self):
         with tempfile.TemporaryDirectory() as td:
             proc = subprocess.run(
-                [sys.executable, str(RUNNER), "diagnostic", "--out", td, "--reps", "5"],
+                [sys.executable, str(RUNNER), "diagnostic", "--out", td, "--reps", "5", "--mock-dol"],
                 check=False,
                 capture_output=True,
                 text=True,
             )
-            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            data = json.loads((Path(td) / "pngc-benchmark.json").read_text())
+            self.assertEqual(data["mode"], "diagnostic")
+            dm = data["diagnostic_map"]
+            self.assertTrue(dm["ok"])
+            self.assertEqual(dm["mode"], "deep")
+            self.assertTrue(dm["hottest_blocks"])
+            self.assertIsNotNone(dm["translate_vs_execute"])
+            self.assertIn("stalls", dm["fifo"])
             text = (Path(td) / "pngc-benchmark.txt").read_text()
-            self.assertIn("TODO", text)
+            self.assertIn("bottleneck map", text)
+            self.assertNotIn("TODO", text)
+
+    def test_diagnostic_ingest_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            deep = bench.mock_deep_bench(0)
+            path = Path(td) / "deep.json"
+            path.write_text(json.dumps(deep), encoding="utf-8")
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(RUNNER),
+                    "diagnostic",
+                    "--out",
+                    td,
+                    "--reps",
+                    "5",
+                    "--bench-json",
+                    str(path),
+                    "--checksum",
+                    "DF72F8B4",
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            data = json.loads((Path(td) / "pngc-benchmark.json").read_text())
+            self.assertEqual(data["diagnostic_map"]["hottest_blocks"][0]["addr"], "0x80003100")
 
     def test_compare_mock(self):
         with tempfile.TemporaryDirectory() as td:
@@ -110,6 +148,103 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(data["mode"], "optimization-comparison")
             self.assertEqual(len(data["compare"]), 1)
             self.assertEqual(data["compare"][0]["option"], "dolphin_run_ahead")
+            noise = data["compare"][0]["noise"]
+            self.assertIsNotNone(noise["mann_whitney_p"])
+            self.assertIn("significant", noise)
+            self.assertIsNotNone(noise["median_delta_s"])
+            self.assertIsNotNone(noise["p95_delta_ns"])
+            self.assertIsNotNone(noise["p99_delta_ns"])
+
+    def test_compare_covers_audit_options(self):
+        self.assertEqual(set(bench.COMPARE_OPTIONS), set(bench.AUDIT_OPTIONS))
+        self.assertGreaterEqual(len(bench.COMPARE_OPTIONS), 12)
+        with tempfile.TemporaryDirectory() as td:
+            fake = Path(td) / "mock.dol"
+            fake.write_bytes(b"VERSION 2\nSAME RUN CHECK\n")
+            args = bench.build_parser().parse_args(
+                ["compare", "--dol", str(fake), "--out", td, "--reps", "5", "--warmup", "0", "--mock-dol"]
+            )
+            rc = bench.cmd_compare(args, mock=True)
+            self.assertEqual(rc, 0)
+            data = json.loads((Path(td) / "pngc-benchmark.json").read_text())
+            self.assertEqual(len(data["compare"]), len(bench.COMPARE_OPTIONS))
+
+    def test_compare_checksum_mismatch_invalidates(self):
+        summaries = [
+            bench.one_summary(
+                {"checksum": "DEADBEEF", "wall_seconds": 40.0, "returncode": 0, "bench": {"samples": []}}
+            )
+        ]
+        agg = bench.aggregate(summaries)
+        self.assertFalse(agg["all_valid"])
+        row = bench.compare_row("dolphin_run_ahead", "enabled", summaries, {"all_valid": True, "wall_seconds": [42.0]})
+        self.assertTrue(row["invalid_because_checksum"])
+        self.assertIsNone(row["noise"])
+
+    def test_combo_mock(self):
+        with tempfile.TemporaryDirectory() as td:
+            proc = subprocess.run(
+                [sys.executable, str(RUNNER), "combo", "--out", td, "--reps", "5", "--warmup", "0", "--mock-dol"],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            data = json.loads((Path(td) / "pngc-benchmark.json").read_text())
+            self.assertEqual(data["mode"], "combo")
+            labels = [row["label"] for row in data["combo"]]
+            self.assertTrue(any("dolphin_fifo_batches" in lab and "dolphin_skip_draw_wait" in lab for lab in labels))
+            self.assertTrue(any("dolphin_run_ahead" in lab and "dolphin_fifo_batches" in lab for lab in labels))
+            self.assertIn("handheld-three", labels)
+            self.assertGreaterEqual(data["combo"][0]["aggregate"]["valid_repetitions"], 5)
+
+    def test_report_mock(self):
+        with tempfile.TemporaryDirectory() as td:
+            subprocess.run(
+                [sys.executable, str(RUNNER), "mock", "--out", td, "--reps", "5", "--warmup", "0"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            proc = subprocess.run(
+                [sys.executable, str(RUNNER), "report", "--out", td, "--input", str(Path(td) / "pngc-benchmark.json")],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            text = (Path(td) / "pngc-report.md").read_text()
+            for cat in ("Runs", "Faults", "Speed", "Stutter", "Battery", "Accuracy"):
+                self.assertIn(cat, text)
+            self.assertTrue(
+                any(
+                    label in text
+                    for label in (
+                        "full-speed candidate",
+                        "below full speed",
+                        "stutter problem",
+                        "audio sync problem",
+                    )
+                )
+            )
+
+    def test_mann_whitney_detects_shift(self):
+        a = [1.0, 1.1, 0.9, 1.05, 0.95]
+        b = [2.0, 2.1, 1.9, 2.05, 1.95]
+        p = bench.mann_whitney_p(a, b)
+        self.assertIsNotNone(p)
+        self.assertLess(p, 0.05)
+        same = bench.mann_whitney_p(a, list(a))
+        self.assertGreater(same, 0.05)
+
+    def test_device_script_is_posix(self):
+        script = HERE / "pngc_device.sh"
+        self.assertTrue(script.is_file())
+        text = script.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("#!/bin/sh"))
+        self.assertNotIn("[[", text)
+        proc = subprocess.run(["sh", "-n", str(script)], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
 
 
 if __name__ == "__main__":

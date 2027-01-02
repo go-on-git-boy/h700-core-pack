@@ -71,20 +71,21 @@ is version 2 on screen. `kept.version = VERSION` is 2. The runner confirms the
 DOL by SHA-256 and by the `VERSION 2` string, and records both the header
 comment and the on-screen version.
 
-## Possible scoring fix (PurMark only; not done here)
+## Scoring fix (separate PurMark build)
 
-A later PurMark change could:
+The default PurMark DOL is unchanged in scenes, order, resolution, and SAME RUN
+CHECK `DF72F8B4`. A rebuild of the default sources matched the shipped DOL
+SHA-256 `05ded90245b755bd8c8939006019cd8be810ef7d20d903844ae588909741f609`.
+The runtime check was not re-run on a handheld in this milestone.
 
-1. At scene end, set `pics` to pictures actually completed (`STEPS` if the
-   scene ran to the end) and `secs` to scene length in console seconds
-   (`ticks / ticks_per_second`), so `finish()` has a defined input.
-2. Or score from `ticks` the same way the result page already computes GAME
-   FPS, and stop reading `pics`/`secs`.
-3. Make `load.h` and `main.c` agree on VERSION, or stop including a VERSION
-   that `main.c` immediately undefines.
-4. Keep the scene workload and SAME RUN CHECK the same if the simulation is
-   unchanged. A scoring-only fix should not change `DF72F8B4`. If the check
-   moves, that is a new PurMark version.
+`PURMARK_SCORE_FIX` is a separate build (`build-scorefix.sh`). It fills `pics`
+and `secs` so `finish()` can compute a score. The default build still leaves
+those fields at 0. VERSION handling is explicit: `main.c` overrides `load.h`
+and checks `VERSION == GC_VERSION` (2).
 
-Until that exists, use an external clock from FLIGHT start to the result page,
-and require `DF72F8B4`.
+Diagnostic DOLs and PART builds live in the PurMark repo. They are not the
+PurMark score.
+
+Until a score-fix DOL is chosen on purpose, use an external clock from FLIGHT
+start to the result page, and require `DF72F8B4`. The runner still ignores the
+DOL internal score.
