@@ -33,7 +33,9 @@ Expected:
 - GLES and Vulkan runs print `SAME RUN CHECK DF72F8B4` when the PurMark DOL finishes. If the run stops at the frame limit first, the checksum may be absent. Then the frame-hash file must still be non-empty, and the missing checksum is reported as incomplete, not as a pass.
 - `summary: pass` only when every required step passed.
 
-A short run on this machine, with `PNGC_EMU_FRAMES=8`, produced that summary. GLES used OpenGL ES 3.2 llvmpipe. The Vulkan core logged `Vulkan via GLES bridge`, started a core-owned llvmpipe device, and presented by readback because dma-buf `vkAllocateMemory` failed on that lavapipe. Both runs wrote 8 frame hashes. Neither short run reached SAME RUN CHECK. That is an emulator result.
+A short run on this machine, with `PNGC_EMU_FRAMES=8`, produced that summary. GLES used OpenGL ES 3.2 llvmpipe. The Vulkan core logged `Vulkan via GLES bridge`, started a core-owned llvmpipe device, and presented by readback because dma-buf `vkAllocateMemory` failed on that lavapipe. Both runs wrote 8 frame hashes. Neither short run reached SAME RUN CHECK.
+
+A longer GLES run under qemu wrote 1377 frame hashes in 1200 seconds and still had not written SAME RUN CHECK. 1305 of those hashes were distinct. That is an emulator result. The checksum path is still for the handheld, or for a longer emulator timeout.
 
 The Vulkan core, under this harness, is given a GLES context only. It should log `Vulkan via GLES bridge` or a fallback reason. `PNGC_ALLOW_SOFTWARE_GPU=1` is set by `run_all.sh` and must print a warning. Do not set that variable on the handheld.
 
@@ -113,7 +115,7 @@ The Python runner is `pngc_bench.py`. Use `opt-matrix` for the one-at-a-time pas
 - Loop verify has not been run against PurMark on the device.
 - Fast float moves are on by default and are not bit-exact. See `cores/gamecube-dolphin/OPT.md`.
 - `PI_FIFO_RESET` / `GXAbortFrame` still drops the gather pipe without `SendWaiting()`. That matches upstream Dolphin and the abort semantics. It was not retested on hardware.
-- The short emulator runs did not reach SAME RUN CHECK.
+- Emulator runs of 8 frames, and a 1200-second GLES run of 1377 frames, did not reach SAME RUN CHECK.
 
 ## What to send back
 

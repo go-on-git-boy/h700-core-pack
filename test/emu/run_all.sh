@@ -144,12 +144,8 @@ run_core() {
   printf 'dolphin_gfx_backend=%s\n' "$backend" > "$dir/pngc-override.cfg"
   (
     cd "$dir"
-    sysdir="$dir"
-    if [ -d "${PNGC_DOLPHIN_SYS:-}" ]; then
-      sysdir="$PNGC_DOLPHIN_SYS"
-    elif [ -d /tmp/pngc-gles-work/gamecube-dolphin/Data/Sys ]; then
-      sysdir=/tmp/pngc-gles-work/gamecube-dolphin/Data/Sys
-    fi
+    # The core treats this as the user directory and creates dolphin-emu/Sys under it.
+    sysdir="${PNGC_SYSTEM_DIR:-$dir}"
     run_aarch64 "$HOST" "$core" "$DOL" "$dir" "${PNGC_EMU_FRAMES:-120}" "$sysdir"
   ) > "$dir/host.txt" 2> "$dir/host.err" || true
   if [ -f "$dir/checksum.txt" ] && grep -q DF72F8B4 "$dir/checksum.txt"; then
