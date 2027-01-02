@@ -1,0 +1,64 @@
+--- a/v2/os/build.py
++++ b/v2/os/build.py
+@@ -103,6 +103,22 @@
+ cp /repo/work/mainline/u4g/devel/usr/lib/libSDL2-2.0.so.0.2800.5 usr/lib/baseos2/
+ ln -s libSDL2-2.0.so.0.2800.5 usr/lib/baseos2/libSDL2-2.0.so.0
+ rm -rf $M
++# Isolated PanVK and Vulkan loader. System Mesa GLES stays in place.
++# Stage the prefix at work/v2/panvk/runtime. docker exec does not inherit host env.
++if [ -f /repo/work/v2/panvk/runtime/lib/libvulkan_panfrost.so ]; then
++mkdir -p usr/lib/pngc-panvk/lib usr/lib/pngc-panvk/share/vulkan/icd.d
++cp /repo/work/v2/panvk/runtime/lib/libvulkan_panfrost.so usr/lib/pngc-panvk/lib/
++if [ -f /repo/work/v2/panvk/runtime/lib/libvulkan.so.1 ]; then cp /repo/work/v2/panvk/runtime/lib/libvulkan.so.1 usr/lib/pngc-panvk/lib/; fi
++cat > usr/lib/pngc-panvk/share/vulkan/icd.d/panfrost_icd.aarch64.json <<'EOFICD'
++{{
++    "file_format_version": "1.0.1",
++    "ICD": {{
++        "library_path": "../../../lib/libvulkan_panfrost.so",
++        "library_arch": "64",
++        "api_version": "1.4.354"
++    }}
++}}
++EOFICD
++fi
+ ldconfig -r /k/root
+ # Per-model identity, written at boot by rcS (one root for every model): the
+ # BaseOS 1.x keys frontends read, and the stock model string.
+--- /dev/null
++++ b/v2/graphics/panvk.sh
+@@ -0,0 +1,34 @@
++#!/bin/sh
++# Isolated PanVK for BaseOS 2. Does not rebuild or replace Mesa 26.2.5 GLES.
++# Produces work/v2/panvk/runtime with libvulkan_panfrost.so, the Vulkan loader,
++# and an ICD. v2/os/build.py copies that runtime only when it exists.
++#
++# Mesa 26.2.5: PanVK reports Vulkan 1.0 on panvk v7. Mali-G31 still needs
++# PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1.
++# This script expects an already staged prefix in PANVK_PREFIX, because the
++# BaseOS Docker image used for Mesa 26.2.5 is not assumed to have meson 1.5.
++set -eu
++cd /src 2>/dev/null || cd "$(dirname "$0")/../.."
++PREFIX=${PANVK_PREFIX:-}
++OUT=work/v2/panvk/runtime
++if [ -z "$PREFIX" ] || [ ! -f "$PREFIX/lib/libvulkan_panfrost.so" ]; then
++    echo "set PANVK_PREFIX to a prefix from the pack vulkan/build-panvk.sh" >&2
++    exit 1
++fi
++rm -rf "$OUT"
++mkdir -p "$OUT/lib" "$OUT/share/vulkan/icd.d"
++cp "$PREFIX/lib/libvulkan_panfrost.so" "$OUT/lib/"
++if [ -f "$PREFIX/lib/libvulkan.so.1" ]; then
++    cp "$PREFIX/lib/libvulkan.so.1" "$OUT/lib/"
++fi
++cat > "$OUT/share/vulkan/icd.d/panfrost_icd.aarch64.json" <<'ICD'
++{
++    "file_format_version": "1.0.1",
++    "ICD": {
++        "library_path": "../../../lib/libvulkan_panfrost.so",
++        "library_arch": "64",
++        "api_version": "1.4.354"
++    }
++}
++ICD
++echo "staged $OUT"
++echo "system Mesa was not modified"

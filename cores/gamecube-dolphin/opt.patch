@@ -1,0 +1,1838 @@
+diff --git a/Source/Core/Core/CMakeLists.txt b/Source/Core/Core/CMakeLists.txt
+index d9cf93f..aedc217 100644
+--- a/Source/Core/Core/CMakeLists.txt
++++ b/Source/Core/Core/CMakeLists.txt
+@@ -140,6 +140,8 @@ add_library(core
+   H700Routines.h
+   H700Bench.cpp
+   H700Bench.h
++  H700Opt.cpp
++  H700Opt.h
+   Host.h
+   HotkeyManager.cpp
+   HotkeyManager.h
+diff --git a/Source/Core/Core/Core.cpp b/Source/Core/Core/Core.cpp
+index d7f9126..b00cea8 100644
+--- a/Source/Core/Core/Core.cpp
++++ b/Source/Core/Core/Core.cpp
+@@ -4,6 +4,7 @@
+ #include "Core/Core.h"
+ #include "Core/H700.h"
+ #include "Core/H700Bench.h"
++#include "Core/H700Opt.h"
+ #include "Core/H700Routines.h"
+ 
+ #include <condition_variable>
+@@ -357,7 +358,7 @@ static void CpuThread(Core::System& system, const std::optional<std::string> sav
+     Common::SetCurrentThreadName("CPU-GPU thread");
+ 
+   if (system.IsDualCoreMode() && Config::Get(Config::MAIN_THREAD_PLACES) != 0)
+-    Common::SetCurrentThreadAffinity(0b1000);
++    H700Opt::PlaceCurrentThread("cpu", H700Opt::CpuMask());
+ 
+ #ifdef USE_ANALYTICS
+   // This needs to be delayed until after the video backend is ready.
+diff --git a/Source/Core/Core/H700Bench.cpp b/Source/Core/Core/H700Bench.cpp
+index 3cdd3bf..016ea59 100644
+--- a/Source/Core/Core/H700Bench.cpp
++++ b/Source/Core/Core/H700Bench.cpp
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include "Core/H700Bench.h"
++#include "Core/H700Opt.h"
+ 
+ #include <algorithm>
+ #include <atomic>
+@@ -892,6 +893,7 @@ void OnJitBlock(const JitBlock* block)
+ {
+   if (!g_on || !block)
+     return;
++  H700Opt::NoteLoopExecuted(block->effectiveAddress);
+   ++g_jit_blocks;
+   g_jit_guest += block->originalSize;
+   const u32 bytes = HostBytes(block);
+diff --git a/Source/Core/Core/H700Opt.cpp b/Source/Core/Core/H700Opt.cpp
+new file mode 100644
+index 0000000..0e57903
+--- /dev/null
++++ b/Source/Core/Core/H700Opt.cpp
+@@ -0,0 +1,660 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#include "Core/H700Opt.h"
++#include "Core/HW/GPFifo.h"
++
++#include <algorithm>
++#include <atomic>
++#include <cctype>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <ctime>
++#include <fstream>
++#include <map>
++#include <mutex>
++#include <string>
++#include <unordered_set>
++
++#ifdef __linux__
++#include <errno.h>
++#include <sched.h>
++#endif
++
++namespace H700Opt
++{
++namespace
++{
++std::atomic<bool> g_reorder{false};
++std::atomic<bool> g_reorder_verify{false};
++std::atomic<bool> g_loops{false};
++std::atomic<bool> g_loops_verify{false};
++std::atomic<bool> g_fast_routines{false};
++std::atomic<bool> g_fast_float{false};
++std::atomic<bool> g_fifo_batches{false};
++std::atomic<u32> g_fifo_batch_bytes{256};
++std::atomic<u32> g_fifo_consume_bytes{2048};
++std::atomic<bool> g_fifo_integrity{false};
++std::atomic<bool> g_run_ahead{false};
++std::atomic<bool> g_skip_draw_wait{false};
++std::atomic<bool> g_known_copy{false};
++std::atomic<bool> g_known_copy_verify{false};
++std::atomic<int> g_places{0};
++char g_places_name[32] = "disabled";
++
++std::atomic<u64> g_loops_translated{0};
++std::atomic<u64> g_loops_executed{0};
++std::mutex g_loop_mu;
++std::unordered_set<u32> g_loop_heads;
++std::atomic<u64> g_loops_verify_fail{0};
++std::atomic<u64> g_known_skips{0};
++std::atomic<u64> g_known_saved_ns{0};
++std::atomic<u64> g_known_mismatch{0};
++std::atomic<u64> g_known_verify_ok{0};
++std::atomic<u64> g_fifo_produced{0};
++std::atomic<u64> g_fifo_consumed{0};
++std::atomic<u64> g_fifo_syncs{0};
++std::atomic<u64> g_fifo_drops{0};
++std::atomic<u32> g_field{0};
++std::atomic<u32> g_last_input_field{0};
++std::atomic<u32> g_input_to_present{0};
++std::atomic<u32> g_input_to_present_max{0};
++std::atomic<u64> g_presents{0};
++
++FILE* g_hash_file = nullptr;
++std::map<std::string, std::string> g_overrides;
++bool g_overrides_loaded = false;
++char g_checksum[16] = "";
++bool g_checksum_done = false;
++u32 g_poll_tick = 0;
++std::time_t g_boot_time = 0;
++bool g_auto_exit = false;
++u32 g_window_seconds = 0;
++
++void Trim(std::string& s)
++{
++  while (!s.empty() && (s.back() == '\r' || s.back() == ' ' || s.back() == '\t'))
++    s.pop_back();
++  size_t i = 0;
++  while (i < s.size() && (s[i] == ' ' || s[i] == '\t'))
++    ++i;
++  if (i)
++    s.erase(0, i);
++}
++
++void LoadOverrides()
++{
++  g_overrides.clear();
++  g_overrides_loaded = true;
++  const char* path = std::getenv("PNGC_OVERRIDE_FILE");
++  std::string fallback;
++  if (!path || !path[0])
++  {
++    std::ifstream probe("pngc-override.cfg");
++    if (probe)
++      fallback = "pngc-override.cfg";
++    path = fallback.empty() ? nullptr : fallback.c_str();
++  }
++  if (!path)
++    return;
++  std::ifstream in(path);
++  if (!in)
++    return;
++  std::string line;
++  while (std::getline(in, line))
++  {
++    Trim(line);
++    if (line.empty() || line[0] == '#')
++      continue;
++    const auto eq = line.find('=');
++    if (eq == std::string::npos)
++      continue;
++    std::string key = line.substr(0, eq);
++    std::string val = line.substr(eq + 1);
++    Trim(key);
++    Trim(val);
++    if (val.size() >= 2 && val.front() == '"' && val.back() == '"')
++      val = val.substr(1, val.size() - 2);
++    if (!key.empty())
++      g_overrides[key] = val;
++  }
++}
++
++bool EnvTruthy(const char* name)
++{
++  const char* v = std::getenv(name);
++  if (!v || !v[0])
++    return false;
++  return std::strcmp(v, "0") != 0 && std::strcmp(v, "disabled") != 0 && std::strcmp(v, "false") != 0 &&
++         std::strcmp(v, "off") != 0;
++}
++
++bool EnvIsSet(const char* name)
++{
++  const char* v = std::getenv(name);
++  return v && v[0];
++}
++
++bool ParseBoolText(const char* v, bool fallback)
++{
++  if (!v || !v[0])
++    return fallback;
++  if (!std::strcmp(v, "0") || !std::strcmp(v, "disabled") || !std::strcmp(v, "false") ||
++      !std::strcmp(v, "off"))
++    return false;
++  if (!std::strcmp(v, "1") || !std::strcmp(v, "enabled") || !std::strcmp(v, "true") ||
++      !std::strcmp(v, "on"))
++    return true;
++  return fallback;
++}
++
++bool EnvBool(const char* name, bool fallback)
++{
++  if (!EnvIsSet(name))
++    return fallback;
++  return EnvTruthy(name);
++}
++
++bool ResolveBool(const char* env, const char* key, bool frontend)
++{
++  if (EnvIsSet(env))
++    return EnvTruthy(env);
++  if (const char* v = OverrideValue(key))
++    return ParseBoolText(v, frontend);
++  return frontend;
++}
++
++const char* ResolveText(const char* env, const char* key)
++{
++  if (EnvIsSet(env))
++    return std::getenv(env);
++  return OverrideValue(key);
++}
++
++u32 ClampBatch(u32 bytes, u32 fallback)
++{
++  if (bytes < 32)
++    return fallback;
++  bytes &= ~31u;
++  if (bytes > 512)
++    bytes = 512;
++  return bytes;
++}
++
++int ParsePlaces(const char* text, int fallback)
++{
++  if (!text || !text[0])
++    return fallback;
++  if (!std::strcmp(text, "disabled") || !std::strcmp(text, "off") || !std::strcmp(text, "0") ||
++      !std::strcmp(text, "scheduler"))
++    return 0;
++  if (!std::strcmp(text, "game") || !std::strcmp(text, "1"))
++    return 1;
++  if (!std::strcmp(text, "all") || !std::strcmp(text, "2"))
++    return 2;
++  if (!std::strcmp(text, "cpu3") || !std::strcmp(text, "3"))
++    return 3;
++  if (!std::strcmp(text, "split") || !std::strcmp(text, "4"))
++    return 4;
++  if (!std::strcmp(text, "audio0") || !std::strcmp(text, "5"))
++    return 5;
++  return fallback;
++}
++
++const char* PlacesName(int mode)
++{
++  switch (mode)
++  {
++  case 1:
++    return "game";
++  case 2:
++    return "all";
++  case 3:
++    return "cpu3";
++  case 4:
++    return "split";
++  case 5:
++    return "audio0";
++  default:
++    return "disabled";
++  }
++}
++}  // namespace
++
++const char* OverrideValue(const char* key)
++{
++  if (!g_overrides_loaded)
++    LoadOverrides();
++  if (!key)
++    return nullptr;
++  auto it = g_overrides.find(key);
++  if (it != g_overrides.end())
++    return it->second.c_str();
++  return nullptr;
++}
++
++void ResetCounters()
++{
++  g_loops_translated.store(0);
++  g_loops_executed.store(0);
++  {
++    std::lock_guard lock(g_loop_mu);
++    g_loop_heads.clear();
++  }
++  g_loops_verify_fail.store(0);
++  g_known_skips.store(0);
++  g_known_saved_ns.store(0);
++  g_known_mismatch.store(0);
++  g_known_verify_ok.store(0);
++  g_fifo_produced.store(0);
++  g_fifo_consumed.store(0);
++  g_fifo_syncs.store(0);
++  g_fifo_drops.store(0);
++  g_field.store(0);
++  g_last_input_field.store(0);
++  g_input_to_present.store(0);
++  g_input_to_present_max.store(0);
++  g_presents.store(0);
++  g_checksum[0] = 0;
++  g_checksum_done = false;
++  g_poll_tick = 0;
++}
++
++void ApplyFromBoot(bool reorder, bool loops, bool fast_routines, bool fast_float, bool fifo_batches,
++                   bool run_ahead, bool skip_draw_wait, bool known_copy, int thread_places)
++{
++  LoadOverrides();
++  ResetCounters();
++  g_boot_time = std::time(nullptr);
++  g_auto_exit = EnvTruthy("PNGC_AUTO_EXIT") || ParseBoolText(OverrideValue("PNGC_AUTO_EXIT"), false);
++  g_window_seconds = 0;
++  if (const char* v = ResolveText("PNGC_WINDOW_SECONDS", "PNGC_WINDOW_SECONDS"))
++    g_window_seconds = static_cast<u32>(std::strtoul(v, nullptr, 10));
++  g_reorder.store(ResolveBool("PNGC_REORDER_CODE", "dolphin_reorder_code", reorder));
++  g_reorder_verify.store(EnvTruthy("PNGC_REORDER_VERIFY") ||
++                         ParseBoolText(OverrideValue("PNGC_REORDER_VERIFY"), false));
++  g_loops.store(ResolveBool("PNGC_TRANSLATE_LOOPS", "dolphin_translate_loops", loops));
++  g_loops_verify.store(EnvTruthy("PNGC_TRANSLATE_LOOPS_VERIFY") ||
++                       ParseBoolText(OverrideValue("PNGC_TRANSLATE_LOOPS_VERIFY"), false));
++  g_fast_routines.store(ResolveBool("PNGC_FAST_ROUTINES", "dolphin_fast_routines", fast_routines));
++  g_fast_float.store(ResolveBool("PNGC_FAST_FLOAT_MOVES", "dolphin_fast_float_moves", fast_float));
++  g_fifo_batches.store(ResolveBool("PNGC_FIFO_BATCHES", "dolphin_fifo_batches", fifo_batches));
++  u32 batch = 256;
++  if (const char* v = ResolveText("PNGC_FIFO_BATCH_SIZE", "PNGC_FIFO_BATCH_SIZE"))
++    batch = ClampBatch(static_cast<u32>(std::strtoul(v, nullptr, 10)), 256);
++  g_fifo_batch_bytes.store(batch);
++  GPFifo::SetBatchBytes(batch);
++  u32 consume = 2048;
++  if (const char* v = ResolveText("PNGC_FIFO_CONSUME_SIZE", "PNGC_FIFO_CONSUME_SIZE"))
++  {
++    consume = static_cast<u32>(std::strtoul(v, nullptr, 10));
++    if (consume < 32)
++      consume = 2048;
++    consume &= ~31u;
++    if (consume > 2048)
++      consume = 2048;
++  }
++  g_fifo_consume_bytes.store(consume);
++  g_fifo_integrity.store(EnvTruthy("PNGC_FIFO_INTEGRITY") ||
++                         ParseBoolText(OverrideValue("PNGC_FIFO_INTEGRITY"), false));
++  g_run_ahead.store(ResolveBool("PNGC_RUN_AHEAD", "dolphin_run_ahead", run_ahead));
++  g_skip_draw_wait.store(ResolveBool("PNGC_SKIP_DRAW_WAIT", "dolphin_skip_draw_wait", skip_draw_wait));
++  g_known_copy.store(ResolveBool("PNGC_KNOWN_COPY_HASH", "dolphin_known_copy_hash", known_copy));
++  g_known_copy_verify.store(EnvTruthy("PNGC_KNOWN_COPY_VERIFY") ||
++                            ParseBoolText(OverrideValue("PNGC_KNOWN_COPY_VERIFY"), false));
++  int places = thread_places;
++  if (const char* v = ResolveText("PNGC_THREAD_PLACES", "dolphin_thread_places"))
++    places = ParsePlaces(v, thread_places);
++  g_places.store(places);
++  std::snprintf(g_places_name, sizeof(g_places_name), "%s", PlacesName(places));
++
++  if (g_hash_file)
++  {
++    std::fclose(g_hash_file);
++    g_hash_file = nullptr;
++  }
++  const char* hash_path = std::getenv("PNGC_FRAME_HASH_OUT");
++  if ((!hash_path || !hash_path[0]))
++    hash_path = OverrideValue("PNGC_FRAME_HASH_OUT");
++  if (hash_path && hash_path[0])
++    g_hash_file = std::fopen(hash_path, "w");
++
++  std::fprintf(stderr,
++               "PNGC opt: reorder=%d loops=%d fast_routines=%d fast_float=%d fifo_batches=%d "
++               "batch=%u consume=%u run_ahead=%d skip_draw_wait=%d known_copy=%d places=%s\n",
++               g_reorder.load(), g_loops.load(), g_fast_routines.load(), g_fast_float.load(),
++               g_fifo_batches.load(), g_fifo_batch_bytes.load(), g_fifo_consume_bytes.load(),
++               g_run_ahead.load(), g_skip_draw_wait.load(), g_known_copy.load(), g_places_name);
++  if (g_skip_draw_wait.load())
++    std::fprintf(stderr, "PNGC opt: SKIP_DRAW_WAIT is on; stale or out-of-order frames were seen in "
++                         "earlier tests\n");
++  LogPlacement();
++}
++
++bool ReorderCode() { return g_reorder.load(); }
++bool ReorderVerify() { return g_reorder_verify.load(); }
++bool TranslateLoops() { return g_loops.load(); }
++bool TranslateLoopsVerify() { return g_loops_verify.load(); }
++bool FastRoutines() { return g_fast_routines.load(); }
++bool FastFloatMoves() { return g_fast_float.load(); }
++bool FifoBatches() { return g_fifo_batches.load(); }
++u32 FifoBatchBytes() { return g_fifo_batch_bytes.load(); }
++u32 FifoConsumeBytes() { return g_fifo_consume_bytes.load(); }
++bool FifoIntegrity() { return g_fifo_integrity.load(); }
++bool RunAhead() { return g_run_ahead.load(); }
++bool SkipDrawWait() { return g_skip_draw_wait.load(); }
++bool KnownCopyHash() { return g_known_copy.load(); }
++bool KnownCopyVerify() { return g_known_copy_verify.load(); }
++int ThreadPlaces() { return g_places.load(); }
++const char* ThreadPlacesName() { return g_places_name; }
++
++u32 CpuMask()
++{
++  switch (g_places.load())
++  {
++  case 1:
++  case 2:
++  case 3:
++  case 4:
++  case 5:
++    return 0b1000;  // core 3
++  default:
++    return 0;
++  }
++}
++
++u32 GpuMask()
++{
++  switch (g_places.load())
++  {
++  case 1:
++    return 0b0111;  // cores 0-2
++  case 2:
++  case 4:
++    return 0b0100;  // core 2
++  case 5:
++    return 0b0010;  // core 1
++  default:
++    return 0;
++  }
++}
++
++u32 AudioMask()
++{
++  switch (g_places.load())
++  {
++  case 1:
++  case 2:
++    return 0b0011;  // cores 0-1
++  case 4:
++    return 0b0010;  // core 1
++  case 5:
++    return 0b0001;  // core 0
++  default:
++    return 0;
++  }
++}
++
++void PlaceCurrentThread(const char* role, u32 mask)
++{
++  if (mask == 0)
++    return;
++#ifdef __linux__
++  cpu_set_t set;
++  CPU_ZERO(&set);
++  for (int i = 0; i < 32; ++i)
++  {
++    if (mask & (1u << i))
++      CPU_SET(i, &set);
++  }
++  if (sched_setaffinity(0, sizeof(set), &set) != 0)
++  {
++    std::fprintf(stderr, "PNGC places: %s mask=0x%x failed (%s); leaving scheduler default\n", role,
++                 mask, std::strerror(errno));
++    return;
++  }
++  std::fprintf(stderr, "PNGC places: %s mask=0x%x\n", role, mask);
++#else
++  (void)role;
++  (void)mask;
++#endif
++}
++
++void LogPlacement()
++{
++  std::fprintf(stderr, "PNGC places: mode=%s cpu=0x%x gpu=0x%x audio=0x%x\n", g_places_name,
++               CpuMask(), GpuMask(), AudioMask());
++}
++
++void NoteLoopTranslated(u32 head)
++{
++  g_loops_translated.fetch_add(1, std::memory_order_relaxed);
++  std::lock_guard lock(g_loop_mu);
++  g_loop_heads.insert(head);
++}
++void NoteLoopExecuted(u32 address)
++{
++  std::lock_guard lock(g_loop_mu);
++  if (g_loop_heads.count(address))
++    g_loops_executed.fetch_add(1, std::memory_order_relaxed);
++}
++void NoteLoopVerifyFail() { g_loops_verify_fail.fetch_add(1, std::memory_order_relaxed); }
++
++void NoteKnownCopySkip(u64 saved_ns, u32)
++{
++  g_known_skips.fetch_add(1, std::memory_order_relaxed);
++  g_known_saved_ns.fetch_add(saved_ns, std::memory_order_relaxed);
++}
++
++void NoteKnownCopyVerify(bool match)
++{
++  if (match)
++    g_known_verify_ok.fetch_add(1, std::memory_order_relaxed);
++  else
++    g_known_mismatch.fetch_add(1, std::memory_order_relaxed);
++}
++
++void NoteFifoProduced(u32 bytes) { g_fifo_produced.fetch_add(bytes, std::memory_order_relaxed); }
++void NoteFifoConsumed(u32 bytes) { g_fifo_consumed.fetch_add(bytes, std::memory_order_relaxed); }
++void NoteFifoSync() { g_fifo_syncs.fetch_add(1, std::memory_order_relaxed); }
++void NoteFifoDrop(u32 bytes) { g_fifo_drops.fetch_add(bytes, std::memory_order_relaxed); }
++
++void NoteInputSample() { g_last_input_field.store(g_field.load(std::memory_order_relaxed)); }
++
++void NotePresent(bool duplicate)
++{
++  g_presents.fetch_add(1, std::memory_order_relaxed);
++  if (duplicate)
++    return;
++  const u32 field = g_field.fetch_add(1, std::memory_order_relaxed) + 1;
++  const u32 input = g_last_input_field.load(std::memory_order_relaxed);
++  if (input != 0 && field >= input)
++  {
++    const u32 lag = field - input;
++    g_input_to_present.store(lag, std::memory_order_relaxed);
++    u32 prev = g_input_to_present_max.load(std::memory_order_relaxed);
++    while (lag > prev &&
++           !g_input_to_present_max.compare_exchange_weak(prev, lag, std::memory_order_relaxed))
++    {
++    }
++  }
++}
++
++void NoteFrameHash(u64 hash)
++{
++  if (!g_hash_file)
++    return;
++  const u32 field = g_field.load(std::memory_order_relaxed);
++  const char* every = std::getenv("PNGC_FRAME_HASH_EVERY");
++  u32 step = 60;
++  if (every && every[0])
++    step = static_cast<u32>(std::strtoul(every, nullptr, 10));
++  if (step == 0)
++    step = 60;
++  if (field == 0 || field % step != 0)
++    return;
++  std::fprintf(g_hash_file, "%u %016llx\n", field, static_cast<unsigned long long>(hash));
++  std::fflush(g_hash_file);
++}
++
++u64 LoopsTranslated() { return g_loops_translated.load(); }
++u64 LoopsExecuted() { return g_loops_executed.load(); }
++u64 KnownCopySkips() { return g_known_skips.load(); }
++u64 KnownCopySavedNs() { return g_known_saved_ns.load(); }
++u64 KnownCopyMismatches() { return g_known_mismatch.load(); }
++u64 FifoProduced() { return g_fifo_produced.load(); }
++u64 FifoConsumed() { return g_fifo_consumed.load(); }
++u32 InputToPresentFrames() { return g_input_to_present.load(); }
++
++void ExportSidecar()
++{
++  const char* path = std::getenv("PNGC_OPT_OUT");
++  if (!path || !path[0])
++    path = "pngc-opt.json";
++  // Only write when a measurement asked for it, so a normal run stays quiet.
++  if (!std::getenv("PNGC_OPT_OUT") && !std::getenv("PNGC_BENCH") && !std::getenv("PNGC_FRAME_HASH_OUT"))
++  {
++    if (g_hash_file)
++    {
++      std::fclose(g_hash_file);
++      g_hash_file = nullptr;
++    }
++    return;
++  }
++  FILE* f = std::fopen(path, "w");
++  if (f)
++  {
++    const u64 produced = g_fifo_produced.load();
++    const u64 consumed = g_fifo_consumed.load();
++    std::fprintf(f,
++                 "{\n"
++                 "  \"format\": \"pngc-opt-v1\",\n"
++                 "  \"reorder\": %s,\n"
++                 "  \"translate_loops\": %s,\n"
++                 "  \"loops_translated\": %llu,\n"
++                 "  \"loops_executed\": %llu,\n"
++                 "  \"loops_verify_fail\": %llu,\n"
++                 "  \"known_copy_skips\": %llu,\n"
++                 "  \"known_copy_saved_ns\": %llu,\n"
++                 "  \"known_copy_verify_ok\": %llu,\n"
++                 "  \"known_copy_mismatches\": %llu,\n"
++                 "  \"fifo_produced\": %llu,\n"
++                 "  \"fifo_consumed\": %llu,\n"
++                 "  \"fifo_syncs\": %llu,\n"
++                 "  \"fifo_drops\": %llu,\n"
++                 "  \"fifo_unconsumed\": %lld,\n"
++                 "  \"input_to_present_frames\": %u,\n"
++                 "  \"input_to_present_frames_max\": %u,\n"
++                 "  \"presents\": %llu,\n"
++                 "  \"thread_places\": \"%s\",\n"
++                 "  \"skip_draw_wait\": %s\n"
++                 "}\n",
++                 g_reorder.load() ? "true" : "false", g_loops.load() ? "true" : "false",
++                 static_cast<unsigned long long>(g_loops_translated.load()),
++                 static_cast<unsigned long long>(g_loops_executed.load()),
++                 static_cast<unsigned long long>(g_loops_verify_fail.load()),
++                 static_cast<unsigned long long>(g_known_skips.load()),
++                 static_cast<unsigned long long>(g_known_saved_ns.load()),
++                 static_cast<unsigned long long>(g_known_verify_ok.load()),
++                 static_cast<unsigned long long>(g_known_mismatch.load()),
++                 static_cast<unsigned long long>(produced), static_cast<unsigned long long>(consumed),
++                 static_cast<unsigned long long>(g_fifo_syncs.load()),
++                 static_cast<unsigned long long>(g_fifo_drops.load()),
++                 static_cast<long long>(produced) - static_cast<long long>(consumed),
++                 g_input_to_present.load(), g_input_to_present_max.load(),
++                 static_cast<unsigned long long>(g_presents.load()), g_places_name,
++                 g_skip_draw_wait.load() ? "true" : "false");
++    std::fclose(f);
++  }
++  if (g_hash_file)
++  {
++    std::fclose(g_hash_file);
++    g_hash_file = nullptr;
++  }
++}
++
++bool IsHex(char c)
++{
++  return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f');
++}
++
++char UpHex(char c)
++{
++  if (c >= 'a' && c <= 'f')
++    return static_cast<char>(c - 'a' + 'A');
++  return c;
++}
++
++bool PollPurmark(const u8* ram, u32 size)
++{
++  if (g_checksum_done)
++    return true;
++  if (!ram || size < 32)
++    return false;
++  if ((++g_poll_tick % 30u) != 0)
++    return false;
++  static const char kLabel[] = "SAME RUN CHECK";
++  const u32 label_len = sizeof(kLabel) - 1;
++  for (u32 i = 0; i + label_len + 8 < size; ++i)
++  {
++    if (std::memcmp(ram + i, kLabel, label_len) != 0)
++      continue;
++    u32 j = i + label_len;
++    const u32 limit = std::min(size, i + label_len + 96);
++    while (j < limit && !IsHex(static_cast<char>(ram[j])))
++      ++j;
++    if (j + 8 > limit)
++      continue;
++    bool ok = true;
++    for (u32 k = 0; k < 8; ++k)
++    {
++      if (!IsHex(static_cast<char>(ram[j + k])))
++      {
++        ok = false;
++        break;
++      }
++    }
++    if (!ok)
++      continue;
++    if (j + 8 < size && IsHex(static_cast<char>(ram[j + 8])))
++      continue;
++    for (u32 k = 0; k < 8; ++k)
++      g_checksum[k] = UpHex(static_cast<char>(ram[j + k]));
++    g_checksum[8] = 0;
++    g_checksum_done = true;
++    const char* out = std::getenv("PNGC_CHECKSUM_OUT");
++    if (!out || !out[0])
++      out = OverrideValue("PNGC_CHECKSUM_OUT");
++    if (out && out[0])
++    {
++      FILE* f = std::fopen(out, "w");
++      if (f)
++      {
++        std::fprintf(f, "%s\n", g_checksum);
++        std::fclose(f);
++      }
++    }
++    std::fprintf(stderr, "PNGC opt: SAME RUN CHECK %s\n", g_checksum);
++    return true;
++  }
++  return false;
++}
++
++bool AutoExit()
++{
++  if (g_window_seconds && g_boot_time &&
++      static_cast<u32>(std::time(nullptr) - g_boot_time) >= g_window_seconds)
++    return true;
++  return g_auto_exit && g_checksum_done;
++}
++
++u32 WindowSeconds()
++{
++  return g_window_seconds;
++}
++
++const char* FoundChecksum()
++{
++  return g_checksum_done ? g_checksum : "";
++}
++}  // namespace H700Opt
+diff --git a/Source/Core/Core/H700Opt.h b/Source/Core/Core/H700Opt.h
+new file mode 100644
+index 0000000..2e49a96
+--- /dev/null
++++ b/Source/Core/Core/H700Opt.h
+@@ -0,0 +1,74 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// PNGC option switches, env overrides, thread placement, and opt-path counters.
++// Defaults match the shipped core. Nothing here turns an optimization on by itself.
++#pragma once
++
++#include <cstdint>
++#include <string>
++
++#include "Common/CommonTypes.h"
++
++namespace H700Opt
++{
++// Call once from retro_load_game after core options are read. Env vars win when set.
++void ApplyFromBoot(bool reorder, bool loops, bool fast_routines, bool fast_float, bool fifo_batches,
++                   bool run_ahead, bool skip_draw_wait, bool known_copy, int thread_places);
++// Frontend-independent overrides. PNGC_OVERRIDE_FILE, else ./pngc-override.cfg if present.
++// File keys match core options. Env vars win over the file. The file wins over the frontend.
++const char* OverrideValue(const char* key);
++
++bool ReorderCode();
++bool ReorderVerify();
++bool TranslateLoops();
++bool TranslateLoopsVerify();
++bool FastRoutines();
++bool FastFloatMoves();
++bool FifoBatches();
++u32 FifoBatchBytes();     // gather-pipe send threshold, multiple of 32, default 256
++u32 FifoConsumeBytes();   // GPU consume cap, multiple of 32, default 2048
++bool FifoIntegrity();
++bool RunAhead();
++bool SkipDrawWait();
++bool KnownCopyHash();
++bool KnownCopyVerify();
++int ThreadPlaces();
++const char* ThreadPlacesName();
++
++// Pin the calling thread. mask 0 means leave the scheduler alone. Failure is logged and ignored.
++void PlaceCurrentThread(const char* role, u32 mask);
++u32 CpuMask();
++u32 GpuMask();
++u32 AudioMask();
++void LogPlacement();
++
++void NoteLoopTranslated(u32 head);
++void NoteLoopExecuted(u32 address);
++void NoteLoopVerifyFail();
++void NoteKnownCopySkip(u64 saved_ns, u32 bytes);
++void NoteKnownCopyVerify(bool match);
++void NoteFifoProduced(u32 bytes);
++void NoteFifoConsumed(u32 bytes);
++void NoteFifoSync();
++void NoteFifoDrop(u32 bytes);
++void NoteInputSample();
++void NotePresent(bool duplicate);
++void NoteFrameHash(u64 hash);
++
++u64 LoopsTranslated();
++u64 LoopsExecuted();
++u64 KnownCopySkips();
++u64 KnownCopySavedNs();
++u64 KnownCopyMismatches();
++u64 FifoProduced();
++u64 FifoConsumed();
++u32 InputToPresentFrames();
++
++void ExportSidecar();
++void ResetCounters();
++// Scan guest RAM for PurMark's SAME RUN CHECK. Writes PNGC_CHECKSUM_OUT when found.
++// Returns true once a checksum has been written.
++bool PollPurmark(const u8* ram, u32 size);
++bool AutoExit();
++u32 WindowSeconds();
++const char* FoundChecksum();
++}  // namespace H700Opt
+diff --git a/Source/Core/Core/H700Routines.cpp b/Source/Core/Core/H700Routines.cpp
+index 9df0061..760b5ab 100644
+--- a/Source/Core/Core/H700Routines.cpp
++++ b/Source/Core/Core/H700Routines.cpp
+@@ -7,6 +7,7 @@
+ // is replaced only after the game's own code, run in the interpreter on test data, gave the same bytes as ours.
+ // No game code is part of this.
+ #include "Core/H700Routines.h"
++#include "Core/H700Opt.h"
+ 
+ #include <algorithm>
+ #include <array>
+@@ -358,12 +359,14 @@ void SkipDrawWait(Core::System& system)
+ void NewField(Core::System& system)
+ {
+   static u32 fields = 0;
+-  if (Config::Get(Config::MAIN_SKIP_DRAW_WAIT) && !Config::Get(Config::MAIN_MMU) && ++fields == 90)
++  if (Config::Get(Config::MAIN_SKIP_DRAW_WAIT) && H700Opt::SkipDrawWait() &&
++      !Config::Get(Config::MAIN_MMU) && ++fields == 90)
+   {
+     const Core::CPUThreadGuard guard(system);
+     SkipDrawWait(system);
+   }
+-  if (!Config::Get(Config::MAIN_FAST_ROUTINES) || Config::Get(Config::MAIN_MMU))
++  if (!Config::Get(Config::MAIN_FAST_ROUTINES) || !H700Opt::FastRoutines() ||
++      Config::Get(Config::MAIN_MMU))
+     return;
+   // once, when the program has long been loaded
+   if (++s_fields != 90)
+diff --git a/Source/Core/Core/HW/GPFifo.cpp b/Source/Core/Core/HW/GPFifo.cpp
+index 6b3bcf1..b16877f 100644
+--- a/Source/Core/Core/HW/GPFifo.cpp
++++ b/Source/Core/Core/HW/GPFifo.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include <cstddef>
+ #include <algorithm>
++#include <cstdlib>
+ #include <cstring>
+ 
+ #include "Common/ChunkFile.h"
+@@ -12,6 +13,7 @@
+ #include "Common/Swap.h"
+ #include "Core/Config/MainSettings.h"
+ #include "Core/H700Bench.h"
++#include "Core/H700Opt.h"
+ #include "Core/HW/Memmap.h"
+ #include "Core/HW/ProcessorInterface.h"
+ #include "Core/PowerPC/JitInterface.h"
+@@ -57,6 +59,12 @@ void GPFifoManager::DoState(PointerWrap& p)
+ void GPFifoManager::Init()
+ {
+   m_batches = Config::Get(Config::MAIN_FIFO_BATCHES);
++  if (const char* v = std::getenv("PNGC_FIFO_BATCH_SIZE"))
++  {
++    u32 bytes = static_cast<u32>(std::strtoul(v, nullptr, 10));
++    if (bytes >= 32)
++      SetBatchBytes(bytes);
++  }
+   ResetGatherPipe();
+   m_system.GetPPCState().gather_pipe_base_ptr = m_gather_pipe;
+   memset(m_gather_pipe, 0, sizeof(m_gather_pipe));
+@@ -81,11 +89,43 @@ bool GPFifoManager::IsBNE() const
+   return false;
+ }
+ 
++namespace
++{
++u32 s_batch_bytes = GATHER_PIPE_BATCH_SIZE;
++}
++
++u32 BatchBytes()
++{
++  return s_batch_bytes;
++}
++
++void SetBatchBytes(u32 bytes)
++{
++  if (bytes < GATHER_PIPE_SIZE)
++    bytes = GATHER_PIPE_SIZE;
++  bytes &= ~(GATHER_PIPE_SIZE - 1);
++  if (bytes > GATHER_PIPE_EXTRA_SIZE)
++    bytes = GATHER_PIPE_EXTRA_SIZE;
++  s_batch_bytes = bytes;
++}
++
+ void GPFifoManager::ResetGatherPipe()
+ {
++  // Whole 32-byte pieces that were waiting for a batch must already have been sent
++  // (SendWaiting on the WPAR path). A leftover here is only a part-filled piece, which
++  // the console also drops. Integrity mode records a drop if a full piece is still here.
++  const size_t left = GetGatherPipeCount();
++  if (H700Opt::FifoIntegrity() && left >= GATHER_PIPE_SIZE)
++    H700Opt::NoteFifoDrop(static_cast<u32>(left & ~size_t{GATHER_PIPE_SIZE - 1}));
+   SetGatherPipeCount(0);
+ }
+ 
++void GPFifoManager::NoteVerifyBytes(const u8* data, size_t bytes)
++{
++  if (m_verify_record || m_verify_divert)
++    m_verify_sent.insert(m_verify_sent.end(), data, data + bytes);
++}
++
+ void GPFifoManager::UpdateGatherPipe()
+ {
+   auto& system = m_system;
+@@ -95,6 +135,18 @@ void GPFifoManager::UpdateGatherPipe()
+   size_t pipe_count = GetGatherPipeCount();
+   size_t processed = 0;
+ 
++  if (m_verify_divert)
++  {
++    // Replay must not write the FIFO again. Drop every complete 32-byte piece
++    // and keep the bytes so the verifier can compare them with the translated run.
++    const size_t send = pipe_count & ~size_t{GATHER_PIPE_SIZE - 1};
++    NoteVerifyBytes(m_gather_pipe, send);
++    const size_t left = pipe_count - send;
++    std::memmove(m_gather_pipe, m_gather_pipe + send, left);
++    SetGatherPipeCount(left);
++    return;
++  }
++
+   // The same steps as below, for all bytes up to the end of the FIFO at once.
+   while (m_batches && pipe_count >= GATHER_PIPE_SIZE * 2)
+   {
+@@ -106,7 +158,9 @@ void GPFifoManager::UpdateGatherPipe()
+     const u32 room = end - write_pointer + GATHER_PIPE_SIZE;
+     const u32 bytes = std::min(room, static_cast<u32>(pipe_count & ~size_t{GATHER_PIPE_SIZE - 1}));
+     memory.CopyToEmu(write_pointer, m_gather_pipe + processed, bytes);
++    NoteVerifyBytes(m_gather_pipe + processed, bytes);
+     H700Bench::AddFifoBytes(bytes, true);
++    H700Opt::NoteFifoProduced(bytes);
+     pipe_count -= bytes;
+     processed += bytes;
+     processor_interface.m_fifo_cpu_write_pointer =
+@@ -120,7 +174,9 @@ void GPFifoManager::UpdateGatherPipe()
+     // copy the GatherPipe
+     memory.CopyToEmu(processor_interface.m_fifo_cpu_write_pointer, m_gather_pipe + processed,
+                      GATHER_PIPE_SIZE);
++    NoteVerifyBytes(m_gather_pipe + processed, GATHER_PIPE_SIZE);
+     H700Bench::AddFifoBytes(GATHER_PIPE_SIZE, false);
++    H700Opt::NoteFifoProduced(GATHER_PIPE_SIZE);
+     pipe_count -= GATHER_PIPE_SIZE;
+ 
+     // increase the CPUWritePointer
+diff --git a/Source/Core/Core/HW/GPFifo.h b/Source/Core/Core/HW/GPFifo.h
+index 2d3eeba..a792168 100644
+--- a/Source/Core/Core/HW/GPFifo.h
++++ b/Source/Core/Core/HW/GPFifo.h
+@@ -3,7 +3,11 @@
+ 
+ #pragma once
+ 
++#include <cstring>
++#include <vector>
++
+ #include "Common/CommonTypes.h"
++#include "Core/H700Opt.h"
+ 
+ class PointerWrap;
+ 
+@@ -23,6 +27,9 @@ constexpr u32 GATHER_PIPE_EXTRA_SIZE = GATHER_PIPE_SIZE * 16;
+ // With FIFO batches, bytes may wait until there are this many. CoreTiming and the registers that show
+ // the FIFO's state send them earlier.
+ constexpr u32 GATHER_PIPE_BATCH_SIZE = GATHER_PIPE_SIZE * 8;
++// Runtime batch threshold. Defaults to GATHER_PIPE_BATCH_SIZE. Set from PNGC_FIFO_BATCH_SIZE.
++u32 BatchBytes();
++void SetBatchBytes(u32 bytes);
+ 
+ class GPFifoManager final
+ {
+@@ -42,7 +49,10 @@ public:
+   void SendWaiting()
+   {
+     if (m_batches)
++    {
++      H700Opt::NoteFifoSync();
+       FastCheckGatherPipe();
++    }
+   }
+ 
+   bool IsBNE() const;
+@@ -61,14 +71,36 @@ public:
+   void FastWrite32(u32 value);
+   void FastWrite64(u64 value);
+ 
++  size_t GatherPipeCount() { return GetGatherPipeCount(); }
++  const u8* GatherPipeData() const { return m_gather_pipe; }
++  void RestoreGatherPipe(const u8* data, size_t count)
++  {
++    if (count > sizeof(m_gather_pipe))
++      count = sizeof(m_gather_pipe);
++    std::memcpy(m_gather_pipe, data, count);
++    SetGatherPipeCount(count);
++  }
++  void SetVerifyDivert(bool divert) { m_verify_divert = divert; }
++  void BeginVerifyRecord()
++  {
++    m_verify_record = true;
++    m_verify_sent.clear();
++  }
++  void EndVerifyRecord() { m_verify_record = false; }
++  const std::vector<u8>& VerifySent() const { return m_verify_sent; }
++
+ private:
+   size_t GetGatherPipeCount();
+   void SetGatherPipeCount(size_t size);
++  void NoteVerifyBytes(const u8* data, size_t bytes);
+ 
+   // More room for the fastmodes
+   alignas(GATHER_PIPE_SIZE) u8 m_gather_pipe[GATHER_PIPE_EXTRA_SIZE]{};
+ 
+   bool m_batches = false;
++  bool m_verify_divert = false;
++  bool m_verify_record = false;
++  std::vector<u8> m_verify_sent;
+ 
+   Core::System& m_system;
+ };
+diff --git a/Source/Core/Core/PowerPC/Jit64/Jit.cpp b/Source/Core/Core/PowerPC/Jit64/Jit.cpp
+index 3e4a6d8..6c70def 100644
+--- a/Source/Core/Core/PowerPC/Jit64/Jit.cpp
++++ b/Source/Core/Core/PowerPC/Jit64/Jit.cpp
+@@ -494,7 +494,7 @@ bool Jit64::Cleanup()
+   {
+     MOV(64, R(RSCRATCH), PPCSTATE(gather_pipe_ptr));
+     SUB(64, R(RSCRATCH), PPCSTATE(gather_pipe_base_ptr));
+-    CMP(64, R(RSCRATCH), Imm32(m_fifo_batches ? GPFifo::GATHER_PIPE_BATCH_SIZE : GPFifo::GATHER_PIPE_SIZE));
++    CMP(64, R(RSCRATCH), Imm32(m_fifo_batches ? GPFifo::BatchBytes() : GPFifo::GATHER_PIPE_SIZE));
+     FixupBranch exit = J_CC(CC_L);
+     ABI_PushRegistersAndAdjustStack({}, 0);
+     ABI_CallFunctionP(GPFifo::UpdateGatherPipe, &m_system.GetGPFifo());
+@@ -1080,7 +1080,7 @@ bool Jit64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+       // Gather pipe writes using an immediate address are explicitly tracked.
+       if (jo.optimizeGatherPipe &&
+           (js.fifoBytesSinceCheck >=
+-               (m_fifo_batches ? GPFifo::GATHER_PIPE_BATCH_SIZE / 2 : GPFifo::GATHER_PIPE_SIZE) ||
++               (m_fifo_batches ? GPFifo::BatchBytes() / 2 : GPFifo::GATHER_PIPE_SIZE) ||
+            js.mustCheckFifo))
+       {
+         js.fifoBytesSinceCheck = 0;
+diff --git a/Source/Core/Core/PowerPC/JitArm64/H700Loop.cpp b/Source/Core/Core/PowerPC/JitArm64/H700Loop.cpp
+index 7f33223..ffd5dad 100644
+--- a/Source/Core/Core/PowerPC/JitArm64/H700Loop.cpp
++++ b/Source/Core/Core/PowerPC/JitArm64/H700Loop.cpp
+@@ -12,15 +12,21 @@
+ #include <algorithm>
+ #include <cstdio>
+ #include <cstdlib>
++#include <cstring>
+ #include <map>
+ #include <set>
++#include <unordered_set>
+ #include <vector>
+ 
+ #include "Common/BitSet.h"
+ #include "Core/Config/MainSettings.h"
++#include "Core/H700Bench.h"
++#include "Core/H700Opt.h"
+ #include "Core/HLE/HLE.h"
+ #include "Core/HW/GPFifo.h"
++#include "Core/HW/Memmap.h"
+ #include "Core/PowerPC/ConditionRegister.h"
++#include "Core/PowerPC/Interpreter/Interpreter.h"
+ #include "Core/PowerPC/JitArm64/Jit.h"
+ #include "Core/PowerPC/MMU.h"
+ #include "Core/PowerPC/PPCTables.h"
+@@ -29,6 +35,198 @@
+ 
+ using namespace Arm64Gen;
+ 
++namespace
++{
++Core::System* g_verify_system = nullptr;
++std::unordered_set<u32> g_disabled_loops;
++std::map<u32, u32> g_loop_visits;
++
++struct LoopSnap
++{
++  bool active = false;
++  u32 head = 0;
++  int downcount = 0;
++  PowerPC::PowerPCState ppc{};
++  std::vector<u8> ram;
++  u8 pipe[GPFifo::GATHER_PIPE_EXTRA_SIZE]{};
++  size_t pipe_count = 0;
++  std::vector<u8> sent;
++};
++
++LoopSnap g_snap;
++LoopSnap g_translated;
++
++u32 VerifyEvery()
++{
++  const char* text = std::getenv("PNGC_TRANSLATE_LOOPS_VERIFY_EVERY");
++  if (!text || !text[0])
++    return 64;
++  const int value = std::atoi(text);
++  return value > 0 ? static_cast<u32>(value) : 64;
++}
++
++void Capture(LoopSnap& snap, Core::System& system)
++{
++  auto& memory = system.GetMemory();
++  auto& fifo = system.GetGPFifo();
++  std::memcpy(&snap.ppc, &system.GetPPCState(), sizeof(snap.ppc));
++  snap.downcount = snap.ppc.downcount;
++  const u32 ram_size = memory.GetRamSizeReal();
++  snap.ram.assign(memory.GetRAM(), memory.GetRAM() + ram_size);
++  snap.pipe_count = fifo.GatherPipeCount();
++  if (snap.pipe_count > sizeof(snap.pipe))
++    snap.pipe_count = sizeof(snap.pipe);
++  std::memcpy(snap.pipe, fifo.GatherPipeData(), snap.pipe_count);
++  snap.sent = fifo.VerifySent();
++}
++
++void Restore(const LoopSnap& snap, Core::System& system)
++{
++  auto& memory = system.GetMemory();
++  auto& fifo = system.GetGPFifo();
++  std::memcpy(&system.GetPPCState(), &snap.ppc, sizeof(snap.ppc));
++  if (memory.GetRAM() && snap.ram.size() == memory.GetRamSizeReal())
++    std::memcpy(memory.GetRAM(), snap.ram.data(), snap.ram.size());
++  fifo.RestoreGatherPipe(snap.pipe, snap.pipe_count);
++}
++
++bool SameGuest(const LoopSnap& translated, Core::System& system, const char** why)
++{
++  const auto& ppc = system.GetPPCState();
++  if (std::memcmp(translated.ppc.gpr, ppc.gpr, sizeof(ppc.gpr)) != 0)
++  {
++    *why = "gpr";
++    return false;
++  }
++  for (int i = 0; i < 32; i++)
++  {
++    if (translated.ppc.ps[i].ps0 != ppc.ps[i].ps0 || translated.ppc.ps[i].ps1 != ppc.ps[i].ps1)
++    {
++      *why = "fpr";
++      return false;
++    }
++  }
++  if (translated.ppc.cr.Get() != ppc.cr.Get())
++  {
++    *why = "cr";
++    return false;
++  }
++  if (translated.ppc.xer_ca != ppc.xer_ca || translated.ppc.xer_so_ov != ppc.xer_so_ov ||
++      translated.ppc.xer_stringctrl != ppc.xer_stringctrl)
++  {
++    *why = "xer";
++    return false;
++  }
++  if (translated.ppc.fpscr.Hex != ppc.fpscr.Hex)
++  {
++    *why = "fpscr";
++    return false;
++  }
++  if (translated.ppc.pc != ppc.pc)
++  {
++    *why = "pc";
++    return false;
++  }
++  auto& memory = system.GetMemory();
++  if (translated.ram.size() != memory.GetRamSizeReal() ||
++      std::memcmp(translated.ram.data(), memory.GetRAM(), translated.ram.size()) != 0)
++  {
++    *why = "memory";
++    return false;
++  }
++  auto& fifo = system.GetGPFifo();
++  if (translated.pipe_count != fifo.GatherPipeCount() ||
++      std::memcmp(translated.pipe, fifo.GatherPipeData(), translated.pipe_count) != 0)
++  {
++    *why = "gather pipe";
++    return false;
++  }
++  if (translated.sent != fifo.VerifySent())
++  {
++    *why = "fifo writes";
++    return false;
++  }
++  return true;
++}
++}  // namespace
++
++static int H700LoopIsDisabled(u32 head)
++{
++  return g_disabled_loops.count(head) ? 1 : 0;
++}
++
++static void H700LoopVerifyEnter(u32 head)
++{
++  g_snap.active = false;
++  if (!g_verify_system || !H700Opt::TranslateLoopsVerify())
++    return;
++  const u32 visit = ++g_loop_visits[head];
++  if ((visit % VerifyEvery()) != 1)
++    return;
++  g_verify_system->GetGPFifo().BeginVerifyRecord();
++  Capture(g_snap, *g_verify_system);
++  g_snap.active = true;
++  g_snap.head = head;
++}
++
++static void H700LoopVerifyLeave(u32 head, u32 exit_pc)
++{
++  if (!g_snap.active || g_snap.head != head || !g_verify_system)
++    return;
++  g_snap.active = false;
++  Core::System& system = *g_verify_system;
++  auto& fifo = system.GetGPFifo();
++  fifo.EndVerifyRecord();
++  Capture(g_translated, system);
++  g_translated.head = head;
++
++  Restore(g_snap, system);
++  fifo.BeginVerifyRecord();
++  fifo.SetVerifyDivert(true);
++  auto& ppc = system.GetPPCState();
++  ppc.pc = head;
++  ppc.npc = head;
++  Interpreter& interpreter = system.GetInterpreter();
++  const int budget = g_snap.downcount - g_translated.downcount;
++  int cycles = 0;
++  int steps = 0;
++  bool reached = false;
++  while (steps < 100000)
++  {
++    if (exit_pc != head && ppc.pc == exit_pc)
++    {
++      reached = true;
++      break;
++    }
++    if (exit_pc == head && steps > 0 && ppc.pc == head && (budget <= 0 || cycles >= budget))
++    {
++      reached = true;
++      break;
++    }
++    cycles += interpreter.SingleStepInner();
++    steps++;
++  }
++  fifo.SetVerifyDivert(false);
++  fifo.EndVerifyRecord();
++
++  const char* why = "replay";
++  const bool match = reached && SameGuest(g_translated, system, &why);
++  if (!reached)
++  {
++    std::fprintf(stderr,
++                 "PNGC loop verify %08x: interpreter did not reach %08x in %d steps; not disabling\n",
++                 head, exit_pc, steps);
++  }
++  else if (!match)
++  {
++    H700Opt::NoteLoopVerifyFail();
++    g_disabled_loops.insert(head);
++    std::fprintf(stderr, "PNGC loop verify %08x: mismatch in %s; translation disabled for this loop\n",
++                 head, why);
++  }
++  Restore(g_translated, system);
++}
++
+ namespace
+ {
+ enum class Op
+@@ -266,7 +464,8 @@ ARM64Reg S(int n)
+ 
+ void JitArm64::H700CompileLoop(u32 head)
+ {
+-  if (!Config::Get(Config::MAIN_TRANSLATE_LOOPS) || IsProfilingEnabled() || IsDebuggingEnabled() ||
++  if (!Config::Get(Config::MAIN_TRANSLATE_LOOPS) || !H700Opt::TranslateLoops() ||
++      IsProfilingEnabled() || IsDebuggingEnabled() ||
+       IsBranchWatchEnabled() || jo.memcheck || jo.fp_exceptions || m_fprf || !jo.fastmem ||
+       !jo.optimizeGatherPipe || !m_ppc_state.msr.DR)
+   {
+@@ -346,6 +545,14 @@ void JitArm64::H700CompileLoop(u32 head)
+ 
+   std::vector<FixupBranch> to_dolphin;  // nothing has been changed: the normal code of this block
+   const u8* b_start = GetCodePtr();
++  g_verify_system = &m_system;
++  if (H700Opt::TranslateLoopsVerify())
++  {
++    ABI_CallFunction(&H700LoopIsDisabled, head);
++    FixupBranch enabled = CBZ(ARM64Reg::W0);
++    to_dolphin.push_back(B());
++    SetJumpTarget(enabled);
++  }
+   // (a) Bits of state the loop relies on.
+   LDR(IndexType::Unsigned, W(0), PPC_REG, PPCSTATE_OFF(msr));
+   to_dolphin.push_back([&] {
+@@ -445,11 +652,13 @@ void JitArm64::H700CompileLoop(u32 head)
+     }
+   }
+ 
++  if (H700Opt::TranslateLoopsVerify())
++    ABI_CallFunction(&H700LoopVerifyEnter, head);
++
+   LDR(IndexType::Unsigned, W(down), PPC_REG, PPCSTATE_OFF(downcount));
+   LDR(IndexType::Unsigned, X(pipe), PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
+   LDR(IndexType::Unsigned, X(pipe_base), PPC_REG, PPCSTATE_OFF(gather_pipe_base_ptr));
+-  const u32 pipe_limit =
+-      m_fifo_batches ? GPFifo::GATHER_PIPE_BATCH_SIZE : GPFifo::GATHER_PIPE_SIZE;
++  const u32 pipe_limit = m_fifo_batches ? GPFifo::BatchBytes() : GPFifo::GATHER_PIPE_SIZE;
+ 
+   // Ways out and other rare paths are written after the loop.
+   struct Leave
+@@ -773,6 +982,8 @@ void JitArm64::H700CompileLoop(u32 head)
+     send_pipe();
+     SetJumpTarget(room);
+     write_back();
++    if (H700Opt::TranslateLoopsVerify())
++      ABI_CallFunction(&H700LoopVerifyLeave, head, leave.pc);
+     if (leave.pc == head)
+     {
+       // At the loop's own start the dispatcher could come straight back here: use the normal code.
+@@ -800,6 +1011,8 @@ void JitArm64::H700CompileLoop(u32 head)
+     LDR(IndexType::Unsigned, W(0), PPC_REG, PPCSTATE_OFF(msr));
+     FixupBranch disabled = TBZ(W(0), 15);
+     write_back();
++    if (H700Opt::TranslateLoopsVerify())
++      ABI_CallFunction(&H700LoopVerifyLeave, head, flush.pc);
+     MOVI2R(DISPATCHER_PC, flush.pc);
+     STR(IndexType::Unsigned, DISPATCHER_PC, PPC_REG, PPCSTATE_OFF(pc));
+     B(do_timing);
+@@ -811,6 +1024,8 @@ void JitArm64::H700CompileLoop(u32 head)
+   for (FixupBranch& f : to_dolphin)
+     SetJumpTarget(f);
+ 
++  H700Opt::NoteLoopTranslated(head);
++
+   if (std::getenv("H700_LOOPLOG"))
+   {
+     std::fprintf(stderr, "H700 loop %08x instructions %zu bytes %zu\n", head, loop.size(),
+diff --git a/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp
+index 1aa75e5..88ee75b 100644
+--- a/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp
++++ b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp
+@@ -272,7 +272,35 @@ Ins Decode(u32 w)
+     return i;
+   }
+ 
+-  return Fixed();  // jumps, system instructions, anything else
++  return Fixed();  // jumps, system instructions, barriers, anything else
++}
++
++bool SideEffectWord(u32 w)
++{
++  // Unconditional and conditional branches, exception returns, system instructions,
++  // barriers (DMB/DSB/ISB), SVC/HVC/SMC, and exclusive/atomic accesses stay put.
++  if ((w & 0x7c000000) == 0x14000000)  // B / BL
++    return true;
++  if ((w & 0xff000010) == 0x54000000)  // B.cond
++    return true;
++  if ((w & 0x7e000000) == 0x34000000)  // CBZ / CBNZ
++    return true;
++  if ((w & 0x7e000000) == 0x36000000)  // TBZ / TBNZ
++    return true;
++  if ((w & 0xfffffc1f) == 0xd61f0000 || (w & 0xfffffc1f) == 0xd63f0000 ||
++      (w & 0xfffffc1f) == 0xd65f0000)  // BR / BLR / RET
++    return true;
++  if ((w & 0xffe0001f) == 0xd4000001 || (w & 0xffe0001f) == 0xd4000002 ||
++      (w & 0xffe0001f) == 0xd4000003)  // SVC / HVC / SMC
++    return true;
++  if ((w & 0xfffff0ff) == 0xd503309f || (w & 0xfffff0ff) == 0xd50330bf ||
++      (w & 0xfffff0ff) == 0xd50330df)  // DSB / DMB / ISB
++    return true;
++  if ((w & 0xfff00000) == 0xd5300000 || (w & 0xfff00000) == 0xd5100000)  // MRS / MSR
++    return true;
++  if ((w & 0x3b200c00) == 0x08000000)  // exclusive / ordered
++    return true;
++  return false;
+ }
+ 
+ struct Machine
+@@ -481,16 +509,65 @@ void MarkTarget(u32 w, ptrdiff_t at, std::vector<bool>& boundary)
+ }
+ }  // namespace
+ 
++bool InstructionPinned(u32 word)
++{
++  return Decode(word).fixed || SideEffectWord(word);
++}
++
++bool InstructionIsMemory(u32 word)
++{
++  return Decode(word).memory;
++}
++
++bool InstructionHasSideEffect(u32 word)
++{
++  return SideEffectWord(word) || Decode(word).fixed;
++}
++
++bool SafeguardsHold(const u32* before, const u32* after, size_t size,
++                    const std::vector<std::pair<size_t, size_t>>& fixed)
++{
++  if (!before || !after)
++    return false;
++  for (const auto& [first, last] : fixed)
++  {
++    for (size_t i = first; i < last && i < size; ++i)
++    {
++      if (before[i] != after[i])
++        return false;
++    }
++  }
++  std::vector<u32> mem_before, mem_after;
++  std::vector<u32> side_before, side_after;
++  for (size_t i = 0; i < size; ++i)
++  {
++    if (InstructionPinned(before[i]) && before[i] != after[i])
++      return false;
++    if (Decode(before[i]).memory)
++      mem_before.push_back(before[i]);
++    if (Decode(after[i]).memory)
++      mem_after.push_back(after[i]);
++    if (SideEffectWord(before[i]))
++      side_before.push_back(before[i]);
++    if (SideEffectWord(after[i]))
++      side_after.push_back(after[i]);
++  }
++  return mem_before == mem_after && side_before == side_after;
++}
++
+ bool Reorder(u32* code, size_t size, const u32* far, size_t far_size,
+              const std::vector<std::pair<size_t, size_t>>& fixed)
+ {
+   if (size < 2 || size > 0x10000)
+     return false;
++  std::vector<u32> original(code, code + size);
+   std::vector<Ins> ins(size);
+   std::vector<bool> boundary(size + 1, false);  // a stretch may not run across the start of this word
+   for (size_t i = 0; i < size; ++i)
+   {
+     ins[i] = Decode(code[i]);
++    if (SideEffectWord(code[i]))
++      ins[i].fixed = true;
+     MarkTarget(code[i], i, boundary);
+   }
+   const ptrdiff_t far_at = far - code;
+@@ -514,6 +591,11 @@ bool Reorder(u32* code, size_t size, const u32* far, size_t far_size,
+       start = stop ? i + 1 : i;
+     }
+   }
++  if (moved && !SafeguardsHold(original.data(), code, size, fixed))
++  {
++    std::copy(original.begin(), original.end(), code);
++    return false;
++  }
+   return moved;
+ }
+ }  // namespace H700Reorder
+diff --git a/Source/Core/Core/PowerPC/JitArm64/H700Reorder.h b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.h
+index 0e5093a..f4752c5 100644
+--- a/Source/Core/Core/PowerPC/JitArm64/H700Reorder.h
++++ b/Source/Core/Core/PowerPC/JitArm64/H700Reorder.h
+@@ -15,4 +15,13 @@ namespace H700Reorder
+ // Returns false when nothing moved.
+ bool Reorder(u32* code, size_t size, const u32* far, size_t far_size,
+              const std::vector<std::pair<size_t, size_t>>& fixed);
++
++// Host tests and the optional verify path. These do not change emitted code.
++bool InstructionPinned(u32 word);
++bool InstructionIsMemory(u32 word);
++bool InstructionHasSideEffect(u32 word);
++// True when every memory access keeps its original relative order and every pinned word
++// stays at its original index.
++bool SafeguardsHold(const u32* before, const u32* after, size_t size,
++                    const std::vector<std::pair<size_t, size_t>>& fixed);
+ }  // namespace H700Reorder
+diff --git a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
+index 98fa83f..6fe8022 100644
+--- a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
++++ b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
+@@ -28,6 +28,7 @@
+ #include "Core/Core.h"
+ #include "Core/CoreTiming.h"
+ #include "Core/H700Bench.h"
++#include "Core/H700Opt.h"
+ #include "Core/H700Routines.h"
+ #include "Core/HLE/HLE.h"
+ #include "Core/HW/CPU.h"
+@@ -374,7 +375,7 @@ void JitArm64::Cleanup()
+     static_assert(PPCSTATE_OFF(gather_pipe_ptr) + 8 == PPCSTATE_OFF(gather_pipe_base_ptr));
+     LDP(IndexType::Signed, ARM64Reg::X0, ARM64Reg::X1, PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
+     SUB(ARM64Reg::X0, ARM64Reg::X0, ARM64Reg::X1);
+-    CMP(ARM64Reg::X0, m_fifo_batches ? GPFifo::GATHER_PIPE_BATCH_SIZE : GPFifo::GATHER_PIPE_SIZE);
++    CMP(ARM64Reg::X0, m_fifo_batches ? GPFifo::BatchBytes() : GPFifo::GATHER_PIPE_SIZE);
+     FixupBranch exit = B(CC_LT);
+     ABI_CallFunction(&GPFifo::UpdateGatherPipe, &m_system.GetGPFifo());
+     SetJumpTarget(exit);
+@@ -1112,7 +1113,7 @@ void JitArm64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
+ 
+       // H700: the finished code in an order the processor waits less on. Block links are written into
+       // fixed places later and fast memory accesses may be replaced later, so both stay as they are.
+-      if (Config::Get(Config::MAIN_REORDER_CODE) && near_start != near_end)
++      if (Config::Get(Config::MAIN_REORDER_CODE) && H700Opt::ReorderCode() && near_start != near_end)
+       {
+         const auto word = [near_start](const u8* p) {
+           return static_cast<size_t>((p - near_start) / 4);
+@@ -1328,7 +1329,7 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+ 
+       if (jo.optimizeGatherPipe &&
+           (js.fifoBytesSinceCheck >=
+-               (m_fifo_batches ? GPFifo::GATHER_PIPE_BATCH_SIZE / 2 : GPFifo::GATHER_PIPE_SIZE) ||
++               (m_fifo_batches ? GPFifo::BatchBytes() / 2 : GPFifo::GATHER_PIPE_SIZE) ||
+            js.mustCheckFifo))
+       {
+         js.fifoBytesSinceCheck = 0;
+diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
+index 7ad28ab..2298f99 100644
+--- a/Source/Core/DolphinLibretro/Boot.cpp
++++ b/Source/Core/DolphinLibretro/Boot.cpp
+@@ -15,6 +15,7 @@
+ #include "Core/Config/GraphicsSettings.h"
+ #include "Core/Config/MainSettings.h"
+ #include "Core/H700Bench.h"
++#include "Core/H700Opt.h"
+ #include "Core/Config/SYSCONFSettings.h"
+ #include "Core/Config/UISettings.h"
+ #include "Core/ConfigManager.h"
+@@ -409,30 +410,46 @@ bool retro_load_game(const struct retro_game_info* game)
+     Libretro::GetOption<bool>(core::MAIN_CPU_THREAD, /*def=*/true));
+ 
+   const bool fast_float_moves = Libretro::GetOption<bool>(core::FAST_FLOAT_MOVES, /*def=*/true);
+-  Config::SetBase(Config::MAIN_FAST_FLOAT_MOVES, fast_float_moves);
+-  Config::SetBase(Config::MAIN_ACCURATE_FMADDS, !fast_float_moves);
+-  Config::SetBase(Config::MAIN_FIFO_BATCHES,
+-                  Libretro::GetOption<bool>(core::FIFO_BATCHES, /*def=*/true));
+-  Config::SetBase(Config::MAIN_RUN_AHEAD,
+-                  Libretro::GetOption<bool>(core::RUN_AHEAD, /*def=*/false));
+-  Config::SetBase(Config::MAIN_SKIP_DRAW_WAIT,
+-                  Libretro::GetOption<bool>(core::SKIP_DRAW_WAIT, /*def=*/false));
+-  Config::SetBase(Config::MAIN_REORDER_CODE,
+-                  Libretro::GetOption<bool>(core::REORDER_CODE, /*def=*/false));
+-  Config::SetBase(Config::MAIN_TRANSLATE_LOOPS,
+-                  Libretro::GetOption<bool>(core::TRANSLATE_LOOPS, /*def=*/false));
+-  Config::SetBase(Config::MAIN_FAST_ROUTINES,
+-                  Libretro::GetOption<bool>(core::FAST_ROUTINES, /*def=*/false));
++  const bool fifo_batches = Libretro::GetOption<bool>(core::FIFO_BATCHES, /*def=*/true);
++  const bool run_ahead = Libretro::GetOption<bool>(core::RUN_AHEAD, /*def=*/false);
++  const bool skip_draw_wait = Libretro::GetOption<bool>(core::SKIP_DRAW_WAIT, /*def=*/false);
++  const bool reorder_code = Libretro::GetOption<bool>(core::REORDER_CODE, /*def=*/false);
++  const bool translate_loops = Libretro::GetOption<bool>(core::TRANSLATE_LOOPS, /*def=*/false);
++  const bool fast_routines = Libretro::GetOption<bool>(core::FAST_ROUTINES, /*def=*/false);
++  const bool known_copy = Libretro::GetOption<bool>(core::KNOWN_COPY_HASH, /*def=*/false);
++  const std::string places = Libretro::GetOption<std::string>(core::THREAD_PLACES, "disabled");
++  int places_mode = 0;
++  if (places == "game")
++    places_mode = 1;
++  else if (places == "all")
++    places_mode = 2;
++  else if (places == "cpu3")
++    places_mode = 3;
++  else if (places == "split")
++    places_mode = 4;
++  else if (places == "audio0")
++    places_mode = 5;
++  H700Opt::ApplyFromBoot(reorder_code, translate_loops, fast_routines, fast_float_moves, fifo_batches,
++                         run_ahead, skip_draw_wait, known_copy, places_mode);
++  Config::SetBase(Config::MAIN_FAST_FLOAT_MOVES, H700Opt::FastFloatMoves());
++  Config::SetBase(Config::MAIN_ACCURATE_FMADDS, !H700Opt::FastFloatMoves());
++  Config::SetBase(Config::MAIN_FIFO_BATCHES, H700Opt::FifoBatches());
++  Config::SetBase(Config::MAIN_RUN_AHEAD, H700Opt::RunAhead());
++  Config::SetBase(Config::MAIN_SKIP_DRAW_WAIT, H700Opt::SkipDrawWait());
++  Config::SetBase(Config::MAIN_REORDER_CODE, H700Opt::ReorderCode());
++  Config::SetBase(Config::MAIN_TRANSLATE_LOOPS, H700Opt::TranslateLoops());
++  Config::SetBase(Config::MAIN_FAST_ROUTINES, H700Opt::FastRoutines());
+   Config::SetBase(Config::MAIN_WAIT_LOG,
+                   Libretro::GetOption<bool>(core::WAIT_LOG, /*def=*/false));
+-  const std::string bench_opt = Libretro::GetOption<std::string>(core::BENCH, "disabled");
++  std::string bench_opt = Libretro::GetOption<std::string>(core::BENCH, "disabled");
++  if (const char* over = H700Opt::OverrideValue("dolphin_bench"))
++    bench_opt = over;
+   const bool bench_deep = bench_opt == "deep";
+   const bool bench_on = bench_deep || bench_opt == "enabled" || bench_opt == "true" || bench_opt == "1";
+   Config::SetBase(Config::MAIN_BENCH, bench_on);
+   H700Bench::Start(bench_on, bench_deep);
+-  g_h700_known_copy_hash = Libretro::GetOption<bool>(core::KNOWN_COPY_HASH, /*def=*/false);
+-  const std::string places = Libretro::GetOption<std::string>(core::THREAD_PLACES, "disabled");
+-  Config::SetBase(Config::MAIN_THREAD_PLACES, places == "game" ? 1 : places == "all" ? 2 : 0);
++  g_h700_known_copy_hash = H700Opt::KnownCopyHash();
++  Config::SetBase(Config::MAIN_THREAD_PLACES, H700Opt::ThreadPlaces());
+   // Dual core's GPU thread kept in step with the CPU thread (Dolphin's "Synchronize GPU Thread").
+   Config::SetBase(Config::MAIN_SYNC_GPU,
+     Libretro::GetOption<bool>(core::MAIN_SYNC_GPU, /*def=*/false));
+@@ -933,6 +950,7 @@ extern "C" void StopRunningAhead();
+ void retro_unload_game(void)
+ {
+   H700Bench::StopAndExport();
++  H700Opt::ExportSidecar();
+   Libretro::StopRunningAhead();
+   Libretro::RestoreThreadPlace();
+   auto& system = Core::System::GetInstance();
+diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
+index 5facddc..aa4b70d 100644
+--- a/Source/Core/DolphinLibretro/Common/Options.cpp
++++ b/Source/Core/DolphinLibretro/Common/Options.cpp
+@@ -292,7 +292,7 @@ static struct retro_core_option_v2_definition option_defs[] = {
+     Libretro::Options::core::REORDER_CODE,
+     "Core > Reorder Translated Code (Test)",
+     "Reorder Translated Code (Test)",
+-    "Puts the translated code in an order the processor waits less on. Untested on the handheld.",
++    "Puts the translated ARM64 code in an order the Cortex-A53 waits less on. Off by default. Memory order, barriers, and side-effect instructions stay put. PNGC_REORDER_CODE overrides this. Untested on the handheld.",
+     nullptr,
+     CATEGORY_CORE,
+     {
+@@ -320,7 +320,7 @@ static struct retro_core_option_v2_definition option_defs[] = {
+     Libretro::Options::core::SKIP_DRAW_WAIT,
+     "Core > Skip Draw Wait (Test)",
+     "Skip Draw Wait (Test)",
+-    "Homebrew games do not wait for drawing to finish. May cause picture faults. Takes effect after a restart.",
++    "Homebrew games do not wait for drawing to finish. Off by default. Earlier tests showed stale or out-of-order frames. Leave this off. Takes effect after a restart.",
+     nullptr,
+     CATEGORY_CORE,
+     {
+@@ -334,13 +334,16 @@ static struct retro_core_option_v2_definition option_defs[] = {
+     Libretro::Options::core::THREAD_PLACES,
+     "Core > Keep Threads on Their Cores",
+     "Keep Threads on Their Cores",
+-    "Keep the thread that runs the game on one processor core and other threads off it. Needs four cores. Takes effect after a restart.",
++    "Pin the game, drawing, and sound threads to Cortex-A53 cores, or leave the scheduler alone. Needs four cores. A failed pin is logged and ignored. PNGC_THREAD_PLACES overrides this. Takes effect after a restart.",
+     nullptr,
+     CATEGORY_CORE,
+     {
+       { "disabled", nullptr },
+       { "game", "Game thread on core 3, drawing thread on cores 0 to 2" },
+       { "all", "Game thread on core 3, drawing thread on core 2" },
++      { "cpu3", "Game thread on core 3, other threads left to the scheduler" },
++      { "split", "Game core 3, drawing core 2, sound core 1" },
++      { "audio0", "Game core 3, drawing core 1, sound core 0" },
+       { nullptr, nullptr }
+     },
+     "disabled"
+diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
+index b33c149..497c53e 100644
+--- a/Source/Core/DolphinLibretro/Main.cpp
++++ b/Source/Core/DolphinLibretro/Main.cpp
+@@ -31,6 +31,7 @@
+ #include "Core/CoreTiming.h"
+ #include "Core/HW/SystemTimers.h"
+ #include "Core/H700.h"
++#include "Core/H700Opt.h"
+ #include "Core/H700Bench.h"
+ #include "Core/GeckoCode.h"
+ #include "Core/GeckoCodeConfig.h"
+@@ -190,6 +191,7 @@ void retro_init(void)
+ void retro_deinit(void)
+ {
+   H700Bench::StopAndExport();
++  H700Opt::ExportSidecar();
+   Libretro::g_emuthread_launched = false;
+ #ifdef PERF_TEST
+   perf_cb.perf_log();
+@@ -472,6 +474,7 @@ void retro_run(void)
+   g_Config.bCropToAspectRatio = (Libretro::Video::GetAdjustedBaseHeight() == 480);
+ 
+   Libretro::Input::Update();
++  H700Opt::NoteInputSample();
+ 
+   Core::System& system = Core::System::GetInstance();
+ 
+@@ -493,7 +496,7 @@ void retro_run(void)
+       if (const int places = Config::Get(Config::MAIN_THREAD_PLACES); places != 0)
+       {
+         s_old_affinity_known = sched_getaffinity(0, sizeof(s_old_affinity), &s_old_affinity) == 0;
+-        Common::SetCurrentThreadAffinity(places == 1 ? 0b0111 : 0b0100);
++        H700Opt::PlaceCurrentThread("gpu", H700Opt::GpuMask());
+       }
+ #endif
+     }
+@@ -796,6 +799,15 @@ void retro_run(void)
+   RETRO_PERFORMANCE_STOP(dolphin_main_func);
+   H700Bench::OnRetroRunEnd();
+ 
++  if (Core::IsRunning(system))
++  {
++    auto& memory = system.GetMemory();
++    if (memory.GetRAM())
++      H700Opt::PollPurmark(memory.GetRAM(), memory.GetRamSizeReal());
++  }
++  if (H700Opt::AutoExit() && Libretro::environ_cb)
++    Libretro::environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, nullptr);
++
+   if (Libretro::s_keep_boot_state)
+   {
+     Libretro::s_keep_boot_state = false;
+diff --git a/Source/Core/DolphinLibretro/SoundThread.cpp b/Source/Core/DolphinLibretro/SoundThread.cpp
+index 33af62a..3b3be20 100644
+--- a/Source/Core/DolphinLibretro/SoundThread.cpp
++++ b/Source/Core/DolphinLibretro/SoundThread.cpp
+@@ -9,6 +9,7 @@
+ 
+ #include "AudioCommon/Mixer.h"
+ #include "Core/H700Bench.h"
++#include "Core/H700Opt.h"
+ #include "Common/Thread.h"
+ #include "Core/Config/MainSettings.h"
+ #include "DolphinLibretro/Audio.h"
+@@ -185,7 +186,7 @@ void SoundThread::Run()
+ {
+   Common::SetCurrentThreadName("Sound thread");
+   if (Config::Get(Config::MAIN_THREAD_PLACES) != 0)
+-    Common::SetCurrentThreadAffinity(0b0011);
++    H700Opt::PlaceCurrentThread("audio", H700Opt::AudioMask());
+ 
+   bool playing = false;
+   bool stretching = false;
+diff --git a/Source/Core/DolphinLibretro/Video.cpp b/Source/Core/DolphinLibretro/Video.cpp
+index 83d1810..0a28a08 100644
+--- a/Source/Core/DolphinLibretro/Video.cpp
++++ b/Source/Core/DolphinLibretro/Video.cpp
+@@ -201,6 +201,18 @@ bool SetHWRender(retro_hw_context_type type, const int version_major, const int
+ 
+     if (environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &hw_render))
+     {
++      // Public NextUI minarch returns true from SET_HW_RENDER without filling these.
++      // A null callback would crash later in get_proc_address. Refuse that context.
++      if (!hw_render.get_proc_address || !hw_render.get_current_framebuffer)
++      {
++        WARN_LOG_FMT(VIDEO,
++                     "Video - SetHWRender - frontend accepted {} without get_proc_address or "
++                     "get_current_framebuffer",
++                     api_name);
++        hw_render.context_type = RETRO_HW_CONTEXT_NONE;
++      }
++      else
++      {
+       // Shared context is required with "gl" video driver
+       if (!environ_cb(RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT, nullptr)) {
+         WARN_LOG_FMT(VIDEO, "Video - SetHWRender - unable to set shared context for {}", api_name);
+@@ -208,6 +220,7 @@ bool SetHWRender(retro_hw_context_type type, const int version_major, const int
+       INFO_LOG_FMT(VIDEO, "Video - SetHWRender - using {}", api_name);
+       Config::SetBase(Config::MAIN_GFX_BACKEND, "OGL");
+       success = true;
++      }
+     }
+     else
+     {
+diff --git a/Source/Core/VideoCommon/Fifo.cpp b/Source/Core/VideoCommon/Fifo.cpp
+index cd8a85e..c54b2c7 100644
+--- a/Source/Core/VideoCommon/Fifo.cpp
++++ b/Source/Core/VideoCommon/Fifo.cpp
+@@ -19,6 +19,7 @@
+ #include "Core/ConfigManager.h"
+ #include "Core/H700.h"
+ #include "Core/H700Bench.h"
++#include "Core/H700Opt.h"
+ #include "Core/CoreTiming.h"
+ #include "Core/HW/GPFifo.h"
+ #include "Core/HW/Memmap.h"
+@@ -381,10 +382,12 @@ void FifoManager::RunGpuLoop()
+               const u32 end = fifo.CPEnd.load(std::memory_order_relaxed);
+               if (!fifo.bFF_BPEnable.load(std::memory_order_seq_cst) && readPtr < end)
+               {
+-                size = std::clamp<u32>(std::min(waiting, end - readPtr) & ~31u, 32u, 2048u);
++                size = std::clamp<u32>(std::min(waiting, end - readPtr) & ~31u, 32u,
++                                       H700Opt::FifoConsumeBytes());
+               }
+             }
+             ReadDataFromFifo(readPtr, size);
++            H700Opt::NoteFifoConsumed(size);
+ 
+             if (readPtr == fifo.CPEnd.load(std::memory_order_relaxed))
+               readPtr = fifo.CPBase.load(std::memory_order_relaxed);
+diff --git a/Source/Core/VideoCommon/Present.cpp b/Source/Core/VideoCommon/Present.cpp
+index 6a60c66..19dff54 100644
+--- a/Source/Core/VideoCommon/Present.cpp
++++ b/Source/Core/VideoCommon/Present.cpp
+@@ -3,6 +3,7 @@
+ 
+ #include "VideoCommon/Present.h"
+ #include "Core/H700Bench.h"
++#include "Core/H700Opt.h"
+ 
+ #include "Common/ChunkFile.h"
+ #include "Core/Config/GraphicsSettings.h"
+@@ -217,6 +218,9 @@ void Presenter::ShowXFB(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_height
+ {
+   bool is_duplicate = FetchXFB(xfb_addr, fb_width, fb_stride, fb_height, ticks);
+   H700Bench::OnPresent(is_duplicate);
++  H700Opt::NotePresent(is_duplicate);
++  if (!is_duplicate && m_xfb_entry)
++    H700Opt::NoteFrameHash(m_xfb_entry->hash);
+ 
+   PresentInfo present_info{
+       .present_count = m_present_count++,
+diff --git a/Source/Core/VideoCommon/TextureCacheBase.cpp b/Source/Core/VideoCommon/TextureCacheBase.cpp
+index 6818fa8..6956027 100644
+--- a/Source/Core/VideoCommon/TextureCacheBase.cpp
++++ b/Source/Core/VideoCommon/TextureCacheBase.cpp
+@@ -27,6 +27,7 @@
+ 
+ #include "Core/Config/GraphicsSettings.h"
+ #include "Core/H700Bench.h"
++#include "Core/H700Opt.h"
+ #include "Core/ConfigManager.h"
+ #include "Core/FifoPlayer/FifoPlayer.h"
+ #include "Core/FifoPlayer/FifoRecorder.h"
+@@ -3597,14 +3598,36 @@ void TextureCacheBase::FinalizeFramebufferCopy(RcTcacheEntry& entry,
+       // Only used by the video thread.
+       static std::array<u32, 4> s_shape{};
+       static u64 s_hash = 0;
++      static u32 s_seen = 0;
+       const std::array<u32, 4> shape{entry->size_in_bytes, entry->memory_stride,
+                                      entry->BytesPerRow(), entry->NumBlocksY()};
+-      if (shape != s_shape)
++      const bool shape_miss = shape != s_shape;
++      if (shape_miss)
+       {
+         s_hash = entry->CalculateHash();
+         s_shape = shape;
+       }
+       hash = s_hash;
++      ++s_seen;
++      if (!shape_miss)
++      {
++        // Time a real hash on the verify path, and periodically even without verify, so the
++        // profiler can report the CPU time the skip avoids.
++        const bool verify = H700Opt::KnownCopyVerify() && (s_seen % 30u) == 0;
++        if (verify || H700Bench::Enabled())
++        {
++          const u64 t0 = H700Bench::NowNs();
++          const u64 real = entry->CalculateHash();
++          const u64 dt = H700Bench::NowNs() - t0;
++          H700Opt::NoteKnownCopySkip(dt, entry->size_in_bytes);
++          if (verify)
++            H700Opt::NoteKnownCopyVerify(real == hash);
++        }
++        else
++        {
++          H700Opt::NoteKnownCopySkip(0, entry->size_in_bytes);
++        }
++      }
+     }
+     else
+     {

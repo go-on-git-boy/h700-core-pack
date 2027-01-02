@@ -38,6 +38,7 @@ class RunnerTests(unittest.TestCase):
         info = bench.read_sysfs()
         self.assertIn("cpu_freq_khz", info)
         self.assertIn("temperatures", info)
+        self.assertIn("proc_stat", info)
         self.assertIn("power_source", info)
         for key in ("cpu_freq_khz", "power_source"):
             val = info[key]
@@ -245,6 +246,127 @@ class RunnerTests(unittest.TestCase):
         self.assertNotIn("[[", text)
         proc = subprocess.run(["sh", "-n", str(script)], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
+        rollback = HERE / "pngc_rollback.sh"
+        proc = subprocess.run(["sh", "-n", str(rollback)], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_opt_matrix_mock(self):
+        with tempfile.TemporaryDirectory() as td:
+            proc = subprocess.run(
+                [sys.executable, str(RUNNER), "opt-matrix", "--out", td, "--reps", "5", "--warmup", "0", "--mock-dol"],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            data = json.loads((Path(td) / "pngc-benchmark.json").read_text())
+            self.assertEqual(data["mode"], "opt-matrix")
+            labels = [row["label"] for row in data["opt_matrix"]]
+            self.assertEqual(labels[0], "baseline")
+            self.assertIn("reorder", labels)
+            self.assertIn("run_ahead", labels)
+            self.assertIn("skip_draw_wait", labels)
+            self.assertGreaterEqual(len(labels), 10)
+
+    def test_device_dry_run_busybox(self):
+        with tempfile.TemporaryDirectory() as td:
+            core = Path(td) / "core.so"
+            dol = Path(td) / "game.dol"
+            core.write_bytes(b"core")
+            dol.write_bytes(b"dol")
+            env = dict(**{k: v for k, v in __import__("os").environ.items()})
+            env["PNGC_DRY_RUN"] = "1"
+            env["PNGC_REPS"] = "5"
+            env["PNGC_WARMUP"] = "0"
+            proc = subprocess.run(
+                ["sh", str(HERE / "pngc_device.sh"), "opt-matrix", str(core), str(dol), td, "host"],
+                check=False,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            check = Path(td) / "baseline" / "rep-0.checksum"
+            self.assertTrue(check.is_file())
+            self.assertIn("DF72F8B4", check.read_text())
+            meta = (Path(td) / "device-meta.txt").read_text()
+            self.assertIn("python=", meta)
+            self.assertIn("frontend=host", meta)
+            self.assertIn("minarch_launch=ld-linux-aarch64.so.1", meta)
+
+    def test_minarch_command_uses_firmware_loader(self):
+        class Args:
+            core = "/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so"
+            minarch = "minarch.elf"
+
+        cmd = bench.minarch_command(Args(), Path("/tmp/game.dol"))
+        self.assertEqual(cmd[-2], Args.core)
+        self.assertEqual(cmd[-1], "/tmp/game.dol")
+        if Path("/mnt/SDCARD/.userdata/shared/runtime/glibc-2.39/ld-linux-aarch64.so.1").is_file() or Path(
+            "/mnt/sdcard/.userdata/shared/runtime/glibc-2.39/ld-linux-aarch64.so.1"
+        ).is_file():
+            self.assertIn("--argv0", cmd)
+            self.assertIn("minarch.elf", cmd)
+        else:
+            self.assertEqual(cmd[0], "minarch.elf")
+
+    def test_override_file_keys(self):
+        self.assertIn("dolphin_reorder_code", bench.AUDIT_OPTIONS)
+        labels = [label for label, _ in bench.OPT_MATRIX]
+        self.assertEqual(labels[0], "baseline")
+
+    def test_vulkan_scripts_are_posix(self):
+        vulkan = HERE.parent / "vulkan"
+        for name in (
+            "vk_probe.sh",
+            "install_panvk.sh",
+            "install_malisx2.sh",
+            "select-vulkan-route.sh",
+            "launch-pngc-vulkan.sh",
+            "pngc_vulkan_ra.sh",
+            "pak/launch.sh",
+            "install-core.sh",
+        ):
+            script = vulkan / name
+            self.assertTrue(script.is_file(), name)
+            text = script.read_text(encoding="utf-8")
+            self.assertTrue(text.startswith("#!/bin/sh"), name)
+            self.assertNotIn("[[", text)
+            proc = subprocess.run(["sh", "-n", str(script)], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_probe_names_panfrost_primary(self):
+        text = (HERE.parent / "vulkan" / "vk_probe.sh").read_text(encoding="utf-8")
+        self.assertIn("renderD", text)
+        self.assertIn("panfrost_module", text)
+        self.assertIn("kernel=", text)
+        self.assertIn("mesa=", text)
+        self.assertIn("panfrost-drm", text)
+
+    def test_vulkan_mock(self):
+        with tempfile.TemporaryDirectory() as td:
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(RUNNER),
+                    "vulkan",
+                    "--mock-dol",
+                    "--out",
+                    td,
+                    "--reps",
+                    "5",
+                    "--warmup",
+                    "0",
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            payload = json.loads((Path(td) / "pngc-benchmark.json").read_text())
+            self.assertEqual(payload["mode"], "vulkan-compare")
+            self.assertIn("gles", payload)
+            self.assertIn("vulkan", payload)
 
 
 if __name__ == "__main__":
