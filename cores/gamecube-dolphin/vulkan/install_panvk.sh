@@ -125,10 +125,11 @@ fi
 # Relative to the ICD file, so the prefix can be copied as a tree.
 cat > "$ROOT/share/vulkan/icd.d/panfrost_icd.aarch64.json" <<'EOF'
 {
-    "file_format_version": "1.0.0",
+    "file_format_version": "1.0.1",
     "ICD": {
         "library_path": "../../../lib/libvulkan_panfrost.so",
-        "api_version": "1.0.0"
+        "library_arch": "64",
+        "api_version": "1.4.354"
     }
 }
 EOF
@@ -138,6 +139,7 @@ cat > "$ROOT/env.sh" <<'EOF'
 # Mali-G31 is Bifrost v7. Mesa 26.2.5 PanVK stays hidden without this flag.
 PANVK_ROOT=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+DISABLE_WSI_LAYER=1
 VK_DRIVER_FILES="$PANVK_ROOT/share/vulkan/icd.d/panfrost_icd.aarch64.json"
 VK_ICD_FILENAMES="$PANVK_ROOT/share/vulkan/icd.d/panfrost_icd.aarch64.json"
 GLIBC_RT=
@@ -150,7 +152,7 @@ if [ -n "$GLIBC_RT" ]; then
 else
 	LD_LIBRARY_PATH="$PANVK_ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
-export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER VK_DRIVER_FILES VK_ICD_FILENAMES LD_LIBRARY_PATH
+export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER DISABLE_WSI_LAYER VK_DRIVER_FILES VK_ICD_FILENAMES LD_LIBRARY_PATH
 EOF
 echo "installed $ROOT"
 echo "icd $ROOT/share/vulkan/icd.d/panfrost_icd.aarch64.json"

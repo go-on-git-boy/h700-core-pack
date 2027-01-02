@@ -1,9 +1,10 @@
 #!/bin/sh
-# NextUI launch wrapper for the optional PNGC Vulkan core.
-# Falls back to the GLES core if the Vulkan core or a hardware ICD is missing.
-# Does not edit .system and does not change the GLES pak.
+# Optional PNGC Vulkan launcher. POSIX sh.
+# The default GLES core stays dolphin_libretro.so at the path in the device log.
+# This script starts the separate dolphin_vulkan_libretro.so and falls back to
+# that GLES core. It does not rename or replace dolphin_libretro.so, and it
+# does not edit Emus/h700/NGC.pak.
 #
-# Place beside the cores, or call from Emus/h700/GC.pak/launch.sh.
 # Usage: launch-pngc-vulkan.sh ROM
 set -eu
 
@@ -21,18 +22,21 @@ fi
 if [ -n "$VK_CORE" ] && [ ! -f "$VK_CORE" ]; then
 	VK_CORE=
 fi
+# Logged card path first. dolphin_libretro.so is the PNGC H700 GLES core.
 if [ -z "$GLES_CORE" ]; then
-	for c in "$HERE/dolphin_libretro.so" "$HERE/../dolphin_libretro.so" \
-		"${CORES_PATH:-}/dolphin_libretro.so" \
+	for c in \
 		/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so \
-		/mnt/SDCARD/Roms/.card2/.emulators/cores/dolphin_libretro.so; do
-		[ -f "$c" ] && GLES_CORE=$c && break
+		/mnt/SDCARD/Roms/.card2/.emulators/cores/dolphin_libretro.so \
+		"${CORES_PATH:-}/dolphin_libretro.so" \
+		"$HERE/dolphin_libretro.so" "$HERE/../dolphin_libretro.so"; do
+		[ -n "$c" ] && [ -f "$c" ] && GLES_CORE=$c && break
 	done
 fi
 if [ -z "$VK_CORE" ]; then
-	for c in "$HERE/dolphin_vulkan_libretro.so" "$HERE/../dolphin_vulkan_libretro.so" \
+	for c in \
 		/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_vulkan_libretro.so \
-		/mnt/SDCARD/Roms/.card2/.emulators/cores/dolphin_vulkan_libretro.so; do
+		/mnt/SDCARD/Roms/.card2/.emulators/cores/dolphin_vulkan_libretro.so \
+		"$HERE/dolphin_vulkan_libretro.so" "$HERE/../dolphin_vulkan_libretro.so"; do
 		[ -f "$c" ] && VK_CORE=$c && break
 	done
 fi
@@ -47,6 +51,48 @@ if [ -z "$MINARCH" ]; then
 		MINARCH="${SDCARD_PATH:-/mnt/sdcard}/.system/h700/bin/minarch.elf"
 	fi
 fi
+
+# Public NextUI takes the tag from the ROM folder, and the core name from the
+# .so file. dolphin_vulkan_libretro.so becomes core name dolphin_vulkan.
+rom_tag() {
+	dir=$(dirname "$1")
+	base=$(basename "$dir")
+	case "$base" in
+	*\(*\))
+		tag=${base##*\(}
+		tag=${tag%%\)*}
+		echo "$tag"
+		;;
+	*)
+		echo "$base"
+		;;
+	esac
+}
+
+# The Vulkan build still defaults dolphin_gfx_backend to gles. Selecting the
+# separate .so is not enough unless this pak writes vulkan into that core's
+# minarch config. The GLES core has no such option and is not touched.
+select_vulkan_option() {
+	[ -n "$ROM" ] || return 0
+	tag=$(rom_tag "$ROM")
+	[ -n "$tag" ] || return 0
+	for base in /mnt/sdcard/.userdata/h700 /mnt/SDCARD/.userdata/h700; do
+		[ -d "$base" ] || continue
+		cfgdir="$base/${tag}-dolphin_vulkan"
+		mkdir -p "$cfgdir"
+		cfg="$cfgdir/minarch.cfg"
+		tmp="$cfg.pngc-vulkan.tmp"
+		if [ -f "$cfg" ]; then
+			grep -v '^dolphin_gfx_backend = ' "$cfg" > "$tmp" || true
+		else
+			: > "$tmp"
+		fi
+		echo "dolphin_gfx_backend = vulkan" >> "$tmp"
+		mv "$tmp" "$cfg"
+		echo "PNGC launch: set dolphin_gfx_backend=vulkan in $cfg" >> "$LOG"
+		return 0
+	done
+}
 
 # Device log starts minarch through the glibc 2.39 loader, not the system loader.
 run_minarch() {
@@ -109,9 +155,10 @@ export HOME
 
 if [ "$use_vulkan" = 1 ]; then
 	echo "PNGC launch: trying Vulkan core $VK_CORE" > "$LOG"
+	echo "PNGC launch: GLES core stays $GLES_CORE" >> "$LOG"
+	select_vulkan_option
 	# The Vulkan core falls back to GLES itself if the frontend has no Vulkan context.
-	# dolphin_gfx_backend is a core option; minarch reads core options from its cfg.
-	if run_minarch "$VK_CORE" "$ROM" > "$LOG" 2>&1; then
+	if run_minarch "$VK_CORE" "$ROM" >> "$LOG" 2>&1; then
 		exit 0
 	fi
 	echo "PNGC launch: Vulkan core exited non-zero, falling back to GLES" >> "$LOG"

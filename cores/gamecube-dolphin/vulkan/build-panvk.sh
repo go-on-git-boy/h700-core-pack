@@ -9,6 +9,10 @@
 #
 # Mali-G31 is Bifrost v7, id 0x7093 on this device. Mesa 26.2.5 refuses v7
 # unless PAN_I_WANT_A_BROKEN_VULKAN_DRIVER is set. The staged env.sh sets that.
+# ROCKNIX H700 panfrost mode sets the same gate, and also DISABLE_WSI_LAYER=1.
+#
+# Three Mesa patches from Darrel-954/rocknix-h700-mali are applied before the
+# build. They are not in the ROCKNIX 20270101 image. See mesa-patches/NOTICE.
 #
 # Usage:
 #   vulkan/build-panvk.sh
@@ -99,6 +103,22 @@ extract "$WORK/dl/libdrm-${DRM_VER}.tar.xz" "$WORK/src/libdrm"
 extract "$WORK/dl/Vulkan-Loader.tar.gz" "$WORK/src/loader"
 extract "$WORK/dl/Vulkan-Headers.tar.gz" "$WORK/src/headers"
 extract "$WORK/dl/zlib-${ZLIB_VER}.tar.gz" "$WORK/src/zlib"
+
+# Apply the G31 patches once. A changed patch set rebuilds host tools and PanVK.
+PATCH_STAMP=$WORK/src/mesa/.pngc-g31-patches
+PATCH_HASH=$(sha256sum "$HERE"/mesa-patches/*.patch | sha256sum | awk '{print $1}')
+if [ ! -f "$PATCH_STAMP" ] || [ "$(cat "$PATCH_STAMP")" != "$PATCH_HASH" ]; then
+	if [ -f "$PATCH_STAMP" ]; then
+		echo "Mesa source was already patched with a different set. Remove $WORK/src/mesa and rerun." >&2
+		exit 1
+	fi
+	for p in "$HERE"/mesa-patches/*.patch; do
+		echo "applying $(basename "$p")"
+		patch -d "$WORK/src/mesa" -p1 --forward < "$p"
+	done
+	echo "$PATCH_HASH" > "$PATCH_STAMP"
+	rm -rf "$WORK/host" "$WORK/build-host" "$WORK/build-mesa" "$WORK/mesa-stage"
+fi
 
 if [ ! -x "$WORK/host/bin/mesa-clc" ] && [ ! -x "$WORK/host/bin/mesa_clc" ]; then
 	CC=gcc CXX=g++ meson setup "$WORK/build-host" "$WORK/src/mesa" \
@@ -227,14 +247,17 @@ cp -L "$ICD_SO" "$PREFIX/lib/libvulkan_panfrost.so"
 cp -L "$LOADER_SO" "$PREFIX/lib/libvulkan.so.1"
 aarch64-linux-gnu-strip -s "$PREFIX/lib/libvulkan_panfrost.so" "$PREFIX/lib/libvulkan.so.1" || true
 
-# Mesa 26.2.5 reports Vulkan 1.0 for PAN_ARCH < 10.
+# Mesa's own panfrost ICD manifest uses api_version 1.4 plus the header patch.
+# The ROCKNIX H700 20270101 image ships that same manifest value, 1.4.354.
+# The physical device still reports Vulkan 1.0 for PAN_ARCH < 10 in Mesa 26.2.5.
 # library_path is relative to this JSON file, so the prefix can be copied.
 cat > "$PREFIX/share/vulkan/icd.d/panfrost_icd.aarch64.json" <<'EOF'
 {
-    "file_format_version": "1.0.0",
+    "file_format_version": "1.0.1",
     "ICD": {
         "library_path": "../../../lib/libvulkan_panfrost.so",
-        "api_version": "1.0.0"
+        "library_arch": "64",
+        "api_version": "1.4.354"
     }
 }
 EOF
@@ -244,6 +267,9 @@ cat > "$PREFIX/env.sh" <<'EOF'
 # Does not replace system Mesa, EGL, GLES, GBM, or the glibc 2.39 runtime.
 PANVK_ROOT=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+# ROCKNIX H700 panfrost mode sets this. This prefix does not install the
+# window-system layer. The flag is harmless when that layer is absent.
+DISABLE_WSI_LAYER=1
 VK_DRIVER_FILES="$PANVK_ROOT/share/vulkan/icd.d/panfrost_icd.aarch64.json"
 VK_ICD_FILENAMES="$PANVK_ROOT/share/vulkan/icd.d/panfrost_icd.aarch64.json"
 GLIBC_RT=
@@ -255,7 +281,7 @@ if [ -n "$GLIBC_RT" ]; then
 else
 	LD_LIBRARY_PATH="$PANVK_ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
-export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER VK_DRIVER_FILES VK_ICD_FILENAMES LD_LIBRARY_PATH
+export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER DISABLE_WSI_LAYER VK_DRIVER_FILES VK_ICD_FILENAMES LD_LIBRARY_PATH
 EOF
 
 glibc_of() {
@@ -270,7 +296,10 @@ glibc_of() {
 	echo "gallium=not built; device already ships Mesa 26.2.5 Panfrost GLES"
 	echo "vulkan_drivers=panfrost"
 	echo "g31_gate=PAN_I_WANT_A_BROKEN_VULKAN_DRIVER"
+	echo "disable_wsi_layer=1"
+	echo "icd_api_version=1.4.354"
 	echo "panvk_api_from_source=1.0 for PAN_ARCH < 10 in Mesa 26.2.5"
+	echo "mesa_patches=mesa-patches/0001,0002,0004 from Darrel-954/rocknix-h700-mali"
 	echo "panvk_glibc=$(glibc_of "$PREFIX/lib/libvulkan_panfrost.so")"
 	echo "loader_glibc=$(glibc_of "$PREFIX/lib/libvulkan.so.1")"
 	echo "compiler=$(aarch64-linux-gnu-gcc --version | head -n 1)"

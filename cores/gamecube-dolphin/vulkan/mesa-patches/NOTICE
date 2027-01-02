@@ -1,0 +1,24 @@
+G31 PanVK patches applied to Mesa 26.2.5 by vulkan/build-panvk.sh
+
+These three files are Mesa source patches. They are not part of the
+ROCKNIX 20270101 H700 image, and they are not in the ROCKNIX tree at
+commit 9392e1c88e0a5aef6196df2b6f575ff2abf6b359 or release commit
+0f82e3b75516929617ddad662a79aedc5481f292.
+
+They were copied, unchanged, from the combined patch
+https://raw.githubusercontent.com/Darrel-954/rocknix-h700-mali/main/patches/0001-H700-use-the-Mali-blob-GPU-stack.patch
+in Darrel-954/rocknix-h700-mali. That repository is GPL-2.0. The patch
+files themselves modify Mesa sources, which are MIT.
+
+SHA-256:
+8419f6f985e25edde303f512c45736cecfea1af191fdb81fd80ca9a97335bfb6  0001-pan-bi-panvk-panfrost-fix-subgroups-on-4-wide-Bifros.patch
+d3f90b931ad488737bfc559b3a2760c2dd7275c20ac08b450cd853b8296aea31  0002-libpan-skip-indexed-indirect-draws-with-no-indices.patch
+6349e17cb809af4ec817b5f7c4159c50a2810eacae018865859791e55aac0b97  0004-libpan-panvk-spread-the-index-min-max-search-over-th.patch
+
+Mali-G31 on this card reports id 0x7093. Mesa stores that as gpu_id
+0x70930000, and bifrost_get_quirks() returns BIFROST_LIMITED_CLPER for
+arch/minor 0x70. Patch 0001 uses that quirk to report a subgroup size of
+4 on G31. Unpatched Mesa 26.2.5 pan_subgroup_size() returns 8 for arch 7.
+
+These patches applied cleanly to Mesa 26.2.5 in a dry run. They have not
+been run on the handheld.
