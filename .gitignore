@@ -1,2 +1,6 @@
 /build/
 /out/
+/build-vulkan/
+cores/gamecube-dolphin/vulkan/out-panvk/
+cores/gamecube-dolphin/vulkan/smoke/pngc_vk_smoke
+cores/gamecube-dolphin/benchmark-runner/__pycache__/

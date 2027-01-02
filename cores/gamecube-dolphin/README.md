@@ -110,6 +110,7 @@ These steps are untested on a handheld. Make a backup of your saves first.
 <summary><b>Build</b></summary>
 
 `./build.sh` gets the original source, puts `h700.patch` and then `benchmark.patch` in, and builds `out/dolphin_libretro.so` with the usual settings. Counters stay off unless `dolphin_bench` or `PNGC_BENCH` is set.
+`./build-vulkan.sh` is a separate optional build. It also applies `pngc-vulkan.patch` and writes `out/dolphin_vulkan_libretro.so`. The GLES build is unchanged. See [VULKAN.md](VULKAN.md).
 **That build is slower than the download.** The download was also optimised at link time with a recorded profile: see [recipe/](recipe/README.md).
 A rebuild is not promised to be the same byte for byte.
 

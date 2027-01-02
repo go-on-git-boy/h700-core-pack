@@ -150,6 +150,15 @@ a start-of-run calibration of increment cost.
 This milestone did not run deep mode on the handheld. The insertion points
 above are where the profiler records; they are not device findings.
 
+## Optional Vulkan backend
+
+`pngc-vulkan.patch` is applied only by `build-vulkan.sh`, after `benchmark.patch`.
+The GLES build does not apply it. On the Vulkan core, deep mode can record GPU
+time from Vulkan timestamp queries when the device supports them. Otherwise the
+GPU time stays a labeled proxy. Driver route, frontend limits, and what is
+verified versus assumed are in `VULKAN.md`. No handheld Vulkan measurement is
+claimed.
+
 ## What instrumentation does not do
 
 - No per-instruction timers.
