@@ -20,6 +20,9 @@ git -C "$SRC" config --file .gitmodules --get-regexp 'path$' | cut -d' ' -f2 | g
 	xargs git -C "$SRC" submodule update -q --init --recursive --depth 1 --
 git -C "$SRC" apply "$HERE/h700.patch"
 git -C "$SRC" apply "$HERE/benchmark.patch"
+if [ -f "$HERE/opt.patch" ]; then
+	git -C "$SRC" apply "$HERE/opt.patch"
+fi
 
 # a stand-in for libEGL, only for linking. On the handheld the firmware's own one is used.
 mkdir -p "$WORK/egl"
