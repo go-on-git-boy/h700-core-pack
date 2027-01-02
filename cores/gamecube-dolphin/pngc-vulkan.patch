@@ -1,0 +1,612 @@
+--- a/Source/Core/DolphinLibretro/CMakeLists.txt
++++ b/Source/Core/DolphinLibretro/CMakeLists.txt
+@@ -14,6 +14,7 @@
+ if(ENABLE_VULKAN)
+   target_sources(dolphin_libretro PRIVATE
+     Vulkan.cpp
++    PngcVulkanProbe.cpp
+   )
+ endif()
+ 
+--- a/Source/Core/DolphinLibretro/Common/Options.cpp
++++ b/Source/Core/DolphinLibretro/Common/Options.cpp
+@@ -1063,6 +1063,23 @@
+     },
+     "Hardware"
+   },
++#ifdef HAS_VULKAN
++  {
++    Libretro::Options::gfx_settings::GFX_BACKEND,
++    "Graphics > Settings > PNGC Graphics API",
++    "PNGC Graphics API",
++    "gles is the default and matches the GLES core. vulkan asks the frontend for a Vulkan context. auto uses Vulkan only when a hardware Vulkan device is present. If Vulkan cannot start, the core falls back to GLES. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_GFX_SETTINGS,
++    {
++      { "gles", "OpenGL ES" },
++      { "vulkan", "Vulkan" },
++      { "auto", "Auto" },
++      { nullptr, nullptr }
++    },
++    "gles"
++  },
++#endif
+   {
+     Libretro::Options::gfx_settings::WIDESCREEN_HACK,
+     "Graphics > Settings > Widescreen Hack",
+--- a/Source/Core/DolphinLibretro/Common/Options.h
++++ b/Source/Core/DolphinLibretro/Common/Options.h
+@@ -265,6 +265,7 @@
+ // ======================================================
+ namespace gfx_settings {
+   constexpr const char RENDERER[] = "dolphin_renderer";
++  constexpr const char GFX_BACKEND[] = "dolphin_gfx_backend";
+   constexpr const char WIDESCREEN_HACK[] = "dolphin_widescreen_hack";
+   constexpr const char ASPECT_RATIO[] = "dolphin_aspect_ratio";
+   constexpr const char CROP_OVERSCAN[] = "dolphin_crop_overscan";
+--- a/Source/Core/DolphinLibretro/Video.cpp
++++ b/Source/Core/DolphinLibretro/Video.cpp
+@@ -40,6 +40,9 @@
+ #include "Core/Host.h"
+ #include "Core/System.h"
+ #include "DolphinLibretro/Common/Options.h"
++#ifdef HAS_VULKAN
++#include "DolphinLibretro/PngcVulkanProbe.h"
++#endif
+ #include "DolphinLibretro/VR.h"
+ #include "DolphinLibretro/VideoContexts/ContextStatus.h"
+ 
+@@ -108,6 +111,35 @@
+ 
+   if (renderer == "Hardware")
+   {
++#ifdef HAS_VULKAN
++    const std::string pngc_backend = Libretro::Options::GetCached<std::string>(
++        Libretro::Options::gfx_settings::GFX_BACKEND, "gles");
++    PngcLogVulkanProbe();
++    if (pngc_backend == "vulkan" || pngc_backend == "auto")
++    {
++      std::string why;
++      if (!PngcVulkanHardwareOk(&why))
++      {
++        WARN_LOG_FMT(VIDEO, "PNGC Vulkan not used: {}. Falling back to GLES.", why);
++      }
++      else if (SetHWRender(RETRO_HW_CONTEXT_VULKAN))
++      {
++        INFO_LOG_FMT(VIDEO, "PNGC graphics backend: Vulkan ({})", pngc_backend);
++        return;
++      }
++      else
++      {
++        WARN_LOG_FMT(VIDEO,
++                     "PNGC Vulkan requested ({}) but the frontend did not give a Vulkan context. "
++                     "Falling back to GLES.",
++                     pngc_backend);
++      }
++    }
++    else
++    {
++      INFO_LOG_FMT(VIDEO, "PNGC graphics backend: GLES (dolphin_gfx_backend={})", pngc_backend);
++    }
++#endif
+     retro_hw_context_type preferred = RETRO_HW_CONTEXT_NONE;
+     if (environ_cb(RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER, &preferred))
+     {
+@@ -121,6 +153,11 @@
+             return;
+           break;
+ #endif
++#ifdef HAS_VULKAN
++        case RETRO_HW_CONTEXT_VULKAN:
++          // Vulkan is selected only through dolphin_gfx_backend, and only after the probe.
++          break;
++#endif
+         default:
+           if (SetHWRender(preferred))
+             return;
+@@ -147,8 +184,7 @@
+       return;
+ #endif
+ #ifdef HAS_VULKAN
+-    if (SetHWRender(RETRO_HW_CONTEXT_VULKAN))
+-      return;
++    // GLES is the fallback. Vulkan is not a last-resort default.
+ #endif
+   }
+   hw_render.context_type = RETRO_HW_CONTEXT_NONE;
+@@ -255,10 +291,22 @@
+ #endif
+           Vk::CreateDevice2,  // create_device2 (v2 API)
+       };
+-      environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE, (void*)&iface);
+-
+-      Config::SetBase(Config::MAIN_GFX_BACKEND, "Vulkan");
+-      success = true;
++      // A frontend that returns true from SET_HW_RENDER but ignores negotiation
++      // cannot host this core. Public NextUI minarch does that. Treat it as failure
++      // so Init() can fall back to GLES.
++      if (!environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE, (void*)&iface))
++      {
++        WARN_LOG_FMT(VIDEO,
++                     "PNGC Vulkan: frontend accepted SET_HW_RENDER but not the Vulkan "
++                     "negotiation interface. Falling back.");
++        hw_render.context_type = RETRO_HW_CONTEXT_NONE;
++        success = false;
++      }
++      else
++      {
++        Config::SetBase(Config::MAIN_GFX_BACKEND, "Vulkan");
++        success = true;
++      }
+     }
+     break;
+ #endif
+@@ -282,7 +330,7 @@
+     if (!Libretro::environ_cb(RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE, (void**)&vulkan) ||
+         !vulkan)
+     {
+-      ERROR_LOG_FMT(VIDEO, "Failed to get HW rendering interface!");
++      ERROR_LOG_FMT(VIDEO, "PNGC Vulkan: frontend did not provide a Vulkan HW render interface.");
+       return;
+     }
+ 
+@@ -498,6 +546,13 @@
+ 
+     // Since VulkanContext maintains a copy of the device features and properties, we can use this
+     // to initialize the backend information, so that we don't need to enumerate everything again.
++    {
++      const auto& info = Vulkan::g_vulkan_context->GetDeviceInfo();
++      INFO_LOG_FMT(VIDEO,
++                   "PNGC Vulkan device in use: name='{}' api={}.{}.{} driverVersion=0x{:x}",
++                   info.deviceName, VK_VERSION_MAJOR(info.apiVersion), VK_VERSION_MINOR(info.apiVersion),
++                   VK_VERSION_PATCH(info.apiVersion), info.driverVersion);
++    }
+     Vulkan::VulkanContext::PopulateBackendInfoFeatures(&g_backend_info, Vulkan::g_vulkan_context->GetPhysicalDevice(),
+                                               Vulkan::g_vulkan_context->GetDeviceInfo());
+     Vulkan::VulkanContext::PopulateBackendInfoMultisampleModes(
+@@ -722,6 +777,24 @@
+ 
+   if (gpu == VK_NULL_HANDLE)
+     gpu = gpu_list[0];
++  {
++    VkPhysicalDeviceProperties props{};
++    vkGetPhysicalDeviceProperties(gpu, &props);
++    const bool software = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU ||
++                          std::strstr(props.deviceName, "llvmpipe") ||
++                          std::strstr(props.deviceName, "lavapipe") ||
++                          std::strstr(props.deviceName, "SwiftShader");
++    INFO_LOG_FMT(VIDEO, "PNGC Vulkan negotiated device: '{}' api {}.{}.{} driver 0x{:x}{}",
++                 props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
++                 VK_VERSION_MINOR(props.apiVersion), VK_VERSION_PATCH(props.apiVersion),
++                 props.driverVersion, software ? " SOFTWARE" : "");
++    if (software)
++    {
++      ERROR_LOG_FMT(VIDEO, "PNGC Vulkan refused software device '{}'.", props.deviceName);
++      Vulkan::UnloadVulkanLibrary();
++      return false;
++    }
++  }
+   Vulkan::g_vulkan_context =
+       Vulkan::VulkanContext::Create(instance, gpu, surface, false, false, VK_API_VERSION_1_0);
+   if (!Vulkan::g_vulkan_context)
+--- a/Source/Core/VideoBackends/Vulkan/VKGfx.cpp
++++ b/Source/Core/VideoBackends/Vulkan/VKGfx.cpp
+@@ -26,8 +26,98 @@
+ #include "VideoCommon/RenderState.h"
+ #include "VideoCommon/VideoConfig.h"
+ 
++#include "Core/H700Bench.h"
++#include "VideoBackends/Vulkan/VulkanContext.h"
++#include "VideoBackends/Vulkan/VulkanLoader.h"
++
+ namespace Vulkan
+ {
++namespace
++{
++VkQueryPool s_timer_pool = VK_NULL_HANDLE;
++bool s_timer_ready = false;
++bool s_timer_tried = false;
++bool s_timer_active = false;
++u32 s_timer_index = 0;
++float s_timer_period_ns = 1.0f;
++
++void ProbeGpuTimers()
++{
++  if (s_timer_tried)
++    return;
++  s_timer_tried = true;
++  if (!g_vulkan_context)
++  {
++    H700Bench::SetGpuTimerSupported(false);
++    return;
++  }
++  const VkQueueFamilyProperties& qprops = g_vulkan_context->GetGraphicsQueueProperties();
++  VkPhysicalDeviceProperties props{};
++  vkGetPhysicalDeviceProperties(g_vulkan_context->GetPhysicalDevice(), &props);
++  if (qprops.timestampValidBits == 0 || props.limits.timestampPeriod <= 0.0f)
++  {
++    H700Bench::SetGpuTimerSupported(false);
++    return;
++  }
++  VkQueryPoolCreateInfo info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
++  info.queryType = VK_QUERY_TYPE_TIMESTAMP;
++  info.queryCount = 4;
++  if (vkCreateQueryPool(g_vulkan_context->GetDevice(), &info, nullptr, &s_timer_pool) != VK_SUCCESS)
++  {
++    s_timer_pool = VK_NULL_HANDLE;
++    H700Bench::SetGpuTimerSupported(false);
++    return;
++  }
++  s_timer_period_ns = props.limits.timestampPeriod;
++  s_timer_ready = true;
++  H700Bench::SetGpuTimerSupported(true);
++}
++
++void BeginGpuTimer()
++{
++  if (!H700Bench::Enabled())
++    return;
++  ProbeGpuTimers();
++  if (!s_timer_ready || s_timer_active)
++    return;
++  VkCommandBuffer cmd = g_command_buffer_mgr->GetCurrentCommandBuffer();
++  vkCmdResetQueryPool(cmd, s_timer_pool, s_timer_index * 2, 2);
++  vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, s_timer_pool, s_timer_index * 2);
++  s_timer_active = true;
++}
++
++void EndGpuTimer()
++{
++  if (!s_timer_active)
++    return;
++  VkCommandBuffer cmd = g_command_buffer_mgr->GetCurrentCommandBuffer();
++  vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, s_timer_pool, s_timer_index * 2 + 1);
++  s_timer_active = false;
++
++  const u32 prev = s_timer_index ^ 1u;
++  u64 stamps[2] = {};
++  const VkResult res = vkGetQueryPoolResults(
++      g_vulkan_context->GetDevice(), s_timer_pool, prev * 2, 2, sizeof(stamps), stamps, sizeof(u64),
++      VK_QUERY_RESULT_64_BIT);
++  if (res == VK_SUCCESS && stamps[1] >= stamps[0])
++  {
++    const double ns = static_cast<double>(stamps[1] - stamps[0]) * static_cast<double>(s_timer_period_ns);
++    H700Bench::AddGpuTimerNs(static_cast<u64>(ns));
++  }
++  s_timer_index ^= 1u;
++}
++
++void DestroyGpuTimers()
++{
++  if (s_timer_pool != VK_NULL_HANDLE && g_vulkan_context)
++    vkDestroyQueryPool(g_vulkan_context->GetDevice(), s_timer_pool, nullptr);
++  s_timer_pool = VK_NULL_HANDLE;
++  s_timer_ready = false;
++  s_timer_tried = false;
++  s_timer_active = false;
++}
++}  // namespace
++
+ VKGfx::VKGfx(std::unique_ptr<SwapChain> swap_chain, float backbuffer_scale)
+     : m_swap_chain(std::move(swap_chain)), m_backbuffer_scale(backbuffer_scale)
+ {
+@@ -40,7 +130,10 @@
+   ExecuteCommandBuffer(true, false);
+ }
+ 
+-VKGfx::~VKGfx() = default;
++VKGfx::~VKGfx()
++{
++  DestroyGpuTimers();
++}
+ 
+ bool VKGfx::IsHeadless() const
+ {
+@@ -209,6 +302,7 @@
+ 
+ void VKGfx::Flush()
+ {
++  BeginGpuTimer();
+   ExecuteCommandBuffer(true, false);
+ }
+ 
+@@ -314,6 +408,7 @@
+ 
+ void VKGfx::PresentBackbuffer()
+ {
++  EndGpuTimer();
+   // End drawing to backbuffer
+   StateTracker::GetInstance()->EndRenderPass();
+ 
+--- /dev/null
++++ b/Source/Core/DolphinLibretro/PngcVulkanProbe.cpp
+@@ -0,0 +1,270 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// PNGC Vulkan startup probe. Reads sysfs and asks the Vulkan loader.
++// A software device is never treated as a usable GPU.
++
++#include "DolphinLibretro/PngcVulkanProbe.h"
++
++#include <dlfcn.h>
++#include <sys/utsname.h>
++#include <unistd.h>
++
++#include <cstdlib>
++#include <cctype>
++#include <cstdio>
++#include <cstdint>
++#include <cstring>
++#include <string>
++#include <vector>
++
++#include <vulkan/vulkan.h>
++
++#include "Common/Logging/Log.h"
++
++namespace Libretro::Video
++{
++namespace
++{
++std::string ReadTrimmed(const char* path)
++{
++  std::FILE* f = std::fopen(path, "r");
++  if (!f)
++    return {};
++  char buf[256];
++  if (!std::fgets(buf, sizeof(buf), f))
++  {
++    std::fclose(f);
++    return {};
++  }
++  std::fclose(f);
++  std::string s(buf);
++  while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' '))
++    s.pop_back();
++  return s;
++}
++
++bool PathExists(const char* path)
++{
++  std::FILE* f = std::fopen(path, "r");
++  if (f)
++  {
++    std::fclose(f);
++    return true;
++  }
++  // Device nodes may exist but not be readable. fopen failure is not proof of absence.
++  // access() is the existence check used here.
++  return access(path, F_OK) == 0;
++}
++
++std::string Lower(std::string s)
++{
++  for (char& c : s)
++    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++  return s;
++}
++
++bool IsSoftwareName(const char* name)
++{
++  const std::string n = Lower(name ? name : "");
++  return n.find("llvmpipe") != std::string::npos || n.find("lavapipe") != std::string::npos ||
++         n.find("swiftshader") != std::string::npos || n.find("software rasterizer") != std::string::npos;
++}
++
++const char* TypeName(VkPhysicalDeviceType type)
++{
++  switch (type)
++  {
++  case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
++    return "integrated";
++  case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
++    return "discrete";
++  case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:
++    return "virtual";
++  case VK_PHYSICAL_DEVICE_TYPE_CPU:
++    return "cpu";
++  default:
++    return "other";
++  }
++}
++
++std::string ApiString(uint32_t v)
++{
++  char buf[32];
++  std::snprintf(buf, sizeof(buf), "%u.%u.%u", VK_VERSION_MAJOR(v), VK_VERSION_MINOR(v),
++                VK_VERSION_PATCH(v));
++  return buf;
++}
++
++struct ProbeResult
++{
++  bool loader = false;
++  bool hardware = false;
++  std::string why;
++};
++
++ProbeResult ProbeDevices(bool log)
++{
++  ProbeResult out;
++  void* lib = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
++  if (!lib)
++    lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
++  if (!lib)
++  {
++    out.why = "Vulkan loader libvulkan.so.1 is not available";
++    if (log)
++      WARN_LOG_FMT(VIDEO, "PNGC Vulkan probe: {}", out.why);
++    return out;
++  }
++
++  auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
++  if (!gipa)
++  {
++    out.why = "vkGetInstanceProcAddr missing from the Vulkan loader";
++    dlclose(lib);
++    if (log)
++      WARN_LOG_FMT(VIDEO, "PNGC Vulkan probe: {}", out.why);
++    return out;
++  }
++
++  auto create_instance = reinterpret_cast<PFN_vkCreateInstance>(gipa(nullptr, "vkCreateInstance"));
++  if (!create_instance)
++  {
++    out.why = "vkCreateInstance missing";
++    dlclose(lib);
++    if (log)
++      WARN_LOG_FMT(VIDEO, "PNGC Vulkan probe: {}", out.why);
++    return out;
++  }
++
++  VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
++  app.pApplicationName = "PNGC-probe";
++  app.apiVersion = VK_API_VERSION_1_0;
++  VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
++  ci.pApplicationInfo = &app;
++  VkInstance instance = VK_NULL_HANDLE;
++  const VkResult created = create_instance(&ci, nullptr, &instance);
++  if (created != VK_SUCCESS || instance == VK_NULL_HANDLE)
++  {
++    out.why = "vkCreateInstance failed";
++    dlclose(lib);
++    if (log)
++      WARN_LOG_FMT(VIDEO, "PNGC Vulkan probe: {} ({})", out.why, static_cast<int>(created));
++    return out;
++  }
++  out.loader = true;
++
++  auto destroy_instance = reinterpret_cast<PFN_vkDestroyInstance>(gipa(instance, "vkDestroyInstance"));
++  auto enumerate = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(
++      gipa(instance, "vkEnumeratePhysicalDevices"));
++  auto get_props = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
++      gipa(instance, "vkGetPhysicalDeviceProperties"));
++  if (!enumerate || !get_props)
++  {
++    out.why = "Vulkan instance is missing enumeration entry points";
++    if (destroy_instance)
++      destroy_instance(instance, nullptr);
++    dlclose(lib);
++    if (log)
++      WARN_LOG_FMT(VIDEO, "PNGC Vulkan probe: {}", out.why);
++    return out;
++  }
++
++  uint32_t count = 0;
++  enumerate(instance, &count, nullptr);
++  std::vector<VkPhysicalDevice> devices(count);
++  if (count)
++    enumerate(instance, &count, devices.data());
++
++  if (log)
++    INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: {} physical device(s)", count);
++
++  bool saw_software = false;
++  for (uint32_t i = 0; i < count; ++i)
++  {
++    VkPhysicalDeviceProperties props{};
++    get_props(devices[i], &props);
++    const bool software = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU || IsSoftwareName(props.deviceName);
++    if (log)
++    {
++      INFO_LOG_FMT(VIDEO,
++                   "PNGC Vulkan device {}: name='{}' type={} api={} driverVersion=0x{:x} vendor=0x{:x} device=0x{:x}{}",
++                   i, props.deviceName, TypeName(props.deviceType), ApiString(props.apiVersion),
++                   props.driverVersion, props.vendorID, props.deviceID,
++                   software ? " SOFTWARE" : "");
++    }
++    if (software)
++      saw_software = true;
++    else
++      out.hardware = true;
++  }
++
++  if (destroy_instance)
++    destroy_instance(instance, nullptr);
++  dlclose(lib);
++
++  if (!out.hardware)
++  {
++    if (count == 0)
++      out.why = "Vulkan loader found no physical device";
++    else if (saw_software)
++      out.why = "only a software Vulkan device (llvmpipe/lavapipe/CPU) was found";
++    else
++      out.why = "no hardware Vulkan device was found";
++  }
++  return out;
++}
++}  // namespace
++
++void PngcLogVulkanProbe()
++{
++  utsname uts{};
++  const bool have_uts = uname(&uts) == 0;
++  INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: kernel {}", have_uts ? uts.release : "unavailable");
++  const std::string kbase = ReadTrimmed("/sys/module/mali_kbase/version");
++  const bool panfrost = PathExists("/sys/module/panfrost");
++  const bool dri = PathExists("/dev/dri");
++  const bool mali0 = PathExists("/dev/mali0");
++  bool render = false;
++  for (int i = 128; i < 144; ++i)
++  {
++    char node[32];
++    std::snprintf(node, sizeof(node), "/dev/dri/renderD%d", i);
++    if (PathExists(node))
++    {
++      render = true;
++      INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: {} present", node);
++    }
++  }
++  INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: panfrost module {}", panfrost ? "present" : "absent");
++  INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: mali_kbase version {}",
++               kbase.empty() ? "unavailable" : kbase);
++  INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: /dev/mali0 {}", mali0 ? "present" : "absent");
++  INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: /dev/dri {}", dri ? "present" : "absent");
++  INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: render node {}", render ? "present" : "absent");
++  const char* route = "unknown";
++  if (panfrost || (render && !mali0 && kbase.empty()))
++    route = "panfrost-drm";
++  else if (!kbase.empty() || mali0)
++    route = "mali-kbase";
++  INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: route {}", route);
++  if (route[0] == 'p')
++    INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: primary driver Mesa PanVK on panfrost DRM");
++  else if (route[0] == 'm')
++    INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: fallback driver path mali_kbase");
++  const char* broken = std::getenv("PAN_I_WANT_A_BROKEN_VULKAN_DRIVER");
++  INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: PAN_I_WANT_A_BROKEN_VULKAN_DRIVER={}",
++               broken ? broken : "(unset)");
++  const char* icd = std::getenv("VK_ICD_FILENAMES");
++  const char* drivers = std::getenv("VK_DRIVER_FILES");
++  INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: VK_ICD_FILENAMES={}", icd ? icd : "(unset)");
++  INFO_LOG_FMT(VIDEO, "PNGC Vulkan probe: VK_DRIVER_FILES={}", drivers ? drivers : "(unset)");
++  ProbeDevices(true);
++}
++
++bool PngcVulkanHardwareOk(std::string* why)
++{
++  const ProbeResult r = ProbeDevices(false);
++  if (!r.hardware && why)
++    *why = r.why.empty() ? "Vulkan hardware probe failed" : r.why;
++  return r.hardware;
++}
++}  // namespace Libretro::Video
+--- /dev/null
++++ b/Source/Core/DolphinLibretro/PngcVulkanProbe.h
+@@ -0,0 +1,16 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// PNGC Vulkan probe. Compiled only into the Vulkan core variant.
++#pragma once
++
++#include <string>
++
++namespace Libretro::Video
++{
++// Logs kbase, device nodes, and any Vulkan physical devices. Safe to call
++// before the frontend creates its Vulkan context. Does not change emulation.
++void PngcLogVulkanProbe();
++
++// True when a non-software Vulkan device is visible to the loader.
++// On failure, why explains the refusal. llvmpipe and lavapipe are refused.
++bool PngcVulkanHardwareOk(std::string* why);
++}  // namespace Libretro::Video
