@@ -183,7 +183,7 @@ RG40XX V, RG CubeXX and RG SP. Only the **RG35XX SP** has been tested so far. Th
 
 **Firmwares:**
 
-- **Tested:** our own system, made of [BaseOS 2](https://github.com/pvaibhav/BaseOS/tree/feature/mainline-kernel) and a changed NextUI (not released). Handheld logs show Linux 7.3.1-baseos2+, Panfrost G31, and Mesa 26.2.5 GLES through GBM/EGL. GameCube starts through the glibc-2.39 loader and `minarch.elf`. Automated runs use the NextUI pak and the BusyBox runner in `cores/gamecube-dolphin/nextui/`. The card's GameCube pak is `Emus/h700/NGC.pak`.
+- **Tested:** our own system, made of [BaseOS 2](https://github.com/pvaibhav/BaseOS/tree/feature/mainline-kernel) and a changed NextUI (not released). Handheld logs show Linux 7.3.1-baseos2+, Panfrost G31, and Mesa 26.2.5 GLES through GBM/EGL. GameCube starts through the glibc-2.39 loader and `minarch.elf`. The installed PNGC core stays `Roms/.card2/.emulators/cores/dolphin_libretro.so`. Automated runs use the NextUI pak and the BusyBox runner in `cores/gamecube-dolphin/nextui/`. The card's GameCube pak is `Emus/h700/NGC.pak`.
 - **Should work, but nobody has reported it yet:** Knulli, muOS and ROCKNIX, with RetroArch.
 - **NextUI for H700:** its own player can't run Dreamcast, Nintendo 64, PSP and Saturn. [minarch-gl](https://github.com/zhangmq/minarch-gl) adds the first three. Not tested yet.
 

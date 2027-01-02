@@ -1,6 +1,9 @@
 #!/bin/sh
 # Collect a fresh GCC profile on the handheld. BusyBox sh. No Python required.
 #   pgo_device.sh CORE DOL OUTDIR [FRONTEND]
+# CORE is the generate build. The device runner backs up the installed PNGC
+# core and copies this build onto
+# Roms/.card2/.emulators/cores/dolphin_libretro.so, then restores the original.
 # The generate build must have been made with -fprofile-generate. This script
 # sets GCOV_PREFIX so .gcda files land on the card, then the host copies them
 # back for -fprofile-use.

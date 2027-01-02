@@ -34,7 +34,7 @@ Still to gain: Speed: about 42 of 60 pictures a second in our benchmark on the h
 With our [GameCube Benchmark](https://github.com/go-on-git-boy/PurMark-Emulation-Benchmarks/tree/main/consoles/gamecube), version 2, and the three options below on:
 
 - **About 42 of 60 new pictures a second** (41.96 and 41.99, longest gap about 0.21 s). Those two numbers are from an older test build, not from the current downloadable build. Our version 3 before it reached about 43 % speed.
-- The current core's own `NGC.txt` log, device-reported and not a PurMark run, shows slower windows at 40.0–43.7 pictures/s with run ahead 1. In those windows the game thread is busy 84–89% and spends 12–17% waiting for drawing. The main thread is about 60% busy and spends about 80% of that in the drawing loop. The game thread waits on the main/draw thread.
+- The installed PNGC core's own `NGC.txt` log, device-reported and not a PurMark run, shows slower windows at 40.0–43.7 pictures/s with run ahead 1. The card keeps that core as `dolphin_libretro.so`. In those windows the game thread is busy 84–89% and spends 12–17% waiting for drawing. The main thread is about 60% busy and spends about 80% of that in the drawing loop. The game thread waits on the main/draw thread.
 - The build one fix older than the download ran the whole benchmark with the right check number (`DF72F8B4`).
 - With the download itself: going on from a saved state worked three times out of three, without the purple flash it had before. Its speed and check number weren't measured.
 - **No bought game was tried by us.** Nobody compared the sound with a real console.
@@ -67,7 +67,7 @@ PNGC_BENCH=deep python3 benchmark-runner/pngc_bench.py diagnostic --dol DOL --co
 python3 benchmark-runner/pngc_bench.py report --input ./out/pngc-benchmark.json --out ./out
 ```
 
-On the RG35XX SP, `benchmark-runner/pngc_device.sh` launches RetroArch, or minarch through the firmware loader line, or `pngc_host` as a fallback. It records sysfs clock, thermal and power when those nodes exist. The handheld runner is BusyBox `sh`. `info.txt` lists no Python. NextUI/BaseOS uses `nextui/PNGC Bench.pak`, the core at `Roms/.card2/.emulators/cores/dolphin_libretro.so`, and `pngc-override.cfg`. This pack does not claim a new handheld measurement.
+On the RG35XX SP, `benchmark-runner/pngc_device.sh` launches RetroArch, or minarch through the firmware loader line, or `pngc_host` as a fallback. It records sysfs clock, thermal and power when those nodes exist. The handheld runner is BusyBox `sh`. `info.txt` lists no Python. NextUI/BaseOS uses `nextui/PNGC Bench.pak` and `pngc-override.cfg`. The installed PNGC core stays `Roms/.card2/.emulators/cores/dolphin_libretro.so`. A test build is copied onto that path only after the original is backed up. This pack does not claim a new handheld measurement.
 
 This firmware's minarch already mapped EGL, GBM and GLES while Dolphin ran. Public NextUI minarch still accepts `SET_HW_RENDER` without filling those callbacks, and the core still refuses a null callback.
 

@@ -18,6 +18,10 @@
 #   PNGC_THERMAL_WAIT (seconds, default 90)
 #   PNGC_SAVE_ROOT (dedicated save/config dir; never the user's Saves/)
 #   PNGC_DRY_RUN=1 writes configs and does not launch a frontend
+#   PNGC_KEEP_SWAP=1 leaves a swapped candidate at the installed path
+# The installed PNGC core stays named dolphin_libretro.so at
+# Roms/.card2/.emulators/cores/. A different CORE is copied onto that path
+# only after the original is backed up.
 
 set -eu
 
@@ -178,6 +182,10 @@ if [ -z "$CORE" ] || [ -z "$DOL" ] || [ -z "$OUT" ]; then
 	echo "usage: pngc_device.sh [standard|opt-matrix|pgo-collect] CORE DOL OUTDIR [FRONTEND]" >&2
 	exit 2
 fi
+
+INSTALLED=$(default_core || true)
+SWAPPED=0
+ROLLBACK="$HERE/pngc_rollback.sh"
 
 FRONTEND=$(resolve_frontend "$FRONTEND")
 
@@ -549,6 +557,12 @@ restore_user_state() {
 
 if [ "$DRY" != 1 ]; then
 	protect_user_state
+	# Keep the shipped name and path. Back up the installed PNGC core first.
+	if [ -n "$INSTALLED" ] && [ -f "$INSTALLED" ] && [ -f "$ROLLBACK" ]; then
+		sh "$ROLLBACK" swap "$CORE" "$INSTALLED" "$OUT" "$(sd_root)"
+		CORE=$INSTALLED
+		SWAPPED=1
+	fi
 fi
 
 {
@@ -559,6 +573,8 @@ fi
 	echo "window_seconds=$WINDOW"
 	echo "timed=${PNGC_TIMED:-0}"
 	echo "core=$CORE"
+	echo "installed_core=${INSTALLED:-unavailable}"
+	echo "swapped=$SWAPPED"
 	echo "dol=$DOL"
 	if command -v sha256sum >/dev/null 2>&1; then
 		set -- $(sha256sum "$CORE")
@@ -624,6 +640,9 @@ compare_frame_hashes() {
 compare_frame_hashes
 
 if [ "$DRY" != 1 ]; then
+	if [ "$SWAPPED" = 1 ] && [ "${PNGC_KEEP_SWAP:-0}" != 1 ] && [ -f "$ROLLBACK" ]; then
+		sh "$ROLLBACK" restore "$OUT"
+	fi
 	restore_user_state
 fi
 
