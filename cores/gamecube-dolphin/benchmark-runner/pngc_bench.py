@@ -997,6 +997,81 @@ def cmd_diagnostic(args, mock=False):
     return 0 if dm.get("ok") else 2
 
 
+def backend_metrics(summaries, raw, warmup):
+    """Pull the fields a GLES vs Vulkan compare must keep. Missing stays unavailable."""
+    agg = aggregate(summaries)
+    shares = []
+    kinds = []
+    for run in raw[warmup:]:
+        mapped = bottleneck_map(run.get("bench"))
+        if mapped.get("ok"):
+            shares.append(mapped.get("time_share") or {})
+            kinds.append(mapped.get("gpu_time_kind") or "unavailable")
+
+    def median_share(key):
+        vals = [row.get(key) for row in shares if row.get(key) is not None]
+        return statistics.median(vals) if vals else "unavailable"
+
+    return {
+        "all_valid": agg.get("all_valid"),
+        "wall_seconds_median": agg.get("wall_seconds_median"),
+        "frame_median_ns": agg.get("frame_median_ns"),
+        "frame_p95_ns_median": agg.get("frame_p95_ns_median"),
+        "frame_p99_ns_median": agg.get("frame_p99_ns_median"),
+        "cpu_thread_share": median_share("cpu_thread"),
+        "gx_submit_cpu_share": median_share("gx_submit_cpu"),
+        "gpu_timer_share": median_share("gpu_timer"),
+        "gpu_proxy_share": median_share("gpu_proxy"),
+        "gpu_time_kind": kinds[0] if kinds else "unavailable",
+        "checksum_required": EXPECTED_CHECKSUM,
+    }
+
+
+def cmd_vulkan(args, mock=False):
+    """Compare the GLES core with the Vulkan core. Same checksum rules. No speed claim."""
+    dol = Path(args.dol)
+    dol_info = inspect_dol(dol) if dol.is_file() else {"path": str(dol)}
+    gles_core = args.core
+    vk_core = args.vulkan_core
+    args.core = gles_core
+    gles_summaries, gles_raw = run_series(args, dol, {"dolphin_gfx_backend": "gles"}, mock)
+    if not mock and not vk_core:
+        print("vulkan mode needs --vulkan-core for a live run", file=sys.stderr)
+        return 2
+    args.core = vk_core or gles_core
+    vk_summaries, vk_raw = run_series(args, dol, {"dolphin_gfx_backend": "vulkan"}, mock)
+    args.core = gles_core
+    gles = backend_metrics(gles_summaries, gles_raw, args.warmup)
+    vulkan = backend_metrics(vk_summaries, vk_raw, args.warmup)
+    # one_summary may not carry sysfs; attach the host snapshot once.
+    host = read_sysfs()
+    payload = {
+        "mode": "vulkan-compare",
+        "meta": collect_meta(args, dol_info),
+        "gles": {"runs": gles_summaries, "metrics": gles},
+        "vulkan": {"runs": vk_summaries, "metrics": vulkan},
+        "host_sysfs": host,
+        "note": "Same SAME RUN CHECK on both backends. A faster Vulkan number is not claimed here.",
+    }
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "pngc-benchmark.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    lines = [
+        "PNGC GLES vs Vulkan",
+        f"GLES valid={gles['all_valid']} wall_median={gles['wall_seconds_median']} frame_median_ns={gles['frame_median_ns']}",
+        f"Vulkan valid={vulkan['all_valid']} wall_median={vulkan['wall_seconds_median']} frame_median_ns={vulkan['frame_median_ns']}",
+        f"GLES cpu={gles['cpu_thread_share']} gx_submit={gles['gx_submit_cpu_share']} gpu_timer={gles['gpu_timer_share']}",
+        f"Vulkan cpu={vulkan['cpu_thread_share']} gx_submit={vulkan['gx_submit_cpu_share']} gpu_timer={vulkan['gpu_timer_share']}",
+        f"temperatures={host.get('temperatures')}",
+        "No handheld measurement is claimed unless the run was done on the device.",
+    ]
+    text = "\n".join(lines) + "\n"
+    (out / "pngc-benchmark.txt").write_text(text, encoding="utf-8")
+    print(text)
+    ok = bool(gles["all_valid"] and vulkan["all_valid"])
+    return 0 if ok else 2
+
+
 def cmd_report(args):
     src = Path(args.input or (Path(args.out) / "pngc-benchmark.json"))
     if not src.is_file():
@@ -1016,7 +1091,7 @@ def build_parser():
     p = argparse.ArgumentParser(description="PNGC PurMark benchmark runner")
     p.add_argument(
         "mode",
-        choices=["standard", "compare", "combo", "diagnostic", "report", "mock"],
+        choices=["standard", "compare", "combo", "diagnostic", "report", "mock", "vulkan"],
     )
     p.add_argument("--dol", default="", help="Path to GameCube Benchmark.dol")
     p.add_argument("--core", default="", help="Path to dolphin_libretro.so")
@@ -1038,6 +1113,7 @@ def build_parser():
     p.add_argument("--bench-json", default="", help="diagnostic mode: ingest a deep pngc-bench.json")
     p.add_argument("--input", default="", help="report mode: results JSON")
     p.add_argument("--deep", action="store_true", help="set PNGC_BENCH=deep for a live run")
+    p.add_argument("--vulkan-core", default="", help="vulkan mode: dolphin_vulkan_libretro.so")
     return p
 
 
@@ -1059,6 +1135,9 @@ def main(argv=None):
     if args.mode == "mock":
         ensure_mock_dol(args)
         return cmd_standard(args, mock=True)
+    if args.mode == "vulkan" and (args.mock_dol or not args.core):
+        ensure_mock_dol(args)
+        return cmd_vulkan(args, mock=True)
     if args.mode == "report":
         return cmd_report(args)
     if args.mode == "diagnostic":
@@ -1094,6 +1173,11 @@ def main(argv=None):
             print("core path required for a live run", file=sys.stderr)
             return 2
         return cmd_combo(args, mock=False)
+    if args.mode == "vulkan":
+        if not args.core or not args.vulkan_core:
+            print("vulkan mode needs --core and --vulkan-core for a live run", file=sys.stderr)
+            return 2
+        return cmd_vulkan(args, mock=False)
     return 2
 
 

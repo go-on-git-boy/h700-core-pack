@@ -107,6 +107,7 @@ These steps are untested on a handheld. Make a backup of your saves first.
 <summary><b>Build</b></summary>
 
 `./build.sh` gets the original source, puts `h700.patch` and then `benchmark.patch` in, and builds `out/dolphin_libretro.so` with the usual settings. Counters stay off unless `dolphin_bench` or `PNGC_BENCH` is set.
+`./build-vulkan.sh` is a separate optional build. It also applies `pngc-vulkan.patch` and writes `out/dolphin_vulkan_libretro.so`. The GLES build still writes `out/dolphin_libretro.so`. On the card that GLES file stays `/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so`. Vulkan is selected by the separate file and the `NGCVK.pak` entry, not by renaming the GLES core. See [VULKAN.md](VULKAN.md).
 **That build is slower than the download.** The download was also optimised at link time with a recorded profile: see [recipe/](recipe/README.md).
 A rebuild is not promised to be the same byte for byte.
 
