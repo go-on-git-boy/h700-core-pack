@@ -14,6 +14,15 @@ g++ -std=c++20 -O0 -I "$DOLPHIN/Source/Core" \
 g++ -std=c++20 -O0 "$HERE/test_float.cpp" -o "$OUT/test_float"
 "$OUT/test_float"
 
+# Fast float moves: execute the ARM64 sequences under qemu when the cross compiler exists.
+if command -v aarch64-linux-gnu-gcc >/dev/null && command -v qemu-aarch64-static >/dev/null; then
+	aarch64-linux-gnu-gcc -O2 -static "$HERE/test_fast_float_arm64.c" -o "$OUT/test_fast_float_arm64"
+	qemu-aarch64-static "$OUT/test_fast_float_arm64" | tee "$OUT/fast-float.txt"
+	grep -q 'fast-float cases' "$OUT/fast-float.txt"
+else
+	echo "fast-float ARM64 harness skipped: need aarch64-linux-gnu-gcc and qemu-aarch64-static"
+fi
+
 g++ -std=c++20 -O0 "$HERE/test_routines.cpp" -o "$OUT/test_routines"
 "$OUT/test_routines"
 

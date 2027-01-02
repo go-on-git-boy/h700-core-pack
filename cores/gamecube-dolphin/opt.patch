@@ -828,7 +828,7 @@ index 9df0061..760b5ab 100644
    // once, when the program has long been loaded
    if (++s_fields != 90)
 diff --git a/Source/Core/Core/HW/GPFifo.cpp b/Source/Core/Core/HW/GPFifo.cpp
-index 6b3bcf1..f33d00f 100644
+index 6b3bcf1..b16877f 100644
 --- a/Source/Core/Core/HW/GPFifo.cpp
 +++ b/Source/Core/Core/HW/GPFifo.cpp
 @@ -5,6 +5,7 @@
@@ -860,7 +860,7 @@ index 6b3bcf1..f33d00f 100644
    ResetGatherPipe();
    m_system.GetPPCState().gather_pipe_base_ptr = m_gather_pipe;
    memset(m_gather_pipe, 0, sizeof(m_gather_pipe));
-@@ -81,8 +89,34 @@ bool GPFifoManager::IsBNE() const
+@@ -81,11 +89,43 @@ bool GPFifoManager::IsBNE() const
    return false;
  }
  
@@ -895,35 +895,71 @@ index 6b3bcf1..f33d00f 100644
    SetGatherPipeCount(0);
  }
  
-@@ -107,6 +141,7 @@ void GPFifoManager::UpdateGatherPipe()
++void GPFifoManager::NoteVerifyBytes(const u8* data, size_t bytes)
++{
++  if (m_verify_record || m_verify_divert)
++    m_verify_sent.insert(m_verify_sent.end(), data, data + bytes);
++}
++
+ void GPFifoManager::UpdateGatherPipe()
+ {
+   auto& system = m_system;
+@@ -95,6 +135,18 @@ void GPFifoManager::UpdateGatherPipe()
+   size_t pipe_count = GetGatherPipeCount();
+   size_t processed = 0;
+ 
++  if (m_verify_divert)
++  {
++    // Replay must not write the FIFO again. Drop every complete 32-byte piece
++    // and keep the bytes so the verifier can compare them with the translated run.
++    const size_t send = pipe_count & ~size_t{GATHER_PIPE_SIZE - 1};
++    NoteVerifyBytes(m_gather_pipe, send);
++    const size_t left = pipe_count - send;
++    std::memmove(m_gather_pipe, m_gather_pipe + send, left);
++    SetGatherPipeCount(left);
++    return;
++  }
++
+   // The same steps as below, for all bytes up to the end of the FIFO at once.
+   while (m_batches && pipe_count >= GATHER_PIPE_SIZE * 2)
+   {
+@@ -106,7 +158,9 @@ void GPFifoManager::UpdateGatherPipe()
+     const u32 room = end - write_pointer + GATHER_PIPE_SIZE;
      const u32 bytes = std::min(room, static_cast<u32>(pipe_count & ~size_t{GATHER_PIPE_SIZE - 1}));
      memory.CopyToEmu(write_pointer, m_gather_pipe + processed, bytes);
++    NoteVerifyBytes(m_gather_pipe + processed, bytes);
      H700Bench::AddFifoBytes(bytes, true);
 +    H700Opt::NoteFifoProduced(bytes);
      pipe_count -= bytes;
      processed += bytes;
      processor_interface.m_fifo_cpu_write_pointer =
-@@ -121,6 +156,7 @@ void GPFifoManager::UpdateGatherPipe()
+@@ -120,7 +174,9 @@ void GPFifoManager::UpdateGatherPipe()
+     // copy the GatherPipe
      memory.CopyToEmu(processor_interface.m_fifo_cpu_write_pointer, m_gather_pipe + processed,
                       GATHER_PIPE_SIZE);
++    NoteVerifyBytes(m_gather_pipe + processed, GATHER_PIPE_SIZE);
      H700Bench::AddFifoBytes(GATHER_PIPE_SIZE, false);
 +    H700Opt::NoteFifoProduced(GATHER_PIPE_SIZE);
      pipe_count -= GATHER_PIPE_SIZE;
  
      // increase the CPUWritePointer
 diff --git a/Source/Core/Core/HW/GPFifo.h b/Source/Core/Core/HW/GPFifo.h
-index 2d3eeba..757fa6a 100644
+index 2d3eeba..a792168 100644
 --- a/Source/Core/Core/HW/GPFifo.h
 +++ b/Source/Core/Core/HW/GPFifo.h
-@@ -4,6 +4,7 @@
+@@ -3,7 +3,11 @@
+ 
  #pragma once
  
++#include <cstring>
++#include <vector>
++
  #include "Common/CommonTypes.h"
 +#include "Core/H700Opt.h"
  
  class PointerWrap;
  
-@@ -23,6 +24,9 @@ constexpr u32 GATHER_PIPE_EXTRA_SIZE = GATHER_PIPE_SIZE * 16;
+@@ -23,6 +27,9 @@ constexpr u32 GATHER_PIPE_EXTRA_SIZE = GATHER_PIPE_SIZE * 16;
  // With FIFO batches, bytes may wait until there are this many. CoreTiming and the registers that show
  // the FIFO's state send them earlier.
  constexpr u32 GATHER_PIPE_BATCH_SIZE = GATHER_PIPE_SIZE * 8;
@@ -933,7 +969,7 @@ index 2d3eeba..757fa6a 100644
  
  class GPFifoManager final
  {
-@@ -42,7 +46,10 @@ public:
+@@ -42,7 +49,10 @@ public:
    void SendWaiting()
    {
      if (m_batches)
@@ -944,6 +980,43 @@ index 2d3eeba..757fa6a 100644
    }
  
    bool IsBNE() const;
+@@ -61,14 +71,36 @@ public:
+   void FastWrite32(u32 value);
+   void FastWrite64(u64 value);
+ 
++  size_t GatherPipeCount() { return GetGatherPipeCount(); }
++  const u8* GatherPipeData() const { return m_gather_pipe; }
++  void RestoreGatherPipe(const u8* data, size_t count)
++  {
++    if (count > sizeof(m_gather_pipe))
++      count = sizeof(m_gather_pipe);
++    std::memcpy(m_gather_pipe, data, count);
++    SetGatherPipeCount(count);
++  }
++  void SetVerifyDivert(bool divert) { m_verify_divert = divert; }
++  void BeginVerifyRecord()
++  {
++    m_verify_record = true;
++    m_verify_sent.clear();
++  }
++  void EndVerifyRecord() { m_verify_record = false; }
++  const std::vector<u8>& VerifySent() const { return m_verify_sent; }
++
+ private:
+   size_t GetGatherPipeCount();
+   void SetGatherPipeCount(size_t size);
++  void NoteVerifyBytes(const u8* data, size_t bytes);
+ 
+   // More room for the fastmodes
+   alignas(GATHER_PIPE_SIZE) u8 m_gather_pipe[GATHER_PIPE_EXTRA_SIZE]{};
+ 
+   bool m_batches = false;
++  bool m_verify_divert = false;
++  bool m_verify_record = false;
++  std::vector<u8> m_verify_sent;
+ 
+   Core::System& m_system;
+ };
 diff --git a/Source/Core/Core/PowerPC/Jit64/Jit.cpp b/Source/Core/Core/PowerPC/Jit64/Jit.cpp
 index 3e4a6d8..6c70def 100644
 --- a/Source/Core/Core/PowerPC/Jit64/Jit.cpp
@@ -967,10 +1040,18 @@ index 3e4a6d8..6c70def 100644
        {
          js.fifoBytesSinceCheck = 0;
 diff --git a/Source/Core/Core/PowerPC/JitArm64/H700Loop.cpp b/Source/Core/Core/PowerPC/JitArm64/H700Loop.cpp
-index 7f33223..6884953 100644
+index 7f33223..ffd5dad 100644
 --- a/Source/Core/Core/PowerPC/JitArm64/H700Loop.cpp
 +++ b/Source/Core/Core/PowerPC/JitArm64/H700Loop.cpp
-@@ -18,6 +18,8 @@
+@@ -12,15 +12,21 @@
+ #include <algorithm>
+ #include <cstdio>
+ #include <cstdlib>
++#include <cstring>
+ #include <map>
+ #include <set>
++#include <unordered_set>
+ #include <vector>
  
  #include "Common/BitSet.h"
  #include "Core/Config/MainSettings.h"
@@ -978,8 +1059,212 @@ index 7f33223..6884953 100644
 +#include "Core/H700Opt.h"
  #include "Core/HLE/HLE.h"
  #include "Core/HW/GPFifo.h"
++#include "Core/HW/Memmap.h"
  #include "Core/PowerPC/ConditionRegister.h"
-@@ -266,7 +268,8 @@ ARM64Reg S(int n)
++#include "Core/PowerPC/Interpreter/Interpreter.h"
+ #include "Core/PowerPC/JitArm64/Jit.h"
+ #include "Core/PowerPC/MMU.h"
+ #include "Core/PowerPC/PPCTables.h"
+@@ -29,6 +35,198 @@
+ 
+ using namespace Arm64Gen;
+ 
++namespace
++{
++Core::System* g_verify_system = nullptr;
++std::unordered_set<u32> g_disabled_loops;
++std::map<u32, u32> g_loop_visits;
++
++struct LoopSnap
++{
++  bool active = false;
++  u32 head = 0;
++  int downcount = 0;
++  PowerPC::PowerPCState ppc{};
++  std::vector<u8> ram;
++  u8 pipe[GPFifo::GATHER_PIPE_EXTRA_SIZE]{};
++  size_t pipe_count = 0;
++  std::vector<u8> sent;
++};
++
++LoopSnap g_snap;
++LoopSnap g_translated;
++
++u32 VerifyEvery()
++{
++  const char* text = std::getenv("PNGC_TRANSLATE_LOOPS_VERIFY_EVERY");
++  if (!text || !text[0])
++    return 64;
++  const int value = std::atoi(text);
++  return value > 0 ? static_cast<u32>(value) : 64;
++}
++
++void Capture(LoopSnap& snap, Core::System& system)
++{
++  auto& memory = system.GetMemory();
++  auto& fifo = system.GetGPFifo();
++  std::memcpy(&snap.ppc, &system.GetPPCState(), sizeof(snap.ppc));
++  snap.downcount = snap.ppc.downcount;
++  const u32 ram_size = memory.GetRamSizeReal();
++  snap.ram.assign(memory.GetRAM(), memory.GetRAM() + ram_size);
++  snap.pipe_count = fifo.GatherPipeCount();
++  if (snap.pipe_count > sizeof(snap.pipe))
++    snap.pipe_count = sizeof(snap.pipe);
++  std::memcpy(snap.pipe, fifo.GatherPipeData(), snap.pipe_count);
++  snap.sent = fifo.VerifySent();
++}
++
++void Restore(const LoopSnap& snap, Core::System& system)
++{
++  auto& memory = system.GetMemory();
++  auto& fifo = system.GetGPFifo();
++  std::memcpy(&system.GetPPCState(), &snap.ppc, sizeof(snap.ppc));
++  if (memory.GetRAM() && snap.ram.size() == memory.GetRamSizeReal())
++    std::memcpy(memory.GetRAM(), snap.ram.data(), snap.ram.size());
++  fifo.RestoreGatherPipe(snap.pipe, snap.pipe_count);
++}
++
++bool SameGuest(const LoopSnap& translated, Core::System& system, const char** why)
++{
++  const auto& ppc = system.GetPPCState();
++  if (std::memcmp(translated.ppc.gpr, ppc.gpr, sizeof(ppc.gpr)) != 0)
++  {
++    *why = "gpr";
++    return false;
++  }
++  for (int i = 0; i < 32; i++)
++  {
++    if (translated.ppc.ps[i].ps0 != ppc.ps[i].ps0 || translated.ppc.ps[i].ps1 != ppc.ps[i].ps1)
++    {
++      *why = "fpr";
++      return false;
++    }
++  }
++  if (translated.ppc.cr.Get() != ppc.cr.Get())
++  {
++    *why = "cr";
++    return false;
++  }
++  if (translated.ppc.xer_ca != ppc.xer_ca || translated.ppc.xer_so_ov != ppc.xer_so_ov ||
++      translated.ppc.xer_stringctrl != ppc.xer_stringctrl)
++  {
++    *why = "xer";
++    return false;
++  }
++  if (translated.ppc.fpscr.Hex != ppc.fpscr.Hex)
++  {
++    *why = "fpscr";
++    return false;
++  }
++  if (translated.ppc.pc != ppc.pc)
++  {
++    *why = "pc";
++    return false;
++  }
++  auto& memory = system.GetMemory();
++  if (translated.ram.size() != memory.GetRamSizeReal() ||
++      std::memcmp(translated.ram.data(), memory.GetRAM(), translated.ram.size()) != 0)
++  {
++    *why = "memory";
++    return false;
++  }
++  auto& fifo = system.GetGPFifo();
++  if (translated.pipe_count != fifo.GatherPipeCount() ||
++      std::memcmp(translated.pipe, fifo.GatherPipeData(), translated.pipe_count) != 0)
++  {
++    *why = "gather pipe";
++    return false;
++  }
++  if (translated.sent != fifo.VerifySent())
++  {
++    *why = "fifo writes";
++    return false;
++  }
++  return true;
++}
++}  // namespace
++
++static int H700LoopIsDisabled(u32 head)
++{
++  return g_disabled_loops.count(head) ? 1 : 0;
++}
++
++static void H700LoopVerifyEnter(u32 head)
++{
++  g_snap.active = false;
++  if (!g_verify_system || !H700Opt::TranslateLoopsVerify())
++    return;
++  const u32 visit = ++g_loop_visits[head];
++  if ((visit % VerifyEvery()) != 1)
++    return;
++  g_verify_system->GetGPFifo().BeginVerifyRecord();
++  Capture(g_snap, *g_verify_system);
++  g_snap.active = true;
++  g_snap.head = head;
++}
++
++static void H700LoopVerifyLeave(u32 head, u32 exit_pc)
++{
++  if (!g_snap.active || g_snap.head != head || !g_verify_system)
++    return;
++  g_snap.active = false;
++  Core::System& system = *g_verify_system;
++  auto& fifo = system.GetGPFifo();
++  fifo.EndVerifyRecord();
++  Capture(g_translated, system);
++  g_translated.head = head;
++
++  Restore(g_snap, system);
++  fifo.BeginVerifyRecord();
++  fifo.SetVerifyDivert(true);
++  auto& ppc = system.GetPPCState();
++  ppc.pc = head;
++  ppc.npc = head;
++  Interpreter& interpreter = system.GetInterpreter();
++  const int budget = g_snap.downcount - g_translated.downcount;
++  int cycles = 0;
++  int steps = 0;
++  bool reached = false;
++  while (steps < 100000)
++  {
++    if (exit_pc != head && ppc.pc == exit_pc)
++    {
++      reached = true;
++      break;
++    }
++    if (exit_pc == head && steps > 0 && ppc.pc == head && (budget <= 0 || cycles >= budget))
++    {
++      reached = true;
++      break;
++    }
++    cycles += interpreter.SingleStepInner();
++    steps++;
++  }
++  fifo.SetVerifyDivert(false);
++  fifo.EndVerifyRecord();
++
++  const char* why = "replay";
++  const bool match = reached && SameGuest(g_translated, system, &why);
++  if (!reached)
++  {
++    std::fprintf(stderr,
++                 "PNGC loop verify %08x: interpreter did not reach %08x in %d steps; not disabling\n",
++                 head, exit_pc, steps);
++  }
++  else if (!match)
++  {
++    H700Opt::NoteLoopVerifyFail();
++    g_disabled_loops.insert(head);
++    std::fprintf(stderr, "PNGC loop verify %08x: mismatch in %s; translation disabled for this loop\n",
++                 head, why);
++  }
++  Restore(g_translated, system);
++}
++
+ namespace
+ {
+ enum class Op
+@@ -266,7 +464,8 @@ ARM64Reg S(int n)
  
  void JitArm64::H700CompileLoop(u32 head)
  {
@@ -989,7 +1274,28 @@ index 7f33223..6884953 100644
        IsBranchWatchEnabled() || jo.memcheck || jo.fp_exceptions || m_fprf || !jo.fastmem ||
        !jo.optimizeGatherPipe || !m_ppc_state.msr.DR)
    {
-@@ -448,8 +451,7 @@ void JitArm64::H700CompileLoop(u32 head)
+@@ -346,6 +545,14 @@ void JitArm64::H700CompileLoop(u32 head)
+ 
+   std::vector<FixupBranch> to_dolphin;  // nothing has been changed: the normal code of this block
+   const u8* b_start = GetCodePtr();
++  g_verify_system = &m_system;
++  if (H700Opt::TranslateLoopsVerify())
++  {
++    ABI_CallFunction(&H700LoopIsDisabled, head);
++    FixupBranch enabled = CBZ(ARM64Reg::W0);
++    to_dolphin.push_back(B());
++    SetJumpTarget(enabled);
++  }
+   // (a) Bits of state the loop relies on.
+   LDR(IndexType::Unsigned, W(0), PPC_REG, PPCSTATE_OFF(msr));
+   to_dolphin.push_back([&] {
+@@ -445,11 +652,13 @@ void JitArm64::H700CompileLoop(u32 head)
+     }
+   }
+ 
++  if (H700Opt::TranslateLoopsVerify())
++    ABI_CallFunction(&H700LoopVerifyEnter, head);
++
    LDR(IndexType::Unsigned, W(down), PPC_REG, PPCSTATE_OFF(downcount));
    LDR(IndexType::Unsigned, X(pipe), PPC_REG, PPCSTATE_OFF(gather_pipe_ptr));
    LDR(IndexType::Unsigned, X(pipe_base), PPC_REG, PPCSTATE_OFF(gather_pipe_base_ptr));
@@ -999,7 +1305,25 @@ index 7f33223..6884953 100644
  
    // Ways out and other rare paths are written after the loop.
    struct Leave
-@@ -811,6 +813,8 @@ void JitArm64::H700CompileLoop(u32 head)
+@@ -773,6 +982,8 @@ void JitArm64::H700CompileLoop(u32 head)
+     send_pipe();
+     SetJumpTarget(room);
+     write_back();
++    if (H700Opt::TranslateLoopsVerify())
++      ABI_CallFunction(&H700LoopVerifyLeave, head, leave.pc);
+     if (leave.pc == head)
+     {
+       // At the loop's own start the dispatcher could come straight back here: use the normal code.
+@@ -800,6 +1011,8 @@ void JitArm64::H700CompileLoop(u32 head)
+     LDR(IndexType::Unsigned, W(0), PPC_REG, PPCSTATE_OFF(msr));
+     FixupBranch disabled = TBZ(W(0), 15);
+     write_back();
++    if (H700Opt::TranslateLoopsVerify())
++      ABI_CallFunction(&H700LoopVerifyLeave, head, flush.pc);
+     MOVI2R(DISPATCHER_PC, flush.pc);
+     STR(IndexType::Unsigned, DISPATCHER_PC, PPC_REG, PPCSTATE_OFF(pc));
+     B(do_timing);
+@@ -811,6 +1024,8 @@ void JitArm64::H700CompileLoop(u32 head)
    for (FixupBranch& f : to_dolphin)
      SetJumpTarget(f);
  

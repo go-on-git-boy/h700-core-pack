@@ -1,16 +1,21 @@
+diff --git a/Source/Core/DolphinLibretro/CMakeLists.txt b/Source/Core/DolphinLibretro/CMakeLists.txt
+index adf05c8..490f00c 100644
 --- a/Source/Core/DolphinLibretro/CMakeLists.txt
 +++ b/Source/Core/DolphinLibretro/CMakeLists.txt
-@@ -14,6 +14,7 @@
+@@ -14,6 +14,8 @@ add_library(dolphin_libretro SHARED
  if(ENABLE_VULKAN)
    target_sources(dolphin_libretro PRIVATE
      Vulkan.cpp
 +    PngcVulkanProbe.cpp
++    PngcGlesBridge.cpp
    )
  endif()
  
+diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
+index aa4b70d..8db2420 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.cpp
 +++ b/Source/Core/DolphinLibretro/Common/Options.cpp
-@@ -1063,6 +1063,23 @@
+@@ -1066,6 +1066,23 @@ static struct retro_core_option_v2_definition option_defs[] = {
      },
      "Hardware"
    },
@@ -34,9 +39,11 @@
    {
      Libretro::Options::gfx_settings::WIDESCREEN_HACK,
      "Graphics > Settings > Widescreen Hack",
+diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
+index f8599fc..1634064 100644
 --- a/Source/Core/DolphinLibretro/Common/Options.h
 +++ b/Source/Core/DolphinLibretro/Common/Options.h
-@@ -265,6 +265,7 @@
+@@ -265,6 +265,7 @@ namespace gfx_hardware {
  // ======================================================
  namespace gfx_settings {
    constexpr const char RENDERER[] = "dolphin_renderer";
@@ -44,283 +51,840 @@
    constexpr const char WIDESCREEN_HACK[] = "dolphin_widescreen_hack";
    constexpr const char ASPECT_RATIO[] = "dolphin_aspect_ratio";
    constexpr const char CROP_OVERSCAN[] = "dolphin_crop_overscan";
---- a/Source/Core/DolphinLibretro/Video.cpp
-+++ b/Source/Core/DolphinLibretro/Video.cpp
-@@ -40,6 +40,9 @@
- #include "Core/Host.h"
- #include "Core/System.h"
- #include "DolphinLibretro/Common/Options.h"
-+#ifdef HAS_VULKAN
-+#include "DolphinLibretro/PngcVulkanProbe.h"
-+#endif
- #include "DolphinLibretro/VR.h"
- #include "DolphinLibretro/VideoContexts/ContextStatus.h"
- 
-@@ -108,6 +111,35 @@
- 
-   if (renderer == "Hardware")
-   {
-+#ifdef HAS_VULKAN
-+    const std::string pngc_backend = Libretro::Options::GetCached<std::string>(
-+        Libretro::Options::gfx_settings::GFX_BACKEND, "gles");
-+    PngcLogVulkanProbe();
-+    if (pngc_backend == "vulkan" || pngc_backend == "auto")
-+    {
-+      std::string why;
-+      if (!PngcVulkanHardwareOk(&why))
-+      {
-+        WARN_LOG_FMT(VIDEO, "PNGC Vulkan not used: {}. Falling back to GLES.", why);
-+      }
-+      else if (SetHWRender(RETRO_HW_CONTEXT_VULKAN))
-+      {
-+        INFO_LOG_FMT(VIDEO, "PNGC graphics backend: Vulkan ({})", pngc_backend);
-+        return;
-+      }
-+      else
-+      {
-+        WARN_LOG_FMT(VIDEO,
-+                     "PNGC Vulkan requested ({}) but the frontend did not give a Vulkan context. "
-+                     "Falling back to GLES.",
-+                     pngc_backend);
-+      }
-+    }
-+    else
-+    {
-+      INFO_LOG_FMT(VIDEO, "PNGC graphics backend: GLES (dolphin_gfx_backend={})", pngc_backend);
-+    }
-+#endif
-     retro_hw_context_type preferred = RETRO_HW_CONTEXT_NONE;
-     if (environ_cb(RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER, &preferred))
-     {
-@@ -121,6 +153,11 @@
-             return;
-           break;
- #endif
-+#ifdef HAS_VULKAN
-+        case RETRO_HW_CONTEXT_VULKAN:
-+          // Vulkan is selected only through dolphin_gfx_backend, and only after the probe.
-+          break;
-+#endif
-         default:
-           if (SetHWRender(preferred))
-             return;
-@@ -147,8 +184,7 @@
-       return;
- #endif
- #ifdef HAS_VULKAN
--    if (SetHWRender(RETRO_HW_CONTEXT_VULKAN))
--      return;
-+    // GLES is the fallback. Vulkan is not a last-resort default.
- #endif
-   }
-   hw_render.context_type = RETRO_HW_CONTEXT_NONE;
-@@ -255,10 +291,22 @@
- #endif
-           Vk::CreateDevice2,  // create_device2 (v2 API)
-       };
--      environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE, (void*)&iface);
--
--      Config::SetBase(Config::MAIN_GFX_BACKEND, "Vulkan");
--      success = true;
-+      // A frontend that returns true from SET_HW_RENDER but ignores negotiation
-+      // cannot host this core. Public NextUI minarch does that. Treat it as failure
-+      // so Init() can fall back to GLES.
-+      if (!environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE, (void*)&iface))
-+      {
-+        WARN_LOG_FMT(VIDEO,
-+                     "PNGC Vulkan: frontend accepted SET_HW_RENDER but not the Vulkan "
-+                     "negotiation interface. Falling back.");
-+        hw_render.context_type = RETRO_HW_CONTEXT_NONE;
-+        success = false;
-+      }
-+      else
-+      {
-+        Config::SetBase(Config::MAIN_GFX_BACKEND, "Vulkan");
-+        success = true;
-+      }
-     }
-     break;
- #endif
-@@ -282,7 +330,7 @@
-     if (!Libretro::environ_cb(RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE, (void**)&vulkan) ||
-         !vulkan)
-     {
--      ERROR_LOG_FMT(VIDEO, "Failed to get HW rendering interface!");
-+      ERROR_LOG_FMT(VIDEO, "PNGC Vulkan: frontend did not provide a Vulkan HW render interface.");
-       return;
-     }
- 
-@@ -498,6 +546,13 @@
- 
-     // Since VulkanContext maintains a copy of the device features and properties, we can use this
-     // to initialize the backend information, so that we don't need to enumerate everything again.
-+    {
-+      const auto& info = Vulkan::g_vulkan_context->GetDeviceInfo();
-+      INFO_LOG_FMT(VIDEO,
-+                   "PNGC Vulkan device in use: name='{}' api={}.{}.{} driverVersion=0x{:x}",
-+                   info.deviceName, VK_VERSION_MAJOR(info.apiVersion), VK_VERSION_MINOR(info.apiVersion),
-+                   VK_VERSION_PATCH(info.apiVersion), info.driverVersion);
-+    }
-     Vulkan::VulkanContext::PopulateBackendInfoFeatures(&g_backend_info, Vulkan::g_vulkan_context->GetPhysicalDevice(),
-                                               Vulkan::g_vulkan_context->GetDeviceInfo());
-     Vulkan::VulkanContext::PopulateBackendInfoMultisampleModes(
-@@ -722,6 +777,24 @@
- 
-   if (gpu == VK_NULL_HANDLE)
-     gpu = gpu_list[0];
-+  {
-+    VkPhysicalDeviceProperties props{};
-+    vkGetPhysicalDeviceProperties(gpu, &props);
-+    const bool software = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU ||
-+                          std::strstr(props.deviceName, "llvmpipe") ||
-+                          std::strstr(props.deviceName, "lavapipe") ||
-+                          std::strstr(props.deviceName, "SwiftShader");
-+    INFO_LOG_FMT(VIDEO, "PNGC Vulkan negotiated device: '{}' api {}.{}.{} driver 0x{:x}{}",
-+                 props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
-+                 VK_VERSION_MINOR(props.apiVersion), VK_VERSION_PATCH(props.apiVersion),
-+                 props.driverVersion, software ? " SOFTWARE" : "");
-+    if (software)
-+    {
-+      ERROR_LOG_FMT(VIDEO, "PNGC Vulkan refused software device '{}'.", props.deviceName);
-+      Vulkan::UnloadVulkanLibrary();
-+      return false;
-+    }
-+  }
-   Vulkan::g_vulkan_context =
-       Vulkan::VulkanContext::Create(instance, gpu, surface, false, false, VK_API_VERSION_1_0);
-   if (!Vulkan::g_vulkan_context)
---- a/Source/Core/VideoBackends/Vulkan/VKGfx.cpp
-+++ b/Source/Core/VideoBackends/Vulkan/VKGfx.cpp
-@@ -26,8 +26,98 @@
- #include "VideoCommon/RenderState.h"
- #include "VideoCommon/VideoConfig.h"
- 
-+#include "Core/H700Bench.h"
-+#include "VideoBackends/Vulkan/VulkanContext.h"
-+#include "VideoBackends/Vulkan/VulkanLoader.h"
+diff --git a/Source/Core/DolphinLibretro/PngcGlesBridge.cpp b/Source/Core/DolphinLibretro/PngcGlesBridge.cpp
+new file mode 100644
+index 0000000..320173a
+--- /dev/null
++++ b/Source/Core/DolphinLibretro/PngcGlesBridge.cpp
+@@ -0,0 +1,788 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// PanVK renders offscreen. The picture is exported as a dma-buf when the
++// driver and the GLES context both allow it, imported with
++// EGL_EXT_image_dma_buf_import, and blitted to the frontend FBO.
++// If that fails, the image is read back and uploaded. If Vulkan cannot start,
++// the caller falls back to the GLES backend.
 +
- namespace Vulkan
- {
++#define VK_NO_PROTOTYPES
++#include "DolphinLibretro/PngcGlesBridge.h"
++
++#include <dlfcn.h>
++#include <unistd.h>
++
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <mutex>
++#include <vector>
++
++#include <vulkan/vulkan.h>
++
++#include "Common/Logging/Log.h"
++#include "DolphinLibretro/Common/Globals.h"
++#include "DolphinLibretro/Video.h"
++
++namespace Libretro::Video
++{
 +namespace
 +{
-+VkQueryPool s_timer_pool = VK_NULL_HANDLE;
-+bool s_timer_ready = false;
-+bool s_timer_tried = false;
-+bool s_timer_active = false;
-+u32 s_timer_index = 0;
-+float s_timer_period_ns = 1.0f;
++bool g_wanted = false;
 +
-+void ProbeGpuTimers()
++constexpr int EGL_LINUX_DMA_BUF_EXT = 0x3270;
++constexpr int EGL_LINUX_DRM_FOURCC_EXT = 0x3271;
++constexpr int EGL_DMA_BUF_PLANE0_FD_EXT = 0x3272;
++constexpr int EGL_DMA_BUF_PLANE0_OFFSET_EXT = 0x3273;
++constexpr int EGL_DMA_BUF_PLANE0_PITCH_EXT = 0x3274;
++constexpr int EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT = 0x3443;
++constexpr int EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT = 0x3444;
++constexpr unsigned DRM_FORMAT_ARGB8888 = 0x34325241;
++constexpr unsigned DRM_FORMAT_ABGR8888 = 0x34324241;
++constexpr unsigned GL_TEXTURE_2D_ = 0x0DE1;
++constexpr unsigned GL_FRAMEBUFFER_ = 0x8D40;
++constexpr unsigned GL_READ_FRAMEBUFFER_ = 0x8CA8;
++constexpr unsigned GL_DRAW_FRAMEBUFFER_ = 0x8CA9;
++constexpr unsigned GL_COLOR_ATTACHMENT0_ = 0x8CE0;
++constexpr unsigned GL_RGBA_ = 0x1908;
++constexpr unsigned GL_UNSIGNED_BYTE_ = 0x1401;
++constexpr unsigned GL_TEXTURE_MIN_FILTER_ = 0x2801;
++constexpr unsigned GL_TEXTURE_MAG_FILTER_ = 0x2800;
++constexpr unsigned GL_NEAREST_ = 0x2600;
++constexpr unsigned GL_COLOR_BUFFER_BIT_ = 0x00004000;
++
++struct Bridge
 +{
-+  if (s_timer_tried)
-+    return;
-+  s_timer_tried = true;
-+  if (!g_vulkan_context)
-+  {
-+    H700Bench::SetGpuTimerSupported(false);
-+    return;
-+  }
-+  const VkQueueFamilyProperties& qprops = g_vulkan_context->GetGraphicsQueueProperties();
-+  VkPhysicalDeviceProperties props{};
-+  vkGetPhysicalDeviceProperties(g_vulkan_context->GetPhysicalDevice(), &props);
-+  if (qprops.timestampValidBits == 0 || props.limits.timestampPeriod <= 0.0f)
-+  {
-+    H700Bench::SetGpuTimerSupported(false);
-+    return;
-+  }
-+  VkQueryPoolCreateInfo info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
-+  info.queryType = VK_QUERY_TYPE_TIMESTAMP;
-+  info.queryCount = 4;
-+  if (vkCreateQueryPool(g_vulkan_context->GetDevice(), &info, nullptr, &s_timer_pool) != VK_SUCCESS)
-+  {
-+    s_timer_pool = VK_NULL_HANDLE;
-+    H700Bench::SetGpuTimerSupported(false);
-+    return;
-+  }
-+  s_timer_period_ns = props.limits.timestampPeriod;
-+  s_timer_ready = true;
-+  H700Bench::SetGpuTimerSupported(true);
++  void* vk_lib = nullptr;
++  VkInstance instance = VK_NULL_HANDLE;
++  VkPhysicalDevice gpu = VK_NULL_HANDLE;
++  VkDevice device = VK_NULL_HANDLE;
++  VkQueue queue = VK_NULL_HANDLE;
++  uint32_t queue_family = 0;
++  VkSurfaceKHR surface = VK_NULL_HANDLE;
++  VkCommandPool pool = VK_NULL_HANDLE;
++  VkCommandBuffer cmd = VK_NULL_HANDLE;
++  VkFence fence = VK_NULL_HANDLE;
++  VkImage linear = VK_NULL_HANDLE;
++  VkDeviceMemory linear_mem = VK_NULL_HANDLE;
++  VkBuffer readback = VK_NULL_HANDLE;
++  VkDeviceMemory readback_mem = VK_NULL_HANDLE;
++  void* readback_map = nullptr;
++  uint32_t width = 0;
++  uint32_t height = 0;
++  VkFormat format = VK_FORMAT_UNDEFINED;
++  uint32_t pitch = 0;
++  int dmabuf_fd = -1;
++  bool dmabuf_ok = false;
++  bool dmabuf_tried = false;
++  bool fence_fd_ok = false;
++  unsigned gl_tex = 0;
++  unsigned gl_fbo = 0;
++  void* egl_image = nullptr;
++  const char* path = "none";
++  std::mutex queue_mutex;
++  retro_hw_render_interface_vulkan iface{};
++  PFN_vkGetInstanceProcAddr gipa = nullptr;
++  PFN_vkGetDeviceProcAddr gdpa = nullptr;
++};
++
++Bridge g;
++
++PFN_vkVoidFunction Dev(const char* name)
++{
++  return g.gdpa ? g.gdpa(g.device, name) : nullptr;
 +}
 +
-+void BeginGpuTimer()
++void* Gl(const char* name)
 +{
-+  if (!H700Bench::Enabled())
-+    return;
-+  ProbeGpuTimers();
-+  if (!s_timer_ready || s_timer_active)
-+    return;
-+  VkCommandBuffer cmd = g_command_buffer_mgr->GetCurrentCommandBuffer();
-+  vkCmdResetQueryPool(cmd, s_timer_pool, s_timer_index * 2, 2);
-+  vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, s_timer_pool, s_timer_index * 2);
-+  s_timer_active = true;
++  return hw_render.get_proc_address ? reinterpret_cast<void*>(hw_render.get_proc_address(name)) :
++                                      nullptr;
 +}
 +
-+void EndGpuTimer()
++void* Egl(const char* name)
 +{
-+  if (!s_timer_active)
-+    return;
-+  VkCommandBuffer cmd = g_command_buffer_mgr->GetCurrentCommandBuffer();
-+  vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, s_timer_pool, s_timer_index * 2 + 1);
-+  s_timer_active = false;
-+
-+  const u32 prev = s_timer_index ^ 1u;
-+  u64 stamps[2] = {};
-+  const VkResult res = vkGetQueryPoolResults(
-+      g_vulkan_context->GetDevice(), s_timer_pool, prev * 2, 2, sizeof(stamps), stamps, sizeof(u64),
-+      VK_QUERY_RESULT_64_BIT);
-+  if (res == VK_SUCCESS && stamps[1] >= stamps[0])
++  using GetProc = void* (*)(const char*);
++  static GetProc get = nullptr;
++  if (!get)
 +  {
-+    const double ns = static_cast<double>(stamps[1] - stamps[0]) * static_cast<double>(s_timer_period_ns);
-+    H700Bench::AddGpuTimerNs(static_cast<u64>(ns));
++    void* lib = dlopen("libEGL.so.1", RTLD_NOW | RTLD_GLOBAL);
++    if (!lib)
++      lib = dlopen("libEGL.so", RTLD_NOW | RTLD_GLOBAL);
++    if (lib)
++      get = reinterpret_cast<GetProc>(dlsym(lib, "eglGetProcAddress"));
 +  }
-+  s_timer_index ^= 1u;
++  return get ? get(name) : nullptr;
 +}
 +
-+void DestroyGpuTimers()
++uint32_t FindMemory(VkPhysicalDevice gpu, uint32_t bits, VkMemoryPropertyFlags flags)
 +{
-+  if (s_timer_pool != VK_NULL_HANDLE && g_vulkan_context)
-+    vkDestroyQueryPool(g_vulkan_context->GetDevice(), s_timer_pool, nullptr);
-+  s_timer_pool = VK_NULL_HANDLE;
-+  s_timer_ready = false;
-+  s_timer_tried = false;
-+  s_timer_active = false;
++  auto get = reinterpret_cast<PFN_vkGetPhysicalDeviceMemoryProperties>(
++      g.gipa(g.instance, "vkGetPhysicalDeviceMemoryProperties"));
++  VkPhysicalDeviceMemoryProperties props{};
++  get(gpu, &props);
++  for (uint32_t i = 0; i < props.memoryTypeCount; i++)
++  {
++    if ((bits & (1u << i)) && (props.memoryTypes[i].propertyFlags & flags) == flags)
++      return i;
++  }
++  return UINT32_MAX;
++}
++
++bool HasExt(const std::vector<VkExtensionProperties>& props, const char* name)
++{
++  for (const auto& p : props)
++  {
++    if (std::strcmp(p.extensionName, name) == 0)
++      return true;
++  }
++  return false;
++}
++
++unsigned FourccFor(VkFormat format)
++{
++  if (format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB)
++    return DRM_FORMAT_ARGB8888;
++  if (format == VK_FORMAT_R8G8B8A8_UNORM || format == VK_FORMAT_R8G8B8A8_SRGB)
++    return DRM_FORMAT_ABGR8888;
++  return 0;
++}
++
++void DestroyLinear()
++{
++  auto destroy_image = reinterpret_cast<PFN_vkDestroyImage>(Dev("vkDestroyImage"));
++  auto free_mem = reinterpret_cast<PFN_vkFreeMemory>(Dev("vkFreeMemory"));
++  if (g.linear && destroy_image)
++    destroy_image(g.device, g.linear, nullptr);
++  if (g.linear_mem && free_mem)
++    free_mem(g.device, g.linear_mem, nullptr);
++  g.linear = VK_NULL_HANDLE;
++  g.linear_mem = VK_NULL_HANDLE;
++  if (g.dmabuf_fd >= 0)
++    close(g.dmabuf_fd);
++  g.dmabuf_fd = -1;
++  g.dmabuf_ok = false;
++  g.dmabuf_tried = false;
++}
++
++bool CreateLinear(uint32_t width, uint32_t height, VkFormat format)
++{
++  DestroyLinear();
++  auto create_image = reinterpret_cast<PFN_vkCreateImage>(Dev("vkCreateImage"));
++  auto get_reqs = reinterpret_cast<PFN_vkGetImageMemoryRequirements>(Dev("vkGetImageMemoryRequirements"));
++  auto alloc = reinterpret_cast<PFN_vkAllocateMemory>(Dev("vkAllocateMemory"));
++  auto bind = reinterpret_cast<PFN_vkBindImageMemory>(Dev("vkBindImageMemory"));
++  auto get_layout =
++      reinterpret_cast<PFN_vkGetImageSubresourceLayout>(Dev("vkGetImageSubresourceLayout"));
++  auto get_fd = reinterpret_cast<PFN_vkGetMemoryFdKHR>(Dev("vkGetMemoryFdKHR"));
++  if (!create_image || !get_reqs || !alloc || !bind || !get_layout || !get_fd)
++    return false;
++
++  const uint64_t modifier = 0;  // DRM_FORMAT_MOD_LINEAR
++  VkImageDrmFormatModifierListCreateInfoEXT mod{VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT};
++  mod.drmFormatModifierCount = 1;
++  mod.pDrmFormatModifiers = &modifier;
++  VkExternalMemoryImageCreateInfo ext{VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
++  ext.pNext = &mod;
++  ext.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
++
++  VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
++  info.pNext = &ext;
++  info.imageType = VK_IMAGE_TYPE_2D;
++  info.format = format;
++  info.extent = {width, height, 1};
++  info.mipLevels = 1;
++  info.arrayLayers = 1;
++  info.samples = VK_SAMPLE_COUNT_1_BIT;
++  info.tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT;
++  info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
++  info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
++  info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++  if (create_image(g.device, &info, nullptr, &g.linear) != VK_SUCCESS)
++    return false;
++
++  VkMemoryRequirements reqs{};
++  get_reqs(g.device, g.linear, &reqs);
++  VkExportMemoryAllocateInfo export_info{VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO};
++  export_info.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
++  VkMemoryAllocateInfo alloc_info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
++  alloc_info.pNext = &export_info;
++  alloc_info.allocationSize = reqs.size;
++  alloc_info.memoryTypeIndex =
++      FindMemory(g.gpu, reqs.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
++  if (alloc_info.memoryTypeIndex == UINT32_MAX)
++    alloc_info.memoryTypeIndex = FindMemory(g.gpu, reqs.memoryTypeBits, 0);
++  if (alloc_info.memoryTypeIndex == UINT32_MAX ||
++      alloc(g.device, &alloc_info, nullptr, &g.linear_mem) != VK_SUCCESS ||
++      bind(g.device, g.linear, g.linear_mem, 0) != VK_SUCCESS)
++  {
++    DestroyLinear();
++    return false;
++  }
++
++  VkImageSubresource sub{VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT, 0, 0};
++  VkSubresourceLayout layout{};
++  get_layout(g.device, g.linear, &sub, &layout);
++  g.pitch = static_cast<uint32_t>(layout.rowPitch);
++
++  VkMemoryGetFdInfoKHR fd_info{VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR};
++  fd_info.memory = g.linear_mem;
++  fd_info.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
++  if (get_fd(g.device, &fd_info, &g.dmabuf_fd) != VK_SUCCESS)
++  {
++    DestroyLinear();
++    return false;
++  }
++  g.width = width;
++  g.height = height;
++  g.format = format;
++  return true;
++}
++
++bool EnsureReadback(uint32_t width, uint32_t height)
++{
++  if (g.readback && g.width == width && g.height == height && g.readback_map)
++    return true;
++  auto destroy_buffer = reinterpret_cast<PFN_vkDestroyBuffer>(Dev("vkDestroyBuffer"));
++  auto free_mem = reinterpret_cast<PFN_vkFreeMemory>(Dev("vkFreeMemory"));
++  auto unmap = reinterpret_cast<PFN_vkUnmapMemory>(Dev("vkUnmapMemory"));
++  if (g.readback_map && unmap)
++    unmap(g.device, g.readback_mem);
++  if (g.readback && destroy_buffer)
++    destroy_buffer(g.device, g.readback, nullptr);
++  if (g.readback_mem && free_mem)
++    free_mem(g.device, g.readback_mem, nullptr);
++  g.readback = VK_NULL_HANDLE;
++  g.readback_mem = VK_NULL_HANDLE;
++  g.readback_map = nullptr;
++
++  auto create_buffer = reinterpret_cast<PFN_vkCreateBuffer>(Dev("vkCreateBuffer"));
++  auto get_reqs =
++      reinterpret_cast<PFN_vkGetBufferMemoryRequirements>(Dev("vkGetBufferMemoryRequirements"));
++  auto alloc = reinterpret_cast<PFN_vkAllocateMemory>(Dev("vkAllocateMemory"));
++  auto bind = reinterpret_cast<PFN_vkBindBufferMemory>(Dev("vkBindBufferMemory"));
++  auto map = reinterpret_cast<PFN_vkMapMemory>(Dev("vkMapMemory"));
++  VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
++  info.size = VkDeviceSize{width} * height * 4;
++  info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
++  if (create_buffer(g.device, &info, nullptr, &g.readback) != VK_SUCCESS)
++    return false;
++  VkMemoryRequirements reqs{};
++  get_reqs(g.device, g.readback, &reqs);
++  VkMemoryAllocateInfo alloc_info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
++  alloc_info.allocationSize = reqs.size;
++  alloc_info.memoryTypeIndex = FindMemory(
++      g.gpu, reqs.memoryTypeBits,
++      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
++  if (alloc_info.memoryTypeIndex == UINT32_MAX ||
++      alloc(g.device, &alloc_info, nullptr, &g.readback_mem) != VK_SUCCESS ||
++      bind(g.device, g.readback, g.readback_mem, 0) != VK_SUCCESS ||
++      map(g.device, g.readback_mem, 0, info.size, 0, &g.readback_map) != VK_SUCCESS)
++    return false;
++  g.width = width;
++  g.height = height;
++  return true;
++}
++
++bool SubmitCopy(VkImage src, bool to_linear, uint32_t width, uint32_t height)
++{
++  auto begin = reinterpret_cast<PFN_vkBeginCommandBuffer>(Dev("vkBeginCommandBuffer"));
++  auto end = reinterpret_cast<PFN_vkEndCommandBuffer>(Dev("vkEndCommandBuffer"));
++  auto reset = reinterpret_cast<PFN_vkResetCommandBuffer>(Dev("vkResetCommandBuffer"));
++  auto barrier = reinterpret_cast<PFN_vkCmdPipelineBarrier>(Dev("vkCmdPipelineBarrier"));
++  auto copy_image = reinterpret_cast<PFN_vkCmdCopyImage>(Dev("vkCmdCopyImage"));
++  auto copy_buffer = reinterpret_cast<PFN_vkCmdCopyImageToBuffer>(Dev("vkCmdCopyImageToBuffer"));
++  auto submit = reinterpret_cast<PFN_vkQueueSubmit>(Dev("vkQueueSubmit"));
++  auto wait = reinterpret_cast<PFN_vkWaitForFences>(Dev("vkWaitForFences"));
++  auto reset_fence = reinterpret_cast<PFN_vkResetFences>(Dev("vkResetFences"));
++  if (!begin || !end || !barrier || !submit || !wait || !reset_fence)
++    return false;
++
++  reset(g.cmd, 0);
++  VkCommandBufferBeginInfo begin_info{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
++  begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
++  begin(g.cmd, &begin_info);
++
++  VkImageMemoryBarrier src_barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
++  src_barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
++  src_barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
++  src_barrier.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
++  src_barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
++  src_barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
++  src_barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
++  src_barrier.image = src;
++  src_barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
++  barrier(g.cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
++          nullptr, 1, &src_barrier);
++
++  if (to_linear)
++  {
++    VkImageMemoryBarrier dst{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
++    dst.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
++    dst.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++    dst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
++    dst.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
++    dst.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
++    dst.image = g.linear;
++    dst.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
++    barrier(g.cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
++            nullptr, 1, &dst);
++    VkImageCopy region{};
++    region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
++    region.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
++    region.extent = {width, height, 1};
++    copy_image(g.cmd, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, g.linear,
++               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
++    dst.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
++    dst.dstAccessMask = 0;
++    dst.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
++    dst.newLayout = VK_IMAGE_LAYOUT_GENERAL;
++    barrier(g.cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr,
++            0, nullptr, 1, &dst);
++  }
++  else
++  {
++    VkBufferImageCopy region{};
++    region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
++    region.imageExtent = {width, height, 1};
++    copy_buffer(g.cmd, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, g.readback, 1, &region);
++  }
++
++  src_barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
++  src_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
++  src_barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
++  src_barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
++  barrier(g.cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0,
++          nullptr, 1, &src_barrier);
++  end(g.cmd);
++
++  reset_fence(g.device, 1, &g.fence);
++  VkSubmitInfo submit_info{VK_STRUCTURE_TYPE_SUBMIT_INFO};
++  submit_info.commandBufferCount = 1;
++  submit_info.pCommandBuffers = &g.cmd;
++  {
++    std::lock_guard<std::mutex> lock(g.queue_mutex);
++    if (submit(g.queue, 1, &submit_info, g.fence) != VK_SUCCESS)
++      return false;
++  }
++
++  // Explicit sync when the fence can be exported and EGL can wait on it.
++  // Otherwise wait on the Vulkan fence before GLES reads the image.
++  bool waited = false;
++  if (g.fence_fd_ok)
++  {
++    auto get_fence_fd = reinterpret_cast<PFN_vkGetFenceFdKHR>(Dev("vkGetFenceFdKHR"));
++    using CreateSync = void* (*)(void*, unsigned, const intptr_t*);
++    using WaitSync = unsigned (*)(void*, void*, int);
++    using DestroySync = unsigned (*)(void*, void*);
++    using GetDisplay = void* (*)(void*);
++    auto create_sync = reinterpret_cast<CreateSync>(Egl("eglCreateSync"));
++    auto wait_sync = reinterpret_cast<WaitSync>(Egl("eglWaitSync"));
++    auto destroy_sync = reinterpret_cast<DestroySync>(Egl("eglDestroySync"));
++    auto get_display = reinterpret_cast<GetDisplay>(Egl("eglGetCurrentDisplay"));
++    if (get_fence_fd && create_sync && wait_sync && destroy_sync && get_display)
++    {
++      VkFenceGetFdInfoKHR fd_info{VK_STRUCTURE_TYPE_FENCE_GET_FD_INFO_KHR};
++      fd_info.fence = g.fence;
++      fd_info.handleType = VK_EXTERNAL_FENCE_HANDLE_TYPE_SYNC_FD_BIT;
++      int fd = -1;
++      if (get_fence_fd(g.device, &fd_info, &fd) == VK_SUCCESS && fd >= 0)
++      {
++        const intptr_t attribs[] = {0x3145 /* EGL_SYNC_NATIVE_FENCE_FD_ANDROID */, fd, 0x3038};
++        void* display = get_display(nullptr);
++        void* sync = create_sync(display, 0x3144 /* EGL_SYNC_NATIVE_FENCE_ANDROID */, attribs);
++        if (sync)
++        {
++          wait_sync(display, sync, 0);
++          destroy_sync(display, sync);
++          waited = true;
++        }
++        else
++        {
++          close(fd);
++        }
++      }
++    }
++  }
++  if (!waited)
++    wait(g.device, 1, &g.fence, VK_TRUE, UINT64_MAX);
++  return true;
++}
++
++bool ImportAndBlit(unsigned width, unsigned height)
++{
++  using CreateImage = void* (*)(void*, void*, unsigned, void*, const intptr_t*);
++  using DestroyImage = unsigned (*)(void*, void*);
++  using GetDisplay = void* (*)(void*);
++  using TargetTex = void (*)(unsigned, void*);
++  auto create_image = reinterpret_cast<CreateImage>(Egl("eglCreateImageKHR"));
++  auto destroy_image = reinterpret_cast<DestroyImage>(Egl("eglDestroyImageKHR"));
++  auto get_display = reinterpret_cast<GetDisplay>(Egl("eglGetCurrentDisplay"));
++  auto target = reinterpret_cast<TargetTex>(Gl("glEGLImageTargetTexture2DOES"));
++  auto gen_tex = reinterpret_cast<void (*)(int, unsigned*)>(Gl("glGenTextures"));
++  auto bind_tex = reinterpret_cast<void (*)(unsigned, unsigned)>(Gl("glBindTexture"));
++  auto tex_param = reinterpret_cast<void (*)(unsigned, unsigned, int)>(Gl("glTexParameteri"));
++  auto gen_fb = reinterpret_cast<void (*)(int, unsigned*)>(Gl("glGenFramebuffers"));
++  auto bind_fb = reinterpret_cast<void (*)(unsigned, unsigned)>(Gl("glBindFramebuffer"));
++  auto fb_tex = reinterpret_cast<void (*)(unsigned, unsigned, unsigned, unsigned, int)>(
++      Gl("glFramebufferTexture2D"));
++  auto blit = reinterpret_cast<void (*)(int, int, int, int, int, int, int, int, unsigned, unsigned)>(
++      Gl("glBlitFramebuffer"));
++  if (!create_image || !destroy_image || !get_display || !target || !gen_tex || !bind_tex ||
++      !gen_fb || !bind_fb || !fb_tex || !blit || g.dmabuf_fd < 0)
++    return false;
++
++  const unsigned fourcc = FourccFor(g.format);
++  if (!fourcc)
++    return false;
++  const intptr_t attribs[] = {EGL_LINUX_DRM_FOURCC_EXT,
++                              fourcc,
++                              EGL_DMA_BUF_PLANE0_FD_EXT,
++                              g.dmabuf_fd,
++                              EGL_DMA_BUF_PLANE0_OFFSET_EXT,
++                              0,
++                              EGL_DMA_BUF_PLANE0_PITCH_EXT,
++                              g.pitch,
++                              EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT,
++                              0,
++                              EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT,
++                              0,
++                              0x3038};
++  void* display = get_display(nullptr);
++  if (g.egl_image)
++    destroy_image(display, g.egl_image);
++  g.egl_image = create_image(display, nullptr, EGL_LINUX_DMA_BUF_EXT, nullptr, attribs);
++  if (!g.egl_image)
++    return false;
++  if (!g.gl_tex)
++    gen_tex(1, &g.gl_tex);
++  bind_tex(GL_TEXTURE_2D_, g.gl_tex);
++  target(GL_TEXTURE_2D_, g.egl_image);
++  if (tex_param)
++  {
++    tex_param(GL_TEXTURE_2D_, GL_TEXTURE_MIN_FILTER_, GL_NEAREST_);
++    tex_param(GL_TEXTURE_2D_, GL_TEXTURE_MAG_FILTER_, GL_NEAREST_);
++  }
++  if (!g.gl_fbo)
++    gen_fb(1, &g.gl_fbo);
++  const unsigned dest = hw_render.get_current_framebuffer ? hw_render.get_current_framebuffer() : 0;
++  bind_fb(GL_READ_FRAMEBUFFER_, g.gl_fbo);
++  fb_tex(GL_READ_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_TEXTURE_2D_, g.gl_tex, 0);
++  bind_fb(GL_DRAW_FRAMEBUFFER_, dest);
++  // The GLES context is bottom-left. The Vulkan image is top-left, so the blit flips Y.
++  blit(0, 0, static_cast<int>(width), static_cast<int>(height), 0, static_cast<int>(height),
++       static_cast<int>(width), 0, GL_COLOR_BUFFER_BIT_, GL_NEAREST_);
++  bind_fb(GL_FRAMEBUFFER_, dest);
++  return true;
++}
++
++bool ReadbackAndBlit(unsigned width, unsigned height)
++{
++  auto bind_tex = reinterpret_cast<void (*)(unsigned, unsigned)>(Gl("glBindTexture"));
++  auto gen_tex = reinterpret_cast<void (*)(int, unsigned*)>(Gl("glGenTextures"));
++  auto tex_image = reinterpret_cast<void (*)(unsigned, int, int, int, int, int, unsigned, unsigned,
++                                             const void*)>(Gl("glTexImage2D"));
++  auto gen_fb = reinterpret_cast<void (*)(int, unsigned*)>(Gl("glGenFramebuffers"));
++  auto bind_fb = reinterpret_cast<void (*)(unsigned, unsigned)>(Gl("glBindFramebuffer"));
++  auto fb_tex = reinterpret_cast<void (*)(unsigned, unsigned, unsigned, unsigned, int)>(
++      Gl("glFramebufferTexture2D"));
++  auto blit = reinterpret_cast<void (*)(int, int, int, int, int, int, int, int, unsigned, unsigned)>(
++      Gl("glBlitFramebuffer"));
++  if (!bind_tex || !gen_tex || !tex_image || !gen_fb || !bind_fb || !fb_tex || !blit || !g.readback_map)
++    return false;
++  if (!g.gl_tex)
++    gen_tex(1, &g.gl_tex);
++  bind_tex(GL_TEXTURE_2D_, g.gl_tex);
++  tex_image(GL_TEXTURE_2D_, 0, GL_RGBA_, static_cast<int>(width), static_cast<int>(height), 0, GL_RGBA_,
++            GL_UNSIGNED_BYTE_, g.readback_map);
++  if (!g.gl_fbo)
++    gen_fb(1, &g.gl_fbo);
++  const unsigned dest = hw_render.get_current_framebuffer ? hw_render.get_current_framebuffer() : 0;
++  bind_fb(GL_READ_FRAMEBUFFER_, g.gl_fbo);
++  fb_tex(GL_READ_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_, GL_TEXTURE_2D_, g.gl_tex, 0);
++  bind_fb(GL_DRAW_FRAMEBUFFER_, dest);
++  blit(0, 0, static_cast<int>(width), static_cast<int>(height), 0, static_cast<int>(height),
++       static_cast<int>(width), 0, GL_COLOR_BUFFER_BIT_, GL_NEAREST_);
++  bind_fb(GL_FRAMEBUFFER_, dest);
++  return true;
++}
++
++VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL BridgeGetDeviceProcAddr(VkDevice, const char* name)
++{
++  return g.gdpa(g.device, name);
++}
++VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL BridgeGetInstanceProcAddr(VkInstance, const char* name)
++{
++  return g.gipa(g.instance, name);
++}
++void BridgeSetImage(void*, const retro_vulkan_image*, uint32_t, const VkSemaphore*, uint32_t) {}
++uint32_t BridgeSyncIndex(void*) { return 0; }
++uint32_t BridgeSyncMask(void*) { return 1; }
++void BridgeWaitSync(void*) {}
++void BridgeLockQueue(void*) { g.queue_mutex.lock(); }
++void BridgeUnlockQueue(void*) { g.queue_mutex.unlock(); }
++void BridgeSetCommandBuffers(void*, uint32_t, const VkCommandBuffer*) {}
++void BridgeSetSignalSemaphore(void*, VkSemaphore) {}
++
++VkDevice CreateDeviceWrapper(VkPhysicalDevice gpu, void*, const VkDeviceCreateInfo* info)
++{
++  auto enumerate = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(
++      g.gipa(g.instance, "vkEnumerateDeviceExtensionProperties"));
++  uint32_t count = 0;
++  enumerate(gpu, nullptr, &count, nullptr);
++  std::vector<VkExtensionProperties> props(count);
++  enumerate(gpu, nullptr, &count, props.data());
++
++  std::vector<const char*> exts;
++  for (uint32_t i = 0; i < info->enabledExtensionCount; i++)
++    exts.push_back(info->ppEnabledExtensionNames[i]);
++  const char* extra[] = {VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME,
++                         VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME,
++                         VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME,
++                         VK_KHR_EXTERNAL_FENCE_FD_EXTENSION_NAME,
++                         VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME,
++                         VK_KHR_BIND_MEMORY_2_EXTENSION_NAME,
++                         VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME,
++                         VK_KHR_SAMPLER_YCBCR_CONVERSION_EXTENSION_NAME};
++  for (const char* name : extra)
++  {
++    if (!HasExt(props, name))
++      continue;
++    bool already = false;
++    for (const char* have : exts)
++    {
++      if (std::strcmp(have, name) == 0)
++        already = true;
++    }
++    if (!already)
++      exts.push_back(name);
++  }
++
++  VkDeviceCreateInfo copy = *info;
++  copy.enabledExtensionCount = static_cast<uint32_t>(exts.size());
++  copy.ppEnabledExtensionNames = exts.data();
++  auto create = reinterpret_cast<PFN_vkCreateDevice>(g.gipa(g.instance, "vkCreateDevice"));
++  VkDevice device = VK_NULL_HANDLE;
++  if (!create || create(gpu, &copy, nullptr, &device) != VK_SUCCESS)
++    return VK_NULL_HANDLE;
++  g.device = device;
++  return device;
 +}
 +}  // namespace
 +
- VKGfx::VKGfx(std::unique_ptr<SwapChain> swap_chain, float backbuffer_scale)
-     : m_swap_chain(std::move(swap_chain)), m_backbuffer_scale(backbuffer_scale)
- {
-@@ -40,7 +130,10 @@
-   ExecuteCommandBuffer(true, false);
- }
- 
--VKGfx::~VKGfx() = default;
-+VKGfx::~VKGfx()
++bool PngcAllowSoftwareGpu()
 +{
-+  DestroyGpuTimers();
++  const char* allow = std::getenv("PNGC_ALLOW_SOFTWARE_GPU");
++  return allow && std::strcmp(allow, "1") == 0;
 +}
- 
- bool VKGfx::IsHeadless() const
- {
-@@ -209,6 +302,7 @@
- 
- void VKGfx::Flush()
- {
-+  BeginGpuTimer();
-   ExecuteCommandBuffer(true, false);
- }
- 
-@@ -314,6 +408,7 @@
- 
- void VKGfx::PresentBackbuffer()
- {
-+  EndGpuTimer();
-   // End drawing to backbuffer
-   StateTracker::GetInstance()->EndRenderPass();
- 
++
++bool PngcGlesBridgeWanted() { return g_wanted; }
++void PngcGlesBridgeSetWanted(bool wanted) { g_wanted = wanted; }
++
++bool PngcGlesBridgeStart(retro_hw_render_interface_vulkan* iface)
++{
++  if (PngcAllowSoftwareGpu())
++  {
++    std::fprintf(stderr,
++                 "PNGC WARNING: PNGC_ALLOW_SOFTWARE_GPU=1. A software Vulkan device "
++                 "(lavapipe/llvmpipe) is allowed for the emulator harness only. "
++                 "This is not a handheld result.\n");
++    WARN_LOG_FMT(VIDEO, "PNGC WARNING: software Vulkan device allowed by PNGC_ALLOW_SOFTWARE_GPU=1");
++  }
++
++  g.vk_lib = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
++  if (!g.vk_lib)
++    g.vk_lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
++  if (!g.vk_lib)
++  {
++    WARN_LOG_FMT(VIDEO, "PNGC GLES bridge: no Vulkan loader");
++    return false;
++  }
++  g.gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(g.vk_lib, "vkGetInstanceProcAddr"));
++  auto create_instance = reinterpret_cast<PFN_vkCreateInstance>(g.gipa(nullptr, "vkCreateInstance"));
++  if (!create_instance)
++    return false;
++
++  const char* inst_exts[] = {VK_KHR_SURFACE_EXTENSION_NAME, VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME};
++  VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
++  app.pApplicationName = "PNGC";
++  app.apiVersion = VK_API_VERSION_1_0;
++  VkInstanceCreateInfo inst{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
++  inst.pApplicationInfo = &app;
++  inst.enabledExtensionCount = 2;
++  inst.ppEnabledExtensionNames = inst_exts;
++  if (create_instance(&inst, nullptr, &g.instance) != VK_SUCCESS)
++  {
++    WARN_LOG_FMT(VIDEO, "PNGC GLES bridge: vkCreateInstance failed (headless surface required)");
++    return false;
++  }
++
++  auto enumerate = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(
++      g.gipa(g.instance, "vkEnumeratePhysicalDevices"));
++  auto get_props = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
++      g.gipa(g.instance, "vkGetPhysicalDeviceProperties"));
++  auto get_queues = reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
++      g.gipa(g.instance, "vkGetPhysicalDeviceQueueFamilyProperties"));
++  uint32_t count = 0;
++  enumerate(g.instance, &count, nullptr);
++  std::vector<VkPhysicalDevice> devices(count);
++  if (count)
++    enumerate(g.instance, &count, devices.data());
++  for (VkPhysicalDevice device : devices)
++  {
++    VkPhysicalDeviceProperties props{};
++    get_props(device, &props);
++    const bool software = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU ||
++                          std::strstr(props.deviceName, "lavapipe") ||
++                          std::strstr(props.deviceName, "llvmpipe");
++    if (software && !PngcAllowSoftwareGpu())
++      continue;
++    g.gpu = device;
++    if (!software)
++      break;
++  }
++  if (!g.gpu)
++  {
++    WARN_LOG_FMT(VIDEO, "PNGC GLES bridge: no usable Vulkan device");
++    return false;
++  }
++
++  uint32_t qcount = 0;
++  get_queues(g.gpu, &qcount, nullptr);
++  std::vector<VkQueueFamilyProperties> queues(qcount);
++  get_queues(g.gpu, &qcount, queues.data());
++  g.queue_family = 0;
++  for (uint32_t i = 0; i < qcount; i++)
++  {
++    if (queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)
++    {
++      g.queue_family = i;
++      break;
++    }
++  }
++
++  auto create_surface = reinterpret_cast<PFN_vkCreateHeadlessSurfaceEXT>(
++      g.gipa(g.instance, "vkCreateHeadlessSurfaceEXT"));
++  VkHeadlessSurfaceCreateInfoEXT surface_info{VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT};
++  if (!create_surface || create_surface(g.instance, &surface_info, nullptr, &g.surface) != VK_SUCCESS)
++  {
++    WARN_LOG_FMT(VIDEO, "PNGC GLES bridge: headless surface failed");
++    return false;
++  }
++
++  // Dolphin's negotiation creates the logical device and the Vulkan backend context.
++  // The wrapper below is only used if negotiation asks for v2. Call CreateDevice2.
++  retro_vulkan_context context{};
++  Vk::SetSurfaceSize(640, 480);
++  if (!Vk::CreateDevice2(&context, g.instance, g.gpu, g.surface, g.gipa, CreateDeviceWrapper, nullptr))
++  {
++    WARN_LOG_FMT(VIDEO, "PNGC GLES bridge: device creation failed");
++    return false;
++  }
++  g.device = context.device;
++  g.queue = context.queue;
++  g.queue_family = context.queue_family_index;
++  g.gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g.gipa(g.instance, "vkGetDeviceProcAddr"));
++
++  auto create_pool = reinterpret_cast<PFN_vkCreateCommandPool>(Dev("vkCreateCommandPool"));
++  auto alloc_cmd = reinterpret_cast<PFN_vkAllocateCommandBuffers>(Dev("vkAllocateCommandBuffers"));
++  auto create_fence = reinterpret_cast<PFN_vkCreateFence>(Dev("vkCreateFence"));
++  VkCommandPoolCreateInfo pool{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
++  pool.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
++  pool.queueFamilyIndex = g.queue_family;
++  create_pool(g.device, &pool, nullptr, &g.pool);
++  VkCommandBufferAllocateInfo cmd{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
++  cmd.commandPool = g.pool;
++  cmd.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
++  cmd.commandBufferCount = 1;
++  alloc_cmd(g.device, &cmd, &g.cmd);
++  VkFenceCreateInfo fence{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
++  VkExportFenceCreateInfo export_fence{VK_STRUCTURE_TYPE_EXPORT_FENCE_CREATE_INFO};
++  export_fence.handleTypes = VK_EXTERNAL_FENCE_HANDLE_TYPE_SYNC_FD_BIT;
++  fence.pNext = &export_fence;
++  if (create_fence(g.device, &fence, nullptr, &g.fence) != VK_SUCCESS)
++  {
++    fence.pNext = nullptr;
++    create_fence(g.device, &fence, nullptr, &g.fence);
++    g.fence_fd_ok = false;
++  }
++  else
++  {
++    g.fence_fd_ok = true;
++  }
++
++  g.iface = {};
++  g.iface.interface_type = RETRO_HW_RENDER_INTERFACE_VULKAN;
++  g.iface.interface_version = RETRO_HW_RENDER_INTERFACE_VULKAN_VERSION;
++  g.iface.handle = &g;
++  g.iface.instance = g.instance;
++  g.iface.gpu = g.gpu;
++  g.iface.device = g.device;
++  g.iface.get_device_proc_addr = BridgeGetDeviceProcAddr;
++  g.iface.get_instance_proc_addr = BridgeGetInstanceProcAddr;
++  g.iface.queue = g.queue;
++  g.iface.queue_index = g.queue_family;
++  g.iface.set_image = BridgeSetImage;
++  g.iface.get_sync_index = BridgeSyncIndex;
++  g.iface.get_sync_index_mask = BridgeSyncMask;
++  g.iface.wait_sync_index = BridgeWaitSync;
++  g.iface.lock_queue = BridgeLockQueue;
++  g.iface.unlock_queue = BridgeUnlockQueue;
++  g.iface.set_command_buffers = BridgeSetCommandBuffers;
++  g.iface.set_signal_semaphore = BridgeSetSignalSemaphore;
++  *iface = g.iface;
++  INFO_LOG_FMT(VIDEO, "PNGC GLES bridge: core-owned Vulkan device ready");
++  return true;
++}
++
++bool PngcGlesBridgePresent(const retro_vulkan_image* image, unsigned width, unsigned height)
++{
++  if (!image || !g.device || width == 0 || height == 0)
++    return false;
++  const VkImage src = image->create_info.image;
++  const VkFormat format = image->create_info.format;
++
++  if (!g.dmabuf_tried || g.width != width || g.height != height || g.format != format)
++  {
++    g.dmabuf_tried = true;
++    g.dmabuf_ok = CreateLinear(width, height, format);
++    if (g.dmabuf_ok)
++    {
++      g.path = "dmabuf";
++      INFO_LOG_FMT(VIDEO, "PNGC GLES bridge: presenting by dma-buf import");
++    }
++    else
++    {
++      INFO_LOG_FMT(VIDEO, "PNGC GLES bridge: dma-buf export unavailable, using readback");
++    }
++  }
++
++  if (g.dmabuf_ok && SubmitCopy(src, true, width, height) && ImportAndBlit(width, height))
++    return true;
++
++  if (g.dmabuf_ok)
++  {
++    WARN_LOG_FMT(VIDEO, "PNGC GLES bridge: dma-buf present failed, falling back to readback");
++    g.dmabuf_ok = false;
++  }
++  if (!EnsureReadback(width, height) || !SubmitCopy(src, false, width, height))
++    return false;
++  if (!ReadbackAndBlit(width, height))
++    return false;
++  g.path = "readback";
++  return true;
++}
++
++void PngcGlesBridgeStop()
++{
++  if (!g.device)
++  {
++    g_wanted = false;
++    return;
++  }
++  auto wait_idle = reinterpret_cast<PFN_vkDeviceWaitIdle>(Dev("vkDeviceWaitIdle"));
++  if (wait_idle)
++    wait_idle(g.device);
++  DestroyLinear();
++  g_wanted = false;
++}
++}  // namespace Libretro::Video
+diff --git a/Source/Core/DolphinLibretro/PngcGlesBridge.h b/Source/Core/DolphinLibretro/PngcGlesBridge.h
+new file mode 100644
+index 0000000..f5a6e72
+--- /dev/null
++++ b/Source/Core/DolphinLibretro/PngcGlesBridge.h
+@@ -0,0 +1,28 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Core-owned Vulkan present into a frontend GLES context.
++// Used when the frontend has no Vulkan HW context. frontend-vulkan.patch stays optional.
++#pragma once
++
++#include <libretro_vulkan.h>
++
++namespace Libretro::Video
++{
++// True after Init asked for GLES because the frontend refused a Vulkan context,
++// and the Vulkan backend is still the one that should render.
++bool PngcGlesBridgeWanted();
++void PngcGlesBridgeSetWanted(bool wanted);
++
++// Create a core-owned Vulkan instance, device, and headless surface, then fill
++// a libretro Vulkan interface the existing present path can use.
++// The GLES context must be current. Returns false if Vulkan cannot start.
++bool PngcGlesBridgeStart(retro_hw_render_interface_vulkan* iface);
++
++// Copy the image the core just presented into the frontend FBO.
++// Tries dma-buf import, then a CPU readback. Returns false if neither works.
++bool PngcGlesBridgePresent(const retro_vulkan_image* image, unsigned width, unsigned height);
++
++void PngcGlesBridgeStop();
++
++// Software Vulkan devices stay refused unless PNGC_ALLOW_SOFTWARE_GPU=1.
++bool PngcAllowSoftwareGpu();
++}  // namespace Libretro::Video
+diff --git a/Source/Core/DolphinLibretro/PngcVulkanProbe.cpp b/Source/Core/DolphinLibretro/PngcVulkanProbe.cpp
+new file mode 100644
+index 0000000..ffd1dc6
 --- /dev/null
 +++ b/Source/Core/DolphinLibretro/PngcVulkanProbe.cpp
-@@ -0,0 +1,270 @@
+@@ -0,0 +1,281 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// PNGC Vulkan startup probe. Reads sysfs and asks the Vulkan loader.
 +// A software device is never treated as a usable GPU.
@@ -515,7 +1079,18 @@
 +                   software ? " SOFTWARE" : "");
 +    }
 +    if (software)
++    {
 +      saw_software = true;
++      const char* allow = std::getenv("PNGC_ALLOW_SOFTWARE_GPU");
++      if (allow && std::strcmp(allow, "1") == 0)
++      {
++        std::fprintf(stderr,
++                     "PNGC WARNING: PNGC_ALLOW_SOFTWARE_GPU=1. Software Vulkan device '%s' is "
++                     "accepted for the emulator harness only. This is not a handheld result.\n",
++                     props.deviceName);
++        out.hardware = true;
++      }
++    }
 +    else
 +      out.hardware = true;
 +  }
@@ -591,6 +1166,9 @@
 +  return r.hardware;
 +}
 +}  // namespace Libretro::Video
+diff --git a/Source/Core/DolphinLibretro/PngcVulkanProbe.h b/Source/Core/DolphinLibretro/PngcVulkanProbe.h
+new file mode 100644
+index 0000000..8742907
 --- /dev/null
 +++ b/Source/Core/DolphinLibretro/PngcVulkanProbe.h
 @@ -0,0 +1,16 @@
@@ -610,3 +1188,394 @@
 +// On failure, why explains the refusal. llvmpipe and lavapipe are refused.
 +bool PngcVulkanHardwareOk(std::string* why);
 +}  // namespace Libretro::Video
+diff --git a/Source/Core/DolphinLibretro/Video.cpp b/Source/Core/DolphinLibretro/Video.cpp
+index 0a28a08..7d7e798 100644
+--- a/Source/Core/DolphinLibretro/Video.cpp
++++ b/Source/Core/DolphinLibretro/Video.cpp
+@@ -5,6 +5,7 @@
+ #include "DolphinLibretro/Video.h"
+ 
+ #include <cassert>
++#include <cstdio>
+ #include <memory>
+ #include <sstream>
+ #include <vector>
+@@ -40,6 +41,10 @@
+ #include "Core/Host.h"
+ #include "Core/System.h"
+ #include "DolphinLibretro/Common/Options.h"
++#ifdef HAS_VULKAN
++#include "DolphinLibretro/PngcVulkanProbe.h"
++#include "DolphinLibretro/PngcGlesBridge.h"
++#endif
+ #include "DolphinLibretro/VR.h"
+ #include "DolphinLibretro/VideoContexts/ContextStatus.h"
+ 
+@@ -108,6 +113,49 @@ void Init()
+ 
+   if (renderer == "Hardware")
+   {
++#ifdef HAS_VULKAN
++    const std::string pngc_backend = Libretro::Options::GetCached<std::string>(
++        Libretro::Options::gfx_settings::GFX_BACKEND, "gles");
++    PngcLogVulkanProbe();
++    if (pngc_backend == "vulkan" || pngc_backend == "auto")
++    {
++      std::string why;
++      if (!PngcVulkanHardwareOk(&why))
++      {
++        WARN_LOG_FMT(VIDEO, "PNGC Vulkan not used: {}. Falling back to GLES.", why);
++      }
++      else if (SetHWRender(RETRO_HW_CONTEXT_VULKAN))
++      {
++        PngcGlesBridgeSetWanted(false);
++        INFO_LOG_FMT(VIDEO, "PNGC graphics backend: Vulkan ({})", pngc_backend);
++        return;
++      }
++      else
++      {
++        // minarch gives GLES only. Keep the Vulkan backend and present through
++        // the core-owned dma-buf bridge. frontend-vulkan.patch stays optional.
++        WARN_LOG_FMT(VIDEO,
++                     "PNGC Vulkan requested ({}) but the frontend did not give a Vulkan context. "
++                     "Trying the core GLES bridge.",
++                     pngc_backend);
++        PngcGlesBridgeSetWanted(true);
++        if (SetHWRender(RETRO_HW_CONTEXT_OPENGLES_VERSION, 3, 2) ||
++            SetHWRender(RETRO_HW_CONTEXT_OPENGLES_VERSION, 3, 1) ||
++            SetHWRender(RETRO_HW_CONTEXT_OPENGLES3))
++        {
++          Config::SetBase(Config::MAIN_GFX_BACKEND, "Vulkan");
++          INFO_LOG_FMT(VIDEO, "PNGC graphics backend: Vulkan via GLES bridge ({})", pngc_backend);
++          return;
++        }
++        PngcGlesBridgeSetWanted(false);
++        WARN_LOG_FMT(VIDEO, "PNGC GLES bridge was not accepted. Falling back to GLES.");
++      }
++    }
++    else
++    {
++      INFO_LOG_FMT(VIDEO, "PNGC graphics backend: GLES (dolphin_gfx_backend={})", pngc_backend);
++    }
++#endif
+     retro_hw_context_type preferred = RETRO_HW_CONTEXT_NONE;
+     if (environ_cb(RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER, &preferred))
+     {
+@@ -120,6 +168,11 @@ void Init()
+           if (SetHWRender(preferred, 3, 1))
+             return;
+           break;
++#endif
++#ifdef HAS_VULKAN
++        case RETRO_HW_CONTEXT_VULKAN:
++          // Vulkan is selected only through dolphin_gfx_backend, and only after the probe.
++          break;
+ #endif
+         default:
+           if (SetHWRender(preferred))
+@@ -147,8 +200,7 @@ void Init()
+       return;
+ #endif
+ #ifdef HAS_VULKAN
+-    if (SetHWRender(RETRO_HW_CONTEXT_VULKAN))
+-      return;
++    // GLES is the fallback. Vulkan is not a last-resort default.
+ #endif
+   }
+   hw_render.context_type = RETRO_HW_CONTEXT_NONE;
+@@ -268,10 +320,22 @@ bool SetHWRender(retro_hw_context_type type, const int version_major, const int
+ #endif
+           Vk::CreateDevice2,  // create_device2 (v2 API)
+       };
+-      environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE, (void*)&iface);
+-
+-      Config::SetBase(Config::MAIN_GFX_BACKEND, "Vulkan");
+-      success = true;
++      // A frontend that returns true from SET_HW_RENDER but ignores negotiation
++      // cannot host this core. Public NextUI minarch does that. Treat it as failure
++      // so Init() can fall back to GLES.
++      if (!environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE, (void*)&iface))
++      {
++        WARN_LOG_FMT(VIDEO,
++                     "PNGC Vulkan: frontend accepted SET_HW_RENDER but not the Vulkan "
++                     "negotiation interface. Falling back.");
++        hw_render.context_type = RETRO_HW_CONTEXT_NONE;
++        success = false;
++      }
++      else
++      {
++        Config::SetBase(Config::MAIN_GFX_BACKEND, "Vulkan");
++        success = true;
++      }
+     }
+     break;
+ #endif
+@@ -289,13 +353,30 @@ void ContextReset(void)
+   g_context_status.MarkReset();
+ 
+ #ifdef HAS_VULKAN
+-  if (hw_render.context_type == RETRO_HW_CONTEXT_VULKAN)
++  if (PngcGlesBridgeWanted())
++  {
++    static retro_hw_render_interface_vulkan bridge_iface{};
++    if (!PngcGlesBridgeStart(&bridge_iface))
++    {
++      WARN_LOG_FMT(VIDEO, "PNGC GLES bridge failed to start. Falling back to GLES.");
++      PngcGlesBridgeSetWanted(false);
++      Config::SetBase(Config::MAIN_GFX_BACKEND, "OGL");
++      VideoBackendBase::ActivateBackend("OGL");
++    }
++    else
++    {
++      Vk::SetHWRenderInterface(reinterpret_cast<retro_hw_render_interface*>(&bridge_iface));
++      int efbScale = Libretro::Options::GetCached<int>(Libretro::Options::gfx_settings::EFB_SCALE, 1);
++      Vk::SetSurfaceSize(GetAdjustedBaseWidth() * efbScale, GetAdjustedBaseHeight() * efbScale);
++    }
++  }
++  else if (hw_render.context_type == RETRO_HW_CONTEXT_VULKAN)
+   {
+     retro_hw_render_interface* vulkan;
+     if (!Libretro::environ_cb(RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE, (void**)&vulkan) ||
+         !vulkan)
+     {
+-      ERROR_LOG_FMT(VIDEO, "Failed to get HW rendering interface!");
++      ERROR_LOG_FMT(VIDEO, "PNGC Vulkan: frontend did not provide a Vulkan HW render interface.");
+       return;
+     }
+ 
+@@ -504,13 +585,20 @@ bool Video_InitializeBackend()
+   g_video_backend->PrepareWindow(wsi);
+ 
+ #ifdef HAS_VULKAN
+-  if (hw_render.context_type == RETRO_HW_CONTEXT_VULKAN)
++  if (hw_render.context_type == RETRO_HW_CONTEXT_VULKAN || PngcGlesBridgeWanted())
+   {
+     bool enable_surface = wsi.type != WindowSystemType::Headless;
+     VkSurfaceKHR surface = Libretro::Video::Vk::GetSurface();
+ 
+     // Since VulkanContext maintains a copy of the device features and properties, we can use this
+     // to initialize the backend information, so that we don't need to enumerate everything again.
++    {
++      const auto& info = Vulkan::g_vulkan_context->GetDeviceInfo();
++      INFO_LOG_FMT(VIDEO,
++                   "PNGC Vulkan device in use: name='{}' api={}.{}.{} driverVersion=0x{:x}",
++                   info.deviceName, VK_VERSION_MAJOR(info.apiVersion), VK_VERSION_MINOR(info.apiVersion),
++                   VK_VERSION_PATCH(info.apiVersion), info.driverVersion);
++    }
+     Vulkan::VulkanContext::PopulateBackendInfoFeatures(&g_backend_info, Vulkan::g_vulkan_context->GetPhysicalDevice(),
+                                               Vulkan::g_vulkan_context->GetDeviceInfo());
+     Vulkan::VulkanContext::PopulateBackendInfoMultisampleModes(
+@@ -626,11 +714,20 @@ void ContextDestroy(void)
+   case RETRO_HW_CONTEXT_VULKAN:
+ #ifdef HAS_VULKAN
+     Vk::SetHWRenderInterface(nullptr);
++#endif
++    break;
++  case RETRO_HW_CONTEXT_OPENGLES3:
++  case RETRO_HW_CONTEXT_OPENGLES_VERSION:
++#ifdef HAS_VULKAN
++    if (PngcGlesBridgeWanted())
++    {
++      Vk::SetHWRenderInterface(nullptr);
++      PngcGlesBridgeStop();
++    }
+ #endif
+     break;
+   case RETRO_HW_CONTEXT_OPENGL:
+   case RETRO_HW_CONTEXT_OPENGL_CORE:
+-  case RETRO_HW_CONTEXT_OPENGLES3:
+     break;
+   default:
+   case RETRO_HW_CONTEXT_NONE:
+@@ -735,6 +832,33 @@ static bool CreateDeviceInternal(
+ 
+   if (gpu == VK_NULL_HANDLE)
+     gpu = gpu_list[0];
++  {
++    VkPhysicalDeviceProperties props{};
++    vkGetPhysicalDeviceProperties(gpu, &props);
++    const bool software = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU ||
++                          std::strstr(props.deviceName, "llvmpipe") ||
++                          std::strstr(props.deviceName, "lavapipe") ||
++                          std::strstr(props.deviceName, "SwiftShader");
++    INFO_LOG_FMT(VIDEO, "PNGC Vulkan negotiated device: '{}' api {}.{}.{} driver 0x{:x}{}",
++                 props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
++                 VK_VERSION_MINOR(props.apiVersion), VK_VERSION_PATCH(props.apiVersion),
++                 props.driverVersion, software ? " SOFTWARE" : "");
++    if (software && !PngcAllowSoftwareGpu())
++    {
++      ERROR_LOG_FMT(VIDEO, "PNGC Vulkan refused software device '{}'.", props.deviceName);
++      Vulkan::UnloadVulkanLibrary();
++      return false;
++    }
++    if (software)
++    {
++      std::fprintf(stderr,
++                   "PNGC WARNING: PNGC_ALLOW_SOFTWARE_GPU=1. Using software Vulkan device '%s'. "
++                   "This is not a handheld result.\n",
++                   props.deviceName);
++      WARN_LOG_FMT(VIDEO, "PNGC WARNING: software Vulkan device '{}' allowed for the harness",
++                   props.deviceName);
++    }
++  }
+   Vulkan::g_vulkan_context =
+       Vulkan::VulkanContext::Create(instance, gpu, surface, false, false, VK_API_VERSION_1_0);
+   if (!Vulkan::g_vulkan_context)
+diff --git a/Source/Core/DolphinLibretro/Vulkan.cpp b/Source/Core/DolphinLibretro/Vulkan.cpp
+index 077b12b..0eb2636 100644
+--- a/Source/Core/DolphinLibretro/Vulkan.cpp
++++ b/Source/Core/DolphinLibretro/Vulkan.cpp
+@@ -14,6 +14,7 @@
+ #include "DolphinLibretro/Vulkan.h"
+ #include "VideoBackends/Vulkan/VulkanContext.h"
+ #include "VideoCommon/FramebufferManager.h"
++#include "DolphinLibretro/PngcGlesBridge.h"
+ 
+ #include <unordered_set>
+ #include <string>
+@@ -430,6 +431,14 @@ static VKAPI_ATTR VkResult VKAPI_CALL vkQueuePresentKHR(VkQueue queue,
+     out_h = Libretro::Video::Vk::initInfo.height ? Libretro::Video::Vk::initInfo.height : 480;
+   }
+ 
++  if (PngcGlesBridgeWanted())
++  {
++    if (!PngcGlesBridgePresent(&swapchain->images[pPresentInfo->pImageIndices[0]].retro_image, out_w,
++                               out_h))
++    {
++      // The frontend still gets the frame callback. A failed bridge leaves the FBO unchanged.
++    }
++  }
+   video_cb(RETRO_HW_FRAME_BUFFER_VALID, out_w, out_h, 0);
+   return VK_SUCCESS;
+ }
+diff --git a/Source/Core/VideoBackends/Vulkan/VKGfx.cpp b/Source/Core/VideoBackends/Vulkan/VKGfx.cpp
+index 6b59872..695d4a8 100644
+--- a/Source/Core/VideoBackends/Vulkan/VKGfx.cpp
++++ b/Source/Core/VideoBackends/Vulkan/VKGfx.cpp
+@@ -26,8 +26,98 @@
+ #include "VideoCommon/RenderState.h"
+ #include "VideoCommon/VideoConfig.h"
+ 
++#include "Core/H700Bench.h"
++#include "VideoBackends/Vulkan/VulkanContext.h"
++#include "VideoBackends/Vulkan/VulkanLoader.h"
++
+ namespace Vulkan
+ {
++namespace
++{
++VkQueryPool s_timer_pool = VK_NULL_HANDLE;
++bool s_timer_ready = false;
++bool s_timer_tried = false;
++bool s_timer_active = false;
++u32 s_timer_index = 0;
++float s_timer_period_ns = 1.0f;
++
++void ProbeGpuTimers()
++{
++  if (s_timer_tried)
++    return;
++  s_timer_tried = true;
++  if (!g_vulkan_context)
++  {
++    H700Bench::SetGpuTimerSupported(false);
++    return;
++  }
++  const VkQueueFamilyProperties& qprops = g_vulkan_context->GetGraphicsQueueProperties();
++  VkPhysicalDeviceProperties props{};
++  vkGetPhysicalDeviceProperties(g_vulkan_context->GetPhysicalDevice(), &props);
++  if (qprops.timestampValidBits == 0 || props.limits.timestampPeriod <= 0.0f)
++  {
++    H700Bench::SetGpuTimerSupported(false);
++    return;
++  }
++  VkQueryPoolCreateInfo info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
++  info.queryType = VK_QUERY_TYPE_TIMESTAMP;
++  info.queryCount = 4;
++  if (vkCreateQueryPool(g_vulkan_context->GetDevice(), &info, nullptr, &s_timer_pool) != VK_SUCCESS)
++  {
++    s_timer_pool = VK_NULL_HANDLE;
++    H700Bench::SetGpuTimerSupported(false);
++    return;
++  }
++  s_timer_period_ns = props.limits.timestampPeriod;
++  s_timer_ready = true;
++  H700Bench::SetGpuTimerSupported(true);
++}
++
++void BeginGpuTimer()
++{
++  if (!H700Bench::Enabled())
++    return;
++  ProbeGpuTimers();
++  if (!s_timer_ready || s_timer_active)
++    return;
++  VkCommandBuffer cmd = g_command_buffer_mgr->GetCurrentCommandBuffer();
++  vkCmdResetQueryPool(cmd, s_timer_pool, s_timer_index * 2, 2);
++  vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, s_timer_pool, s_timer_index * 2);
++  s_timer_active = true;
++}
++
++void EndGpuTimer()
++{
++  if (!s_timer_active)
++    return;
++  VkCommandBuffer cmd = g_command_buffer_mgr->GetCurrentCommandBuffer();
++  vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, s_timer_pool, s_timer_index * 2 + 1);
++  s_timer_active = false;
++
++  const u32 prev = s_timer_index ^ 1u;
++  u64 stamps[2] = {};
++  const VkResult res = vkGetQueryPoolResults(
++      g_vulkan_context->GetDevice(), s_timer_pool, prev * 2, 2, sizeof(stamps), stamps, sizeof(u64),
++      VK_QUERY_RESULT_64_BIT);
++  if (res == VK_SUCCESS && stamps[1] >= stamps[0])
++  {
++    const double ns = static_cast<double>(stamps[1] - stamps[0]) * static_cast<double>(s_timer_period_ns);
++    H700Bench::AddGpuTimerNs(static_cast<u64>(ns));
++  }
++  s_timer_index ^= 1u;
++}
++
++void DestroyGpuTimers()
++{
++  if (s_timer_pool != VK_NULL_HANDLE && g_vulkan_context)
++    vkDestroyQueryPool(g_vulkan_context->GetDevice(), s_timer_pool, nullptr);
++  s_timer_pool = VK_NULL_HANDLE;
++  s_timer_ready = false;
++  s_timer_tried = false;
++  s_timer_active = false;
++}
++}  // namespace
++
+ VKGfx::VKGfx(std::unique_ptr<SwapChain> swap_chain, float backbuffer_scale)
+     : m_swap_chain(std::move(swap_chain)), m_backbuffer_scale(backbuffer_scale)
+ {
+@@ -40,7 +130,10 @@ VKGfx::VKGfx(std::unique_ptr<SwapChain> swap_chain, float backbuffer_scale)
+   ExecuteCommandBuffer(true, false);
+ }
+ 
+-VKGfx::~VKGfx() = default;
++VKGfx::~VKGfx()
++{
++  DestroyGpuTimers();
++}
+ 
+ bool VKGfx::IsHeadless() const
+ {
+@@ -209,6 +302,7 @@ void VKGfx::ClearRegion(const MathUtil::Rectangle<int>& target_rc, bool color_en
+ 
+ void VKGfx::Flush()
+ {
++  BeginGpuTimer();
+   ExecuteCommandBuffer(true, false);
+ }
+ 
+@@ -314,6 +408,7 @@ bool VKGfx::BindBackbuffer(const ClearColor& clear_color)
+ 
+ void VKGfx::PresentBackbuffer()
+ {
++  EndGpuTimer();
+   // End drawing to backbuffer
+   StateTracker::GetInstance()->EndRenderPass();
+ 

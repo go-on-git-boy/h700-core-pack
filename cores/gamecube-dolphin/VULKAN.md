@@ -6,7 +6,7 @@ own logs dated 2027-01-01, stored for this task. They override earlier guesses.
 
 Primary route: **Mesa PanVK on panfrost DRM**.
 Secondary route, detected only: **mali_kbase**, then malisx2 if that ICD is installed.
-If Vulkan init fails, or the frontend gives no Vulkan context, the Vulkan core falls back to GLES and logs why.
+If the frontend gives a Vulkan context, that path is used. If it gives only GLES, the Vulkan core renders with its own Vulkan device and presents into the GLES framebuffer. The first choice is a dma-buf export imported with `EGL_EXT_image_dma_buf_import`. If that fails, the core reads the image back and uploads it. If Vulkan itself cannot start, the core falls back to GLES and logs why. `frontend-vulkan.patch` stays optional.
 
 ## Device log, 2027-01-01
 
@@ -179,7 +179,7 @@ Public NextUI opens an Emus pak from the ROM folder tag. A GameCube folder tagge
 
 ## What was built
 
-- `build-vulkan.sh`: applies `h700.patch`, `benchmark.patch`, then `pngc-vulkan.patch`. Output `dolphin_vulkan_libretro.so`. The GLES output name stays `dolphin_libretro.so`.
+- `build-vulkan.sh`: applies `h700.patch`, `benchmark.patch`, `opt.patch`, then `pngc-vulkan.patch`. Output `dolphin_vulkan_libretro.so`. The GLES output name stays `dolphin_libretro.so`. `build.sh` applies the same first three patches and does not apply `pngc-vulkan.patch`.
 - Core option `dolphin_gfx_backend` = `gles` (default), `vulkan`, or `auto`, only in the Vulkan build. Vulkan is used only if the probe finds a hardware device and the frontend accepts Vulkan negotiation. Otherwise that build falls back to GLES.
 - `vulkan/build-panvk.sh`: cross-builds Mesa 26.2.5 PanVK and the Vulkan loader for glibc 2.39, after the three G31 patches in `vulkan/mesa-patches/`. Gallium is not rebuilt. System Mesa is not replaced.
 - `vulkan/install_panvk.sh`: installs that prefix at `.userdata/shared/pngc-panvk`, writes the ICD, sets the G31 gate, and `--uninstall` removes only that folder.

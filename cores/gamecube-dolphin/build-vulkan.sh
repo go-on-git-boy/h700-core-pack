@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds dolphin_vulkan_libretro.so for the H700. Same pinned Dolphin as build.sh.
-# Applies h700.patch, then benchmark.patch, then pngc-vulkan.patch.
+# Applies h700.patch, then benchmark.patch, then opt.patch, then pngc-vulkan.patch.
 # The GLES build in build.sh is unchanged and still passes ENABLE_VULKAN=OFF.
 # Needs the same tools as build.sh. Vulkan headers come from Dolphin's own tree.
 # The core dlopens the Vulkan loader; this script does not link libvulkan.
@@ -22,6 +22,7 @@ git -C "$SRC" config --file .gitmodules --get-regexp 'path$' | cut -d' ' -f2 | g
 	xargs git -C "$SRC" submodule update -q --init --recursive --depth 1 --
 git -C "$SRC" apply "$HERE/h700.patch"
 git -C "$SRC" apply "$HERE/benchmark.patch"
+git -C "$SRC" apply "$HERE/opt.patch"
 git -C "$SRC" apply "$HERE/pngc-vulkan.patch"
 
 mkdir -p "$WORK/egl"

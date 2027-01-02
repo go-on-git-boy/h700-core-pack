@@ -1,5 +1,5 @@
 /* PNGC Vulkan smoke test. Standalone. Prints one JSON object.
- * Rejects software devices. Optional --present and --soak N.
+ * Rejects software devices unless PNGC_ALLOW_SOFTWARE_GPU=1. Optional --present and --soak N.
  * Build: vulkan/smoke/build.sh
  */
 #define _POSIX_C_SOURCE 200809L
@@ -168,14 +168,23 @@ int main(int argc, char** argv)
   }
   if (gpu == VK_NULL_HANDLE)
   {
+    const char* allow = getenv("PNGC_ALLOW_SOFTWARE_GPU");
     vkGetPhysicalDeviceProperties(devs[0], &props);
     software = 1;
     json_escape(props.deviceName, device_name, sizeof(device_name));
-    printf("{\"ok\":false,\"software\":true,\"device\":\"%s\",\"error\":\"software Vulkan device refused\"}\n",
-           device_name);
-    free(devs);
-    vkDestroyInstance(instance, NULL);
-    return 1;
+    if (!(allow && strcmp(allow, "1") == 0))
+    {
+      printf("{\"ok\":false,\"software\":true,\"device\":\"%s\",\"error\":\"software Vulkan device refused\"}\n",
+             device_name);
+      free(devs);
+      vkDestroyInstance(instance, NULL);
+      return 1;
+    }
+    fprintf(stderr,
+            "PNGC WARNING: PNGC_ALLOW_SOFTWARE_GPU=1. Smoke test is using software Vulkan device '%s'. "
+            "This is not a handheld result.\n",
+            props.deviceName);
+    gpu = devs[0];
   }
   free(devs);
   json_escape(props.deviceName, device_name, sizeof(device_name));
