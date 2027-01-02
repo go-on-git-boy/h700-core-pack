@@ -53,10 +53,10 @@ index f8599fc..1634064 100644
    constexpr const char CROP_OVERSCAN[] = "dolphin_crop_overscan";
 diff --git a/Source/Core/DolphinLibretro/PngcGlesBridge.cpp b/Source/Core/DolphinLibretro/PngcGlesBridge.cpp
 new file mode 100644
-index 0000000..320173a
+index 0000000..b041510
 --- /dev/null
 +++ b/Source/Core/DolphinLibretro/PngcGlesBridge.cpp
-@@ -0,0 +1,788 @@
+@@ -0,0 +1,853 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// PanVK renders offscreen. The picture is exported as a dma-buf when the
 +// driver and the GLES context both allow it, imported with
@@ -134,6 +134,7 @@ index 0000000..320173a
 +  int dmabuf_fd = -1;
 +  bool dmabuf_ok = false;
 +  bool dmabuf_tried = false;
++  bool dmabuf_modifier = false;
 +  bool fence_fd_ok = false;
 +  unsigned gl_tex = 0;
 +  unsigned gl_fbo = 0;
@@ -220,7 +221,7 @@ index 0000000..320173a
 +    close(g.dmabuf_fd);
 +  g.dmabuf_fd = -1;
 +  g.dmabuf_ok = false;
-+  g.dmabuf_tried = false;
++  g.dmabuf_modifier = false;
 +}
 +
 +bool CreateLinear(uint32_t width, uint32_t height, VkFormat format)
@@ -237,48 +238,96 @@ index 0000000..320173a
 +    return false;
 +
 +  const uint64_t modifier = 0;  // DRM_FORMAT_MOD_LINEAR
-+  VkImageDrmFormatModifierListCreateInfoEXT mod{VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT};
++  VkImageDrmFormatModifierListCreateInfoEXT mod{
++      VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_LIST_CREATE_INFO_EXT};
 +  mod.drmFormatModifierCount = 1;
 +  mod.pDrmFormatModifiers = &modifier;
 +  VkExternalMemoryImageCreateInfo ext{VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
-+  ext.pNext = &mod;
 +  ext.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
 +
 +  VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-+  info.pNext = &ext;
 +  info.imageType = VK_IMAGE_TYPE_2D;
 +  info.format = format;
 +  info.extent = {width, height, 1};
 +  info.mipLevels = 1;
 +  info.arrayLayers = 1;
 +  info.samples = VK_SAMPLE_COUNT_1_BIT;
-+  info.tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT;
 +  info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 +  info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 +  info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-+  if (create_image(g.device, &info, nullptr, &g.linear) != VK_SUCCESS)
-+    return false;
++
++  // PanVK advertises VK_EXT_image_drm_format_modifier and linear modifier 0.
++  // lavapipe can export dma-buf without that extension, using linear tiling.
++  ext.pNext = &mod;
++  info.pNext = &ext;
++  info.tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT;
++  g.dmabuf_modifier = create_image(g.device, &info, nullptr, &g.linear) == VK_SUCCESS;
++  if (!g.dmabuf_modifier)
++  {
++    g.linear = VK_NULL_HANDLE;
++    ext.pNext = nullptr;
++    info.pNext = &ext;
++    info.tiling = VK_IMAGE_TILING_LINEAR;
++    if (create_image(g.device, &info, nullptr, &g.linear) != VK_SUCCESS)
++    {
++      WARN_LOG_FMT(VIDEO, "PNGC GLES bridge: dma-buf image creation failed");
++      return false;
++    }
++  }
 +
 +  VkMemoryRequirements reqs{};
 +  get_reqs(g.device, g.linear, &reqs);
++  VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
++  dedicated.image = g.linear;
 +  VkExportMemoryAllocateInfo export_info{VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO};
++  export_info.pNext = &dedicated;
 +  export_info.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
 +  VkMemoryAllocateInfo alloc_info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
 +  alloc_info.pNext = &export_info;
 +  alloc_info.allocationSize = reqs.size;
-+  alloc_info.memoryTypeIndex =
-+      FindMemory(g.gpu, reqs.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-+  if (alloc_info.memoryTypeIndex == UINT32_MAX)
-+    alloc_info.memoryTypeIndex = FindMemory(g.gpu, reqs.memoryTypeBits, 0);
-+  if (alloc_info.memoryTypeIndex == UINT32_MAX ||
-+      alloc(g.device, &alloc_info, nullptr, &g.linear_mem) != VK_SUCCESS ||
-+      bind(g.device, g.linear, g.linear_mem, 0) != VK_SUCCESS)
++  VkResult alloc_result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
++  for (uint32_t i = 0; i < 32 && (reqs.memoryTypeBits >> i) != 0; i++)
 +  {
++    if ((reqs.memoryTypeBits & (1u << i)) == 0)
++      continue;
++    alloc_info.memoryTypeIndex = i;
++    alloc_result = alloc(g.device, &alloc_info, nullptr, &g.linear_mem);
++    if (alloc_result == VK_SUCCESS)
++      break;
++  }
++  if (alloc_result != VK_SUCCESS)
++  {
++    // Some drivers reject a dedicated export. Try the export alone.
++    export_info.pNext = nullptr;
++    for (uint32_t i = 0; i < 32 && (reqs.memoryTypeBits >> i) != 0; i++)
++    {
++      if ((reqs.memoryTypeBits & (1u << i)) == 0)
++        continue;
++      alloc_info.memoryTypeIndex = i;
++      alloc_result = alloc(g.device, &alloc_info, nullptr, &g.linear_mem);
++      if (alloc_result == VK_SUCCESS)
++        break;
++    }
++  }
++  if (alloc_result != VK_SUCCESS)
++  {
++    WARN_LOG_FMT(VIDEO, "PNGC GLES bridge: dma-buf vkAllocateMemory failed {}",
++                 static_cast<int>(alloc_result));
++    DestroyLinear();
++    return false;
++  }
++  const VkResult bind_result = bind(g.device, g.linear, g.linear_mem, 0);
++  if (bind_result != VK_SUCCESS)
++  {
++    WARN_LOG_FMT(VIDEO, "PNGC GLES bridge: dma-buf vkBindImageMemory failed {}",
++                 static_cast<int>(bind_result));
 +    DestroyLinear();
 +    return false;
 +  }
 +
-+  VkImageSubresource sub{VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT, 0, 0};
++  VkImageSubresource sub{g.dmabuf_modifier ? VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT :
++                                             VK_IMAGE_ASPECT_COLOR_BIT,
++                         0, 0};
 +  VkSubresourceLayout layout{};
 +  get_layout(g.device, g.linear, &sub, &layout);
 +  g.pitch = static_cast<uint32_t>(layout.rowPitch);
@@ -288,6 +337,7 @@ index 0000000..320173a
 +  fd_info.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
 +  if (get_fd(g.device, &fd_info, &g.dmabuf_fd) != VK_SUCCESS)
 +  {
++    WARN_LOG_FMT(VIDEO, "PNGC GLES bridge: vkGetMemoryFdKHR failed");
 +    DestroyLinear();
 +    return false;
 +  }
@@ -493,19 +543,25 @@ index 0000000..320173a
 +  const unsigned fourcc = FourccFor(g.format);
 +  if (!fourcc)
 +    return false;
-+  const intptr_t attribs[] = {EGL_LINUX_DRM_FOURCC_EXT,
-+                              fourcc,
-+                              EGL_DMA_BUF_PLANE0_FD_EXT,
-+                              g.dmabuf_fd,
-+                              EGL_DMA_BUF_PLANE0_OFFSET_EXT,
-+                              0,
-+                              EGL_DMA_BUF_PLANE0_PITCH_EXT,
-+                              g.pitch,
-+                              EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT,
-+                              0,
-+                              EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT,
-+                              0,
-+                              0x3038};
++  intptr_t attribs[16];
++  int ai = 0;
++  attribs[ai++] = EGL_LINUX_DRM_FOURCC_EXT;
++  attribs[ai++] = fourcc;
++  attribs[ai++] = EGL_DMA_BUF_PLANE0_FD_EXT;
++  attribs[ai++] = g.dmabuf_fd;
++  attribs[ai++] = EGL_DMA_BUF_PLANE0_OFFSET_EXT;
++  attribs[ai++] = 0;
++  attribs[ai++] = EGL_DMA_BUF_PLANE0_PITCH_EXT;
++  attribs[ai++] = g.pitch;
++  if (g.dmabuf_modifier)
++  {
++    attribs[ai++] = EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT;
++    attribs[ai++] = 0;
++    attribs[ai++] = EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT;
++    attribs[ai++] = 0;
++  }
++  attribs[ai++] = 0x3038;
++  attribs[ai] = 0;
 +  void* display = get_display(nullptr);
 +  if (g.egl_image)
 +    destroy_image(display, g.egl_image);
@@ -669,9 +725,12 @@ index 0000000..320173a
 +  inst.pApplicationInfo = &app;
 +  inst.enabledExtensionCount = 2;
 +  inst.ppEnabledExtensionNames = inst_exts;
-+  if (create_instance(&inst, nullptr, &g.instance) != VK_SUCCESS)
++  const VkResult instance_result = create_instance(&inst, nullptr, &g.instance);
++  if (instance_result != VK_SUCCESS)
 +  {
-+    WARN_LOG_FMT(VIDEO, "PNGC GLES bridge: vkCreateInstance failed (headless surface required)");
++    WARN_LOG_FMT(VIDEO,
++                 "PNGC GLES bridge: vkCreateInstance failed {} (VK_EXT_headless_surface required)",
++                 static_cast<int>(instance_result));
 +    return false;
 +  }
 +
@@ -804,6 +863,12 @@ index 0000000..320173a
 +  {
 +    g.dmabuf_tried = true;
 +    g.dmabuf_ok = CreateLinear(width, height, format);
++    if (!g.dmabuf_ok)
++    {
++      g.width = width;
++      g.height = height;
++      g.format = format;
++    }
 +    if (g.dmabuf_ok)
 +    {
 +      g.path = "dmabuf";

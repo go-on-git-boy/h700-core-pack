@@ -12,7 +12,15 @@ note() { printf '%s\n' "$*" | tee -a "$SUMMARY"; }
 
 note "PNGC emulator run. Not a device result."
 
-if DOLPHIN_SRC=${DOLPHIN_SRC:-/tmp/pngc-opt-apply-check} sh "$ROOT/cores/gamecube-dolphin/tests/run_host_tests.sh" > "$OUT/host-tests.txt" 2>&1; then
+if [ -z "${DOLPHIN_SRC:-}" ]; then
+  for cand in /tmp/pngc-opt-apply-check /tmp/pngc-gles-work/gamecube-dolphin /tmp/pngc-base; do
+    if [ -f "$cand/Source/Core/Core/PowerPC/JitArm64/H700Reorder.cpp" ]; then
+      DOLPHIN_SRC=$cand
+      break
+    fi
+  done
+fi
+if DOLPHIN_SRC=${DOLPHIN_SRC:-} sh "$ROOT/cores/gamecube-dolphin/tests/run_host_tests.sh" > "$OUT/host-tests.txt" 2>&1; then
   note "host tests: pass"
 else
   note "host tests: FAIL"
@@ -44,11 +52,19 @@ qemu_env() {
   export LIBGL_ALWAYS_SOFTWARE=1
   export LD_LIBRARY_PATH="$SYSROOT/usr/lib/aarch64-linux-gnu:$SYSROOT/lib/aarch64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
   mkdir -p "$OUT/icd"
+  # Mesa 24 lavapipe in some sysroots has no VK_EXT_headless_surface.
+  # Prefer a Mesa 25 lavapipe beside the sysroot when that file was installed.
+  lvp="$SYSROOT/usr/lib/aarch64-linux-gnu/libvulkan_lvp.so"
+  api="1.3.275"
+  if [ -f "$SYSROOT/usr/lib/aarch64-linux-gnu/pngc-lvp25/libvulkan_lvp.so" ]; then
+    lvp="$SYSROOT/usr/lib/aarch64-linux-gnu/pngc-lvp25/libvulkan_lvp.so"
+    api="1.4.318"
+  fi
   cat > "$OUT/icd/lvp_icd.aarch64.json" <<EOF
 {
     "ICD": {
-        "api_version": "1.3.275",
-        "library_path": "$SYSROOT/usr/lib/aarch64-linux-gnu/libvulkan_lvp.so"
+        "api_version": "$api",
+        "library_path": "$lvp"
     },
     "file_format_version": "1.0.0"
 }
@@ -128,7 +144,13 @@ run_core() {
   printf 'dolphin_gfx_backend=%s\n' "$backend" > "$dir/pngc-override.cfg"
   (
     cd "$dir"
-    run_aarch64 "$HOST" "$core" "$DOL" "$dir" "${PNGC_EMU_FRAMES:-120}" "$dir"
+    sysdir="$dir"
+    if [ -d "${PNGC_DOLPHIN_SYS:-}" ]; then
+      sysdir="$PNGC_DOLPHIN_SYS"
+    elif [ -d /tmp/pngc-gles-work/gamecube-dolphin/Data/Sys ]; then
+      sysdir=/tmp/pngc-gles-work/gamecube-dolphin/Data/Sys
+    fi
+    run_aarch64 "$HOST" "$core" "$DOL" "$dir" "${PNGC_EMU_FRAMES:-120}" "$sysdir"
   ) > "$dir/host.txt" 2> "$dir/host.err" || true
   if [ -f "$dir/checksum.txt" ] && grep -q DF72F8B4 "$dir/checksum.txt"; then
     note "$name: SAME RUN CHECK DF72F8B4"

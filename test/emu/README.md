@@ -23,7 +23,9 @@ qemu-aarch64-static -L /tmp/aarch64-sysroot /tmp/pngc_emu_host \
 ```
 
 The host refuses a Vulkan HW context, so the Vulkan core uses the GLES bridge.
-`PNGC_ALLOW_SOFTWARE_GPU=1` lets lavapipe through and prints a warning. Leave it unset on the handheld.
+`PNGC_EMU_BACKEND=vulkan` selects that core option. `PNGC_ALLOW_SOFTWARE_GPU=1` lets lavapipe through and prints a warning. Leave it unset on the handheld.
+
+The GLES bridge needs `VK_EXT_headless_surface`. Mesa 24.0 lavapipe in one extracted sysroot did not advertise it. Mesa 25.2 lavapipe did, and the bridge started. On that lavapipe, dma-buf memory export failed and the bridge presented by readback. That is an emulator result.
 
 ## All checks
 

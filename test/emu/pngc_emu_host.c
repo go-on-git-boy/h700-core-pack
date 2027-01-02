@@ -261,9 +261,11 @@ static void video(const void *p, u32 w, u32 h, size_t pitch) {
   } else {
     last_hash = 0;
   }
-  if (hash_file)
+  if (hash_file) {
     fprintf(hash_file, "%u %08x%08x %ux%u\n", frames, (unsigned)(last_hash >> 32),
             (unsigned)last_hash, w, h);
+    fflush(hash_file);
+  }
   (void)pitch;
 }
 static size_t many(const int16_t *d, size_t n) {
