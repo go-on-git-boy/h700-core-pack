@@ -1,0 +1,24 @@
+PNGC emulator matrix. Arch native. Frames 4000. Not a device result.
+option	checksum_ok	frame_hash_match_pct	notes
+baseline	yes	100.0	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=disabled
+reorder	yes	97.9	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=1 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=disabled
+places-game	yes	98.2	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=game
+places-all	yes	98.2	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=all
+places-cpu3	yes	13.7	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=cpu3
+places-split	yes	97.9	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=split
+places-audio0	yes	97.8	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=audio0
+known-copy	yes	99.2	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=1 places=disabled
+known-copy-verify	yes	97.9	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=1 places=disabled
+fast-routines	yes	97.5	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=1 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=disabled
+translate-loops	yes	97.8	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=1 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=disabled
+translate-loops-verify	yes	97.8	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=1 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=disabled
+float-safe	yes	98.3	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=disabled
+float-unsafe	yes	97.9	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=fast-unsafe fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=disabled
+float-off	yes	97.9	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=disabled fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=disabled
+fifo-off	yes	97.9	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=0 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=disabled
+fifo-128	yes	97.9	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=128 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=disabled
+fifo-512	yes	99.2	frames 2819/2819 checksum DF72F8B4; rerun after gather pipe raised to 1024 bytes
+run-ahead	yes	97.8	frames 2821/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=1 skip_draw_wait=0 known_copy=0 places=disabled
+skip-draw-wait	yes	97.8	frames 2819/2819 checksum DF72F8B4; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=1 known_copy=0 places=disabled
+relax-idle	missing	1.7	frames 4000/2819 checksum none; PNGC opt: reorder=0 loops=0 fast_routines=0 fast_float=safe-fast fifo_batches=1 batch=256 consume=2048 run_ahead=0 skip_draw_wait=0 known_copy=0 places=disabled
+vulkan	n/a	0.0	native x86 matrix does not load the aarch64 Vulkan core

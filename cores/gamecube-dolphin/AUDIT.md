@@ -112,7 +112,7 @@ export labels whichever path ran.
 | `dolphin_run_ahead` | off | `Boot.cpp` → `MAIN_RUN_AHEAD`; `Main.cpp` `retro_run`; `Core.cpp` `HandOverField`; `Fifo.cpp` `FlushGpu` |
 | `dolphin_reorder_code` | off | `Boot.cpp` → `MAIN_REORDER_CODE`; `JitArm64/Jit.cpp` after `DoJit`; `H700Reorder.cpp` |
 | `dolphin_known_copy_hash` | off | `Boot.cpp` sets `g_h700_known_copy_hash`; `TextureCacheBase.cpp` XFB hash |
-| `dolphin_fast_float_moves` | **on** | `Boot.cpp` → `MAIN_FAST_FLOAT_MOVES` and clears `MAIN_ACCURATE_FMADDS`; `JitBase.cpp` `RefreshConfig`; ARM float/loadstore/paired |
+| `dolphin_fast_float_moves` | **on**, meaning safe-fast | `Boot.cpp` reads the string and calls `SetFrontendFastFloat`. `enabled` and `safe-fast` keep FCVT for ordinary values. `fast-unsafe` is the old unchecked path. `disabled` is the accurate conversion. Also clears `MAIN_ACCURATE_FMADDS` while the option is on. |
 | `dolphin_translate_loops` | off | `Boot.cpp` → `MAIN_TRANSLATE_LOOPS`; `H700Loop.cpp` `H700CompileLoop` |
 | `dolphin_fast_routines` | off | `Boot.cpp` → `MAIN_FAST_ROUTINES`; `H700Routines.cpp` `NewField` |
 | `dolphin_skip_draw_wait` | off | `Boot.cpp` → `MAIN_SKIP_DRAW_WAIT`; `H700Routines.cpp` patches libogc `GX_DrawDone` |

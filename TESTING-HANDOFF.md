@@ -28,14 +28,14 @@ Expected:
 
 - `host tests: pass`
 - `runner tests: pass`
-- `fast-float: 264 cases, 62 divergences`. Those divergences are the recorded qemu-aarch64 result of the fast path. A different count is a fail.
+- `fast-float: safe-fast 264 cases, 0 divergences`. The same harness still reports `fast-unsafe cases 264 divergences 62`. A different safe-fast count is a fail. `enabled` means safe-fast.
 - `vulkan smoke: pass` when the smoke binary is present and `PNGC_ALLOW_SOFTWARE_GPU=1`.
 - GLES and Vulkan runs print `SAME RUN CHECK DF72F8B4` when the PurMark DOL finishes. If the run stops at the frame limit first, the checksum may be absent. Then the frame-hash file must still be non-empty, and the missing checksum is reported as incomplete, not as a pass.
 - `summary: pass` only when every required step passed.
 
 A short run on this machine, with `PNGC_EMU_FRAMES=8`, produced that summary. GLES used OpenGL ES 3.2 llvmpipe. The Vulkan core logged `Vulkan via GLES bridge`, started a core-owned llvmpipe device, and presented by readback because dma-buf `vkAllocateMemory` failed on that lavapipe. Both runs wrote 8 frame hashes. Neither short run reached SAME RUN CHECK.
 
-A longer GLES run under qemu wrote 1377 frame hashes in 1200 seconds and still had not written SAME RUN CHECK. 1305 of those hashes were distinct. That is an emulator result. The checksum path is still for the handheld, or for a longer emulator timeout.
+A longer GLES run under qemu wrote 1377 frame hashes in 1200 seconds and still had not written SAME RUN CHECK. That qemu limit was not the only problem. PurMark writes the finished check into a RAM mark `PMRK`, not as ASCII beside the on-screen label. The core now reads that mark. A native x86_64 GLES run of the same patched sources reached SAME RUN CHECK `DF72F8B4`. That run uses JIT64, so ARM64 JIT options are not exercised by it. A qemu-aarch64 GLES run of the final ARM64 core, SHA-256 `9a321af3d0aeb1cf7152b56e6ced5dd5702acfcbf2a6b215517025935cc4d374`, with safe-fast on, also reached `DF72F8B4` in 2819 frames. That run needs a harness timeout above 2400 seconds. A qemu-aarch64 Vulkan run on lavapipe reached the same check in 2774 frames, presenting by readback. Both are emulator results, not handheld results. See `RESULTS-EMU.md`.
 
 The Vulkan core, under this harness, is given a GLES context only. It should log `Vulkan via GLES bridge` or a fallback reason. `PNGC_ALLOW_SOFTWARE_GPU=1` is set by `run_all.sh` and must print a warning. Do not set that variable on the handheld.
 
@@ -112,10 +112,10 @@ The Python runner is `pngc_bench.py`. Use `opt-matrix` for the one-at-a-time pas
 - No result in this tree was measured on the RG35XX SP.
 - The dma-buf present path has not been run on PanVK hardware. Mesa 26.2.5 PanVK source sets `EXT_external_memory_dma_buf`, `EXT_image_drm_format_modifier`, `KHR_external_memory_fd`, `KHR_external_fence_fd`, and `EXT_headless_surface`, and it lists `DRM_FORMAT_MOD_LINEAR`. On qemu lavapipe the bridge started and then fell back to readback. Whether the handheld EGL imports the PanVK dma-buf is untested.
 - Explicit sync through `sync_file` and `EGL_ANDROID_native_fence_sync` is untested on the device. lavapipe here did not advertise `VK_KHR_external_fence_fd`, so the emulator used the Vulkan fence wait.
-- Loop verify has not been run against PurMark on the device.
-- Fast float moves are on by default and are not bit-exact. See `cores/gamecube-dolphin/OPT.md`.
+- Loop verify has not been run against PurMark on the device. A 400-frame qemu-aarch64 run finished, matched 399 of 400 baseline hashes, disabled 19 loops after a verify mismatch, and shut down cleanly.
+- Fast float `enabled` means safe-fast. The qemu harness reports 0 divergences in 264 cases for safe-fast and 62 for `fast-unsafe`. See `cores/gamecube-dolphin/OPT.md`.
 - `PI_FIFO_RESET` / `GXAbortFrame` still drops the gather pipe without `SendWaiting()`. That matches upstream Dolphin and the abort semantics. It was not retested on hardware.
-- Emulator runs of 8 frames, and a 1200-second GLES run of 1377 frames, did not reach SAME RUN CHECK.
+- Short emulator runs of 8 frames do not reach SAME RUN CHECK. The full PurMark runs in `RESULTS-EMU.md` did.
 
 ## What to send back
 

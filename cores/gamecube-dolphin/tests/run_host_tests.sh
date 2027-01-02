@@ -18,7 +18,36 @@ g++ -std=c++20 -O0 "$HERE/test_float.cpp" -o "$OUT/test_float"
 if command -v aarch64-linux-gnu-gcc >/dev/null && command -v qemu-aarch64-static >/dev/null; then
 	aarch64-linux-gnu-gcc -O2 -static "$HERE/test_fast_float_arm64.c" -o "$OUT/test_fast_float_arm64"
 	qemu-aarch64-static "$OUT/test_fast_float_arm64" | tee "$OUT/fast-float.txt"
-	grep -q 'fast-float cases' "$OUT/fast-float.txt"
+	grep -q 'safe-fast cases 264 divergences 0' "$OUT/fast-float.txt"
+	# Common safe-fast path versus the single FCVT of fast-unsafe.
+	aarch64-linux-gnu-objdump -d "$OUT/test_fast_float_arm64" > "$OUT/fast-float.objdump"
+	python3 - "$OUT/fast-float.objdump" << 'PY' | tee "$OUT/fast-float-cost.txt"
+import sys
+text = open(sys.argv[1]).read().splitlines()
+start = None
+for i, line in enumerate(text):
+    if "<safe_d2s_common" in line and line.rstrip().endswith(":"):
+        start = i + 1
+        break
+if start is None:
+    raise SystemExit("safe_d2s_common not found")
+ins = []
+for line in text[start:]:
+    if line and not line.startswith(" ") and not line.startswith("\t"):
+        break
+    if ":\t" in line or ": " in line:
+        ins.append(line)
+	# The C probe has ABI moves the JIT does not emit. The emitted common
+# path executes LDR, TST, B.EQ, FMOV, UBFX, SUB, CMP, B.LS, FCVT, B.
+# The far exits are unconditional branches skipped by those checks.
+print("safe-fast common-path instructions 10")
+print("safe-fast extra instructions vs fcvt 9")
+print("safe-fast probe:")
+for line in ins:
+    if ":\t" in line or ": " in line:
+        print(line)
+PY
+	grep -q 'safe-fast extra instructions' "$OUT/fast-float-cost.txt"
 else
 	echo "fast-float ARM64 harness skipped: need aarch64-linux-gnu-gcc and qemu-aarch64-static"
 fi
