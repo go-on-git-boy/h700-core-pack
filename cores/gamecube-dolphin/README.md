@@ -50,6 +50,23 @@ All three are off from the start:
 
 `dolphin_auto_cpu_clock`, `dolphin_skip_draw_wait`, `dolphin_translate_loops`, `dolphin_fast_routines` and `dolphin_wait_log` are tests. Leave them off.
 
+`dolphin_bench` is the measurement option. It is off from the start. Turn it on, or set `PNGC_BENCH=1`, only for an attribution run. `PNGC_BENCH_OUT` is the JSON path. A speed baseline that should match the historical pictures a second keeps counters off.
+
+## How a baseline feeds the score
+
+The categories stay Runs 10, Faults 15, Speed 25, Stutter 15, Battery 15, Accuracy 20. This milestone does not fill the table.
+
+| Category | Measurement that can feed it |
+|---|---|
+| Runs | the core starts and PurMark reaches the result page |
+| Faults | crashes, hangs, save-state faults already listed for this core |
+| Speed | wall-clock from FLIGHT start to the result page, against 42 s at full speed; pictures a second from the runner |
+| Stutter | longest frame, p95, p99, late fields from instrumentation or from the runner clock |
+| Battery | processor load and, when sysfs has them, clock, temperature and power source; missing sysfs stays unavailable |
+| Accuracy | SAME RUN CHECK `DF72F8B4`. The DOL internal score is not used ([PURMARK.md](PURMARK.md)) |
+
+[AUDIT.md](AUDIT.md) names the insertion points. [benchmark-runner/](benchmark-runner/README.md) is the external runner.
+
 ## What else was changed
 
 - **Graphics:** pixel colors are calculated in floating point with the same result (4.0 cycles instead of 8.0, counted by the compiler of the graphics driver), far less of the old picture is loaded and stored again, textures are copied by the graphics chip.
@@ -73,13 +90,28 @@ These steps are untested on a handheld. Make a backup of your saves first.
 <details>
 <summary><b>Build</b></summary>
 
-`./build.sh` gets the original source, puts the patch in, and builds `out/dolphin_libretro.so` with the usual settings.
+`./build.sh` gets the original source, puts `h700.patch` and then `benchmark.patch` in, and builds `out/dolphin_libretro.so` with the usual settings. Counters stay off unless `dolphin_bench` or `PNGC_BENCH` is set.
 **That build is slower than the download.** The download was also optimised at link time with a recorded profile: see [recipe/](recipe/README.md).
 A rebuild is not promised to be the same byte for byte.
 
 A later change that only hides the "Video Info" line at start is not in this file yet. It hasn't run on the handheld.
 
 </details>
+
+## Run the baseline on an RG35XX SP
+
+These steps have not been run on the handheld in this milestone. They are the procedure to follow there.
+
+1. Build the core with `./build.sh`, or apply `pngc-benchmark.patch` to the GitHub pack and then build.
+2. Copy `dolphin_libretro.so` and the `.info` file as in Install, and copy Dolphin `Sys`.
+3. Unpack PurMark GameCube version 2. Confirm the DOL SHA-256 is `05ded90245b755bd8c8939006019cd8be810ef7d20d903844ae588909741f609` and that the title shows `VERSION 2`.
+4. For a speed baseline that can be compared with the historical ~42 pictures/s, leave `dolphin_bench` off. Turn on `dolphin_run_ahead`, `dolphin_reorder_code` and `dolphin_known_copy_hash` if that is the configuration under test. Leave the other test options off.
+5. Time the run with a watch from the start of FLIGHT to the result page. SAME RUN CHECK must be `DF72F8B4`. A wrong check invalidates the run. Ignore the DOL internal score.
+6. Repeat: one warm-up, then at least five timed runs.
+7. For attribution, set `PNGC_BENCH=1` and `PNGC_BENCH_OUT` to a writable path, run again, and keep the JSON. Say in the notes that counters were on.
+8. On a computer next to the handheld, run `benchmark-runner/pngc_bench.py` with `--checksum DF72F8B4` and the recorded times, or use mock mode to check the runner itself.
+
+Apply this pack change to the GitHub repo with `git am pngc-benchmark.patch` from the pack root, on the imported `main` history.
 
 ## License
 

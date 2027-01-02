@@ -19,6 +19,7 @@ git -C "$SRC" clean -q -fd
 git -C "$SRC" config --file .gitmodules --get-regexp 'path$' | cut -d' ' -f2 | grep -vE 'Externals/(FFmpeg-bin|Qt|gtest|libadrenotools|wil)$' |
 	xargs git -C "$SRC" submodule update -q --init --recursive --depth 1 --
 git -C "$SRC" apply "$HERE/h700.patch"
+git -C "$SRC" apply "$HERE/benchmark.patch"
 
 # a stand-in for libEGL, only for linking. On the handheld the firmware's own one is used.
 mkdir -p "$WORK/egl"
