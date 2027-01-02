@@ -54,4 +54,17 @@ echo changed > "$CORE"
 sh "$HERE/../benchmark-runner/pngc_rollback.sh" restore "$OUT/rb"
 grep -q keep "$OUT/saves-user/game.sav"
 
+# Swap keeps the installed filename and backs up the original first.
+INST="$OUT/installed/dolphin_libretro.so"
+CAND="$OUT/candidate/dolphin_libretro.so"
+mkdir -p "$OUT/installed" "$OUT/candidate"
+echo original-pngc > "$INST"
+echo candidate-pngc > "$CAND"
+sh "$HERE/../benchmark-runner/pngc_rollback.sh" swap "$CAND" "$INST" "$OUT/swap"
+grep -q candidate-pngc "$INST"
+test -f "$OUT/swap/rollback/core.so"
+grep -q original-pngc "$OUT/swap/rollback/core.so"
+sh "$HERE/../benchmark-runner/pngc_rollback.sh" restore "$OUT/swap"
+grep -q original-pngc "$INST"
+
 echo "host tests ok"

@@ -1,6 +1,8 @@
 #!/bin/sh
 # NextUI tool pak. Automated PNGC / PurMark runs on this BaseOS + NextUI card.
 # Launches minarch the same way the firmware does. Does not replace NGC.pak.
+# The installed PNGC core stays at Roms/.card2/.emulators/cores/dolphin_libretro.so.
+# A candidate build is copied onto that path only after the original is backed up.
 
 set -eu
 
@@ -16,14 +18,21 @@ OUT=${PNGC_OUT:-$SD/pngc-bench}
 CORE=${PNGC_CORE:-}
 DOL=${PNGC_DOL:-}
 
+INSTALLED=
+for c in \
+	"$SD/Roms/.card2/.emulators/cores/dolphin_libretro.so" \
+	"/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so"
+do
+	[ -f "$c" ] && INSTALLED=$c && break
+done
 if [ -z "$CORE" ]; then
-	for c in \
-		"$SD/Roms/.card2/.emulators/cores/dolphin_libretro.so" \
-		"/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so" \
-		"$PAK/dolphin_libretro.so"
-	do
-		[ -f "$c" ] && CORE=$c && break
-	done
+	# A new build in the pak is the candidate. The runner swaps it onto the
+	# installed path after backing up the PNGC core already on the card.
+	if [ -f "$PAK/dolphin_libretro.so" ]; then
+		CORE="$PAK/dolphin_libretro.so"
+	elif [ -n "$INSTALLED" ]; then
+		CORE=$INSTALLED
+	fi
 fi
 if [ -z "$DOL" ]; then
 	for d in \

@@ -15,7 +15,11 @@ The handheld logs override earlier public-source guesses.
   /mnt/SDCARD/.system/h700/bin/minarch.elf <core.so> <rom>
 ```
 
-- Dolphin core: `/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so`
+- PNGC H700 core, kept under the shipped name:
+  `/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so`
+  The device logs' `dolphin_libretro.so` is that PNGC core. Benchmark, PGO,
+  and rollback copy another build onto this same path and filename only after
+  backing up the original.
 - GameCube pak: `/mnt/sdcard/Emus/h700/NGC.pak` (`launch.sh`, `default.cfg`)
 - Log: `/mnt/sdcard/.userdata/h700/logs/NGC.txt`
 - Saves seen in that log: `/mnt/SDCARD/Saves/NGC/`
@@ -26,18 +30,19 @@ The handheld logs override earlier public-source guesses.
   write those files.
 - `info.txt`, `kernel-now.txt`, `NGC.txt` and the failed-start dmesg contain no
   `python` string. The handheld runner is BusyBox `sh`.
-- `NGC.txt` maps `dolphin_libretro.so` together with `libEGL.so.1.0.0`,
-  `libgbm`, `dri_gbm.so`, `libGLESv2.so.2.0.0` and `libgallium-26.2.5.so`.
-  This firmware's minarch already ran Dolphin with that GLES stack.
+- `NGC.txt` maps the installed PNGC `dolphin_libretro.so` together with
+  `libEGL.so.1.0.0`, `libgbm`, `dri_gbm.so`, `libGLESv2.so.2.0.0` and
+  `libgallium-26.2.5.so`. This firmware's minarch already ran that PNGC core
+  with the GLES stack.
 
 Public LoveRetro minarch still returns true from `SET_HW_RENDER` without filling
 the GLES callbacks. The core still refuses a null callback. That public gap is
 not the handheld in these logs.
 
-## Current Dolphin session in NGC.txt
+## Current PNGC session in NGC.txt
 
-These numbers are device-reported `H700 waits:` lines from the current core.
-They are not PurMark results.
+These numbers are device-reported `H700 waits:` lines from the installed PNGC
+core. They are not PurMark results, and they are not stock Dolphin.
 
 In the slower windows the log shows 40.0–43.7 pictures/s, run ahead 1, game
 thread busy 84–89% with 12–17% waiting for drawing, and the main thread about
@@ -51,9 +56,11 @@ not the reference used here.
 ## What to copy
 
 1. Copy `PNGC Bench.pak` to `Tools/h700/` on the card.
-2. Put `pngc_device.sh` and `pngc_rollback.sh` in that pak. The pak uses the
-   installed core at `Roms/.card2/.emulators/cores/dolphin_libretro.so` unless
-   `PNGC_CORE` is set.
+2. Put `pngc_device.sh` and `pngc_rollback.sh` in that pak. The installed PNGC
+   core stays at `Roms/.card2/.emulators/cores/dolphin_libretro.so`. A candidate
+   `dolphin_libretro.so` in the pak, or `PNGC_CORE`, is copied onto that path
+   after the original is backed up. The original is restored when the run ends
+   unless `PNGC_KEEP_SWAP=1`.
 3. Do not replace `Emus/h700/NGC.pak` for a bench run. Snapshot it first if a
    sample launcher is installed. The bench pak starts minarch itself.
 4. `pngc_host` remains a fallback (`PNGC_FRONTEND=host`). Whether that host
@@ -88,6 +95,7 @@ directory. Python is not used there.
 
 The runner snapshots `Saves/NGC`, `Emus/h700/NGC.pak`, `NGC.txt`, and any
 `NGC-*` config dir it finds, then restores those copies when the matrix ends.
-`pngc_rollback.sh snapshot` copies the core at the path you pass, plus those
-NextUI files when given the card root. `pngc_rollback.sh restore` puts them
-back.
+`pngc_rollback.sh snapshot` copies the installed PNGC core, plus those NextUI
+files when given the card root. `pngc_rollback.sh swap` backs that core up,
+then copies a candidate onto the same path and filename.
+`pngc_rollback.sh restore` puts the original core back.

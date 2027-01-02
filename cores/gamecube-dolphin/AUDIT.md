@@ -18,7 +18,7 @@ longest gap about 0.21 s. Those numbers are from an older test build, not from
 the current downloadable build. This milestone does not claim a new device
 measurement.
 
-Current core log, device-reported in `NGC.txt` and not from PurMark: slower
+Installed PNGC core log, device-reported in `NGC.txt` and not from PurMark: slower
 windows at 40.0–43.7 pictures/s, run ahead 1, game thread busy 84–89% with
 12–17% waiting for drawing, main thread about 60% busy with about 80% in the
 drawing loop. The game thread waits on the main/draw thread. Thread placement,

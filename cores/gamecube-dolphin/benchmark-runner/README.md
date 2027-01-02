@@ -63,11 +63,12 @@ sh pngc_rollback.sh snapshot CORE /tmp/pngc-snap
 ```
 
 On BaseOS + NextUI, copy `../nextui/PNGC Bench.pak` to `Tools/h700/`. See
-`../nextui/README.md`. The installed core is
-`/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so`. Results are the
-checksum, sysfs text, and a copy of `NGC.txt` under the output directory.
-The current core log's 40.0–43.7 pictures/s windows are device-reported
-`H700 waits:` lines, not PurMark.
+`../nextui/README.md`. The installed PNGC core stays
+`/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so`. A candidate
+build is copied onto that same path only after the original is backed up.
+Results are the checksum, sysfs text, and a copy of `NGC.txt` under the output
+directory. The installed PNGC log's 40.0–43.7 pictures/s windows are
+device-reported `H700 waits:` lines, not PurMark.
 
 PurMark runs wait for SAME RUN CHECK. Set `PNGC_TIMED=1` for a 60-second window,
 or `PNGC_WINDOW_SECONDS` to another length. Each live run records the core and

@@ -22,7 +22,7 @@ Overrides: env wins over `pngc-override.cfg` (`PNGC_OVERRIDE_FILE`). The file
 wins over the frontend. That is how NextUI minarch and the GLES host set
 options without RetroArch `--appendconfig`.
 
-Handheld reference, from the current core's `NGC.txt` and not from PurMark:
+Handheld reference, from the installed PNGC core's `NGC.txt` and not from PurMark:
 40.0–43.7 pictures/s, run ahead already 1, game thread busy 84–89% with
 12–17% waiting for drawing, main thread about 60% busy with about 80% in the
 drawing loop. The game thread waits on the draw thread, so thread places,
