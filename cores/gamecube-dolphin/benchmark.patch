@@ -1,0 +1,1117 @@
+diff --git a/Source/Core/AudioCommon/Mixer.cpp b/Source/Core/AudioCommon/Mixer.cpp
+index d25253f..4328bae 100644
+--- a/Source/Core/AudioCommon/Mixer.cpp
++++ b/Source/Core/AudioCommon/Mixer.cpp
+@@ -15,6 +15,7 @@
+ #include "Common/MathUtil.h"
+ #include "Common/Swap.h"
+ #include "Core/Config/MainSettings.h"
++#include "Core/H700Bench.h"
+ #include "Core/Core.h"
+ #include "Core/System.h"
+ 
+@@ -167,6 +168,8 @@ void Mixer::MixerFifo::Mix(s16* samples, std::size_t num_samples)
+ 
+ std::size_t Mixer::Mix(s16* samples, std::size_t num_samples)
+ {
++  H700Bench::SampleThread(H700Bench::Thread::Audio);
++  H700Bench::TimedNs bench_mix{H700Bench::AddAudioMixNs};
+   if (!samples)
+     return 0;
+ 
+diff --git a/Source/Core/Core/CMakeLists.txt b/Source/Core/Core/CMakeLists.txt
+index 6aae847..d9cf93f 100644
+--- a/Source/Core/Core/CMakeLists.txt
++++ b/Source/Core/Core/CMakeLists.txt
+@@ -138,6 +138,8 @@ add_library(core
+   HLE/HLE.h
+   H700Routines.cpp
+   H700Routines.h
++  H700Bench.cpp
++  H700Bench.h
+   Host.h
+   HotkeyManager.cpp
+   HotkeyManager.h
+diff --git a/Source/Core/Core/Config/MainSettings.cpp b/Source/Core/Core/Config/MainSettings.cpp
+index b1e040f..0f2e20e 100644
+--- a/Source/Core/Core/Config/MainSettings.cpp
++++ b/Source/Core/Core/Config/MainSettings.cpp
+@@ -247,6 +247,7 @@ const Info<bool> MAIN_FAST_ROUTINES{{System::Main, "Core", "FastRoutines"}, fals
+ const Info<bool> MAIN_SKIP_DRAW_WAIT{{System::Main, "Core", "SkipDrawWait"}, false};
+ const Info<bool> MAIN_REORDER_CODE{{System::Main, "Core", "ReorderCode"}, false};
+ const Info<bool> MAIN_TRANSLATE_LOOPS{{System::Main, "Core", "TranslateLoops"}, false};
++const Info<bool> MAIN_BENCH{{System::Main, "Core", "Bench"}, false};
+ const Info<bool> MAIN_DISABLE_ICACHE{{System::Main, "Core", "DisableICache"}, false};
+ const Info<float> MAIN_EMULATION_SPEED{{System::Main, "Core", "EmulationSpeed"}, 1.0f};
+ #if defined(ANDROID)
+diff --git a/Source/Core/Core/Config/MainSettings.h b/Source/Core/Core/Config/MainSettings.h
+index 1ddf321..08104cf 100644
+--- a/Source/Core/Core/Config/MainSettings.h
++++ b/Source/Core/Core/Config/MainSettings.h
+@@ -143,6 +143,7 @@ extern const Info<bool> MAIN_FAST_ROUTINES;
+ extern const Info<bool> MAIN_SKIP_DRAW_WAIT;
+ extern const Info<bool> MAIN_REORDER_CODE;
+ extern const Info<bool> MAIN_TRANSLATE_LOOPS;
++extern const Info<bool> MAIN_BENCH;
+ extern const Info<bool> MAIN_DISABLE_ICACHE;
+ extern const Info<float> MAIN_EMULATION_SPEED;
+ extern const Info<bool> MAIN_PRECISION_FRAME_TIMING;
+diff --git a/Source/Core/Core/Core.cpp b/Source/Core/Core/Core.cpp
+index 73b3685..d7f9126 100644
+--- a/Source/Core/Core/Core.cpp
++++ b/Source/Core/Core/Core.cpp
+@@ -3,6 +3,7 @@
+ 
+ #include "Core/Core.h"
+ #include "Core/H700.h"
++#include "Core/H700Bench.h"
+ #include "Core/H700Routines.h"
+ 
+ #include <condition_variable>
+@@ -1036,6 +1037,7 @@ void Callback_NewField(Core::System& system)
+   AchievementManager::GetInstance().DoFrame();
+ #ifdef __LIBRETRO__
+   H700::g_fields.fetch_add(1, std::memory_order_relaxed);
++  H700Bench::OnField();
+   H700Routines::NewField(system);
+   if (H700::g_log.load(std::memory_order_relaxed))
+   {
+diff --git a/Source/Core/Core/H700Bench.cpp b/Source/Core/Core/H700Bench.cpp
+new file mode 100644
+index 0000000..07a27a0
+--- /dev/null
++++ b/Source/Core/Core/H700Bench.cpp
+@@ -0,0 +1,463 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#include "Core/H700Bench.h"
++
++#include <algorithm>
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <ctime>
++#include <mutex>
++#include <string>
++#include <vector>
++
++#include "Common/CommonTypes.h"
++#include "Core/PowerPC/JitCommon/JitCache.h"
++
++namespace H700Bench
++{
++namespace
++{
++constexpr u32 RING = 16384;
++constexpr u64 LATE_NS = 25000000;  // 25 ms: a 60 Hz field is 16.7 ms
++
++struct Sample
++{
++  u32 field = 0;
++  u64 wall_ns = 0;
++  u64 frame_ns = 0;
++  u64 cpu_ns = 0;
++  u64 gpu_ns = 0;
++  u64 audio_ns = 0;
++  u64 main_ns = 0;
++  u64 jit_blocks = 0;
++  u64 jit_guest_insts = 0;
++  u64 jit_host_insts = 0;
++  u64 jit_host_bytes = 0;
++  u64 jit_translate_ns = 0;
++  u64 jit_execute_ns = 0;
++  u32 jit_translated_blocks = 0;
++  u64 fifo_bytes = 0;
++  u32 fifo_batches = 0;
++  u64 fifo_producer_wait_ns = 0;
++  u64 fifo_consumer_wait_ns = 0;
++  u32 gx_draws = 0;
++  u32 gx_tex_uploads = 0;
++  u64 gx_submit_ns = 0;
++  u64 gpu_timer_ns = 0;
++  u64 gpu_proxy_ns = 0;
++  u8 gpu_time_kind = 0;
++  u64 audio_mix_ns = 0;
++  u32 audio_underruns = 0;
++  u32 presents = 0;
++  u32 duplicate_presents = 0;
++  u8 late = 0;
++};
++
++std::mutex g_lock;
++bool g_started = false;
++std::vector<Sample> g_ring;
++u32 g_ring_used = 0;
++u32 g_ring_next = 0;
++u32 g_overflow = 0;
++u64 g_start_wall = 0;
++u64 g_last_field_wall = 0;
++u64 g_last_thread[static_cast<u8>(Thread::Count)]{};
++u32 g_fields = 0;
++u32 g_late_fields = 0;
++GpuTimeKind g_gpu_kind = GpuTimeKind::Unavailable;
++bool g_gpu_timer_supported = false;
++
++// Accumulators since the previous field. JIT and FIFO producer run on the CPU thread.
++// GPU, audio and the libretro thread use atomics.
++u64 g_jit_blocks = 0;
++u64 g_jit_guest = 0;
++u64 g_jit_host_insts = 0;
++u64 g_jit_host_bytes = 0;
++u64 g_jit_translate_ns = 0;
++u64 g_jit_execute_ns = 0;
++u32 g_jit_translated = 0;
++u64 g_fifo_bytes = 0;
++u32 g_fifo_batches = 0;
++u64 g_fifo_producer_wait = 0;
++std::atomic<u64> g_fifo_consumer_wait{0};
++std::atomic<u32> g_gx_draws{0};
++std::atomic<u32> g_gx_tex{0};
++std::atomic<u64> g_gx_submit{0};
++std::atomic<u64> g_gpu_timer{0};
++std::atomic<u64> g_gpu_proxy{0};
++std::atomic<u64> g_audio_mix{0};
++std::atomic<u32> g_audio_underruns{0};
++std::atomic<u32> g_presents{0};
++std::atomic<u32> g_dup_presents{0};
++std::atomic<u64> g_thread_cpu[static_cast<u8>(Thread::Count)]{};
++
++u64 Exchange0(u64& v)
++{
++  const u64 x = v;
++  v = 0;
++  return x;
++}
++
++void ResetAccumulators()
++{
++  g_jit_blocks = g_jit_guest = g_jit_host_insts = g_jit_host_bytes = 0;
++  g_jit_translate_ns = g_jit_execute_ns = 0;
++  g_jit_translated = 0;
++  g_fifo_bytes = 0;
++  g_fifo_batches = 0;
++  g_fifo_producer_wait = 0;
++  g_fifo_consumer_wait.store(0, std::memory_order_relaxed);
++  g_gx_draws.store(0, std::memory_order_relaxed);
++  g_gx_tex.store(0, std::memory_order_relaxed);
++  g_gx_submit.store(0, std::memory_order_relaxed);
++  g_gpu_timer.store(0, std::memory_order_relaxed);
++  g_gpu_proxy.store(0, std::memory_order_relaxed);
++  g_audio_mix.store(0, std::memory_order_relaxed);
++  g_audio_underruns.store(0, std::memory_order_relaxed);
++  g_presents.store(0, std::memory_order_relaxed);
++  g_dup_presents.store(0, std::memory_order_relaxed);
++  for (auto& t : g_thread_cpu)
++    t.store(0, std::memory_order_relaxed);
++}
++
++void PushSample(const Sample& s)
++{
++  if (g_ring.size() != RING)
++    g_ring.assign(RING, Sample{});
++  g_ring[g_ring_next] = s;
++  g_ring_next = (g_ring_next + 1) % RING;
++  if (g_ring_used < RING)
++    ++g_ring_used;
++  else
++    ++g_overflow;
++}
++
++const char* KindName(GpuTimeKind k)
++{
++  switch (k)
++  {
++  case GpuTimeKind::TimerQuery:
++    return "timer_query";
++  case GpuTimeKind::Proxy:
++    return "proxy_gpu_thread_cpu";
++  default:
++    return "unavailable";
++  }
++}
++
++void WriteJson(const char* path)
++{
++  std::FILE* f = std::fopen(path, "w");
++  if (!f)
++  {
++    std::fprintf(stderr, "PNGC bench: could not write %s\n", path);
++    return;
++  }
++
++  const u64 wall = NowNs() - g_start_wall;
++  std::fprintf(f, "{\n");
++  std::fprintf(f, "  \"format\": \"pngc-bench-v1\",\n");
++  std::fprintf(f, "  \"instrumentation\": true,\n");
++  std::fprintf(f, "  \"fields\": %u,\n", g_fields);
++  std::fprintf(f, "  \"late_fields\": %u,\n", g_late_fields);
++  std::fprintf(f, "  \"ring_capacity\": %u,\n", RING);
++  std::fprintf(f, "  \"ring_used\": %u,\n", g_ring_used);
++  std::fprintf(f, "  \"ring_overflow\": %u,\n", g_overflow);
++  std::fprintf(f, "  \"wall_ns\": %llu,\n", static_cast<unsigned long long>(wall));
++  std::fprintf(f, "  \"gpu_time_kind\": \"%s\",\n", KindName(g_gpu_kind));
++  std::fprintf(f, "  \"gpu_timer_supported\": %s,\n", g_gpu_timer_supported ? "true" : "false");
++  std::fprintf(f, "  \"notes\": {\n");
++  std::fprintf(f, "    \"jit_guest_insts\": \"PowerPC instructions in executed blocks\",\n");
++  std::fprintf(f, "    \"jit_host_insts\": \"AArch64 instruction words in those blocks; 0 on x86\",\n");
++  std::fprintf(f, "    \"jit_host_bytes\": \"host code bytes of executed blocks\",\n");
++  std::fprintf(f, "    \"gx_submit_ns\": \"CPU time submitting GX work, not GPU time\",\n");
++  std::fprintf(f, "    \"gpu_timer_ns\": \"GL_TIME_ELAPSED when timer queries work\",\n");
++  std::fprintf(f, "    \"gpu_proxy_ns\": \"GPU-thread CPU time; not GPU hardware time\"\n");
++  std::fprintf(f, "  },\n");
++  std::fprintf(f, "  \"samples\": [\n");
++
++  const u32 start = (g_ring_used < RING) ? 0 : g_ring_next;
++  for (u32 i = 0; i < g_ring_used; ++i)
++  {
++    const Sample& s = g_ring[(start + i) % RING];
++    std::fprintf(f,
++                 "    {\"field\":%u,\"wall_ns\":%llu,\"frame_ns\":%llu,"
++                 "\"cpu_ns\":%llu,\"gpu_ns\":%llu,\"audio_ns\":%llu,\"main_ns\":%llu,"
++                 "\"jit_blocks\":%llu,\"jit_guest_insts\":%llu,\"jit_host_insts\":%llu,"
++                 "\"jit_host_bytes\":%llu,\"jit_translate_ns\":%llu,\"jit_execute_ns\":%llu,"
++                 "\"jit_translated_blocks\":%u,\"fifo_bytes\":%llu,\"fifo_batches\":%u,"
++                 "\"fifo_producer_wait_ns\":%llu,\"fifo_consumer_wait_ns\":%llu,"
++                 "\"gx_draws\":%u,\"gx_tex_uploads\":%u,\"gx_submit_ns\":%llu,"
++                 "\"gpu_timer_ns\":%llu,\"gpu_proxy_ns\":%llu,\"gpu_time_kind\":\"%s\","
++                 "\"audio_mix_ns\":%llu,\"audio_underruns\":%u,"
++                 "\"presents\":%u,\"duplicate_presents\":%u,\"late\":%u}%s\n",
++                 s.field, static_cast<unsigned long long>(s.wall_ns),
++                 static_cast<unsigned long long>(s.frame_ns),
++                 static_cast<unsigned long long>(s.cpu_ns),
++                 static_cast<unsigned long long>(s.gpu_ns),
++                 static_cast<unsigned long long>(s.audio_ns),
++                 static_cast<unsigned long long>(s.main_ns),
++                 static_cast<unsigned long long>(s.jit_blocks),
++                 static_cast<unsigned long long>(s.jit_guest_insts),
++                 static_cast<unsigned long long>(s.jit_host_insts),
++                 static_cast<unsigned long long>(s.jit_host_bytes),
++                 static_cast<unsigned long long>(s.jit_translate_ns),
++                 static_cast<unsigned long long>(s.jit_execute_ns), s.jit_translated_blocks,
++                 static_cast<unsigned long long>(s.fifo_bytes), s.fifo_batches,
++                 static_cast<unsigned long long>(s.fifo_producer_wait_ns),
++                 static_cast<unsigned long long>(s.fifo_consumer_wait_ns), s.gx_draws,
++                 s.gx_tex_uploads, static_cast<unsigned long long>(s.gx_submit_ns),
++                 static_cast<unsigned long long>(s.gpu_timer_ns),
++                 static_cast<unsigned long long>(s.gpu_proxy_ns),
++                 KindName(static_cast<GpuTimeKind>(s.gpu_time_kind)),
++                 static_cast<unsigned long long>(s.audio_mix_ns), s.audio_underruns, s.presents,
++                 s.duplicate_presents, s.late, (i + 1 == g_ring_used) ? "" : ",");
++  }
++  std::fprintf(f, "  ]\n}\n");
++  std::fclose(f);
++  std::fprintf(stderr, "PNGC bench: wrote %u samples to %s (late %u, overflow %u, gpu %s)\n",
++               g_ring_used, path, g_late_fields, g_overflow, KindName(g_gpu_kind));
++}
++}  // namespace
++
++u64 NowNs()
++{
++  return std::chrono::duration_cast<std::chrono::nanoseconds>(
++             std::chrono::steady_clock::now().time_since_epoch())
++      .count();
++}
++
++u64 ThreadCpuNs()
++{
++#ifdef CLOCK_THREAD_CPUTIME_ID
++  timespec t{};
++  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
++  return u64(t.tv_sec) * 1000000000ull + u64(t.tv_nsec);
++#else
++  return 0;
++#endif
++}
++
++void Start(bool option_enabled)
++{
++  const char* env = std::getenv("PNGC_BENCH");
++  const bool env_on = env && env[0] && std::strcmp(env, "0") != 0;
++  g_on = option_enabled || env_on;
++  if (!g_on)
++    return;
++
++  std::lock_guard lock(g_lock);
++  g_started = true;
++  g_ring.assign(RING, Sample{});
++  g_ring_used = g_ring_next = g_overflow = 0;
++  g_fields = g_late_fields = 0;
++  g_start_wall = NowNs();
++  g_last_field_wall = g_start_wall;
++  for (u8 i = 0; i < static_cast<u8>(Thread::Count); ++i)
++    g_last_thread[i] = 0;
++  g_gpu_kind = g_gpu_timer_supported ? GpuTimeKind::TimerQuery : GpuTimeKind::Proxy;
++  ResetAccumulators();
++  std::fprintf(stderr, "PNGC bench: on (%s)\n", env_on ? "PNGC_BENCH" : "dolphin_bench");
++}
++
++void StopAndExport()
++{
++  if (!g_on)
++    return;
++  std::lock_guard lock(g_lock);
++  if (!g_started)
++    return;
++  const char* path = std::getenv("PNGC_BENCH_OUT");
++  if (!path || !path[0])
++    path = "pngc-bench.json";
++  WriteJson(path);
++  g_started = false;
++  g_on = false;
++}
++
++void SampleThread(Thread thread)
++{
++  if (!g_on)
++    return;
++  const u8 i = static_cast<u8>(thread);
++  const u64 now = ThreadCpuNs();
++  if (g_last_thread[i] != 0)
++    g_thread_cpu[i].fetch_add(now - g_last_thread[i], std::memory_order_relaxed);
++  g_last_thread[i] = now;
++}
++
++void OnField()
++{
++  if (!g_on)
++    return;
++  SampleThread(Thread::Cpu);
++  Sample s;
++  const u64 now = NowNs();
++  s.field = ++g_fields;
++  s.wall_ns = now - g_start_wall;
++  s.frame_ns = now - g_last_field_wall;
++  g_last_field_wall = now;
++  s.late = s.frame_ns > LATE_NS ? 1 : 0;
++  if (s.late)
++    ++g_late_fields;
++  s.cpu_ns = g_thread_cpu[static_cast<u8>(Thread::Cpu)].exchange(0, std::memory_order_relaxed);
++  s.gpu_ns = g_thread_cpu[static_cast<u8>(Thread::Gpu)].exchange(0, std::memory_order_relaxed);
++  s.audio_ns = g_thread_cpu[static_cast<u8>(Thread::Audio)].exchange(0, std::memory_order_relaxed);
++  s.main_ns = g_thread_cpu[static_cast<u8>(Thread::Main)].exchange(0, std::memory_order_relaxed);
++  s.jit_blocks = Exchange0(g_jit_blocks);
++  s.jit_guest_insts = Exchange0(g_jit_guest);
++  s.jit_host_insts = Exchange0(g_jit_host_insts);
++  s.jit_host_bytes = Exchange0(g_jit_host_bytes);
++  s.jit_translate_ns = Exchange0(g_jit_translate_ns);
++  s.jit_execute_ns = Exchange0(g_jit_execute_ns);
++  s.jit_translated_blocks = g_jit_translated;
++  g_jit_translated = 0;
++  s.fifo_bytes = Exchange0(g_fifo_bytes);
++  s.fifo_batches = g_fifo_batches;
++  g_fifo_batches = 0;
++  s.fifo_producer_wait_ns = Exchange0(g_fifo_producer_wait);
++  s.fifo_consumer_wait_ns = g_fifo_consumer_wait.exchange(0, std::memory_order_relaxed);
++  s.gx_draws = g_gx_draws.exchange(0, std::memory_order_relaxed);
++  s.gx_tex_uploads = g_gx_tex.exchange(0, std::memory_order_relaxed);
++  s.gx_submit_ns = g_gx_submit.exchange(0, std::memory_order_relaxed);
++  s.gpu_timer_ns = g_gpu_timer.exchange(0, std::memory_order_relaxed);
++  s.gpu_proxy_ns = g_gpu_proxy.exchange(0, std::memory_order_relaxed);
++  s.gpu_time_kind = static_cast<u8>(g_gpu_kind);
++  s.audio_mix_ns = g_audio_mix.exchange(0, std::memory_order_relaxed);
++  s.audio_underruns = g_audio_underruns.exchange(0, std::memory_order_relaxed);
++  s.presents = g_presents.exchange(0, std::memory_order_relaxed);
++  s.duplicate_presents = g_dup_presents.exchange(0, std::memory_order_relaxed);
++  std::lock_guard lock(g_lock);
++  PushSample(s);
++}
++
++void OnPresent(bool duplicate)
++{
++  if (!g_on)
++    return;
++  g_presents.fetch_add(1, std::memory_order_relaxed);
++  if (duplicate)
++    g_dup_presents.fetch_add(1, std::memory_order_relaxed);
++}
++
++void OnRetroRunBegin()
++{
++  if (!g_on)
++    return;
++  SampleThread(Thread::Main);
++}
++
++void OnRetroRunEnd()
++{
++  if (!g_on)
++    return;
++  SampleThread(Thread::Main);
++}
++
++void OnJitBlock(const JitBlock* block)
++{
++  if (!g_on || !block)
++    return;
++  ++g_jit_blocks;
++  g_jit_guest += block->originalSize;
++  u64 bytes = 0;
++  if (block->near_end && block->near_begin && block->near_end >= block->near_begin)
++    bytes += static_cast<u64>(block->near_end - block->near_begin);
++  if (block->far_end && block->far_begin && block->far_end >= block->far_begin)
++    bytes += static_cast<u64>(block->far_end - block->far_begin);
++  g_jit_host_bytes += bytes;
++#if defined(__aarch64__) || defined(_M_ARM64)
++  g_jit_host_insts += bytes / 4;
++#endif
++}
++
++void AddTranslateNs(u64 ns)
++{
++  if (g_on)
++    g_jit_translate_ns += ns;
++}
++
++void AddExecuteNs(u64 ns)
++{
++  if (g_on)
++    g_jit_execute_ns += ns;
++}
++
++void AddTranslatedBlock(u32, u32)
++{
++  if (g_on)
++    ++g_jit_translated;
++}
++
++void AddFifoBytes(u32 bytes, bool batched)
++{
++  if (!g_on)
++    return;
++  g_fifo_bytes += bytes;
++  ++g_fifo_batches;
++  (void)batched;
++}
++
++void AddFifoProducerWaitNs(u64 ns)
++{
++  if (g_on)
++    g_fifo_producer_wait += ns;
++}
++
++void AddFifoConsumerWaitNs(u64 ns)
++{
++  if (g_on)
++    g_fifo_consumer_wait.fetch_add(ns, std::memory_order_relaxed);
++}
++
++void AddGxDraw()
++{
++  if (g_on)
++    g_gx_draws.fetch_add(1, std::memory_order_relaxed);
++}
++
++void AddGxTextureUpload()
++{
++  if (g_on)
++    g_gx_tex.fetch_add(1, std::memory_order_relaxed);
++}
++
++void AddGxSubmitNs(u64 ns)
++{
++  if (g_on)
++    g_gx_submit.fetch_add(ns, std::memory_order_relaxed);
++}
++
++void SetGpuTimerSupported(bool supported)
++{
++  g_gpu_timer_supported = supported;
++  if (g_on)
++    g_gpu_kind = supported ? GpuTimeKind::TimerQuery : GpuTimeKind::Proxy;
++}
++
++void AddGpuTimerNs(u64 ns)
++{
++  if (g_on)
++    g_gpu_timer.fetch_add(ns, std::memory_order_relaxed);
++}
++
++void AddGpuProxyNs(u64 ns)
++{
++  if (g_on)
++    g_gpu_proxy.fetch_add(ns, std::memory_order_relaxed);
++}
++
++void AddAudioMixNs(u64 ns)
++{
++  if (g_on)
++    g_audio_mix.fetch_add(ns, std::memory_order_relaxed);
++}
++
++void AddAudioUnderrun()
++{
++  if (g_on)
++    g_audio_underruns.fetch_add(1, std::memory_order_relaxed);
++}
++}  // namespace H700Bench
+diff --git a/Source/Core/Core/H700Bench.h b/Source/Core/Core/H700Bench.h
+new file mode 100644
+index 0000000..0384225
+--- /dev/null
++++ b/Source/Core/Core/H700Bench.h
+@@ -0,0 +1,84 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// PNGC measurement counters. Off unless dolphin_bench is enabled or PNGC_BENCH is set.
++// Hot paths only bump in-memory counters. The JSON dump happens at unload, never per event.
++#pragma once
++
++#include <atomic>
++#include <cstdint>
++
++#include "Common/CommonTypes.h"
++
++struct JitBlock;
++
++namespace H700Bench
++{
++enum class Thread : u8
++{
++  Cpu = 0,
++  Gpu = 1,
++  Audio = 2,
++  Main = 3,
++  Count = 4
++};
++
++enum class GpuTimeKind : u8
++{
++  Unavailable = 0,
++  TimerQuery = 1,
++  Proxy = 2
++};
++
++// Plain bool, written once at boot. A load is cheaper than an atomic on the hot path,
++// and the option takes effect after a restart.
++inline bool g_on = false;
++
++inline bool Enabled()
++{
++  return g_on;
++}
++
++void Start(bool option_enabled);
++void StopAndExport();
++
++void OnField();
++void OnPresent(bool duplicate);
++void OnRetroRunBegin();
++void OnRetroRunEnd();
++
++void OnJitBlock(const JitBlock* block);
++void AddTranslateNs(u64 ns);
++void AddExecuteNs(u64 ns);
++void AddTranslatedBlock(u32 guest_insts, u32 host_bytes);
++
++void AddFifoBytes(u32 bytes, bool batched);
++void AddFifoProducerWaitNs(u64 ns);
++void AddFifoConsumerWaitNs(u64 ns);
++
++void AddGxDraw();
++void AddGxTextureUpload();
++void AddGxSubmitNs(u64 ns);
++
++void SetGpuTimerSupported(bool supported);
++void AddGpuTimerNs(u64 ns);
++void AddGpuProxyNs(u64 ns);
++
++void AddAudioMixNs(u64 ns);
++void AddAudioUnderrun();
++
++void SampleThread(Thread thread);
++
++u64 NowNs();
++u64 ThreadCpuNs();
++
++struct TimedNs
++{
++  void (*add)(u64);
++  u64 start;
++  explicit TimedNs(void (*fn)(u64)) : add(fn), start(Enabled() ? NowNs() : 0) {}
++  ~TimedNs()
++  {
++    if (start)
++      add(NowNs() - start);
++  }
++};
++}  // namespace H700Bench
+diff --git a/Source/Core/Core/HW/GPFifo.cpp b/Source/Core/Core/HW/GPFifo.cpp
+index cc15e30..6b3bcf1 100644
+--- a/Source/Core/Core/HW/GPFifo.cpp
++++ b/Source/Core/Core/HW/GPFifo.cpp
+@@ -11,6 +11,7 @@
+ #include "Common/CommonTypes.h"
+ #include "Common/Swap.h"
+ #include "Core/Config/MainSettings.h"
++#include "Core/H700Bench.h"
+ #include "Core/HW/Memmap.h"
+ #include "Core/HW/ProcessorInterface.h"
+ #include "Core/PowerPC/JitInterface.h"
+@@ -105,6 +106,7 @@ void GPFifoManager::UpdateGatherPipe()
+     const u32 room = end - write_pointer + GATHER_PIPE_SIZE;
+     const u32 bytes = std::min(room, static_cast<u32>(pipe_count & ~size_t{GATHER_PIPE_SIZE - 1}));
+     memory.CopyToEmu(write_pointer, m_gather_pipe + processed, bytes);
++    H700Bench::AddFifoBytes(bytes, true);
+     pipe_count -= bytes;
+     processed += bytes;
+     processor_interface.m_fifo_cpu_write_pointer =
+@@ -118,6 +120,7 @@ void GPFifoManager::UpdateGatherPipe()
+     // copy the GatherPipe
+     memory.CopyToEmu(processor_interface.m_fifo_cpu_write_pointer, m_gather_pipe + processed,
+                      GATHER_PIPE_SIZE);
++    H700Bench::AddFifoBytes(GATHER_PIPE_SIZE, false);
+     pipe_count -= GATHER_PIPE_SIZE;
+ 
+     // increase the CPUWritePointer
+diff --git a/Source/Core/Core/PowerPC/Jit64/Jit.cpp b/Source/Core/Core/PowerPC/Jit64/Jit.cpp
+index 5f3237f..a6d5af4 100644
+--- a/Source/Core/Core/PowerPC/Jit64/Jit.cpp
++++ b/Source/Core/Core/PowerPC/Jit64/Jit.cpp
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include "Core/PowerPC/Jit64/Jit.h"
++#include "Core/H700Bench.h"
+ 
+ #include <map>
+ #include <span>
+@@ -751,8 +752,11 @@ void Jit64::Run()
+   ProtectStack();
+   m_system.GetJitInterface().UpdateMembase();
+ 
++  const u64 bench_start = H700Bench::Enabled() ? H700Bench::NowNs() : 0;
+   CompiledCode pExecAddr = (CompiledCode)asm_routines.enter_code;
+   pExecAddr();
++  if (bench_start)
++    H700Bench::AddExecuteNs(H700Bench::NowNs() - bench_start);
+ 
+   UnprotectStack();
+ }
+@@ -861,8 +865,14 @@ void Jit64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
+     u8* far_start = m_far_code.GetWritableCodePtr();
+ 
+     JitBlock* b = blocks.AllocateBlock(em_address);
++    const u64 bench_jit = H700Bench::Enabled() ? H700Bench::NowNs() : 0;
+     if (DoJit(em_address, b, nextPC))
+     {
++      if (bench_jit)
++      {
++        H700Bench::AddTranslateNs(H700Bench::NowNs() - bench_jit);
++        H700Bench::AddTranslatedBlock(b->originalSize, 0);
++      }
+       // Code generation succeeded.
+ 
+       // Mark the memory regions that this code block uses as used in the local rangesets.
+@@ -961,6 +971,9 @@ bool Jit64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+   if (IsProfilingEnabled())
+     ABI_CallFunctionP(&JitBlock::ProfileData::BeginProfiling, b->profile_data.get());
+ 
++  if (H700Bench::Enabled())
++    ABI_CallFunctionP(&H700Bench::OnJitBlock, b);
++
+ #if defined(_DEBUG) || defined(DEBUGFAST) || defined(NAN_CHECK)
+   // should help logged stack-traces become more accurate
+   MOV(32, PPCSTATE(pc), Imm32(js.blockStart));
+diff --git a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
+index 28d043c..51319d4 100644
+--- a/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
++++ b/Source/Core/Core/PowerPC/JitArm64/Jit.cpp
+@@ -27,6 +27,7 @@
+ #include "Core/ConfigManager.h"
+ #include "Core/Core.h"
+ #include "Core/CoreTiming.h"
++#include "Core/H700Bench.h"
+ #include "Core/H700Routines.h"
+ #include "Core/HLE/HLE.h"
+ #include "Core/HW/CPU.h"
+@@ -941,8 +942,11 @@ void JitArm64::Run()
+   ProtectStack();
+   m_system.GetJitInterface().UpdateMembase();
+ 
++  const u64 bench_start = H700Bench::Enabled() ? H700Bench::NowNs() : 0;
+   CompiledCode pExecAddr = (CompiledCode)enter_code;
+   pExecAddr();
++  if (bench_start)
++    H700Bench::AddExecuteNs(H700Bench::NowNs() - bench_start);
+ 
+   UnprotectStack();
+ }
+@@ -1045,8 +1049,14 @@ void JitArm64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
+     u8* far_start = m_far_code.GetWritableCodePtr();
+ 
+     JitBlock* b = blocks.AllocateBlock(em_address);
++    const u64 bench_jit = H700Bench::Enabled() ? H700Bench::NowNs() : 0;
+     if (DoJit(em_address, b, nextPC))
+     {
++      if (bench_jit)
++      {
++        H700Bench::AddTranslateNs(H700Bench::NowNs() - bench_jit);
++        H700Bench::AddTranslatedBlock(b->originalSize, 0);
++      }
+       // Code generation succeeded.
+ 
+       // Mark the memory regions that this code block uses as used in the local rangesets.
+@@ -1221,6 +1231,10 @@ bool JitArm64::DoJit(u32 em_address, JitBlock* b, u32 nextPC)
+   if (IsProfilingEnabled())
+     ABI_CallFunction(&JitBlock::ProfileData::BeginProfiling, b->profile_data.get());
+ 
++  // PNGC bench: one call per executed block, never per guest instruction.
++  if (H700Bench::Enabled())
++    ABI_CallFunction(&H700Bench::OnJitBlock, b);
++
+   if (code_block.m_gqr_used.Count() == 1 &&
+       !js.pairedQuantizeAddresses.TestBit(js.blockStart / sizeof(UGeckoInstruction)))
+   {
+diff --git a/Source/Core/DolphinLibretro/Boot.cpp b/Source/Core/DolphinLibretro/Boot.cpp
+index b773938..7834d2e 100644
+--- a/Source/Core/DolphinLibretro/Boot.cpp
++++ b/Source/Core/DolphinLibretro/Boot.cpp
+@@ -14,6 +14,7 @@
+ #include "Core/BootManager.h"
+ #include "Core/Config/GraphicsSettings.h"
+ #include "Core/Config/MainSettings.h"
++#include "Core/H700Bench.h"
+ #include "Core/Config/SYSCONFSettings.h"
+ #include "Core/Config/UISettings.h"
+ #include "Core/ConfigManager.h"
+@@ -424,6 +425,8 @@ bool retro_load_game(const struct retro_game_info* game)
+                   Libretro::GetOption<bool>(core::FAST_ROUTINES, /*def=*/false));
+   Config::SetBase(Config::MAIN_WAIT_LOG,
+                   Libretro::GetOption<bool>(core::WAIT_LOG, /*def=*/false));
++  Config::SetBase(Config::MAIN_BENCH, Libretro::GetOption<bool>(core::BENCH, /*def=*/false));
++  H700Bench::Start(Config::Get(Config::MAIN_BENCH));
+   g_h700_known_copy_hash = Libretro::GetOption<bool>(core::KNOWN_COPY_HASH, /*def=*/false);
+   const std::string places = Libretro::GetOption<std::string>(core::THREAD_PLACES, "disabled");
+   Config::SetBase(Config::MAIN_THREAD_PLACES, places == "game" ? 1 : places == "all" ? 2 : 0);
+@@ -926,6 +929,7 @@ extern "C" void StopRunningAhead();
+ 
+ void retro_unload_game(void)
+ {
++  H700Bench::StopAndExport();
+   Libretro::StopRunningAhead();
+   Libretro::RestoreThreadPlace();
+   auto& system = Core::System::GetInstance();
+diff --git a/Source/Core/DolphinLibretro/Common/Options.cpp b/Source/Core/DolphinLibretro/Common/Options.cpp
+index f948dd4..8058548 100644
+--- a/Source/Core/DolphinLibretro/Common/Options.cpp
++++ b/Source/Core/DolphinLibretro/Common/Options.cpp
+@@ -245,6 +245,20 @@ static struct retro_core_option_v2_definition option_defs[] = {
+     },
+     "disabled"
+   },
++  {
++    Libretro::Options::core::BENCH,
++    "Core > Benchmark Counters",
++    "Benchmark Counters",
++    "Collects per-picture timings and counters in memory and writes pngc-bench.json at the end. Off by default. PNGC_BENCH=1 also turns it on. Takes effect after a restart.",
++    nullptr,
++    CATEGORY_CORE,
++    {
++      { "disabled", nullptr },
++      { "enabled", nullptr },
++      { nullptr, nullptr }
++    },
++    "disabled"
++  },
+   {
+     Libretro::Options::core::WAIT_LOG,
+     "Core > Log What the Threads Wait For",
+diff --git a/Source/Core/DolphinLibretro/Common/Options.h b/Source/Core/DolphinLibretro/Common/Options.h
+index 3f5af52..f8599fc 100644
+--- a/Source/Core/DolphinLibretro/Common/Options.h
++++ b/Source/Core/DolphinLibretro/Common/Options.h
+@@ -175,6 +175,7 @@ namespace core {
+   constexpr const char SKIP_DRAW_WAIT[] = "dolphin_skip_draw_wait";
+   constexpr const char REORDER_CODE[] = "dolphin_reorder_code";
+   constexpr const char TRANSLATE_LOOPS[] = "dolphin_translate_loops";
++  constexpr const char BENCH[] = "dolphin_bench";
+   constexpr const char MAIN_SYNC_GPU[] = "dolphin_sync_gpu";
+   constexpr const char MAIN_LOAD_GAME_INTO_MEMORY[] = "dolphin_main_load_game_into_memory";
+   constexpr const char MAIN_PRECISION_FRAME_TIMING[] = "dolphin_precision_frame_timing";
+diff --git a/Source/Core/DolphinLibretro/Main.cpp b/Source/Core/DolphinLibretro/Main.cpp
+index f5d25d7..b33c149 100644
+--- a/Source/Core/DolphinLibretro/Main.cpp
++++ b/Source/Core/DolphinLibretro/Main.cpp
+@@ -31,6 +31,7 @@
+ #include "Core/CoreTiming.h"
+ #include "Core/HW/SystemTimers.h"
+ #include "Core/H700.h"
++#include "Core/H700Bench.h"
+ #include "Core/GeckoCode.h"
+ #include "Core/GeckoCodeConfig.h"
+ #include "Core/HW/CPU.h"
+@@ -188,6 +189,7 @@ void retro_init(void)
+ 
+ void retro_deinit(void)
+ {
++  H700Bench::StopAndExport();
+   Libretro::g_emuthread_launched = false;
+ #ifdef PERF_TEST
+   perf_cb.perf_log();
+@@ -762,6 +764,8 @@ void retro_run(void)
+ 
+   Libretro::VR::Update(Libretro::widescreen ? 16.0f / 9.0f : 4.0f / 3.0f);
+ 
++  H700Bench::OnRetroRunBegin();
++
+   RETRO_PERFORMANCE_INIT(dolphin_main_func);
+   RETRO_PERFORMANCE_START(dolphin_main_func);
+ 
+@@ -790,6 +794,7 @@ void retro_run(void)
+   }
+ 
+   RETRO_PERFORMANCE_STOP(dolphin_main_func);
++  H700Bench::OnRetroRunEnd();
+ 
+   if (Libretro::s_keep_boot_state)
+   {
+diff --git a/Source/Core/DolphinLibretro/SoundThread.cpp b/Source/Core/DolphinLibretro/SoundThread.cpp
+index 266c329..33af62a 100644
+--- a/Source/Core/DolphinLibretro/SoundThread.cpp
++++ b/Source/Core/DolphinLibretro/SoundThread.cpp
+@@ -8,6 +8,7 @@
+ #include <cmath>
+ 
+ #include "AudioCommon/Mixer.h"
++#include "Core/H700Bench.h"
+ #include "Common/Thread.h"
+ #include "Core/Config/MainSettings.h"
+ #include "DolphinLibretro/Audio.h"
+@@ -206,6 +207,9 @@ void SoundThread::Run()
+       m_mixed += added;
+     }
+     Fetch(unsigned(std::min<s64>(added, RING_SIZE / 4)));
++    H700Bench::SampleThread(H700Bench::Thread::Audio);
++    if (playing && added == 0)
++      H700Bench::AddAudioUnderrun();
+ 
+     s64 waiting = m_write - std::llround(m_ideal);
+     if (!playing)
+diff --git a/Source/Core/VideoBackends/OGL/OGLGfx.cpp b/Source/Core/VideoBackends/OGL/OGLGfx.cpp
+index 5741b9a..0077708 100644
+--- a/Source/Core/VideoBackends/OGL/OGLGfx.cpp
++++ b/Source/Core/VideoBackends/OGL/OGLGfx.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "VideoBackends/OGL/OGLGfx.h"
+ 
++#include "Core/H700Bench.h"
++
+ #include "Common/GL/GLContext.h"
+ #include "Common/GL/GLExtensions/GLExtensions.h"
+ #include "Common/GL/GLUtil.h"
+@@ -28,6 +30,76 @@ namespace OGL
+ {
+ VideoConfig g_ogl_config;
+ 
++namespace
++{
++// GPU timer queries. Results are GPU hardware time, never CPU submission time.
++constexpr GLenum TIME_ELAPSED_QUERY = 0x88BF;  // GL_TIME_ELAPSED / GL_TIME_ELAPSED_EXT
++constexpr GLenum GPU_DISJOINT = 0x8FBB;        // GL_GPU_DISJOINT_EXT
++GLuint s_timer_query[2]{};
++int s_timer_index = 0;
++bool s_timer_ready = false;
++bool s_timer_active = false;
++bool s_timer_tried = false;
++
++void ProbeGpuTimers()
++{
++  if (s_timer_tried)
++    return;
++  s_timer_tried = true;
++  const bool supported = GLExtensions::Supports("GL_EXT_disjoint_timer_query") ||
++                         GLExtensions::Supports("GL_ARB_timer_query") ||
++                         (!g_ogl_config.bSupportsDebug && GLExtensions::Version() >= 330);
++  // Version() is the GL version; desktop 3.3 has timer queries in core. GLES needs the extension.
++  const bool desktop_timer = GLExtensions::Version() >= 330;
++  const bool ext_timer = GLExtensions::Supports("GL_EXT_disjoint_timer_query");
++  if (!desktop_timer && !ext_timer)
++  {
++    H700Bench::SetGpuTimerSupported(false);
++    return;
++  }
++  (void)supported;
++  glGenQueries(2, s_timer_query);
++  s_timer_ready = s_timer_query[0] != 0 && s_timer_query[1] != 0;
++  H700Bench::SetGpuTimerSupported(s_timer_ready);
++}
++
++void BeginGpuTimer()
++{
++  if (!H700Bench::Enabled())
++    return;
++  ProbeGpuTimers();
++  if (!s_timer_ready || s_timer_active)
++    return;
++  glBeginQuery(TIME_ELAPSED_QUERY, s_timer_query[s_timer_index]);
++  s_timer_active = true;
++}
++
++void EndGpuTimer()
++{
++  if (!s_timer_active)
++    return;
++  glEndQuery(TIME_ELAPSED_QUERY);
++  s_timer_active = false;
++
++  const int prev = s_timer_index ^ 1;
++  GLuint available = 0;
++  glGetQueryObjectuiv(s_timer_query[prev], GL_QUERY_RESULT_AVAILABLE, &available);
++  if (available)
++  {
++    GLint disjoint = 0;
++    if (GLExtensions::Supports("GL_EXT_disjoint_timer_query"))
++      glGetIntegerv(GPU_DISJOINT, &disjoint);
++    if (!disjoint)
++    {
++      GLuint ns = 0;
++      glGetQueryObjectuiv(s_timer_query[prev], GL_QUERY_RESULT, &ns);
++      H700Bench::AddGpuTimerNs(ns);
++    }
++  }
++  s_timer_index ^= 1;
++}
++}  // namespace
++
+ static void APIENTRY ErrorCallback(GLenum source, GLenum type, GLuint id, GLenum severity,
+                                    GLsizei length, const char* message, const void* userParam)
+ {
+@@ -147,6 +219,7 @@ OGLGfx::OGLGfx(std::unique_ptr<GLContext> main_gl_context, float backbuffer_scal
+   }
+ 
+   InitDriverInfo();
++  ProbeGpuTimers();
+ 
+   // Setup Debug logging
+   if (g_ogl_config.bSupportsDebug)
+@@ -485,6 +558,7 @@ bool OGLGfx::BindBackbuffer(const ClearColor& clear_color)
+ 
+ void OGLGfx::PresentBackbuffer()
+ {
++  EndGpuTimer();
+   StreamBuffer::CreateLateFences();
+ 
+   if (g_ogl_config.bSupportsDebug)
+@@ -517,6 +591,7 @@ void OGLGfx::OnConfigChanged(u32 bits)
+ 
+ void OGLGfx::Flush()
+ {
++  BeginGpuTimer();
+   // ensure all commands are sent to the GPU.
+   // Otherwise the driver could batch several frames together.
+   glFlush();
+diff --git a/Source/Core/VideoCommon/Fifo.cpp b/Source/Core/VideoCommon/Fifo.cpp
+index a9171d5..cd8a85e 100644
+--- a/Source/Core/VideoCommon/Fifo.cpp
++++ b/Source/Core/VideoCommon/Fifo.cpp
+@@ -18,6 +18,7 @@
+ #include "Core/Config/MainSettings.h"
+ #include "Core/ConfigManager.h"
+ #include "Core/H700.h"
++#include "Core/H700Bench.h"
+ #include "Core/CoreTiming.h"
+ #include "Core/HW/GPFifo.h"
+ #include "Core/HW/Memmap.h"
+@@ -308,6 +309,25 @@ void FifoManager::RunGpuLoop()
+ {
+   m_gpu_mainloop.Run(
+       [this] {
++        H700Bench::SampleThread(H700Bench::Thread::Gpu);
++        struct BenchGpu
++        {
++          u64 start = H700Bench::Enabled() ? H700Bench::NowNs() : 0;
++          bool idle = false;
++          ~BenchGpu()
++          {
++            if (!start)
++              return;
++            const u64 dt = H700Bench::NowNs() - start;
++            H700Bench::AddGpuProxyNs(dt);
++            if (idle)
++              H700Bench::AddFifoConsumerWaitNs(dt);
++          }
++        } bench_gpu;
++        {
++          auto& fifo = m_system.GetCommandProcessor().GetFifo();
++          bench_gpu.idle = fifo.CPReadWriteDistance.load(std::memory_order_relaxed) == 0;
++        }
+ #ifdef __LIBRETRO__
+         if (m_stop_gpu_loop_requested.load())
+           m_gpu_mainloop.Stop(Common::BlockingLoop::StopMode::NonBlock);
+@@ -437,6 +457,7 @@ void FifoManager::FlushGpu()
+     return;
+ 
+   H700::Timed timed{H700::g_cpu_drawing};
++  H700Bench::TimedNs bench_wait{H700Bench::AddFifoProducerWaitNs};
+ #ifdef __LIBRETRO__
+   // H700, running ahead: while the frontend shows a picture, nothing draws and Wait() would return
+   // at once. The game would see its drawing take a field longer, so wait for the frontend.
+diff --git a/Source/Core/VideoCommon/Present.cpp b/Source/Core/VideoCommon/Present.cpp
+index 88318cf..6a60c66 100644
+--- a/Source/Core/VideoCommon/Present.cpp
++++ b/Source/Core/VideoCommon/Present.cpp
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include "VideoCommon/Present.h"
++#include "Core/H700Bench.h"
+ 
+ #include "Common/ChunkFile.h"
+ #include "Core/Config/GraphicsSettings.h"
+@@ -215,6 +216,7 @@ void Presenter::ShowXFB(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_height
+                         TimePoint presentation_time)
+ {
+   bool is_duplicate = FetchXFB(xfb_addr, fb_width, fb_stride, fb_height, ticks);
++  H700Bench::OnPresent(is_duplicate);
+ 
+   PresentInfo present_info{
+       .present_count = m_present_count++,
+diff --git a/Source/Core/VideoCommon/TextureCacheBase.cpp b/Source/Core/VideoCommon/TextureCacheBase.cpp
+index deb0ebf..906bc67 100644
+--- a/Source/Core/VideoCommon/TextureCacheBase.cpp
++++ b/Source/Core/VideoCommon/TextureCacheBase.cpp
+@@ -26,6 +26,7 @@
+ #include "Common/ScopeGuard.h"
+ 
+ #include "Core/Config/GraphicsSettings.h"
++#include "Core/H700Bench.h"
+ #include "Core/ConfigManager.h"
+ #include "Core/FifoPlayer/FifoPlayer.h"
+ #include "Core/FifoPlayer/FifoRecorder.h"
+@@ -1826,6 +1827,7 @@ RcTcacheEntry TextureCacheBase::CreateTextureEntry(
+ #endif
+ 
+   RcTcacheEntry entry;
++  H700Bench::AddGxTextureUpload();
+   if (custom_texture_data)
+   {
+     const u32 texLevels = no_mips ? 1 : (u32)custom_texture_data->m_slices[0].m_levels.size();
+diff --git a/Source/Core/VideoCommon/VertexManagerBase.cpp b/Source/Core/VideoCommon/VertexManagerBase.cpp
+index 30e15b8..6fbd2b4 100644
+--- a/Source/Core/VideoCommon/VertexManagerBase.cpp
++++ b/Source/Core/VideoCommon/VertexManagerBase.cpp
+@@ -18,6 +18,7 @@
+ #include "Common/SmallVector.h"
+ 
+ #include "Core/DolphinAnalytics.h"
++#include "Core/H700Bench.h"
+ #include "Core/HW/SystemTimers.h"
+ #include "Core/System.h"
+ 
+@@ -490,6 +491,7 @@ BitSet32 VertexManagerBase::UsedTextures() const
+ 
+ void VertexManagerBase::Flush()
+ {
++  H700Bench::TimedNs bench_submit{H700Bench::AddGxSubmitNs};
+   if (m_is_flushed)
+     return;
+ 
+@@ -991,6 +993,7 @@ void VertexManagerBase::OnConfigChange()
+ 
+ void VertexManagerBase::OnDraw()
+ {
++  H700Bench::AddGxDraw();
+   m_draw_counter++;
+ 
+   // If the last efb copy was too close to the one before it, don't forget about it until the next
