@@ -39,9 +39,20 @@ cat > "$WORK/egl/aarch64.cmake" <<-T
 	set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 T
 FLAGS="-mcpu=cortex-a53 -ffile-prefix-map=$WORK/="
+PGO=${PNGC_PGO:-off}
+PROFILE=${PNGC_PROFILE_DIR:-$WORK/pngc-gcda}
+LTO=
+if [ "$PGO" = generate ]; then
+	mkdir -p "$PROFILE"
+	FLAGS="$FLAGS -fprofile-generate=$PROFILE"
+	LTO=-DENABLE_LTO=ON
+elif [ "$PGO" = use ]; then
+	FLAGS="$FLAGS -fprofile-use=$PROFILE -fprofile-partial-training -fprofile-correction -Wno-missing-profile -Wno-coverage-mismatch"
+	LTO=-DENABLE_LTO=ON
+fi
 OFF=; for o in ENABLE_VULKAN ENABLE_X11 ENABLE_QT ENABLE_NOGUI ENABLE_CLI_TOOL ENABLE_TESTS ENABLE_LLVM ENABLE_CUBEB USE_UPNP USE_DISCORD_PRESENCE USE_MGBA ENABLE_AUTOUPDATE USE_RETRO_ACHIEVEMENTS \
 	ENABLE_ANALYTICS ENCODE_FRAMEDUMPS ENABLE_SDL ENABLE_HWDB ENABLE_EVDEV ENABLE_ALSA ENABLE_PULSEAUDIO USE_SYSTEM_LIBS; do OFF="$OFF -D$o=OFF"; done
-cmake -S "$SRC" -B "$B" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$WORK/egl/aarch64.cmake" -DCMAKE_BUILD_TYPE=Release -DLIBRETRO=ON -DENABLE_EGL=ON -DCMAKE_SKIP_RPATH=ON $OFF \
+cmake -S "$SRC" -B "$B" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$WORK/egl/aarch64.cmake" -DCMAKE_BUILD_TYPE=Release -DLIBRETRO=ON -DENABLE_EGL=ON -DCMAKE_SKIP_RPATH=ON $OFF $LTO \
 	-DEGL_LIBRARIES="$WORK/egl/libEGL.so" -DEGL_INCLUDE_DIR="$WORK/egl/include" "-DCMAKE_C_FLAGS=$FLAGS" "-DCMAKE_CXX_FLAGS=$FLAGS" > "$WORK/gamecube-dolphin-cmake.log" 2>&1 || { tail -20 "$WORK/gamecube-dolphin-cmake.log"; exit 1; }
 ninja -C "$B" dolphin_libretro > "$WORK/gamecube-dolphin.log" 2>&1 || { grep -m5 -A5 error: "$WORK/gamecube-dolphin.log"; exit 1; }
 aarch64-linux-gnu-strip -s -o "$OUT/dolphin_libretro.so" "$(find "$B" -name dolphin_libretro.so | head -1)"

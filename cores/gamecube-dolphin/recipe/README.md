@@ -29,4 +29,13 @@ A rebuild is not promised to be bit for bit the same as 3eb97237.
 ## On the RG
 3eb97237: saves made by it resumed without the purple flash, 3 of 3. No speed or check-number run was reported to us
 for 3eb97237 itself. The nearest: 43b665f5 (same profile, fewer fixes) 41.96 and 41.99 new pictures/s on PurMark,
-longest gap about 210 ms; d06449bf (one fix before) ended PurMark with check DF72F8B4 and 60 FPS game speed.
+longest gap about 210 ms. Those two rates are from that older test build, not from the current downloadable build.
+d06449bf (one fix before) ended PurMark with check DF72F8B4 and 60 FPS game speed.
+
+## Fresh profile
+
+`PNGC_PGO=generate ./build.sh` builds with `-fprofile-generate` and GCC 13.3, `-mcpu=cortex-a53`, LTO.
+Collect `.gcda` on the handheld with `recipe/pgo_device.sh`, including PurMark and any PART DOLs.
+`PNGC_PGO=use PNGC_PROFILE_DIR=... ./build.sh` links with `-fprofile-use`, `-fprofile-partial-training`
+and `-Wno-missing-profile`. The existing `gcda-clean.tar.gz` profile and a non-PGO build stay as comparison targets.
+A dummy or partial profile is enough to prove the use build compiles. No new handheld profile is claimed here.
