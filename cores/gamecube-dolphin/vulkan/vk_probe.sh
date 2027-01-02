@@ -133,6 +133,18 @@ for d in /mnt/SDCARD/.userdata/shared/runtime/glibc-2.39 /mnt/sdcard/.userdata/s
 done
 if [ -f /mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so ]; then
 	say "gles_core=/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so"
+elif [ -f /mnt/SDCARD/Roms/.card2/.emulators/cores/dolphin_libretro.so ]; then
+	say "gles_core=/mnt/SDCARD/Roms/.card2/.emulators/cores/dolphin_libretro.so"
+else
+	say "gles_core=absent"
+fi
+say "gles_core_name=dolphin_libretro.so is the PNGC H700 core; this probe does not rename it"
+if [ -f /mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_vulkan_libretro.so ]; then
+	say "vulkan_core=/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_vulkan_libretro.so"
+elif [ -f /mnt/SDCARD/Roms/.card2/.emulators/cores/dolphin_vulkan_libretro.so ]; then
+	say "vulkan_core=/mnt/SDCARD/Roms/.card2/.emulators/cores/dolphin_vulkan_libretro.so"
+else
+	say "vulkan_core=absent"
 fi
 if [ -d /mnt/SDCARD/.userdata/shared/pngc-panvk ] || [ -d /mnt/sdcard/.userdata/shared/pngc-panvk ]; then
 	say "panvk_prefix=present"
@@ -179,6 +191,7 @@ done
 say "VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-unset}"
 say "VK_DRIVER_FILES=${VK_DRIVER_FILES:-unset}"
 say "PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=${PAN_I_WANT_A_BROKEN_VULKAN_DRIVER:-unset}"
+say "DISABLE_WSI_LAYER=${DISABLE_WSI_LAYER:-unset}"
 say "SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-unset}"
 
 SD=$(find_sd)

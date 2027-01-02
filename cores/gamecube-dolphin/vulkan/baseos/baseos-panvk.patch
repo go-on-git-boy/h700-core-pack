@@ -12,10 +12,11 @@
 +if [ -f /repo/work/v2/panvk/runtime/lib/libvulkan.so.1 ]; then cp /repo/work/v2/panvk/runtime/lib/libvulkan.so.1 usr/lib/pngc-panvk/lib/; fi
 +cat > usr/lib/pngc-panvk/share/vulkan/icd.d/panfrost_icd.aarch64.json <<'EOFICD'
 +{{
-+    "file_format_version": "1.0.0",
++    "file_format_version": "1.0.1",
 +    "ICD": {{
 +        "library_path": "../../../lib/libvulkan_panfrost.so",
-+        "api_version": "1.0.0"
++        "library_arch": "64",
++        "api_version": "1.4.354"
 +    }}
 +}}
 +EOFICD
@@ -51,10 +52,11 @@
 +fi
 +cat > "$OUT/share/vulkan/icd.d/panfrost_icd.aarch64.json" <<'ICD'
 +{
-+    "file_format_version": "1.0.0",
++    "file_format_version": "1.0.1",
 +    "ICD": {
 +        "library_path": "../../../lib/libvulkan_panfrost.so",
-+        "api_version": "1.0.0"
++        "library_arch": "64",
++        "api_version": "1.4.354"
 +    }
 +}
 +ICD

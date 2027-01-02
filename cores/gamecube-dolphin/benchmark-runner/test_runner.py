@@ -325,6 +325,7 @@ class RunnerTests(unittest.TestCase):
             "launch-pngc-vulkan.sh",
             "pngc_vulkan_ra.sh",
             "pak/launch.sh",
+            "install-core.sh",
         ):
             script = vulkan / name
             self.assertTrue(script.is_file(), name)

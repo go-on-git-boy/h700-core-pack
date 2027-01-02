@@ -29,7 +29,8 @@ panfrost-drm)
 		. /mnt/sdcard/.userdata/shared/pngc-panvk/env.sh
 	else
 		PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1
-		export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER
+		DISABLE_WSI_LAYER=1
+		export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER DISABLE_WSI_LAYER
 	fi
 	;;
 mali-kbase)

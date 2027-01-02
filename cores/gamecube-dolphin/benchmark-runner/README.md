@@ -52,7 +52,7 @@ stalls, and translate vs execute.
 `report` turns a results JSON into Markdown for Runs, Faults, Speed, Stutter,
 Battery and Accuracy, plus a gaming-readiness label.
 
-`vulkan` compares the GLES core with `dolphin_vulkan_libretro.so`. Mock mode needs no core:
+`vulkan` compares the GLES core `dolphin_libretro.so` with the separate file `dolphin_vulkan_libretro.so`. Mock mode needs no core:
 
 ```
 python3 pngc_bench.py vulkan --mock-dol --out /tmp/pngc-vk --reps 5 --warmup 1
