@@ -52,7 +52,28 @@ stalls, and translate vs execute.
 `report` turns a results JSON into Markdown for Runs, Faults, Speed, Stutter,
 Battery and Accuracy, plus a gaming-readiness label.
 
-`pngc_device.sh` is the RG35XX SP launcher. It is POSIX sh.
+`pngc_device.sh` is the RG35XX SP launcher. It is POSIX sh / BusyBox. It keeps
+RetroArch (`-L` and `--appendconfig`) and starts NextUI/BaseOS minarch with the
+firmware loader line. `pngc_host` stays a fallback. `info.txt` lists no Python.
+
+```
+python3 pngc_bench.py opt-matrix --mock-dol --out /tmp/pngc-matrix --reps 5
+PNGC_DRY_RUN=1 sh pngc_device.sh opt-matrix CORE DOL /tmp/pngc-dry host
+sh pngc_rollback.sh snapshot CORE /tmp/pngc-snap
+```
+
+On BaseOS + NextUI, copy `../nextui/PNGC Bench.pak` to `Tools/h700/`. See
+`../nextui/README.md`. The installed core is
+`/mnt/sdcard/Roms/.card2/.emulators/cores/dolphin_libretro.so`. Results are the
+checksum, sysfs text, and a copy of `NGC.txt` under the output directory.
+The current core log's 40.0–43.7 pictures/s windows are device-reported
+`H700 waits:` lines, not PurMark.
+
+PurMark runs wait for SAME RUN CHECK. Set `PNGC_TIMED=1` for a 60-second window,
+or `PNGC_WINDOW_SECONDS` to another length. Each live run records the core and
+DOL hashes when `sha256sum` exists, the override file's option values, sysfs
+temperature samples, and `/proc/stat` lines. Frame hashes, when the core writes
+them, are compared with the baseline in `frame-hash-compare.txt`.
 
 Sysfs values that cannot be read are reported as `unavailable`.
 No handheld measurement is claimed by mock output.
